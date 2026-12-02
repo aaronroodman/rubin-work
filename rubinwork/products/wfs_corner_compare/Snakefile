@@ -13,7 +13,8 @@ from rubinwork.products.wfs_corner_compare.builders.build_wfs_corner_compare imp
 VARIANT = config.get('variant', 'd12-refitWcs')
 BUILD = str(config.get('build') or datetime.datetime.now(datetime.UTC).strftime('%Y%m%d'))
 CWFS_DIR, FAM_DIR, INPUTS = resolve_inputs(
-    VARIANT, str(config.get('cwfs_build', 'current')), config.get('fam_build'))
+    VARIANT, str(config.get('cwfs_build', 'current')),
+    str(config['fam_build']) if config.get('fam_build') else None)
 BUILD_DIR = wcc.build_dir(VARIANT, BUILD)
 WORKERS = int(config.get('workers', 1))
 LOGS = BUILD_DIR / '_work' / 'logs'
