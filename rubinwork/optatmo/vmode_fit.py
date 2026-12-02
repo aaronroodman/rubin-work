@@ -1,6 +1,9 @@
 """
 v-Mode fit: parametrize the optical wavefront by AOS sensitivity-matrix
-u-mode/v-mode amplitudes (from ofc_svd) instead of raw Double-Zernike terms.
+v-mode amplitudes instead of raw Double-Zernike terms.
+
+A basis is the `dict` `vmode_basis.vmode_basis` returns, or the path of an
+``.npz`` holding one (the old ``ofc_svd_*.npz`` files have the same keys).
 
 Per-star wavefront = MIW(intrinsic) + sum_v A_v * [G_kj . U_eff]_v, where
 U_eff (n_kj, n_vmode) maps v-mode amplitudes to double-Zernike coefficients
@@ -11,7 +14,15 @@ parameter-space SVD).
 """
 
 import numpy as np
+import pandas as pd
 import galsim
+
+
+def _basis(basis):
+    if isinstance(basis, dict):
+        return basis
+    with np.load(basis) as d:
+        return {k: d[k] for k in d.files}
 
 
 def build_vmode_design(npz_path, thx_deg, thy_deg, jmax, fp_radius=1.75):
@@ -20,7 +31,7 @@ def build_vmode_design(npz_path, thx_deg, thy_deg, jmax, fp_radius=1.75):
     :returns: (G_v, vmode_names, meta) with
         G_v : ndarray (n_stars, jmax+1, n_vmode)  s.t. wavefront = G_v @ A
     """
-    d = np.load(npz_path)
+    d = _basis(npz_path)
     U = d['U_eff']                    # (n_kj, n_vmode)
     kj = d['kj_grid']                 # (n_kj, 2) = (focal_k, pupil_j)
     n_kj, n_v = U.shape
@@ -47,7 +58,7 @@ def build_vmode_design(npz_path, thx_deg, thy_deg, jmax, fp_radius=1.75):
 
 def dz_coeffs_from_vmodes(A, npz_path):
     """v-mode amplitudes -> double-Zernike coeffs W (dict keyed by (k,j))."""
-    d = np.load(npz_path)
+    d = _basis(npz_path)
     W = d['U_eff'] @ np.asarray(A)                    # (n_kj,)
     return {(int(k), int(j)): float(w)
             for (k, j), w in zip(d['kj_grid'], W)}
@@ -77,15 +88,18 @@ def cwfs_vmode_amps(cwfs_parquet, miw, npz_path, rot_rad, jmax=22,
     over the four corner positions x representable pupil Noll j (<= jmax), with a
     small Tikhonov ridge for stability.
 
+    :param cwfs_parquet: corner table (path or DataFrame): one row per donut or
+        corner, ``detector`` (name, e.g. ``R00_SW0``), ``thx_OCS``, ``thy_OCS``
+        (rad), ``ztot_<i>`` (µm, total OPD for Noll ``NOLL_CWFS[i]``).
     :param offsets: {Noll j: micron} systematic (CWFS - FAM) offsets subtracted
         from the CWFS deviation so it is in the FAM / PSF-star system.
     """
     offsets = offsets or {}
-    import pandas as pd
     from lsst.obs.lsst import LsstCam
     rad2deg = 180.0 / np.pi
     name2id = {d.getName(): d.getId() for d in LsstCam.getCamera()}
-    cw = pd.read_parquet(cwfs_parquet)
+    cw = (cwfs_parquet.copy() if isinstance(cwfs_parquet, pd.DataFrame)
+          else pd.read_parquet(cwfs_parquet))
     cw['corner'] = cw.detector.str[:3]
 
     cxs, cys, rows, target = [], [], [], []
@@ -106,7 +120,7 @@ def cwfs_vmode_amps(cwfs_parquet, miw, npz_path, rot_rad, jmax=22,
             target.append(float(np.median(sub[f'ztot_{i}'])) - miwc[jn]
                           - float(offsets.get(jn, 0.0)))
     if not rows:
-        raise RuntimeError(f'no usable CWFS corners in {cwfs_parquet}')
+        raise RuntimeError('no usable CWFS corners in the corner table')
 
     G_v = build_vmode_design(npz_path, np.array(cxs), np.array(cys),
                              jmax, fp_radius)[0]           # (n_corner, jmax+1, n_v)

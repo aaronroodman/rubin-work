@@ -15,7 +15,7 @@ import numpy as np
 import jax
 import jax.numpy as jnp
 
-from jax_optatmo import MOMENT_LABELS
+from rubinwork.optatmo.jax_optatmo import MOMENT_LABELS
 
 
 class Forward:

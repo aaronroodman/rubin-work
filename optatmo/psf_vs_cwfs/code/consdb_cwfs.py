@@ -35,7 +35,7 @@ sys.path.insert(0, os.path.join(_HERE, '..', '..'))                    # repo ro
 sys.path.insert(0, os.path.join(_HERE, '..', '..', 'aos', 'code'))
 from rubinwork.common.telemetry_clients import make_consdb_client       # noqa: E402
 from rubinwork.aos_state import fetch_corner_zernikes_consdb, ZK_NOLL   # noqa: E402
-import frames                                                 # noqa: E402
+from rubinwork.optatmo import frames                                                 # noqa: E402
 
 # corner wavefront-sensor SW0 detector ids ONLY; names come from LsstCam so we
 # never hardcode a detector->raft mapping (that could itself mislabel a corner).

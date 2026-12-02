@@ -23,7 +23,7 @@ import galsim
 import jax
 import jax.numpy as jnp
 
-import jax_hsm
+from rubinwork.optatmo import jax_hsm
 
 jax.config.update("jax_enable_x64", True)
 

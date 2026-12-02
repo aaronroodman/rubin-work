@@ -22,11 +22,11 @@ from matplotlib.patches import Circle
 from matplotlib.backends.backend_pdf import PdfPages
 
 import campaign as camp
-from config import load_config
-import fit as fitmod
-import data_fit
-from vmode_fit import model_moments_at, wavefront_at
-from miw import MIWCalib
+from rubinwork.optatmo.config import load_config
+from rubinwork.optatmo import fit as fitmod
+from rubinwork.optatmo import data_fit
+from rubinwork.optatmo.vmode_fit import model_moments_at, wavefront_at
+from rubinwork.optatmo.miw import MIWCalib
 
 DAY = 20260513          # set from --day in main(); used by the helper functions
 LAB = ['e0', 'e1', 'e2', 'M21', 'M12', 'M30', 'M03', 'M22', 'M31', 'M13', 'M40', 'M04']
@@ -334,7 +334,7 @@ def main():
     ap.add_argument('--repo', default='/repo/main')
     args = ap.parse_args()
     DAY = args.day
-    cfg = load_config('config.yaml')
+    cfg = load_config()
     cfg['geometry']['stamp'] = 24; cfg['geometry']['oversample'] = 12
     cfg['atmosphere']['kernel'] = 'VonKarman'
     model = fitmod.build_model(cfg)

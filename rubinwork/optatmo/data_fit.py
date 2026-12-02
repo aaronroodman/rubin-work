@@ -1,29 +1,28 @@
-"""
-Fit the OptAtmo DZ + atmosphere model to real PSF-star moments and compare the
-fitted Double-Zernike coefficients to the CWFS donut-wavefront DZ.
+"""Prepare PSF-star moments for the fit.
 
-Pipeline per in-focus visit:
-  1. load the extracted per-star moment catalog (CCS frame, arcsec^n);
-  2. rotate moments + field positions CCS -> OCS by the rotator angle (frames);
-  3. bin stars onto a focal-plane grid (median, robust error);
-  4. run the moment fit (annular DZ + atmosphere shear, SVD degeneracy control);
-  5. compare fitted z{k}f{f} to CWFS fits.parquet z1toz3_z{k}_c{f}.
+1. load the per-star moment catalog (DVCS frame, arcsec**n), clip outliers;
+2. swap DVCS to CCS, then rotate moments and field positions CCS to OCS by the
+   rotator angle (`frames`);
+3. median-bin stars on a per-detector sub-CCD grid, with robust errors;
+4. pack the bins as the catalog `fit.assemble` takes.
 """
 
 import numpy as np
 import pandas as pd
 
-from jax_optatmo import MOMENT_LABELS
-import frames
-import fit as fitmod
+from rubinwork.optatmo.jax_optatmo import MOMENT_LABELS
+from rubinwork.optatmo import frames
 
 
-def load_and_prep(parquet, sign=1, rot_deg=None, clip_thr=5.0):
+def load_and_prep(stars, sign=1, rot_deg=None, clip_thr=5.0):
     """Load catalog, rotate CCS->OCS. Returns dict of arrays (OCS frame).
 
-    rot_deg overrides the (possibly missing) per-row rotator angle.
+    `stars` is a parquet path or a `pandas.DataFrame` with the columns
+    `rubinwork.products.psf_star_moments` writes. rot_deg (deg) overrides the
+    per-row rotator angle.
     """
-    df = pd.read_parquet(parquet)
+    df = stars if isinstance(stars, pd.DataFrame) else pd.read_parquet(stars)
+    label = 'stars' if isinstance(stars, pd.DataFrame) else str(stars).split('/')[-1]
     if rot_deg is not None:
         df = df.assign(rot_deg=rot_deg)
     mom = np.column_stack([df[k].to_numpy() for k in MOMENT_LABELS])
@@ -39,7 +38,10 @@ def load_and_prep(parquet, sign=1, rot_deg=None, clip_thr=5.0):
     df = df[keep].reset_index(drop=True)
     mom = mom[keep]
 
-    # thx_ccs_deg/thy_ccs_deg (from cameraGeom FIELD_ANGLE) and the recomputed
+    # The old extractor named these columns thx_ccs_deg/thy_ccs_deg.
+    xcol, ycol = (('thx_dvcs_deg', 'thy_dvcs_deg') if 'thx_dvcs_deg' in df.columns
+                  else ('thx_ccs_deg', 'thy_ccs_deg'))
+    # thx_dvcs_deg/thy_dvcs_deg (from cameraGeom FIELD_ANGLE) and the recomputed
     # HSM moments are actually DVCS, not CCS.  DVCS and CCS differ by a fixed
     # x<->y reflection (thx_CCS = field_y); apply it to BOTH positions and
     # moments BEFORE the rotator rotation to OCS, so the star data lands in the
@@ -48,7 +50,7 @@ def load_and_prep(parquet, sign=1, rot_deg=None, clip_thr=5.0):
     # poor CWFS-corner correlation.  See frames.dvcs_to_ccs_*.
     mom = frames.dvcs_to_ccs_moments(mom)
     thx_ccs, thy_ccs = frames.dvcs_to_ccs_field(
-        df['thx_ccs_deg'].to_numpy(), df['thy_ccs_deg'].to_numpy())
+        df[xcol].to_numpy(), df[ycol].to_numpy())
 
     rot = np.deg2rad(df['rot_deg'].to_numpy())
     mom_ocs = np.array([frames.rotate_moments(mom[i], rot[i], sign)
@@ -56,7 +58,7 @@ def load_and_prep(parquet, sign=1, rot_deg=None, clip_thr=5.0):
     thx_ocs, thy_ocs = frames.rotate_field(thx_ccs, thy_ccs, rot, sign)
     err = np.column_stack([df.get(k + '_err', pd.Series(np.full(len(df), np.nan)))
                            .to_numpy() for k in MOMENT_LABELS])
-    print(f'  {parquet.split("/")[-1]}: kept {keep.sum()}/{len(keep)} stars '
+    print(f'  {label}: kept {keep.sum()}/{len(keep)} stars '
           f'(clipped {(~keep).sum()} outliers)')
     return dict(thx=thx_ocs, thy=thy_ocs, rot=rot, mom=mom_ocs, err=err,
                 detector=df['detector'].to_numpy(), x=df['x'].to_numpy(),
@@ -109,41 +111,3 @@ def to_catalog(binned):
     return {'thx_deg': binned['thx'], 'thy_deg': binned['thy'],
             'rotator_rad': binned['rot'], 'moments': binned['mom'],
             'errors': err, 'detector': binned['detector']}
-
-
-def cwfs_dz(day_obs, infocus_seq):
-    """CWFS Double-Zernike coeffs for the FAM key (= in-focus seq - 1)."""
-    from rubinwork.products import fam_tables
-    # Variant danish_1_2 replaces aos/output/fam_processing/danish_1_2/fits.parquet.
-    f = fam_tables.load_table('fits', 'danish_1_2')
-    row = f[(f.day_obs == day_obs) & (f.seq_num == infocus_seq - 1)]
-    if len(row) == 0:
-        return None
-    row = row.iloc[0]
-    out = {}
-    for k in list(range(4, 12)) + [14, 15]:
-        for c in (1, 2, 3):
-            col = f'z1toz3_z{k}_c{c}'
-            if col in row:
-                out[f'z{k}f{c}'] = float(row[col])
-    return out
-
-
-def fit_visit(cfg, parquet, day_obs, infocus_seq, sign=1, cell_deg=0.25,
-              rot_deg=None):
-    prep = load_and_prep(parquet, sign=sign, rot_deg=rot_deg)
-    binned = bin_grid(prep, cell_deg=cell_deg)
-    catalog = to_catalog(binned)
-    print(f'{parquet}: {len(prep["thx"])} stars -> {len(binned["thx"])} grid cells')
-    res, layout, fwd = fitmod.run_fit(cfg, catalog, miw=None, use_svd=True)
-    fitted = {n: float(v) for n, v in zip(layout.names, res.x)}
-    cw = cwfs_dz(day_obs, infocus_seq)
-    print(f'{"coeff":8} {"PSF-fit":>10} {"CWFS":>10}')
-    for n in layout.dz_names:
-        cwv = cw.get(n, np.nan) if cw else np.nan
-        print(f'{n:8} {fitted[n]:10.4f} {cwv:10.4f}')
-    for a in ['fwhm', 'g1', 'g2']:
-        key = 'atm_' + a
-        if key in fitted:
-            print(f'{key:8} {fitted[key]:10.4f}')
-    return fitted, cw, res, layout

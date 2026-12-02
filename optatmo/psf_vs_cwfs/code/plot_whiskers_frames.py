@@ -37,7 +37,7 @@ import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 
-import frames
+from rubinwork.optatmo import frames
 
 SEQS = {28: -0.865880, 25: 59.157623}   # seq -> rotator angle (deg), 20260513
 DAY = 20260513

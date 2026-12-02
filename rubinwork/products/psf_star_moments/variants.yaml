@@ -1,0 +1,39 @@
+# ---------------------------------------------------------------------------
+# psf_star_moments variants: per-visit HSM moments of PSF stars on the science CCDs.
+#
+# An INCREMENTAL product partitioned by visit:
+#
+#     products/psf_star_moments/<variant>/visits/<visit>/
+#         stars.parquet    one row per star: DVCS field angle, 2nd to 4th-order HSM
+#                          moments and errors, recomputed on preliminary_visit_image
+#                          stamps
+#         visit.parquet    one row: band, filter, camera rotator angle and pointing
+#                          from ConsDB
+#         manifest.json
+#
+# Per-entry fields:
+#   description      one paragraph
+#   repo             Butler repository
+#   collection       Butler collection holding the source catalog and the images
+#   catalog_dataset  per-visit source table (stars are selected from it)
+#   image_dataset    per-detector calibrated image the stamps are cut from
+#   snr_min          psfFlux / psfFluxErr cut (dimensionless)
+#   max_per_ccd      brightest stars kept per detector (count)
+#   stamp_half       stamp half-width (pix); stamps are 2 * stamp_half + 1 square
+# ---------------------------------------------------------------------------
+variants:
+
+  # The selection the 2026 FAM in-focus fits used (optatmo psf_vs_cwfs, famcwfs_prod).
+  nv-s80-c45:
+    description: >-
+      Point sources from nightlyValidation single_visit_star (detect_isPrimary,
+      extendedness < 0.5, S/N > 80, no saturated, edge, interpolated-center or bad
+      pixel flags), the 45 brightest per detector; HSM moments recomputed with
+      rubinwork.hsm_moments on 33 x 33 pix preliminary_visit_image stamps.
+    repo: /repo/main
+    collection: LSSTCam/runs/nightlyValidation
+    catalog_dataset: single_visit_star
+    image_dataset: preliminary_visit_image
+    snr_min: 80.0
+    max_per_ccd: 45
+    stamp_half: 16

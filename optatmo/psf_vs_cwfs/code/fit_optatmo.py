@@ -40,13 +40,13 @@ import jax.numpy as jnp
 from scipy.optimize import minimize
 
 import campaign as camp
-from config import load_config, ParamLayout
-import fit as fitmod
-import data_fit
-from model import Forward
-from vmode_fit import build_vmode_design, cwfs_vmode_amps
-from miw import MIWCalib
-from fit_monitor import FitMonitor
+from rubinwork.optatmo.config import DEFAULT_CONFIG, load_config, ParamLayout
+from rubinwork.optatmo import fit as fitmod
+from rubinwork.optatmo import data_fit
+from rubinwork.optatmo.model import Forward
+from rubinwork.optatmo.vmode_fit import build_vmode_design, cwfs_vmode_amps
+from rubinwork.optatmo.miw import MIWCalib
+from rubinwork.optatmo.fit_monitor import FitMonitor
 
 
 Stage = namedtuple('Stage', 'name free_vmodes free_atm')   # free_vmodes: 'all' | [ints]
@@ -149,7 +149,7 @@ def parse_args():
 
 def main():
     args = parse_args()
-    cfg = load_config('config.yaml')
+    cfg = load_config()
     cfg['geometry']['stamp'] = 24
     cfg['geometry']['oversample'] = 12
     cfg['atmosphere']['kernel'] = 'VonKarman'
@@ -194,7 +194,7 @@ def main():
     print(f'fit moments: {fit_moments}  moffsets({args.moffsets}): {moff_list}')
 
     campn = camp.Campaign(args.campaign, args.day).ensure()
-    campn.snapshot_config('config.yaml')
+    campn.snapshot_config(str(DEFAULT_CONFIG))
     campn.write_manifest(dict(day=args.day, seqs=args.seqs, plan=args.plan,
                               init=args.init, minimizer=args.minimizer, reg=REG,
                               regmode=REGMODE, regform=REGFORM, regpow=REGPOW,

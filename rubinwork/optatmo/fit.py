@@ -15,10 +15,10 @@ import numpy as np
 import jax
 from scipy.optimize import minimize
 
-from jax_optatmo import JaxOptAtmoPSF, MOMENT_LABELS
-from config import ParamLayout
-import dz as dzmod
-from model import Forward
+from rubinwork.optatmo.jax_optatmo import JaxOptAtmoPSF, MOMENT_LABELS
+from rubinwork.optatmo.config import ParamLayout
+from rubinwork.optatmo import dz as dzmod
+from rubinwork.optatmo.model import Forward
 
 
 def build_model(cfg):

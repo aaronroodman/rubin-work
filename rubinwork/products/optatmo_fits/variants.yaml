@@ -1,0 +1,47 @@
+# ---------------------------------------------------------------------------
+# optatmo_fits variants: per-visit optics plus atmosphere fits to PSF-star moments.
+#
+# An INCREMENTAL product partitioned by visit:
+#
+#     products/optatmo_fits/<variant>/visits/<visit>/
+#         fit.npz          binned data and model moments, per-stage v-mode amplitudes,
+#                          atmosphere, cost, and the fit-monitor trace
+#         summary.parquet  one row: visit metadata, per-stage cost and chi2, atmosphere,
+#                          v-mode amplitudes (StateEstimator units) and initial values
+#         basis.npz        the v-mode basis the fit used (rubinwork.optatmo.vmode_basis)
+#         fitmon.png       cost and parameters against evaluation
+#         manifest.json
+#
+# Per-entry fields:
+#   description          one paragraph
+#   psf_star_moments     input variant
+#   miw                  miw product variant (an external Butler calibration)
+#   miw_filter           physical_filter of the MIW calibration read
+#   basis                {dof_set, n_modes}: rubinwork.optatmo.vmode_basis arguments
+#   plan                 rubinwork.optatmo.staged_fit.PLANS key
+#   init                 zero | cwfs_consdb: starting v-mode amplitudes
+#   minimizer            lbfgsb | migrad
+#   sign                 CCS to OCS rotation sign
+#   config_overrides     two-level overrides onto rubinwork/optatmo/config.yaml
+# ---------------------------------------------------------------------------
+variants:
+
+  # The famcwfs_prod setup (psf_vs_cwfs, 2026-08) on the StateEstimator basis, the
+  # ConsDB camera rotator angle and ConsDB corner Zernikes for the initial state.
+  se50_34-ftf:
+    description: >-
+      All 50 DOF, 34 v-modes from the OFC StateEstimator (v13); plan focus_then_full
+      (v1 and atmosphere, then all v-modes), L-BFGS-B, starting from the ConsDB
+      corner wavefront; official MIW (DM-55048 v3), i_39; 2nd and 3rd-order moments
+      plus M22 binned per detector.
+    psf_star_moments: nv-s80-c45
+    miw: official-gmegias-v3
+    miw_filter: i_39
+    basis: {dof_set: all_50, n_modes: 34}
+    plan: focus_then_full
+    init: cwfs_consdb
+    minimizer: lbfgsb
+    sign: 1
+    config_overrides:
+      geometry: {stamp: 24, oversample: 12}
+      atmosphere: {kernel: VonKarman, fit: [fwhm, g1, g2]}

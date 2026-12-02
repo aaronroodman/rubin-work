@@ -6,16 +6,22 @@ vector p = [dz_params, atm_params, moment_offsets] and knows which entries are
 free, their bounds, and normalisation scales.
 """
 
+import pathlib
+
 import numpy as np
 import yaml
 
-from jax_optatmo import MOMENT_LABELS
+from rubinwork.optatmo.jax_optatmo import MOMENT_LABELS
 
 ATM_NAMES = ['fwhm', 'g1', 'g2']
 
 
-def load_config(path):
-    with open(path) as f:
+DEFAULT_CONFIG = pathlib.Path(__file__).with_name('config.yaml')
+
+
+def load_config(path=None):
+    """The fit configuration; `path` defaults to the packaged `config.yaml`."""
+    with open(path or DEFAULT_CONFIG) as f:
         return yaml.safe_load(f)
 
 

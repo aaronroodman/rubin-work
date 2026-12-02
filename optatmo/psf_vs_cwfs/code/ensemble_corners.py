@@ -37,9 +37,9 @@ from matplotlib.backends.backend_pdf import PdfPages
 
 import campaign as camp
 import ensemble_util as eu
-from config import load_config
-from vmode_fit import wavefront_at
-from miw import MIWCalib
+from rubinwork.optatmo.config import load_config
+from rubinwork.optatmo.vmode_fit import wavefront_at
+from rubinwork.optatmo.miw import MIWCalib
 
 FP_R = 1.75
 RAD2DEG = 180.0 / np.pi
@@ -271,7 +271,7 @@ def main():
     if not args.all_days and args.day is None:
         ap.error('give --day <day_obs> or --all-days')
 
-    cfg = load_config('config.yaml')
+    cfg = load_config()
     jmax = cfg['geometry']['jmax']
     if args.all_days:
         items = campaign_items(args.campaign)
