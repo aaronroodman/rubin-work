@@ -29,6 +29,28 @@ danish_1_3_sparse:
   day_obs_min: 20260315
   day_obs_max: 20260430
 
+danish_1_4_sparse:
+  dir_name: d14-sparse
+  description: Apr 2025-Jul 2026, /repo/main, Danish 1.4.0 blitz bin x2 UNPAIRED, sparse Zernike fit with
+    Z22 (Noll 4-11, 14, 15, 20, 21, 22, 27, 28), spider shadows modelled, RubinObsc_v4_speed_cadaper_r_rtpp0_azp45_pp0d0_pylon
+    mask; T614, sensitivity and bounce blocks
+  butler_repo: /repo/main
+  fam_programs:
+  - T614
+  - sensitivity
+  - T720
+  - T724
+  fam_collections:
+  - LSSTCam/runs/aos/fam/danish_1_4_0_31efff2/wep_blitz_866b49cd/dv_blitz_9793073c/bin_x2/unpaired/sparse/donutBlitz
+  wfs_collections:
+    fam_infocus:
+      collection: LSSTCam/runs/aos/cwfs/danish_1_4_0_31efff2/wep_blitz_866b49cd/dv_blitz_9793073c/bin_x2/unpaired/sparse/donutBlitz/fam_infocus
+      reader: blitz_corner
+      dataset_type: donutBlitzCornerResults
+  collection_phrase: aos_fam_danish_1_4_blitz_unpaired_sparse
+  day_obs_min: 20250415
+  day_obs_max: 20260713
+
 fam_danish_1_0_wep17_3_0_bin2x:
   dir_name: danish_1_0
   description: Mar-May 2026, /repo/main, Danish 1.0 wep 17.3.0 dv 4.2.0 bin x2 paired

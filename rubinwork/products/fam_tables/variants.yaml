@@ -268,3 +268,32 @@ variants:
     noll_indices: [4, 5, 6, 7, 8, 9, 10, 11, 14, 15, 20, 21, 27, 28]
     day_obs_min: 20260315
     day_obs_max: 20260430
+
+  # ---------------------------------------------------------------------------
+  # Danish 1.4 blitz UNPAIRED FAM, sparse Zernike fit WITH Z22, spider shadows modelled,
+  # v4_speed cadaper + pylon obscuration (Chris Suberlak, RSO-1222).  Noll [4-11, 14, 15,
+  # 20, 21, 22, 27, 28], 15 terms: Z22 is fit because it tracks the M1M3 z gradient and
+  # would otherwise leak into Z11 and Z4 (Aaron, 2026-12-02).  The terms not fit are held
+  # at the v3.14 Batoid intrinsic (the Butler `v1` intrinsicZernikes).  All FAM programs,
+  # T614, sensitivity and bounce, in one variant.  Coverage from the Butler 2026-12-02:
+  # 3,602 visits over 149 nights 20250415-20260713.  The paired corner member is
+  # cwfs_tables d14s-fam_infocus.
+  # ---------------------------------------------------------------------------
+  d14-sparse:
+    param_set: danish_1_4_sparse
+    short_code: d14s
+    builder: blitz
+    description: >-
+      Apr 2025-Jul 2026, /repo/main, Danish 1.4.0 blitz bin x2 UNPAIRED, sparse Zernike fit
+      with Z22 (Noll 4-11, 14, 15, 20, 21, 22, 27, 28), spider shadows modelled,
+      RubinObsc_v4_speed_cadaper_r_rtpp0_azp45_pp0d0_pylon mask; T614, sensitivity and
+      bounce blocks
+    butler_repo: /repo/main
+    coord_sys: OCS
+    fam_programs: [T614, sensitivity, T720, T724]
+    fam_collections:
+      - LSSTCam/runs/aos/fam/danish_1_4_0_31efff2/wep_blitz_866b49cd/dv_blitz_9793073c/bin_x2/unpaired/sparse/donutBlitz
+    collection_phrase: aos_fam_danish_1_4_blitz_unpaired_sparse
+    noll_indices: [4, 5, 6, 7, 8, 9, 10, 11, 14, 15, 20, 21, 22, 27, 28]
+    day_obs_min: 20250415
+    day_obs_max: 20260713

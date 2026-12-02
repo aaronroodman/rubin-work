@@ -35,3 +35,7 @@ variants:
   d13-blitz_unpaired:
     cwfs_variant: d13-blitz_unpaired
     dir_name: "blitz_unpaired"
+
+  d14s-fam_infocus:
+    cwfs_variant: d14s-fam_infocus
+    dir_name: "fam_infocus"

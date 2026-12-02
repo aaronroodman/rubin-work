@@ -23,3 +23,17 @@ variants:
     dataset_type: donutBlitzCornerResults
     zernikes_dataset_type: zernikes
     noll: [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 22, 23, 24, 25, 26]
+
+  # Danish 1.4 blitz unpaired, sparse fit with Z22, spider shadows modelled, v4_speed
+  # cadaper + pylon mask (RSO-1224, Chris Suberlak); 138,482 visits over 318 nights,
+  # 20250413-20261114 (Butler, 2026-12-02).  Terms not fit are held at the v3.14 intrinsic.
+  d14-sparse_rso1224:
+    description: >-
+      Danish 1.4 blitz unpaired corner wavefront, sparse Zernike fit with Z22, spider
+      shadows modelled, RubinObsc_v4_speed_cadaper_r_rtpp0_azp45_pp0d0_pylon mask, from
+      the RSO-1224 science reprocessing.  SW1 is intra-focal and SW0 extra-focal.
+    collections:
+      - LSSTCam/runs/aos/cwfs/danish_1_4_0_31efff2/wep_blitz_866b49cd/dv_blitz_9793073c/bin_x2/unpaired/sparse/donutBlitz/all
+    dataset_type: donutBlitzCornerResults
+    zernikes_dataset_type: zernikes
+    noll: [4, 5, 6, 7, 8, 9, 10, 11, 14, 15, 20, 21, 22, 27, 28]

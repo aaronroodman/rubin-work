@@ -107,3 +107,14 @@ variants:
       - u/jmeyers3/bounce_corner_unpaired_v3.14
     reader: blitz_corner
     dataset_type: donutBlitzCornerResults
+
+  # Danish 1.4 blitz UNPAIRED in-focus corner wavefront of the FAM triplets (RSO-1223,
+  # Chris Suberlak), paired to the d14-sparse FAM: sparse fit with Z22, spider shadows
+  # modelled, v4_speed cadaper + pylon mask.  3,585 visits over 149 nights
+  # 20250415-20260713 (Butler, 2026-12-02); 17 of the 3,602 FAM visits have no partner.
+  d14s-fam_infocus:
+    fam_variant: d14-sparse
+    upstream_name: fam_infocus
+    collection: LSSTCam/runs/aos/cwfs/danish_1_4_0_31efff2/wep_blitz_866b49cd/dv_blitz_9793073c/bin_x2/unpaired/sparse/donutBlitz/fam_infocus
+    reader: blitz_corner
+    dataset_type: donutBlitzCornerResults
