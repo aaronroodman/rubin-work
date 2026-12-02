@@ -200,6 +200,9 @@ def main(argv=None):
     src.add_argument('--import-dir',
                      help='directory of old psfmoments_<visit>.parquet files to import')
     ap.add_argument('--variant', default=reader.PRODUCT_VARIANT)
+    ap.add_argument('--task', type=int, default=0,
+                    help='this task index: measures visits task, task + n_tasks, ...')
+    ap.add_argument('--n-tasks', type=int, default=1)
     ap.add_argument('--skip-existing', action='store_true',
                     help='skip visits that already have a complete partition')
     ap.add_argument('--only-nan-rotator', action='store_true',
@@ -215,6 +218,7 @@ def main(argv=None):
         files = None
         visits = (args.visits if args.visits else
                   [int(x) for x in open(args.visit_file).read().split() if x.strip()])
+        visits = visits[args.task::args.n_tasks]
     if args.only_nan_rotator:
         vt = reader.visit_table(args.variant)
         redo = set(vt.loc[vt.rot_deg.isna(), 'visit'].astype(np.int64))
@@ -255,6 +259,10 @@ def main(argv=None):
             stars = extract_visit(b, cam, v, cfg)
         except LookupError as exc:
             print(f'  {v}: no {cfg["catalog_dataset"]} ({exc}), skipped')
+            continue
+        if not len(stars):
+            print(f'  {v}: no stars measured (no {cfg["image_dataset"]}?), skipped',
+                  flush=True)
             continue
         write_visit(v, stars, meta.loc[v], args.variant)
         print(f'  {v}: {len(stars)} stars on {stars.detector.nunique()} detectors, '
