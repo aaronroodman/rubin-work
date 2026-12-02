@@ -15,13 +15,15 @@
 
 ## In progress
 
-Nothing uncommitted for optatmo. Batch jobs not yet submitted (need Aaron's OK):
+Nothing uncommitted for optatmo. Batch jobs submitted 2026-12-02 (Aaron's OK); logs in
+`optatmo/logs/`, all resumable (`--skip-existing`):
 
-1. Rerun of the 926 `famcwfs_prod` visits into `optatmo_fits/se50_34-ftf`, list
+1. Slurm 48352752 (array 0-99): rerun of the 926 `famcwfs_prod` visits into `optatmo_fits/se50_34-ftf`, list
    `optatmo/psf_vs_cwfs/output/20261202_rerun_list/rerun_visits.txt`.
-2. Star extraction for the science sample,
+2. Slurm 48352753 (array 0-49): star extraction for the science sample,
    `optatmo/science_fit/output/20261202_sample/sample_visits.txt`.
-3. Science fits of that sample, `MIN_DETECTORS=180`, after job 2.
+3. Slurm 48352754 (array 0-59): science fits of that sample, `MIN_DETECTORS=180`,
+   `afterany` job 2.
 
 ## Next concrete action
 
