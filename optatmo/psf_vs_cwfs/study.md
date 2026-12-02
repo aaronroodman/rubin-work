@@ -49,6 +49,12 @@ against the old tree, which stays as the reference for validating the new code.
   rerun with the old fits per corner and Noll term, with the old corner tables as the
   common CWFS reference. The rerun list is `output/20261202_rerun_list/rerun_visits.txt`
   (926 visits, count).
+- **Refactor check passed** (run `output/20261202_validate_refactor/`). 20260315 seq 200
+  on the old inputs through the new library: stage 1 v-mode amplitudes identical
+  (max |dA| 1.1e-16, unit-norm amplitude, dimensionless); stage 2 max |dA| 1.6e-4 against
+  an rms amplitude of 0.143; final cost 1137.021318 against the old 1137.021324 (chi2 sum,
+  dimensionless); atmosphere FWHM 0.533205 against 0.533203 arcsec. Run on w_2026_47; the
+  old fits ran on w_2026_27.
 
 ### 2026-11-14 — seeing-dependence of spin-2 moments filed
 

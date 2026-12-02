@@ -10,6 +10,7 @@
 # Fit a list of visits into one optatmo_fits variant. Array task i of n fits visits
 # i, i + n, ... of VISIT_FILE; about 48 min per visit, so keep n near visits / 12
 # for the 14 h limit. Resumable: visits with a complete partition are skipped.
+# MIN_DETECTORS (default 0) skips visits whose stars cover fewer detectors.
 #
 # Submit from an s3df login node, from the repository root:
 #   cd ~/notebooks/rubin-work && sbatch --array=0-99 \
@@ -27,5 +28,5 @@ I=${SLURM_ARRAY_TASK_ID:-0}
 echo "== $(date) $(hostname)  optatmo_fits variant=$V task $I of $N  file=$VISIT_FILE"
 python -m rubinwork.products.optatmo_fits.builders.build --variant "$V" \
     --visit-file "${VISIT_FILE:?set VISIT_FILE via --export}" \
-    --task "$I" --n-tasks "$N" --skip-existing
+    --task "$I" --n-tasks "$N" --skip-existing --min-detectors "${MIN_DETECTORS:-0}"
 echo "== $(date)  done"

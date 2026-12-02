@@ -143,6 +143,8 @@ def main(argv=None):
                     help='this task index: fits visits task, task + n_tasks, ...')
     ap.add_argument('--n-tasks', type=int, default=1)
     ap.add_argument('--skip-existing', action='store_true')
+    ap.add_argument('--min-detectors', type=int, default=0,
+                    help='skip visits whose stars cover fewer detectors (count)')
     args = ap.parse_args(argv)
 
     from rubinwork.optatmo.cwfs_corners import fetch_consdb_corners
@@ -164,6 +166,10 @@ def main(argv=None):
     for v in visits:
         if v not in vt.index:
             print(f'  {v}: no psf_star_moments partition, skipped', flush=True)
+            continue
+        if int(vt.loc[v, 'n_detectors']) < args.min_detectors:
+            print(f'  {v}: stars on {int(vt.loc[v, "n_detectors"])} detectors, '
+                  f'under {args.min_detectors}, skipped', flush=True)
             continue
         path = fit_one(v, ctx, vt.loc[v], zk, args.variant)
         print(f'  {v}: wrote {path}', flush=True)
