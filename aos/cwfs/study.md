@@ -6,6 +6,7 @@ question: "Does the optical state recovered from the corner wavefront sensors ag
 answer: "Danish 1.3 blitz unpaired agrees well (median Pearson r 0.69-0.86 per corner sensor, dimensionless), against 0.26-0.42 for Danish 1.2 refitWcs. Z11 and Z14 still carry equal and opposite intra/extra offsets (Z14 about +0.26 um SW0, -0.26 um SW1); that split belongs to aos/intra_extra."
 uses:
   wfs_corner_compare: d12-refitWcs@20261024, d13-blitz_unpaired@20261024
+  cwfs_science: d14-sparse_rso1224@20261202, d13-blitz_rso1071@20261026
   cwfs_tables: d12-refitWcs@20261013, d13-blitz_unpaired@20261024
   fam_tables: danish_1_2@20261013, danish_1_3@20261024
   miw: d12-A_50_34_i, d12-A_50_34_i_5rot  # wfs_dof_compare, through aos/Snakefile
@@ -29,6 +30,49 @@ Does the optical state recovered from the corner wavefront sensors agree with th
 - The refit-ensemble pair is parked pending Danish 1.2 FAM reprocessing.
 
 ## Log
+
+### 2026-12-02 — science CWFS: Danish 1.4 sparse against Danish 1.3 dense
+
+`code/run_cwfs_science_compare.py` compares two `cwfs_science` variants on the science
+visits they share. The compared value is the corner value: per visit and corner raft, the
+mean over the intra (SW1) and extra (SW0) half-chips of the quality-selected per-CCD
+median Zernike, µm of wavefront, OCS. `d14-sparse_rso1224` (Danish 1.4, sparse fit with
+Z22, spider shadows modelled, v4_speed cadaper + pylon mask; 138,420 visits) against
+`d13-blitz_rso1071` (Danish 1.3, dense, no spider, v3.14 mask; 92,388 visits): 90,239
+common visits, 357,776 corner values (counts). Run in
+`output/20261202_cwfs_science_compare/`.
+
+| Noll | median new - old [µm] | nMAD new - old [µm] | median intra / extra, per CCD [µm] | Spearman rho |
+|---|---|---|---|---|
+| Z4 | -0.005 | 0.023 | -0.059 / +0.047 | 0.983 |
+| Z5 | -0.116 | 0.361 | -0.078 / -0.153 | 0.701 |
+| Z6 | -0.242 | 0.354 | -0.188 / -0.280 | 0.657 |
+| Z7 | +0.302 | 0.268 | +0.288 / +0.305 | 0.624 |
+| Z8 | -0.070 | 0.155 | -0.075 / -0.062 | 0.702 |
+| Z11 | -0.002 | 0.019 | -0.045 / +0.042 | 0.950 |
+| Z14 | +0.008 | 0.114 | +0.241 / -0.222 | 0.315 |
+| Z22 | -0.002 | 0.008 | +0.003 / -0.006 | 0.964 |
+
+Spearman rho is dimensionless; Pearson r is low on every term (0.11 on Z4) because a few
+outlying corner values dominate it, so rho is the one to read.
+
+- **Z4, Z11 and Z22 agree** in the corner value (median within 0.005 µm, rho 0.95-0.98).
+  Their per-side shifts are equal and opposite: odd in defocus, as
+  `../v4speed_spiderbias` found for the spider term.
+- **Z14 flips sign by side** (+0.241 µm intra, -0.222 µm extra) and cancels in the corner
+  value, the same odd-in-defocus pattern.
+- **Astigmatism and Z7 shift**, and do not cancel. By raft, Z5 -0.33 to +0.08 µm, Z6
+  -0.43 to -0.09 µm, Z7 +0.21 to +0.41 µm. The same Z7 shift is in the FAM: on visit
+  2026031500122, d14 sparse minus `danish_1_3` dense is +0.573 µm, but d14 sparse minus
+  `d13-sparse` is -0.070 µm (median over 3,333 matched donuts). So it is the sparse fit
+  against the dense fit, not Danish 1.4.
+- **The Z7 shift depends on the epoch**: monthly median +0.40 to +0.48 µm January-March
+  2026, +0.14 to +0.16 µm May-July 2026. Not explained.
+
+![scatter](figures/cwfs_science_compare_d14_vs_d13.png)
+
+![Z7 nightly](figures/cwfs_science_compare_d14_vs_d13_z7_nightly.png)
+
 
 ### 2026-10-24 — wfs_corner_compare as a product; Danish 1.3 blitz unpaired
 
