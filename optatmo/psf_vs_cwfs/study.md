@@ -10,7 +10,7 @@ started: 2026-07-09
 
 # `psf_vs_cwfs`: the PSF-moment wavefront fit against the corner sensors
 
-> **Code:** `optatmo/code/` (`fit_optatmo.py`, `ensemble_corners.py`, `pipelines/`) · **Output:** old tree `optatmo/output/runs/famcwfs_prod/`
+> **Code:** `code/` (old campaign scripts, run from `optatmo/`; `compare_rerun.py`, `validate_refactor.py`), library `rubinwork/optatmo/`, products `psf_star_moments`, `optatmo_fits` · **Output:** old tree `optatmo/output/runs/famcwfs_prod/`, new runs in `output/`
 
 ## Question
 
@@ -21,6 +21,34 @@ Does a Double-Zernike (DZ) wavefront on top of the measured intrinsic wavefront 
 Only focus agrees. Over campaign `famcwfs_prod` — about 924 FAM in-focus visits fitted, 17 nights, day_obs 20260315 to 20260513, plan `focus_then_full` — the PSF-fit v1 (Z4) against the CWFS v1 has a robust Huber slope of 0.81 (dimensionless, PSF fit per CWFS) and intercept +0.074 µm of wavefront. V-modes above focus sit near noise. The working hypothesis is that the higher-order PSF wavefront is dominated by atmospheric turbulence, which varies over the field and so is not at the pupil.
 
 ## Log
+
+### 2026-12-02 — code split into a library and two products; rerun planned
+
+The fit code is now the library `rubinwork.optatmo`, and the per-visit stars and fits are
+the products `psf_star_moments` (variant `nv-s80-c45`) and `optatmo_fits` (variant
+`se50_34-ftf`). The old campaign scripts are in `code/` and still run from `optatmo/`
+against the old tree, which stays as the reference for validating the new code.
+
+- **v-mode basis.** The fit now takes each v-mode's wavefront from the OFC
+  `StateEstimator` (`rubinwork.optatmo.vmode_basis`), not from a hand-built SVD of the
+  focal k 1 to 6 slab. The sensitivity matrix and normalization weights equal the old dump
+  (max difference 0.0). New v1 = minus old v1 (cosine -1.0000, dimensionless); the v2/v3
+  degenerate pair is rotated (cosine +/-0.26). The basis keeps all 30 focal terms: above
+  k 6 they are small (at most 0.0195 µm per unit amplitude at k 7) but hold up to 18.6% of
+  a column's power. The fit runs on unit-norm columns, as before, and reports
+  `StateEstimator` amplitudes (v1 column norm 17.4 µm of wavefront).
+- **Rotator angle.** ConsDB `physical_rotator_angle` for 899 of the 928 visits (count);
+  the other 29 (all of 20260430 plus 2026051300128) have no ConsDB quicklook row and take
+  the `fam_tables` `danish_1_2` `rotTelPos`, the old fits' source.
+- **Initial state.** ConsDB corner Zernikes (`ccdvisit1_quicklook`) for every visit,
+  replacing the Danish 1.2 corner tables. On 20260315 seq 200 the initial unit-norm v1 is
+  -0.341 against the old +0.138 (dimensionless): the sign is the basis, the factor 2.5 the
+  different CWFS source.
+- `validate_refactor.py` refits one visit on the old inputs through the new library, to
+  separate refactor differences from input differences. `compare_rerun.py` compares the
+  rerun with the old fits per corner and Noll term, with the old corner tables as the
+  common CWFS reference. The rerun list is `output/20261202_rerun_list/rerun_visits.txt`
+  (926 visits, count).
 
 ### 2026-11-14 — seeing-dependence of spin-2 moments filed
 
