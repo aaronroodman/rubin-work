@@ -10,8 +10,8 @@ opposite directions and leave the corner mean unchanged.
 The family fit models each new-variant (sparse) term as a linear function of the
 old-variant (dense) terms of the same azimuthal order and parity, for example
 Z6_sparse = c0 + c1 Z6_dense + c2 Z12_dense + c3 Z24_dense, three ways (`METHODS`): a free
-Huber fit (statsmodels ``RLM``, ``HuberT``); the same with c1 fixed at 1; and a robust
-orthogonal fit, which allows for the noise in the dense terms. All on the deviation,
+Huber fit (statsmodels ``RLM``, ``HuberT``); the same with c1 fixed at 1; and c1 fixed at 1
+with the other c chosen to minimise the residual nMAD directly. All on the deviation,
 ``zk - zk_intrinsic``, because the
 sparse fit holds the terms it does not fit at the intrinsic, so what leaks into a fitted
 term is the deviation of the unfitted ones. Fitted on the corner value by raft and over
@@ -241,40 +241,38 @@ def huber(y, X):
     return res.params, res.bse, res.resid, int(ok.sum())
 
 
-METHODS = ('free', 'own_slope_1', 'orthogonal')
+METHODS = ('free', 'own_slope_1', 'own_slope_1_nmad')
 """Family-fit methods: ``free`` Huber RLM of sparse on the family; ``own_slope_1`` Huber RLM
 of (sparse - own dense term) on the other family terms, own coefficient fixed at 1;
-``orthogonal`` robust total least squares (Huber then Tukey weights on the
-perpendicular residual)."""
+``own_slope_1_nmad`` the same model with the other coefficients chosen to minimise the
+nMAD of the residual directly (Nelder-Mead), so the scatter about the slope-1 line is what
+is minimised. Huber is robust in y but not in X, so the large engineering-night values can
+steer it; nMAD is not. A robust orthogonal (total least squares) fit was tried and
+dropped: it diverges where a dense term has a small spread (Z8 on Z16, c = -489)."""
 
 
-def huber_orthogonal(y, X, n_huber=10, n_tukey=30, k_huber=1.345, k_tukey=4.685):
-    """Robust orthogonal regression y = c0 + X c by iteratively reweighted PCA.
-
-    Minimises a robust loss of the perpendicular distance to the hyperplane,
-    (y - c0 - X c) / sqrt(1 + |c|^2), treating the errors of y and every column of X
-    alike: Huber weights to start, then Tukey biweight, which gives gross outliers zero
-    weight (Huber alone lets them bias the weighted covariance). Returns c0 and c (µm
-    and dimensionless), the vertical and the perpendicular residuals, and n.
-    """
+def nmad_slope_1(y, X, own):
+    """Own coefficient 1; others minimise nMAD(y - X c); c0 the median residual."""
+    from scipy.optimize import minimize
     ok = np.isfinite(y) & np.isfinite(X).all(axis=1)
     y, X = y[ok], X[ok]
-    Z = np.column_stack([X, y])
-    w = np.ones(len(y))
-    for it in range(n_huber + n_tukey):
-        mu = (w[:, None] * Z).sum(0) / w.sum()
-        D = Z - mu
-        cov = (w[:, None] * D).T @ D / w.sum()
-        nvec = np.linalg.eigh(cov)[1][:, 0]
-        r_perp = D @ nvec
-        u = np.abs(r_perp) / max(nmad(r_perp), 1e-12)
-        if it < n_huber:
-            w = np.where(u <= k_huber, 1.0, k_huber / np.maximum(u, 1e-12))
-        else:
-            w = np.where(u < k_tukey, (1 - (u / k_tukey) ** 2) ** 2, 0.0)
-    c = -nvec[:-1] / nvec[-1]
-    c0 = mu[-1] - mu[:-1] @ c
-    return np.r_[c0, c], y - c0 - X @ c, r_perp, int(ok.sum())
+    base = y - X[:, own]
+    others = [i for i in range(X.shape[1]) if i != own]
+    Xo = X[:, others]
+    if not others:
+        c = np.array([])
+    else:
+        best = None
+        for start in (np.zeros(len(others)), np.ones(len(others))):
+            res = minimize(lambda c: nmad(base - Xo @ c), start, method='Nelder-Mead',
+                           options=dict(xatol=1e-4, fatol=1e-6, maxiter=2000))
+            if best is None or res.fun < best.fun:
+                best = res
+        c = best.x
+    r = base - Xo @ c
+    c0 = np.median(r)
+    full = np.insert(np.r_[c0, c], own + 1, 1.0)
+    return full, r - c0, int(ok.sum())
 
 
 def fit_family(y, X, own, method):
@@ -288,8 +286,8 @@ def fit_family(y, X, own, method):
         full = np.insert(p, own + 1, 1.0)
         errs = np.insert(e, own + 1, 0.0)
         return full, errs, r, n, {}
-    p, r, r_perp, n = huber_orthogonal(y, X)
-    return p, np.full(len(p), np.nan), r, n, dict(nmad_perp_um=nmad(r_perp))
+    p, r, n = nmad_slope_1(y, X, own)
+    return p, np.full(len(p), np.nan), r, n, {}
 
 
 def family_fits(new_ccd, old_ccd, fams):
@@ -319,6 +317,7 @@ def family_fits(new_ccd, old_ccd, fams):
                 row = dict(noll=j, family=' '.join(f'Z{k}' for k in fam), kind=kind,
                            scope=scope, method=method, n=n, c0_um=p[0], c0_err_um=e[0],
                            nmad_resid_single_um=nmad(r1), nmad_resid_family_um=nmad(r),
+                           nmad_diff_own_um=nmad((y - X[:, own])[ok]),
                            nmad_sparse_um=nmad(y[ok]), **extra)
                 for i, k in enumerate(fam):
                     row[f'c_Z{k}'] = p[i + 1]
@@ -340,16 +339,18 @@ def page_family_table(pdf, ft, method, scope_kind, scopes, title, subtitle):
     fig, ax = plt.subplots(figsize=(11, 8.5))
     ax.axis('off')
     hdr = ['sparse', 'dense family', 'scope', 'n', 'c0 [um]',
-           'c per dense term (err), dimensionless', 'nMAD single [um]', 'nMAD family [um]']
+           'c per dense term (err), dimensionless', 'nMAD sparse-dense [um]',
+           'nMAD single [um]', 'nMAD family [um]']
     cells = []
     sel = (ft.method == method) & (ft.kind == scope_kind) & ft.scope.isin(scopes)
     for r in ft[sel].itertuples():
         d = r._asdict()
         cells.append([f'Z{r.noll}', r.family, r.scope, f'{r.n:,}', f'{r.c0_um:+.3f}',
-                      coef_text(d, r.family), f'{r.nmad_resid_single_um:.4f}',
+                      coef_text(d, r.family), f'{r.nmad_diff_own_um:.4f}',
+                      f'{r.nmad_resid_single_um:.4f}',
                       f'{r.nmad_resid_family_um:.4f}'])
     tab = ax.table(cellText=cells, colLabels=hdr, loc='upper center', cellLoc='center',
-                   colWidths=[0.06, 0.12, 0.06, 0.08, 0.07, 0.37, 0.12, 0.12])
+                   colWidths=[0.05, 0.1, 0.05, 0.07, 0.06, 0.33, 0.11, 0.1, 0.1])
     tab.auto_set_font_size(False)
     tab.set_fontsize(7 if len(cells) > 20 else 8)
     tab.scale(1, 1.25)
@@ -401,14 +402,14 @@ def run_family(args, run, labels, title):
     for method in METHODS:
         am = a[a.method == method]
         print(f'--- {method}')
-        print(am[['noll', 'family', 'n', 'c0_um', 'nmad_resid_single_um',
+        print(am[['noll', 'family', 'n', 'c0_um', 'nmad_diff_own_um', 'nmad_resid_single_um',
                   'nmad_resid_family_um']].to_string(index=False, float_format='%.4f'))
         for r in am.itertuples():
             print(f'  Z{r.noll}: {coef_text(r._asdict(), r.family)}')
     ftitle = f'Family fit, {args.frame}: {args.new} (sparse) on {args.old} (dense)'
     note = ('deviation (zk - intrinsic) of the corner value, {}; c per dense term '
-            'dimensionless (err; none for orthogonal); nMAD of vertical residuals, '
-            'single = free fit on own term only')
+            'dimensionless (err; none for the nMAD fit); nMAD of residuals; sparse-dense = '
+            'own term at slope 1, no fit; single = free fit on own term only')
     with PdfPages(run.path / f'cwfs_science_family_fit_{args.frame}.pdf') as pdf:
         for method in METHODS:
             page_family_table(pdf, ft, method, 'corner', ['all'], ftitle,
