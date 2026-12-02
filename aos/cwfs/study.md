@@ -70,30 +70,39 @@ outlying corner values dominate it, so rho is the one to read.
   2026, +0.14 to +0.16 µm May-July 2026. Not explained.
 
 **Family fit** (Aaron, 2026-12-02): each sparse term on the dense terms of the same
-signed azimuthal order m, e.g. Z6_sparse = c0 + c1 Z6 + c2 Z12 + c3 Z24 (dense). Huber RLM
-with intercept on the deviation (zk - intrinsic) of the corner value, all rafts, OCS;
-residual nMAD in µm of wavefront, own dense term only against the whole family.
-`output/20261202_cwfs_science_compare/cwfs_science_family_fit_{OCS,CCS}.{pdf,csv}`.
+signed azimuthal order m, with the own-term coefficient fixed at 1 and the others chosen
+to minimise the nMAD about the slope-1 line directly (Nelder-Mead; c0 the median
+residual), e.g. Z6_sparse = c0 + Z6 + c2 Z12 + c3 Z24 (dense). On the deviation
+(zk - intrinsic) of the corner value, all rafts; nMAD in µm of wavefront, c
+dimensionless. `output/20261202_cwfs_science_compare/cwfs_science_family_fit_{OCS,CCS}.{pdf,csv}`.
 
-| sparse | dense family | c per dense term (dimensionless) | c0 [µm] | nMAD own term -> family [µm] |
+| sparse | c per other dense term (OCS) | nMAD sparse - dense -> family, OCS | c (CCS) | nMAD, CCS |
 |---|---|---|---|---|
-| Z4 | Z4 Z11 Z22 | +0.995 +0.085 +0.181 | +0.007 | 0.033 -> 0.033 |
-| Z5 | Z5 Z13 Z23 | +0.878 +3.079 -0.257 | -0.051 | 0.446 -> 0.086 |
-| Z6 | Z6 Z12 Z24 | +0.896 +3.150 +0.499 | -0.019 | 0.415 -> 0.091 |
-| Z7 | Z7 Z17 | +0.727 +1.796 | +0.195 | 0.310 -> 0.289 |
-| Z8 | Z8 Z16 | +0.225 -0.038 | +0.006 | 0.226 -> 0.226 |
-| Z11 | Z4 Z11 Z22 | -0.001 +0.780 -0.125 | -0.001 | 0.026 -> 0.025 |
-| Z14 | Z14 Z26 | +0.245 +0.565 | +0.033 | 0.067 -> 0.064 |
-| Z22 | Z4 Z11 Z22 | -0.000 -0.037 +0.961 | +0.036 | 0.010 -> 0.009 |
+| Z5 | Z13 +3.45, Z23 +1.12 | 0.425 -> 0.074 | +3.58, +1.04 | 0.448 -> 0.067 |
+| Z6 | Z12 +3.37, Z24 +1.15 | 0.411 -> 0.088 | +3.42, +1.97 | 0.427 -> 0.078 |
+| Z7 | Z17 +1.61 | 0.318 -> 0.298 | +1.26 | 0.314 -> 0.299 |
+| Z8 | Z16 -1.20 | 0.262 -> 0.255 | +0.13 | 0.312 -> 0.312 |
+| Z9 | Z19 +2.10 | 0.102 -> 0.077 | +1.74 | 0.102 -> 0.084 |
+| Z10 | Z18 +3.06 | 0.113 -> 0.070 | +3.08 | 0.114 -> 0.058 |
+| Z14 | Z26 +1.58 | 0.116 -> 0.078 | +2.65 | 0.099 -> 0.044 |
+| Z15 | Z25 +1.11 | 0.081 -> 0.069 | +2.41 | 0.102 -> 0.055 |
 
-- **Astigmatism is the dense Z12/Z13 leaking in**: about 3 times the dense secondary
-  astigmatism enters sparse Z5/Z6, and the family cuts the residual by a factor of 5.
-- **Z7 improves by raft, not pooled**: by raft 0.23-0.29 -> 0.12-0.15 µm, with c(Z17)
-  2.4-3.8 and c0 -0.09 to +0.29 µm varying by raft. Fitting in CCS gives the same.
-- **The dense values are the noisy side.** Spearman rho of intra against extra deviation
-  for the same visit and raft (dimensionless, n = 367,032): Z7 0.937 sparse against
-  0.334 dense, Z8 0.893 against 0.361, Z6 0.919 against 0.468. Noise in the dense
-  regressor biases the c toward zero, which is why Z8, Z9 and Z10 come out at 0.2-0.35.
+- **The unfitted secondary leaks in at 1-3.6 times its dense value.** Astigmatism takes
+  Z12/Z13 at about 3.4 and cuts its scatter by a factor of 5-6; Z10 takes Z18 at 3.1.
+- **Coma does not fit**: Z7 and Z8 barely improve, Z7 keeps c0 +0.15 µm (OCS), and the Z16
+  coefficient flips sign between frames. Coma is where the other changes (Danish version,
+  mask, spider) or the raft dependence matter.
+- **CCS fits Z10-Z15 better than OCS**, as a camera-fixed (corner-position) effect would.
+- The **dense values are the noisy side**: Spearman rho of intra against extra deviation
+  for the same visit and raft (dimensionless, n = 367,032) is Z7 0.937 sparse against
+  0.334 dense, Z8 0.893 against 0.361, Z6 0.919 against 0.468.
+- **Methods dropped**: a free Huber fit shrinks the coefficients (regression dilution from
+  the noisy dense terms; Z8 own slope 0.23), and Huber with slope 1 is steered by the
+  engineering nights (Z8 nMAD 0.283, worse than no fit); a robust orthogonal fit diverges
+  where a dense term has a small spread (Z8 on Z16, c = -489). Both are still in the PDF.
+- **Nightly medians beyond ±1 µm are real**: engineering nights (T539 hexapod excursions,
+  sensitivity blocks, early 2025), some of 1-7 visits; 119 of 1,268 (raft, night) for
+  d14, 26 of 764 for d13. The plots clip at ±1 µm and mark them at the edge.
 
 ![scatter](figures/cwfs_science_compare_d14_vs_d13.png)
 
