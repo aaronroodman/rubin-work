@@ -69,6 +69,32 @@ outlying corner values dominate it, so rho is the one to read.
 - **The Z7 shift depends on the epoch**: monthly median +0.40 to +0.48 µm January-March
   2026, +0.14 to +0.16 µm May-July 2026. Not explained.
 
+**Family fit** (Aaron, 2026-12-02): each sparse term on the dense terms of the same
+signed azimuthal order m, e.g. Z6_sparse = c0 + c1 Z6 + c2 Z12 + c3 Z24 (dense). Huber RLM
+with intercept on the deviation (zk - intrinsic) of the corner value, all rafts, OCS;
+residual nMAD in µm of wavefront, own dense term only against the whole family.
+`output/20261202_cwfs_science_compare/cwfs_science_family_fit_{OCS,CCS}.{pdf,csv}`.
+
+| sparse | dense family | c per dense term (dimensionless) | c0 [µm] | nMAD own term -> family [µm] |
+|---|---|---|---|---|
+| Z4 | Z4 Z11 Z22 | +0.995 +0.085 +0.181 | +0.007 | 0.033 -> 0.033 |
+| Z5 | Z5 Z13 Z23 | +0.878 +3.079 -0.257 | -0.051 | 0.446 -> 0.086 |
+| Z6 | Z6 Z12 Z24 | +0.896 +3.150 +0.499 | -0.019 | 0.415 -> 0.091 |
+| Z7 | Z7 Z17 | +0.727 +1.796 | +0.195 | 0.310 -> 0.289 |
+| Z8 | Z8 Z16 | +0.225 -0.038 | +0.006 | 0.226 -> 0.226 |
+| Z11 | Z4 Z11 Z22 | -0.001 +0.780 -0.125 | -0.001 | 0.026 -> 0.025 |
+| Z14 | Z14 Z26 | +0.245 +0.565 | +0.033 | 0.067 -> 0.064 |
+| Z22 | Z4 Z11 Z22 | -0.000 -0.037 +0.961 | +0.036 | 0.010 -> 0.009 |
+
+- **Astigmatism is the dense Z12/Z13 leaking in**: about 3 times the dense secondary
+  astigmatism enters sparse Z5/Z6, and the family cuts the residual by a factor of 5.
+- **Z7 improves by raft, not pooled**: by raft 0.23-0.29 -> 0.12-0.15 µm, with c(Z17)
+  2.4-3.8 and c0 -0.09 to +0.29 µm varying by raft. Fitting in CCS gives the same.
+- **The dense values are the noisy side.** Spearman rho of intra against extra deviation
+  for the same visit and raft (dimensionless, n = 367,032): Z7 0.937 sparse against
+  0.334 dense, Z8 0.893 against 0.361, Z6 0.919 against 0.468. Noise in the dense
+  regressor biases the c toward zero, which is why Z8, Z9 and Z10 come out at 0.2-0.35.
+
 ![scatter](figures/cwfs_science_compare_d14_vs_d13.png)
 
 ![Z7 nightly](figures/cwfs_science_compare_d14_vs_d13_z7_nightly.png)

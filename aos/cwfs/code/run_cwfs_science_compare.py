@@ -7,9 +7,18 @@ intra (SW1) and extra (SW0) half-chips of the quality-selected per-CCD median Ze
 per-side medians are also summarised, because a model change can move the two sides in
 opposite directions and leave the corner mean unchanged.
 
+The family fit models each new-variant (sparse) term as a linear function of the
+old-variant (dense) terms of the same azimuthal order and parity, for example
+Z6_sparse = c0 + c1 Z6_dense + c2 Z12_dense + c3 Z24_dense. It is a Huber robust fit
+(statsmodels ``RLM``, ``HuberT``) on the deviation, ``zk - zk_intrinsic``, because the
+sparse fit holds the terms it does not fit at the intrinsic, so what leaks into a fitted
+term is the deviation of the unfitted ones. Fitted on the corner value by raft and over
+all rafts, and on the per-CCD values by side.
+
 Writes into a dated run directory of the aos/cwfs study:
 ``cwfs_science_compare.pdf`` (summary table, new against old per Noll, nightly medians
-against date, donut counts and blur) and ``cwfs_science_compare_stats.csv``.
+against date, donut counts and blur), ``cwfs_science_compare_stats.csv``, and
+``cwfs_science_family_fit_<frame>.pdf`` / ``.csv``.
 
 Usage::
 
@@ -25,6 +34,8 @@ from matplotlib.backends.backend_pdf import PdfPages  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 from scipy import stats  # noqa: E402
+import galsim  # noqa: E402
+import statsmodels.api as sm  # noqa: E402
 
 from rubinwork.common import study_run  # noqa: E402
 from rubinwork.common.utils import nmad  # noqa: E402
@@ -40,19 +51,25 @@ def common_noll(new, old):
     return sorted(nn & set(reader.variant_config(old)['noll']))
 
 
-def load_ccd(variant, build, noll):
+def load_ccd(variant, build, noll, deviation_noll=(), frame='OCS'):
+    """Per-CCD rows; ``dev_z<j>`` = zk - zk_intrinsic (µm, in `frame`) for `deviation_noll`."""
     cols = (['visit', 'day_obs', 'detector', 'raft', 'defocal_offset_mm', 'n_quality',
              'blur_median', 'band']
-            + [f'zk_OCS_median_z{j}' for j in noll])
+            + [f'zk_OCS_median_z{j}' for j in noll]
+            + [f'zk_{frame}_median_z{j}' for j in deviation_noll if frame != 'OCS' or j not in noll]
+            + [f'zk_intrinsic_{frame}_median_z{j}' for j in deviation_noll])
     df = reader.load_table('ccd_visits', variant, build=build)
     df = df[cols].copy()
     df['side'] = np.where(df.defocal_offset_mm > 0, 'extra', 'intra')
+    for j in deviation_noll:
+        df[f'dev_z{j}'] = (df[f'zk_{frame}_median_z{j}']
+                           - df[f'zk_intrinsic_{frame}_median_z{j}'])
     return df
 
 
-def corner_values(ccd, noll):
+def corner_values(ccd, noll, prefix='zk_OCS_median_z'):
     """Corner value per (visit, raft): mean of the two sides; NaN unless both exist."""
-    zc = [f'zk_OCS_median_z{j}' for j in noll]
+    zc = [f'{prefix}{j}' for j in noll]
     g = ccd.groupby(['visit', 'raft'])
     out = g[zc].mean()
     out = out[g.side.nunique() == 2]
@@ -193,18 +210,160 @@ def page_counts(pdf, new_ccd, old_ccd, labels, title):
     plt.close(fig)
 
 
+def families(sparse_noll, dense_noll):
+    """``{j: [dense terms of the same signed azimuthal order m]}``, from galsim's Noll map."""
+    m = {j: galsim.zernike.noll_to_zern(j)[1] for j in set(sparse_noll) | set(dense_noll)}
+    out = {}
+    for j in sparse_noll:
+        fam = [k for k in dense_noll if m[k] == m[j]]
+        if j in fam:
+            out[j] = fam
+    return out
+
+
+def huber(y, X):
+    """Huber RLM with intercept; returns coefficients, standard errors, residuals."""
+    ok = np.isfinite(y) & np.isfinite(X).all(axis=1)
+    res = sm.RLM(y[ok], sm.add_constant(X[ok], has_constant='add'),
+                 M=sm.robust.norms.HuberT()).fit()
+    return res.params, res.bse, res.resid, int(ok.sum())
+
+
+def family_fits(new_ccd, old_ccd, fams):
+    """Huber fits of each sparse term on its dense family, by scope."""
+    jn = sorted(fams)
+    jo = sorted({k for f in fams.values() for k in f})
+    new_c = corner_values(new_ccd, jn, prefix='dev_z')
+    old_c = corner_values(old_ccd, jo, prefix='dev_z')
+    corner = new_c.add_suffix('_new').join(old_c.add_suffix('_old'), how='inner')
+    key = ['visit', 'detector']
+    ccd = new_ccd.set_index(key).add_suffix('_new').join(
+        old_ccd.set_index(key).add_suffix('_old'), how='inner')
+    scopes = [('corner', 'all', corner)]
+    scopes += [('corner', r, corner.xs(r, level='raft', drop_level=False)) for r in RAFTS]
+    scopes += [('ccd', side, ccd[ccd.side_new == side]) for side in ('intra', 'extra')]
+    rows, points = [], {}
+    for j in jn:
+        fam = fams[j]
+        for kind, scope, df in scopes:
+            y = df[f'dev_z{j}_new'].to_numpy()
+            X = df[[f'dev_z{k}_old' for k in fam]].to_numpy()
+            p, e, r, n = huber(y, X)
+            _, _, r1, _ = huber(y, df[[f'dev_z{j}_old']].to_numpy())
+            row = dict(noll=j, family=' '.join(f'Z{k}' for k in fam), kind=kind,
+                       scope=scope, n=n, c0_um=p[0], c0_err_um=e[0],
+                       nmad_resid_single_um=nmad(r1), nmad_resid_family_um=nmad(r),
+                       nmad_sparse_um=nmad(y[np.isfinite(y)]))
+            for i, k in enumerate(fam):
+                row[f'c_Z{k}'] = p[i + 1]
+                row[f'c_Z{k}_err'] = e[i + 1]
+            rows.append(row)
+            if kind == 'corner' and scope == 'all':
+                ok = np.isfinite(y) & np.isfinite(X).all(axis=1)
+                points[j] = (y[ok], p[0] + X[ok] @ p[1:])
+    return pd.DataFrame(rows), points
+
+
+def coef_text(r, fam):
+    return ' '.join(f'{r[f"c_{k}"]:+.3f}({r[f"c_{k}_err"]:.3f})' for k in fam.split())
+
+
+def page_family_table(pdf, ft, scope_kind, scopes, title, subtitle):
+    fig, ax = plt.subplots(figsize=(11, 8.5))
+    ax.axis('off')
+    hdr = ['sparse', 'dense family', 'scope', 'n', 'c0 [um]',
+           'c per dense term (err), dimensionless', 'nMAD single [um]', 'nMAD family [um]']
+    cells = []
+    for r in ft[(ft.kind == scope_kind) & ft.scope.isin(scopes)].itertuples():
+        d = r._asdict()
+        cells.append([f'Z{r.noll}', r.family, r.scope, f'{r.n:,}', f'{r.c0_um:+.3f}',
+                      coef_text(d, r.family), f'{r.nmad_resid_single_um:.4f}',
+                      f'{r.nmad_resid_family_um:.4f}'])
+    tab = ax.table(cellText=cells, colLabels=hdr, loc='upper center', cellLoc='center',
+                   colWidths=[0.06, 0.12, 0.06, 0.08, 0.07, 0.37, 0.12, 0.12])
+    tab.auto_set_font_size(False)
+    tab.set_fontsize(7 if len(cells) > 20 else 8)
+    tab.scale(1, 1.25)
+    ax.set_title(f'{title}\n{subtitle}', fontsize=10, color=INK)
+    pdf.savefig(fig)
+    plt.close(fig)
+
+
+def page_family_scatter(pdf, points, ft, labels, title, frame):
+    js = sorted(points)
+    ncol = 4
+    nrow = int(np.ceil(len(js) / ncol))
+    fig, axes = plt.subplots(nrow, ncol, figsize=(14, 3.4 * nrow))
+    for ax, j in zip(axes.flat, js):
+        y, yhat = points[j]
+        lo, hi = np.percentile(np.r_[y, yhat], [0.5, 99.5])
+        ax.hexbin(yhat, y, gridsize=60, extent=(lo, hi, lo, hi), bins='log', cmap='Blues',
+                  mincnt=1)
+        ax.plot([lo, hi], [lo, hi], color=MUTED, lw=1)
+        ax.set_xlim(lo, hi)
+        ax.set_ylim(lo, hi)
+        r = ft[(ft.noll == j) & (ft.scope == 'all')].iloc[0]
+        ax.set_title(f'Z{j} on {r.family}\nnMAD resid {r.nmad_resid_family_um:.3f} um '
+                     f'(single {r.nmad_resid_single_um:.3f})', fontsize=8)
+        ax.set_xlabel(f'Huber fit on {labels[1]} family [um]', fontsize=8)
+        ax.set_ylabel(f'{labels[0]} Z{j} [um]', fontsize=8)
+        ax.tick_params(labelsize=7)
+    for ax in list(axes.flat)[len(js):]:
+        ax.axis('off')
+    fig.suptitle(title + '\ndeviation (zk - intrinsic) of the corner value, all rafts, '
+                 f'um of wavefront, {frame}; grey line is equality', fontsize=11)
+    fig.tight_layout(rect=(0, 0, 1, 0.94))
+    pdf.savefig(fig)
+    plt.close(fig)
+
+
+def run_family(args, run, labels, title):
+    sparse = reader.variant_config(args.new)['noll']
+    dense = reader.variant_config(args.old)['noll']
+    fams = families(sparse, dense)
+    print('families:', {f'Z{j}': [f'Z{k}' for k in f] for j, f in fams.items()})
+    jn = sorted(fams)
+    jo = sorted({k for f in fams.values() for k in f})
+    new_ccd = load_ccd(args.new, args.new_build, [], deviation_noll=jn, frame=args.frame)
+    old_ccd = load_ccd(args.old, args.old_build, [], deviation_noll=jo, frame=args.frame)
+    ft, points = family_fits(new_ccd, old_ccd, fams)
+    ft.to_csv(run.path / f'cwfs_science_family_fit_{args.frame}.csv', index=False)
+    a = ft[ft.scope == 'all']
+    print(a[['noll', 'family', 'n', 'c0_um', 'nmad_resid_single_um',
+             'nmad_resid_family_um']].to_string(index=False, float_format='%.4f'))
+    for r in a.itertuples():
+        print(f'  Z{r.noll}: {coef_text(r._asdict(), r.family)}')
+    ftitle = f'Family fit, {args.frame}: {args.new} (sparse) on {args.old} (dense)'
+    with PdfPages(run.path / f'cwfs_science_family_fit_{args.frame}.pdf') as pdf:
+        page_family_table(pdf, ft, 'corner', ['all'], ftitle,
+                          'Huber RLM with intercept on the deviation (zk - intrinsic) of '
+                          f'the corner value, all rafts, {args.frame}; c per dense term is '
+                          'dimensionless; nMAD of residuals, single = own term only')
+        page_family_table(pdf, ft, 'corner', list(RAFTS), ftitle, 'the same, by raft')
+        page_family_table(pdf, ft, 'ccd', ['intra', 'extra'], ftitle,
+                          'the same on the per-CCD values, by side of focus')
+        page_family_scatter(pdf, points, ft, labels, ftitle, args.frame)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('--new', required=True, help='cwfs_science variant, new')
     ap.add_argument('--old', required=True, help='cwfs_science variant, reference')
     ap.add_argument('--new-build', default='current')
     ap.add_argument('--old-build', default='current')
+    ap.add_argument('--frame', default='OCS', choices=['OCS', 'CCS'],
+                    help='frame of the family fit')
+    ap.add_argument('--family-only', action='store_true',
+                    help='only the family fit, not the comparison pages')
     args = ap.parse_args()
 
     run = study_run('aos/cwfs', 'cwfs_science_compare')
     noll = common_noll(args.new, args.old)
     labels = (args.new, args.old)
     title = f'cwfs_science {args.new} against {args.old}'
+    run_family(args, run, labels, title)
+    if args.family_only:
+        return
     new_ccd = load_ccd(args.new, args.new_build, noll)
     old_ccd = load_ccd(args.old, args.old_build, noll)
     common = np.intersect1d(new_ccd.visit.unique(), old_ccd.visit.unique())
