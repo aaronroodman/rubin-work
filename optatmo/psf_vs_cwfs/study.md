@@ -22,6 +22,25 @@ Only focus agrees. Over campaign `famcwfs_prod` — about 924 FAM in-focus visit
 
 ## Log
 
+### 2026-12-03 — rerun with the StateEstimator basis fits less well than the old one
+
+Slurm 48352752 refit the 926 `famcwfs_prod` visits into `optatmo_fits` `se50_34-ftf`
+(all done); `compare_rerun.py`, run `output/20261203_compare_rerun`. The rerun does not
+reproduce the old fits:
+
+- The full stage stops at the 300-iteration limit in 96% of visits (old fits: 42%).
+- Final cost, new over old (dimensionless, 907 visits with both): median 1.045, 5th to
+  95th percentile 0.87 to 1.41.
+- Z4 against the CWFS corners (Huber; n = 3627 old, 3684 new corner values): slope 0.81
+  old, 0.69 new (dimensionless, PSF fit over CWFS); Pearson r 0.81 old, 0.65 new;
+  Spearman rho 0.81 old, 0.68 new. Z5 and Z6 also correlate less; Z7 and Z8 are about
+  equal.
+
+Two causes are open: no convergence at 300 iterations, and the new basis spanning a
+different 34-mode subspace (all focal terms rather than k up to 6). Next: refit a few
+visits with no iteration limit; this needs the GPU fit, since one CPU fit already takes
+about an hour.
+
 ### 2026-12-03 — frame check: star images modelled from the corner wavefront alone
 
 A test of the frames with no fit to the stars. Visit 2026051800364 (i band, science,

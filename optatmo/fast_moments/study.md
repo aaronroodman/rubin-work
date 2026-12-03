@@ -20,6 +20,18 @@ None yet.
 
 ## Log
 
+### 2026-12-03 — GPU timing: 260 times faster than 4 CPU cores
+
+Slurm 48423591 (hopper, 1 GPU), same 742 bins of 2026031500200, run
+`output/20261203_time_engine`. One value and gradient of chi2 in the production setting
+(FFT, stamp 24 pix, oversampling 12) takes 0.022 s on the GPU against 5.74 s on 4 CPU
+cores (median of 3 calls); compile 4.8 s. float32 and float64 take the same time on the
+GPU, and moments agree to within 0.001 bin errors, so keep float64. Chunking only slows it
+(0.04 to 0.19 s). MFT takes 0.005 to 0.009 s but keeps its errors (median 2.4 bin errors,
+max 61). At 0.022 s an evaluation, a 300-iteration fit of 742 bins needs about 10 s of
+GPU time against about an hour per visit in the CPU batch fits. Next: port the batch fit
+to the GPU, which removes the need for a faster formula.
+
 ### 2026-12-03 — CPU timing of the Fraunhofer engine
 
 `code/time_engine.py` in Slurm 48423396 (milano, 4 cores), run
