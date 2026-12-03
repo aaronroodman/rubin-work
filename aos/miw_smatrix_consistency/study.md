@@ -28,6 +28,16 @@ sparse, dimensionless) but moves the MIW away from Batoid (sparse Z5 0.045 → 0
 
 ## Log
 
+### 2026-12-03 — per-visit state: v2.1 era against d14s
+
+`state_vs_visit.py`, run `20261203_state_vs_visit_v21_vs_d14s`. The v2.1 case is
+`d12-A_50_34_i@20261014` (dense, stock S-matrix, 281 visits), the 9-bin parent whose
+5-bin split is v2.1; d14s 50/34 and RBR have 301 visits. Median over DZ (k, j) of the RMS
+over visits, µm of wavefront, before → after correction: v2.1 era 0.042 → 0.008, d14s 50/34
+0.029 → 0.003, d14s RBR 0.026 → 0.005. Fraction of (visit, DoF) pairs out of range,
+dimensionless: 0.4733, 0.4863, 0.0124. v-modes come from each build's own SVD, so the
+v2.1-era v-modes (stock S-matrix) are not the same basis as the d14s ones.
+
 ### 2026-12-03 — d14s 50/50 RBR on the 9 bins
 
 New `miw/d14s-A_50_50_i_rbr_fsm_with22@20261203` (RBR knobs as d13s), against d13s 50/34,
