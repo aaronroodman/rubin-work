@@ -5,9 +5,9 @@ status: answered
 question: Does a Danish-fitted sensitivity matrix (sparse_no22 for the sparse fit, dense21 for the dense fit) make the nine per-rotator-bin MIWs agree better than the v13 matrix?
 answer: 'Yes for sparse_no22: on the pair-cut fam_tables, sparse 50/34 is the most consistent MIW over the nine bins (Z8 scatter 0.019 um against 0.068 um for dense21) and the closest to Batoid on Z5-Z8 (Z5 0.045 um RMS); dense21 is no better than v13, and 50/50 RBR bounds the DoF but doubles Z5 against Batoid.'
 uses:
-  fam_tables: d13-sparse@20261106, d13-sparse@20261116, danish_1_3@20261028b, danish_1_3@20261116
-  fitted_smatrix: dense21@20261114, sparse_no22@20261114
-  miw: d13-A_50_34_i@20261025, d13-A_50_34_i_fsm_dense21@20261116b, d13-A_50_50_i_rbr_fsm_dense21@20261116, d13s-A_50_34_i_fsm_sparse_no22@20261116b, d13s-A_50_50_i_rbr_fsm_sparse_no22@20261116
+  fam_tables: d13-sparse@20261106, d13-sparse@20261116, danish_1_3@20261028b, danish_1_3@20261116, d14-sparse@20261203
+  fitted_smatrix: dense21@20261114, sparse_no22@20261114, sparse_with22@20261114
+  miw: d13-A_50_34_i@20261025, d13-A_50_34_i_fsm_dense21@20261116b, d13-A_50_50_i_rbr_fsm_dense21@20261116, d13s-A_50_34_i_fsm_sparse_no22@20261116b, d13s-A_50_50_i_rbr_fsm_sparse_no22@20261116, d14s-A_50_34_i_fsm_sparse_with22@20261203
 started: 2026-11-16
 ---
 
@@ -27,6 +27,32 @@ Dense21 is no better than v13. 50/50 RBR bounds the DoF (p95 |DoF|/range 51 → 
 sparse, dimensionless) but moves the MIW away from Batoid (sparse Z5 0.045 → 0.089 µm).
 
 ## Log
+
+### 2026-12-03 — Danish 1.4 sparse with Z22: d14s MIW against d13s
+
+`miw` d14s-A_50_34_i_fsm_sparse_with22@20261203: the nominal 50/34 on `fitted_smatrix`
+sparse_with22@20261114, on the pair-cut `fam_tables` d14-sparse@20261203 (15 nMAD, 0.97%
+of donuts dropped; Danish 1.4, sparse fit with Z22, spider modelled, v4_speed cadaper +
+pylon mask; v3.14 Batoid intrinsic). The default cuts select the same 301 visits as
+d13-sparse. Against d13s-A_50_34_i_fsm_sparse_no22@20261116b; run `20261203_d14s_vs_d13s`,
+all cells kept (`--min-donuts 1`).
+
+| µm of wavefront, OCS | Z4 | Z5 | Z6 | Z7 | Z8 | Z11 | Z14 | Z22 |
+|---|---|---|---|---|---|---|---|---|
+| split residual RMS, d13s | 0.017 | 0.043 | 0.033 | 0.012 | 0.017 | 0.008 | 0.011 | |
+| split residual RMS, d14s | 0.018 | 0.033 | 0.027 | 0.016 | 0.024 | 0.005 | 0.010 | 0.038 |
+| 9-bin scatter, d13s | 0.056 | 0.052 | 0.045 | 0.015 | 0.019 | 0.007 | 0.015 | |
+| 9-bin scatter, d14s | 0.056 | 0.044 | 0.040 | 0.019 | 0.026 | 0.006 | 0.013 | 0.043 |
+| MIW - Batoid, d13s | 0.072 | 0.064 | 0.055 | 0.034 | 0.024 | 0.023 | 0.029 | |
+| MIW - Batoid, d14s | 0.056 | 0.056 | 0.054 | 0.035 | 0.024 | 0.020 | 0.028 | 0.019 |
+
+- **d14s is as consistent as d13s overall**: better on Z5, Z6 and Z11 (split residual and
+  9-bin scatter) and closer to Batoid on Z4 and Z5; worse on coma, Z7 and Z8 (9-bin
+  scatter 0.019 and 0.026 against 0.015 and 0.019 µm).
+- **Z22 is now in the MIW**: 9-bin scatter 0.043 µm and split residual 0.038 µm, the
+  largest of the higher-order terms, against a Batoid Z22 of 0.013 µm RMS.
+- Large DoF remain: p95 |DoF|/range 58.5 (d14s) against 51.2 (d13s), dimensionless; every
+  visit has some DoF over its range in both.
 
 ### 2026-11-20 — answered: sparse_no22 50/34 on the pair-cut tables
 
