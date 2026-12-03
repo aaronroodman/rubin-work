@@ -42,6 +42,7 @@ from rubinwork.optatmo.jax_optatmo import JaxOptAtmoPSF  # noqa: E402
 from rubinwork.optatmo.miw import MIWCalib  # noqa: E402
 from rubinwork.optatmo.vmode_basis import unit_basis, vmode_basis  # noqa: E402
 from rubinwork.optatmo.vmode_fit import build_vmode_design, cwfs_vmode_amps  # noqa: E402
+from frame_check_gallery import raft_axes  # noqa: E402  (same code/ directory)
 
 COLL = 'LSSTCam/runs/nightlyValidation'
 MIW_COLL = 'u/gmegias/calib/DM-55048/intrinsicZernikes.v3'
@@ -118,24 +119,20 @@ def model_stamp(model, z, fwhm, M, cx, cy, flux):
 
 
 def grid_page(pdf, stars, data, models, title):
-    fig = plt.figure(figsize=(11, 10))
-    span = 1.9
+    fig = plt.figure(figsize=(11, 11))
     for _, r in stars.iterrows():
         key = int(r.detector)
-        w = 0.075
-        x0 = 0.5 + 0.44 * r.field_x_deg / span - w
-        y0 = 0.47 + 0.44 * r.field_y_deg / span - w / 2
         vmax = data[key].max()
-        for k, (im, lab) in enumerate(((data[key], 'data'), (models[key], 'model'))):
-            ax = fig.add_axes([x0 + k * w, y0, w, w])
+        axes = raft_axes(fig, r.raft_x_deg, r.raft_y_deg, 2, pitch_in=2.1)
+        for k, (ax, im) in enumerate(zip(axes, (data[key], models[key]))):
             ax.imshow(np.arcsinh(im / (0.02 * vmax)), origin='lower', cmap='gray_r',
                       vmin=0, vmax=np.arcsinh(50))
             ax.set_xticks([]); ax.set_yticks([])
             if k == 0:
-                ax.set_title(f'{r.det_name}', fontsize=5, pad=1, loc='left')
-    fig.text(0.5, 0.97, title, ha='center', fontsize=9)
+                ax.set_title(f'{r.det_name}', fontsize=6, pad=1, loc='left')
+    fig.text(0.5, 0.975, title, ha='center', fontsize=9)
     fig.text(0.5, 0.01, 'each pair: data (left), model from the corner wavefront (right); '
-             '51 x 51 pix, CCD pixel frame = DVCS, at DVCS field angle; asinh stretch',
+             '51 x 51 pix, CCD pixel frame = DVCS, at the raft centre in DVCS; asinh stretch',
              ha='center', fontsize=8)
     pdf.savefig(fig)
     plt.close(fig)

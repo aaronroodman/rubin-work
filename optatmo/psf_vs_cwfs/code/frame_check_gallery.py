@@ -5,7 +5,8 @@ first of the raft's other CCDs with one), cut from ``preliminary_visit_image`` (
 focal-plane position. Stamps are in the CCD pixel frame, which for every LSSTCam science
 CCD is the DVCS frame (identity pixel-to-field-angle Jacobian). Stars are not cut on
 extendedness, which the pipeline may set for donut-like stars. Writes ``gallery.pdf``
-(one page per visit) and ``stars.parquet`` to a ``frame_check_gallery`` study run.
+(one page per visit) and ``stars.parquet`` to a ``frame_check_gallery`` study run. Each
+stamp is drawn at the centre of its raft, so stamps do not overlap.
 
     python optatmo/psf_vs_cwfs/code/frame_check_gallery.py \\
         --visits 2026051800364 2026051800397 2026052400309 2025121800058
@@ -24,6 +25,26 @@ from rubinwork.common import study_run  # noqa: E402
 COLL = 'LSSTCam/runs/nightlyValidation'
 HALF = 25                     # stamp half-width (pix): 51 x 51 pix, 10.2 arcsec
 ISOLATION_ARCSEC = 8.0
+RAFT_PITCH_DEG = 0.706        # 127 mm raft pitch at 0.2 arcsec per 10 um pixel
+
+
+def raft_center_deg(cam, det_name):
+    """DVCS field angle (deg) of the centre of a raft's S11 CCD, the raft centre."""
+    import lsst.geom as geom
+    from lsst.afw.cameraGeom import FIELD_ANGLE, PIXELS
+    det = cam[det_name[:3] + '_S11']
+    p = det.getTransform(PIXELS, FIELD_ANGLE).applyForward(
+        geom.Point2D(*(0.5 * (np.array(det.getBBox().getDimensions()) - 1))))
+    return np.degrees(p.getX()), np.degrees(p.getY())
+
+
+def raft_axes(fig, cx_deg, cy_deg, n, pitch_in, gap_in=0.08):
+    """``n`` side-by-side square axes filling one raft cell centred on the raft."""
+    W, H = fig.get_size_inches()
+    w_in = (pitch_in - gap_in) / n
+    x0 = W / 2 + cx_deg / RAFT_PITCH_DEG * pitch_in - (pitch_in - gap_in) / 2
+    y0 = H / 2 + cy_deg / RAFT_PITCH_DEG * pitch_in - w_in / 2
+    return [fig.add_axes([(x0 + k * w_in) / W, y0 / H, w_in / W, w_in / H]) for k in range(n)]
 
 
 def pick_stars(st, rafts):
@@ -63,21 +84,17 @@ def stamps(b, visit, stars):
 
 
 def page(pdf, visit, stars, st_img, title):
-    fig = plt.figure(figsize=(10, 10.5))
-    fx, fy = stars.field_x_deg.to_numpy(), stars.field_y_deg.to_numpy()
-    span = 1.9
-    for (_, r), (fxi, fyi) in zip(stars.iterrows(), zip(fx, fy)):
-        w = 0.15
-        ax = fig.add_axes([0.5 + 0.45 * fxi / span - w / 2, 0.47 + 0.45 * fyi / span - w / 2,
-                           w, w])
+    fig = plt.figure(figsize=(10, 10.6))
+    for _, r in stars.iterrows():
+        ax, = raft_axes(fig, r.raft_x_deg, r.raft_y_deg, 1, pitch_in=1.9)
         im = st_img[int(r.detector)]
         im = im - np.median(np.concatenate([im[0], im[-1], im[:, 0], im[:, -1]]))
         ax.imshow(np.arcsinh(im / (0.02 * im.max())), origin='lower', cmap='gray_r')
         ax.set_xticks([]); ax.set_yticks([])
         ax.set_title(r.det_name, fontsize=6, pad=1)
-    fig.text(0.5, 0.97, title, ha='center', fontsize=9)
+    fig.text(0.5, 0.975, title, ha='center', fontsize=9)
     fig.text(0.5, 0.01, 'stamps 51 x 51 pix (10.2 arcsec), CCD pixel frame = DVCS (x right, '
-             'y up), placed at DVCS field angle; asinh stretch', ha='center', fontsize=8)
+             'y up), each at its raft centre in DVCS; asinh stretch', ha='center', fontsize=8)
     pdf.savefig(fig)
     plt.close(fig)
 
@@ -108,9 +125,12 @@ def main():
             stars = pick_stars(st, rafts)
             fa = [cam[int(r.detector)].getTransform(PIXELS, FIELD_ANGLE)
                   .applyForward(geom.Point2D(r.x, r.y)) for _, r in stars.iterrows()]
-            stars = stars.assign(visit=v, det_name=[cam[int(d)].getName() for d in stars.detector],
+            names = [cam[int(d)].getName() for d in stars.detector]
+            rc = np.array([raft_center_deg(cam, n) for n in names])
+            stars = stars.assign(visit=v, det_name=names,
                                  field_x_deg=[np.degrees(p.getX()) for p in fa],
-                                 field_y_deg=[np.degrees(p.getY()) for p in fa])
+                                 field_y_deg=[np.degrees(p.getY()) for p in fa],
+                                 raft_x_deg=rc[:, 0], raft_y_deg=rc[:, 1])
             imgs = stamps(b, v, stars)
             title = f'visit {v}'
             if info is not None and v in info.index:
@@ -120,7 +140,7 @@ def main():
                           f'rotator {i.physical_rotator_angle:.1f} deg')
             page(pdf, v, stars, imgs, title)
             allstars.append(stars[['visit', 'detector', 'det_name', 'x', 'y', 'psfFlux',
-                                   'field_x_deg', 'field_y_deg']])
+                                   'field_x_deg', 'field_y_deg', 'raft_x_deg', 'raft_y_deg']])
             print(f'{v}: {len(stars)} stars', flush=True)
     pd.concat(allstars).to_parquet(run.path / 'stars.parquet', index=False)
     print(f'wrote {run.path}')
