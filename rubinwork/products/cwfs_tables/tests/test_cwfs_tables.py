@@ -23,7 +23,7 @@ from rubinwork.products.cwfs_tables import write_manifest  # noqa: E402
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[4]
 
 EXPECTED_VARIANTS = {"d12-refitWcs", "d12-paired_3mm", "d12-ai_donut", "d12-tarts",
-                     "d13-blitz_unpaired"}
+                     "d13-blitz_unpaired", "d14s-fam_infocus"}
 """The registered variants: the four that pair with the ``danish_1_2`` FAM build.
 
 ``d12-refitWcs_2025`` was folded into ``d12-refitWcs`` as a date-keyed collection list in
@@ -61,7 +61,7 @@ def _write_build(root, variant="d12-refitWcs", build="20261010", rows=4):
 
 # ---- variants ------------------------------------------------------------------
 
-def test_variants_are_the_registered_five():
+def test_variants_are_the_registered_six():
     assert set(cwfs_tables.variants()) == EXPECTED_VARIANTS
 
 
@@ -81,7 +81,8 @@ def test_variant_names_follow_the_rules():
     """Lowercase-ish, at most 24 characters, and prefixed with the upstream short code."""
     for name in cw_reader.variants(registered_only=False):
         assert len(name) <= 24, f"{name} is {len(name)} characters"
-        assert name.startswith(("d12-", "d13-", "d10-")), name
+        code = fam_tables.variant_config(cwfs_tables.variant_config(name)["fam_variant"])
+        assert name.startswith(code["short_code"] + "-"), name
         assert " " not in name
 
 

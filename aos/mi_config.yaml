@@ -261,3 +261,13 @@ measured_intrinsics:
         rbr_power: 3
         rbr_penalty_weight: 1.0
         n_iter: 3
+
+  # Danish 1.4 unpaired, sparse fit with Z22 (Noll 4-11, 14, 15, 20, 21, 22, 27, 28),
+  # spider modelled, v4_speed cadaper + pylon mask.  The default cuts select the
+  # same 301 visits as d13-sparse (checked 2026-12-03).
+  danish_1_4_sparse:
+    - name: pathA_50_34_i_fsm_sparse_with22
+      dir_name: A_50_34_i_fsm_sparse_with22
+      n_dof: 50
+      n_keep: 34
+      noll_list: [4, 5, 6, 7, 8, 9, 10, 11, 14, 15, 20, 21, 22, 27, 28]
