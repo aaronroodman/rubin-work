@@ -28,6 +28,21 @@ sparse, dimensionless) but moves the MIW away from Batoid (sparse Z5 0.045 → 0
 
 ## Log
 
+### 2026-12-03 — d14s 50/50 RBR on the 9 bins
+
+New `miw/d14s-A_50_50_i_rbr_fsm_with22@20261203` (RBR knobs as d13s), against d13s 50/34,
+d13s RBR and d14s 50/34. Runs `20261203_d14s_rbr` (`compare_miw.py`),
+`20261203_mean_miw_maps_d14s_rbr`, `20261203_state_vs_visit_d14s_rbr` (y range now one
+1-99 percentile range shared over the MIW panels), and `ocs_split_maps.pdf` remade with it.
+
+- Fraction of (visit, DoF) pairs out of range, dimensionless: d14s 0.4863 → 0.0124 with
+  RBR (d13s 0.4690 → 0.0078). DoFs over range on more than 5 % of visits: 30 → 3.
+- 9-bin scatter, µm of wavefront, d14s 50/34 → RBR: Z5 0.044 → 0.065, Z6 0.040 → 0.067,
+  Z7 0.019 → 0.025, Z8 0.026 → 0.028, Z22 0.043 → 0.045.
+- OCS term − Batoid RMS, µm: Z4 0.073 → 0.059, Z5 0.042 → 0.085, Z6 0.038 → 0.056,
+  Z7 0.016 → 0.035, Z8 0.014 → 0.038, Z22 0.019 → 0.005. RBR is still closer to Batoid
+  on Z5-Z8 than the dense v2.1 MIW (0.102 to 0.115 µm).
+
 ### 2026-12-03 — d14s 9-bin and 5-bin MIW maps beside Batoid
 
 `ocs_split_maps.py` (run `20261203_d14s_9bin_5rot_vs_batoid`) on d13s 9-bin, d14s 9-bin and
