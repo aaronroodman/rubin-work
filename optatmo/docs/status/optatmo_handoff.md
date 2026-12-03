@@ -32,6 +32,9 @@ corner and Noll term; Z4 PSF-against-CWFS slope was 0.81, dimensionless), then a
 entry. After job 3: a comparison script in `science_fit` against `cwfs_science`
 `d14-sparse_rso1224` (not written yet).
 
+Study `optatmo/fast_moments` (created `b3df1ea`) is open for a faster moment engine
+before a larger science campaign; its `study.md` Log holds the plan. Nothing run yet.
+
 ## Tried and rejected, and constraints found
 
 - **v-mode basis.** The old hand-built SVD (focal k 1 to 6) is replaced by the
