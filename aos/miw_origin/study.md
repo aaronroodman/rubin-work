@@ -45,6 +45,15 @@ Parked since 2026-10-11 with its next steps listed (handoff §7).
 
 ## Log
 
+### 2026-12-03 — coadds against the Danish 1.4 sparse with-Z22 MIW
+
+New build `coadds/d14s-A_50_34_i_fsm_with22_5rot@20261203`, against the 5-bin MIW
+`miw/d14s-A_50_34_i_fsm_with22_5rot@20261203` (pair-cut `fam_tables/d14-sparse@20261203`).
+The coadd builder now takes `--ofc-config-dir`, so the per-block SVD uses the MIW's fitted
+`sparse_with22` S-matrix. Median per-block residual RMS against the MIW, µm of wavefront,
+d13 (105 blocks) → d14s (133 blocks): Z5 0.084 → 0.055, Z6 0.086 → 0.054,
+Z7 0.088 → 0.025, Z8 0.086 → 0.029.
+
 ### 2026-11-15 — `assign_blocks` renamed `blocks_from_summary`
 
 In `analyze_dz_goodness_of_fit.py` and its importer `analyze_umode_null_coupling.py`. It
