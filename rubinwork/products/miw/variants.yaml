@@ -436,6 +436,24 @@ groups:
                     - [10.0, 20.0]
                     - [55.0, 65.0]
                   split_js: [4]
+              # Range-Bounded Recovery over all 50 DOF and 50 v-modes, the d13s RBR knobs.
+      - variant: d14s-A_50_50_i_rbr_fsm_with22
+        mi_name: pathA_50_50_i_rbr_fsm_with22
+        dir_name: A_50_50_i_rbr_fsm_with22
+        fitted_smatrix: sparse_with22@20261114
+        text: |2
+              - name: pathA_50_50_i_rbr_fsm_with22
+                dir_name: A_50_50_i_rbr_fsm_with22
+                n_dof: 50
+                n_keep: 50
+                noll_list: [4, 5, 6, 7, 8, 9, 10, 11, 14, 15, 20, 21, 22, 27, 28]
+                build:
+                  range_bounded_recovery: true
+                  rbr_full_dof: true
+                  rbr_kappa: 4.0
+                  rbr_power: 3
+                  rbr_penalty_weight: 1.0
+                  n_iter: 3
 
 # ---------------------------------------------------------------------------
 # EXTERNAL variants: registered as manifests with a `location` and no files.  NOT emitted
