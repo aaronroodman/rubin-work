@@ -30,6 +30,7 @@ Usage::
 import argparse
 
 import matplotlib
+import matplotlib.colors  # noqa: E402
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt  # noqa: E402
 from matplotlib.backends.backend_pdf import PdfPages  # noqa: E402
@@ -47,7 +48,8 @@ RAFTS = ('R00', 'R04', 'R40', 'R44')
 NEW_COLOR, OLD_COLOR = '#2a78d6', '#eb6834'
 INK, MUTED = '#222222', '#888888'
 YLIM_UM = 1.0
-RAFT_COLORS = ('#2a78d6', '#eb6834', '#1baf7a', '#eda100')
+PCT_FAMILY = (0.5, 99.5)
+HEATMAP_METHOD = 'own_slope_1_nmad'
 
 
 def common_noll(new, old):
@@ -357,36 +359,50 @@ def page_family_table(pdf, ft, method, scope_kind, scopes, title, subtitle):
     plt.close(fig)
 
 
-def page_family_scatter(pdf, points, ft, method, labels, title, frame):
+def page_family_heatmaps(pdf, points, ft, method, labels, title, frame):
+    """One page per corner raft: sparse against the fitted dense combination, as heat maps.
+
+    The fit is the one over all rafts. Per Zernike term the x and y ranges are the
+    0.5-99.5 percentiles over all four rafts, so the pages share ranges; points outside
+    are put in the edge bins.
+    """
     js = sorted(j for m, j in points if m == method)
+    lims = {}
+    for j in js:
+        y, yhat, _ = points[(method, j)]
+        lims[j] = (np.percentile(yhat, PCT_FAMILY), np.percentile(y, PCT_FAMILY))
     ncol = 4
     nrow = int(np.ceil(len(js) / ncol))
-    fig, axes = plt.subplots(nrow, ncol, figsize=(14, 3.4 * nrow))
-    for ax, j in zip(axes.flat, js):
-        y, yhat, raft = points[(method, j)]
-        lo, hi = np.percentile(np.r_[y, yhat], [0.5, 99.5])
-        for rr, col in zip(RAFTS, RAFT_COLORS):
+    for rr in RAFTS:
+        fig, axes = plt.subplots(nrow, ncol, figsize=(15, 3.6 * nrow))
+        for ax, j in zip(axes.flat, js):
+            y, yhat, raft = points[(method, j)]
             sel = raft == rr
-            ax.scatter(yhat[sel], y[sel], s=1, alpha=0.05, color=col, rasterized=True,
-                       label=rr)
-        ax.plot([lo, hi], [lo, hi], color=MUTED, lw=1)
-        ax.set_xlim(lo, hi)
-        ax.set_ylim(lo, hi)
-        r = ft[(ft.noll == j) & (ft.scope == 'all') & (ft.method == method)].iloc[0]
-        ax.set_title(f'Z{j} on {r.family}\nnMAD resid {r.nmad_resid_family_um:.3f} um '
-                     f'(sparse-dense {r.nmad_diff_own_um:.3f})', fontsize=8)
-        ax.set_xlabel(f'fit on {labels[1]} family [um]', fontsize=8)
-        ax.set_ylabel(f'{labels[0]} Z{j} [um]', fontsize=8)
-        ax.tick_params(labelsize=7)
-    for ax in list(axes.flat)[len(js):]:
-        ax.axis('off')
-    handles = [plt.Line2D([], [], ls='', marker='o', ms=5, color=c) for c in RAFT_COLORS]
-    fig.legend(handles, RAFTS, loc='upper right', fontsize=9, title='raft')
-    fig.suptitle(f'{title}, method {method}\ndeviation (zk - intrinsic) of the corner value, all rafts, '
-                 f'um of wavefront, {frame}; grey line is equality', fontsize=11)
-    fig.tight_layout(rect=(0, 0, 1, 0.94))
-    pdf.savefig(fig)
-    plt.close(fig)
+            (xlo, xhi), (ylo, yhi) = lims[j]
+            h = ax.hist2d(np.clip(yhat[sel], xlo, xhi), np.clip(y[sel], ylo, yhi), bins=80,
+                          range=[[xlo, xhi], [ylo, yhi]], cmap='Blues', cmin=1,
+                          norm=matplotlib.colors.LogNorm())
+            fig.colorbar(h[3], ax=ax, pad=0.01).ax.tick_params(labelsize=6)
+            lo, hi = max(xlo, ylo), min(xhi, yhi)
+            ax.plot([lo, hi], [lo, hi], color=MUTED, lw=1)
+            pooled = ft[(ft.noll == j) & (ft.scope == 'all') & (ft.method == method)].iloc[0]
+            own = ft[(ft.noll == j) & (ft.scope == rr) & (ft.method == method)].iloc[0]
+            res = y[sel] - yhat[sel]
+            ax.set_title(f'Z{j} on {pooled.family}; median resid {np.median(res):+.3f} um\n'
+                         f'nMAD resid {nmad(res):.3f} um (fit on {rr} alone '
+                         f'{own.nmad_resid_family_um:.3f})', fontsize=7)
+            ax.set_xlabel(f'fit on {labels[1]} family [um]', fontsize=7)
+            ax.set_ylabel(f'{labels[0]} Z{j} [um]', fontsize=7)
+            ax.tick_params(labelsize=6)
+        for ax in list(axes.flat)[len(js):]:
+            ax.axis('off')
+        fig.suptitle(f'{title}, method {method}, raft {rr}\n'
+                     f'deviation (zk - intrinsic) of the corner value, um of wavefront, {frame}; '
+                     'fit over all rafts; ranges 0.5-99.5% over all rafts, outside points in the '
+                     'edge bins; colour is count per bin; grey line is equality', fontsize=10)
+        fig.tight_layout(rect=(0, 0, 1, 0.93))
+        pdf.savefig(fig)
+        plt.close(fig)
 
 
 def run_family(args, run, labels, title):
@@ -420,7 +436,8 @@ def run_family(args, run, labels, title):
                               note.format(f'by raft, {args.frame}'))
             page_family_table(pdf, ft, method, 'ccd', ['intra', 'extra'], ftitle,
                               note.format(f'per CCD by side, {args.frame}'))
-            page_family_scatter(pdf, points, ft, method, labels, ftitle, args.frame)
+            if method == HEATMAP_METHOD:
+                page_family_heatmaps(pdf, points, ft, method, labels, ftitle, args.frame)
 
 
 def main():
@@ -429,13 +446,15 @@ def main():
     ap.add_argument('--old', required=True, help='cwfs_science variant, reference')
     ap.add_argument('--new-build', default='current')
     ap.add_argument('--old-build', default='current')
+    ap.add_argument('--run-date', default=None,
+                    help='YYYYMMDD of the run directory to write into; today by default')
     ap.add_argument('--frame', default='OCS', choices=['OCS', 'CCS'],
                     help='frame of the family fit')
     ap.add_argument('--family-only', action='store_true',
                     help='only the family fit, not the comparison pages')
     args = ap.parse_args()
 
-    run = study_run('aos/cwfs', 'cwfs_science_compare')
+    run = study_run('aos/cwfs', 'cwfs_science_compare', date=args.run_date)
     noll = common_noll(args.new, args.old)
     labels = (args.new, args.old)
     title = f'cwfs_science {args.new} against {args.old}'

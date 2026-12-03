@@ -99,6 +99,14 @@ def main():
         NOLL_NAMES = {}
     nr = int(np.ceil(np.sqrt(nZk))); ncpanel = int(np.ceil(nZk / nr))
 
+    # One range per Zj, the 1-99 percentiles of FAM and CWFS together over all corners, so
+    # every corner page has the same axes and x and y match.
+    lims = []
+    for p in range(nZk):
+        v = np.concatenate([FAMI[:, :, p].ravel(), CWM[:, :, p].ravel()])
+        v = v[np.isfinite(v)]
+        lims.append(tuple(np.percentile(v, [1, 99])) if len(v) else (-1.0, 1.0))
+
     with PdfPages(str(out)) as pdf:
         # ---- per-corner scatter (all Zj) ----
         for c, det in enumerate(CORNERS):
@@ -108,10 +116,12 @@ def main():
                 ax = axes.ravel()[p]
                 x, y = FAMI[:, c, p], CWM[:, c, p]
                 m = metrics[(det, j)]
-                ax.scatter(x, y, s=8, alpha=0.4)
+                lo, hi = lims[p]
+                # Points outside the common range sit on its edge rather than vanish.
+                ax.scatter(np.clip(x, lo, hi), np.clip(y, lo, hi), s=4, alpha=0.3)
+                ax.set_xlim(lo, hi); ax.set_ylim(lo, hi); ax.set_aspect('equal')
                 fin = np.isfinite(x) & np.isfinite(y)
                 if fin.sum() >= 3:
-                    lo, hi = np.nanpercentile(np.concatenate([x[fin], y[fin]]), [1, 99])
                     ax.plot([lo, hi], [lo, hi], 'k--', lw=0.6)
                     xx = np.array([lo, hi]); ax.plot(xx, m['slope'] * xx + m['off'], 'r-', lw=0.8)
                     ax.text(0.04, 0.96, f"r={m['r']:.2f} ρ={m['rho']:.2f}\n"
@@ -121,7 +131,9 @@ def main():
             for ax in axes.ravel()[nZk:]:
                 ax.axis('off')
             _dl = f' [{defocus_of.get(det, "")}]' if defocus_of.get(det) else ''
-            fig.suptitle(f'{det}{_dl}: CWFS median (y) vs FAM-interp (x) [{coord}, µm] — {label}', fontsize=11)
+            fig.suptitle(f'{det}{_dl}: CWFS median (y) vs FAM-interp (x) [{coord}, µm] — {label}\n'
+                         'axes: 1-99% of FAM and CWFS over all corners, same on every page; '
+                         'outside points on the edge', fontsize=10)
             pdf.savefig(fig); plt.close(fig)
 
         # ---- per-corner time history (all Zj) ----
@@ -131,14 +143,20 @@ def main():
                                      constrained_layout=True, squeeze=False)
             for p, j in enumerate(noll):
                 ax = axes.ravel()[p]
-                ax.plot(ordn, FAMI[:, c, p], '.-', ms=2, lw=0.5, color='steelblue', label='FAM')
-                ax.plot(ordn, CWM[:, c, p], '.-', ms=2, lw=0.5, color='crimson', label='CWFS')
+                lo, hi = lims[p]
+                ax.plot(ordn, np.clip(FAMI[:, c, p], lo, hi), '.-', ms=2, lw=0.5,
+                        color='steelblue', label='FAM')
+                ax.plot(ordn, np.clip(CWM[:, c, p], lo, hi), '.-', ms=2, lw=0.5,
+                        color='crimson', label='CWFS')
+                ax.set_ylim(lo, hi)
                 ax.set_title(f'Z{j}', fontsize=8); ax.tick_params(labelsize=6)
             for ax in axes.ravel()[nZk:]:
                 ax.axis('off')
             axes.ravel()[0].legend(fontsize=6)
             _dl = f' [{defocus_of.get(det, "")}]' if defocus_of.get(det) else ''
-            fig.suptitle(f'{det}{_dl}: time history vs image ordinal [{coord}, µm] — {label}', fontsize=11)
+            fig.suptitle(f'{det}{_dl}: time history vs image ordinal [{coord}, µm] — {label}\n'
+                         'y: 1-99% of FAM and CWFS over all corners; outside points on the edge',
+                         fontsize=10)
             pdf.savefig(fig); plt.close(fig)
 
         # ---- summary: metric vs Zj, all corners ----
