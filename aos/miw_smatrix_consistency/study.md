@@ -28,6 +28,16 @@ sparse, dimensionless) but moves the MIW away from Batoid (sparse Z5 0.045 → 0
 
 ## Log
 
+### 2026-12-03 — d14s 9-bin and 5-bin MIW maps beside Batoid
+
+`ocs_split_maps.py` (run `20261203_d14s_9bin_5rot_vs_batoid`) on d13s 9-bin, d14s 9-bin and
+the new `d14s-A_50_34_i_fsm_with22_5rot`. RMS of (OCS term − Batoid), field radius
+0.1–1.6 deg, µm of wavefront, d13s 9-bin / d14s 9-bin / d14s 5-bin: Z4 0.085 / 0.073 / 0.080,
+Z5 0.045 / 0.042 / 0.061, Z6 0.042 / 0.038 / 0.052, Z7 0.015 / 0.016 / 0.024,
+Z8 0.018 / 0.014 / 0.022, Z22 — / 0.019 / 0.049. The 5-bin MIW sits farther from Batoid;
+its Z5 and up are OCS-only fits, with no camera term split out. `load_batoid` now reads a
+build_from variant's grids from its parent build.
+
 ### 2026-12-03 — Danish 1.4 sparse with Z22: d14s MIW against d13s
 
 `miw` d14s-A_50_34_i_fsm_sparse_with22@20261203: the nominal 50/34 on `fitted_smatrix`

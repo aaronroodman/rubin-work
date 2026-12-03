@@ -28,6 +28,7 @@ from scipy.interpolate import griddata  # noqa: E402
 
 from rubinwork.common import study_run  # noqa: E402
 from rubinwork.products import catalog  # noqa: E402
+from rubinwork.products import miw  # noqa: E402
 
 R_LIM = (0.1, 1.6)   # deg; the split's RMS window (mi_config r_lim_lo, r_lim_hi)
 
@@ -45,7 +46,10 @@ def load_ocs(variant, build):
 
 def load_batoid(variant, build, X, Y):
     """Batoid intrinsic per j, interpolated from the rot_-3_3 grid onto (X, Y) [µm]."""
-    g = pd.read_parquet(catalog.path("miw", variant, build) / "build" / "rot_-3_3"
+    source = miw.build_source(variant)
+    if source != variant:          # a build_from variant: the grids are its parent's
+        build = catalog.manifest("miw", variant, build)["config"]["build_options"]["src_build"]
+    g = pd.read_parquet(catalog.path("miw", source, build) / "build" / "rot_-3_3"
                         / "intrinsic_grid.parquet")
     tab = np.stack(g.zk_tabulated.to_numpy())
     pts = np.column_stack([g.thx_deg, g.thy_deg])
