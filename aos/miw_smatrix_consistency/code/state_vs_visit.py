@@ -96,11 +96,22 @@ def mark_bins(ax, marks):
 
 
 def page(pdf, cases, title, series, ylabel, hlines=None):
-    """One panel per case; ``series(case)`` gives [(label, y)] or None if absent."""
+    """One panel per case; ``series(case)`` gives [(label, y)] or None if absent.
+
+    All panels share one y range, the 1-99 percentiles of every series on the page;
+    points outside it are drawn at the edge.
+    """
     fig, axs = plt.subplots(len(cases), 1, figsize=(11, 2.6 * len(cases)),
                             layout="constrained", squeeze=False)
+    all_s = {lab: series(c) for lab, c in cases.items()}
+    vals = np.concatenate([np.asarray(y, float).ravel() for s in all_s.values() if s
+                           for _, y in s] or [np.zeros(1)])
+    vals = vals[np.isfinite(vals)]
+    lo, hi = np.percentile(vals, [1, 99]) if len(vals) else (-1.0, 1.0)
+    pad = 0.05 * (hi - lo) if hi > lo else max(abs(hi), 1e-6)
+    lim = (lo - pad, hi + pad)
     for ax, (lab, c) in zip(axs[:, 0], cases.items()):
-        s = series(c)
+        s = all_s[lab]
         ax.set_title(lab, fontsize=9, loc="left", pad=10)
         if s is None:
             ax.text(0.5, 0.5, "not in this build", ha="center", transform=ax.transAxes)
@@ -108,14 +119,12 @@ def page(pdf, cases, title, series, ylabel, hlines=None):
             x = np.arange(len(c[0]))
             for (name, y), col in zip(s, ("C0", "C3")):
                 y = np.asarray(y, float)
-                ax.plot(x, y, ".", ms=3, color=col,
+                ax.plot(x, np.clip(y, *lim), ".", ms=3, color=col,
                         label=f"{name}, RMS {np.sqrt(np.nanmean(y ** 2)):.3g}")
-            if hlines is not None:
-                lim = ax.get_ylim()      # scale to the data; range lines show if in view
-                for h in hlines:
-                    ax.axhline(h, color="k", ls="--", lw=0.6)
-                ax.set_ylim(lim)
+            for h in hlines or ():
+                ax.axhline(h, color="k", ls="--", lw=0.6)   # range lines show if in view
             ax.legend(fontsize=7, loc="upper right", markerscale=3)
+        ax.set_ylim(lim)
         mark_bins(ax, c[4])
         ax.axhline(0, color="k", lw=0.4)
         ax.set_ylabel(ylabel, fontsize=8)
