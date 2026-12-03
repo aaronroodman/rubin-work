@@ -233,12 +233,21 @@ def main():
             np.array(aosTable_matched['seq_num']).tolist())))
         print(f"Generating residual maps for {len(all_images)} visits...")
 
+        # Each frame selects its visit's rows; doing that against the whole donut table
+        # costs ~19 s a frame at 11 million rows, so slice by visit once.
+        visit_key = (np.asarray(aosTable_matched['day_obs'], dtype=np.int64) * 100000
+                     + np.asarray(aosTable_matched['seq_num'], dtype=np.int64))
+        order = np.argsort(visit_key, kind='stable')
+        keys, starts = np.unique(visit_key[order], return_index=True)
+        ends = np.r_[starts[1:], len(order)]
+        rows_of = {int(k): order[a:b] for k, a, b in zip(keys, starts, ends)}
+
         frame_files = []
         for i, (dobs, snum) in enumerate(all_images):
             band = band_lookup.get((dobs, snum), '')
             ptg = pointing_lookup.get((dobs, snum), {})
             outfile = plot_single_image_residual_grid(
-                aosTable_matched, dobs, snum,
+                aosTable_matched[rows_of[int(dobs) * 100000 + int(snum)]], dobs, snum,
                 iZs=iZs, iZidx=iZidx, coord_sys=coord_sys,
                 band=band,
                 alt=ptg.get('alt'), az=ptg.get('az'),
