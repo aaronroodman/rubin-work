@@ -12,7 +12,11 @@ Usage::
 
     python aos/miw_smatrix_consistency/code/ocs_split_maps.py \\
         --miw sparse=d13s-A_50_34_i_fsm_sparse_no22@20261116b \\
-        --miw sparse-rbr=d13s-A_50_50_i_rbr_fsm_sparse_no22@20261116
+        --miw sparse-rbr=d13s-A_50_50_i_rbr_fsm_sparse_no22@20261116 \\
+        --miw v2-source=staged-v1
+
+An external ``staged_parquet`` variant (``staged-v1``) is given with no build; it needs at
+least one built MIW in the list for the polar grid.
 """
 
 import argparse
@@ -27,6 +31,7 @@ from matplotlib.backends.backend_pdf import PdfPages  # noqa: E402
 from scipy.interpolate import griddata  # noqa: E402
 
 from rubinwork.common import study_run  # noqa: E402
+from rubinwork.common.utils import repo_root  # noqa: E402
 from rubinwork.products import catalog  # noqa: E402
 from rubinwork.products import miw  # noqa: E402
 
@@ -42,6 +47,19 @@ def load_ocs(variant, build):
     ocs = {int(r["j"]): np.reshape(r["O_im"] if r["part"] else r["O_re"], (n_r, n_az))
            for r in t}
     return ocs, X, Y
+
+
+def load_staged(variant, X, Y):
+    """OCS term per j of an external staged MIW map, interpolated onto (X, Y) [µm].
+
+    The staged maps are on field cells, not the split's polar grid; ``variant`` is a
+    ``staged_parquet`` external ``miw`` variant such as ``staged-v1``.
+    """
+    loc = catalog.manifest("miw", variant, "external")["location"]
+    t = Table.read(repo_root() / loc)
+    pts = np.column_stack([t["thx_deg"], t["thy_deg"]])
+    return {int(c[1:-4]): griddata(pts, np.asarray(t[c], float), (X, Y), method="linear")
+            for c in t.colnames if c.endswith("_OCS")}
 
 
 def load_batoid(variant, build, X, Y):
@@ -84,11 +102,17 @@ def main():
     args = ap.parse_args()
     run = study_run("aos/miw_smatrix_consistency", args.label)
 
-    ocs, specs = {}, {}
+    ocs, specs, staged = {}, {}, {}
     for spec in args.miw:
         lab, _, vb = spec.partition("=")
+        if vb in miw.external_variants():
+            staged[lab] = vb
+            ocs[lab] = None             # keeps the --miw order; filled once X, Y are known
+            continue
         specs[lab] = vb.partition("@")[::2]
         ocs[lab], X, Y = load_ocs(*specs[lab])
+    for lab, v in staged.items():
+        ocs[lab] = load_staged(v, X, Y)
     batoid = {}
     for v, b in specs.values():
         batoid = {**load_batoid(v, b, X, Y), **batoid}

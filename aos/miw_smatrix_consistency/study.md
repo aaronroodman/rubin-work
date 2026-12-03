@@ -37,6 +37,14 @@ Z5 0.045 / 0.042 / 0.061, Z6 0.042 / 0.038 / 0.052, Z7 0.015 / 0.016 / 0.024,
 Z8 0.018 / 0.014 / 0.022, Z22 — / 0.019 / 0.049. The 5-bin MIW sits farther from Batoid.
 `load_batoid` now reads a build_from variant's grids from its parent build.
 
+Remade with two dense 5-bin MIWs added: the staged `staged-v1` map (Danish 1.0
+`pathA_50_34_i_5rot`, staged 2026-06-24; by date the source of the Butler
+`intrinsicZernikes.v2`, created 2026-07-02, whose datasets record no source) and
+`d12-A_50_34_i_5rot@20261025`. Same RMS, v2 source / d12: Z4 0.060 / 0.060,
+Z5 0.100 / 0.114, Z6 0.094 / 0.102, Z7 0.128 / 0.115, Z8 0.109 / 0.115. Dense sits 1.6 to 8.5
+times farther from Batoid on Z5–Z8 (ratio of RMS, dimensionless) than the sparse MIWs, as
+dense21 did on 2026-11-17.
+
 ### 2026-12-03 — Danish 1.4 sparse with Z22: d14s MIW against d13s
 
 `miw` d14s-A_50_34_i_fsm_sparse_with22@20261203: the nominal 50/34 on `fitted_smatrix`
