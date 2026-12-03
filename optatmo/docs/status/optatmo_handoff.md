@@ -1,6 +1,6 @@
 # optatmo handoff: reorganization, rerun and science campaign
 
-> **Status:** current · **Last updated:** 2026-12-02 · **Kind:** handoff
+> **Status:** current · **Last updated:** 2026-12-03 · **Kind:** handoff
 
 ## Done and committed
 
@@ -15,25 +15,23 @@
 
 ## In progress
 
-Nothing uncommitted for optatmo. Batch jobs submitted 2026-12-02 (Aaron's OK); logs in
-`optatmo/logs/`, all resumable (`--skip-existing`):
+All batch jobs finished 2026-12-03; nothing uncommitted for optatmo.
 
-1. Slurm 48352752 (array 0-99): rerun of the 926 `famcwfs_prod` visits into `optatmo_fits/se50_34-ftf`, list
-   `optatmo/psf_vs_cwfs/output/20261202_rerun_list/rerun_visits.txt`.
-2. Slurm 48352753 (array 0-49): star extraction for the science sample,
-   `optatmo/science_fit/output/20261202_sample/sample_visits.txt`.
-3. Slurm 48352754 (array 0-59): science fits of that sample, `MIN_DETECTORS=180`,
-   `afterany` job 2.
+- Rerun (Slurm 48352752): 926 of 926 visits fit. It fits worse than the old basis: see
+  the `psf_vs_cwfs` Log of 2026-12-03 (`6731955`).
+- Science (48352753, 48352754): stars for 642 of 646 visits; 520 fit, 122 skipped for
+  stars on fewer than 180 detectors.
+- Frame check passes (`7859f49`); visit 2026051800364 awaits Aaron's approval.
+- GPU timing (48423591): 0.022 s against 5.74 s on 4 CPU cores per cost and gradient
+  (`fast_moments` Log).
 
 ## Next concrete action
 
-After job 1: `python optatmo/psf_vs_cwfs/code/compare_rerun.py` (old against new per
-corner and Noll term; Z4 PSF-against-CWFS slope was 0.81, dimensionless), then a Log
-entry. After job 3: a comparison script in `science_fit` against `cwfs_science`
-`d14-sparse_rso1224` (not written yet).
-
-Study `optatmo/fast_moments` (created `b3df1ea`) is open for a faster moment engine
-before a larger science campaign; its `study.md` Log holds the plan. Nothing run yet.
+1. GPU version of the `optatmo_fits` batch script (hopper), then refit a few rerun
+   visits with no iteration limit, to tell non-convergence from the basis change.
+2. Science comparison script in `science_fit` against `cwfs_science`
+   `d14-sparse_rso1224`, after the rerun question is settled.
+3. Debug the MFT backend only if the GPU is not available.
 
 ## Tried and rejected, and constraints found
 
