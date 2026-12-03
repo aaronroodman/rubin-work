@@ -5,10 +5,10 @@ status: active
 question: "Does the optical state recovered from the corner wavefront sensors agree with the FAM full-focal-plane measurement, Zernike by Zernike?"
 answer: "Danish 1.3 blitz unpaired agrees well (median Pearson r 0.69-0.86 per corner sensor, dimensionless), against 0.26-0.42 for Danish 1.2 refitWcs. Z11 and Z14 still carry equal and opposite intra/extra offsets (Z14 about +0.26 um SW0, -0.26 um SW1); that split belongs to aos/intra_extra."
 uses:
-  wfs_corner_compare: d12-refitWcs@20261024, d13-blitz_unpaired@20261024
+  wfs_corner_compare: d12-refitWcs@20261024, d13-blitz_unpaired@20261024, d14s-fam_infocus@20261202
   cwfs_science: d14-sparse_rso1224@20261202, d13-blitz_rso1071@20261026
-  cwfs_tables: d12-refitWcs@20261013, d13-blitz_unpaired@20261024
-  fam_tables: danish_1_2@20261013, danish_1_3@20261024
+  cwfs_tables: d12-refitWcs@20261013, d13-blitz_unpaired@20261024, d14s-fam_infocus@20261202
+  fam_tables: danish_1_2@20261013, danish_1_3@20261024, d14-sparse@20261202
   miw: d12-A_50_34_i, d12-A_50_34_i_5rot  # wfs_dof_compare, through aos/Snakefile
 started: 2026-09-06
 ---
@@ -30,6 +30,38 @@ Does the optical state recovered from the corner wavefront sensors agree with th
 - The refit-ensemble pair is parked pending Danish 1.2 FAM reprocessing.
 
 ## Log
+
+### 2026-12-02 — in-focus corners against FAM: Danish 1.4 sparse with spider
+
+`wfs_corner_compare d14s-fam_infocus` @ 20261202: Danish 1.4 sparse (with Z22), spider
+modelled, v4_speed cadaper + pylon mask, for both the in-focus CWFS and the FAM
+(`fam_tables d14-sparse`). 3,491 triplets (count) over 149 nights 20250415-20260713,
+against 1,835 for `d13-blitz_unpaired`. Plots in `output/20261202_wfs_corner_compare/`.
+
+| Noll | Spearman rho d14 / d13 | robust scatter d14 / d13 [µm] |
+|---|---|---|
+| Z4 | 0.952 / 0.958 | 0.137 / 0.130 |
+| Z5 | 0.881 / 0.824 | 0.180 / 0.225 |
+| Z6 | 0.896 / 0.815 | 0.175 / 0.262 |
+| Z7 | 0.952 / 0.870 | 0.074 / 0.119 |
+| Z8 | 0.906 / 0.829 | 0.069 / 0.109 |
+| Z9 | 0.750 / 0.766 | 0.086 / 0.112 |
+| Z10 | 0.745 / 0.758 | 0.089 / 0.108 |
+| Z11 | 0.973 / 0.976 | 0.021 / 0.021 |
+| Z14 | 0.706 / 0.807 | 0.051 / 0.067 |
+| Z15 | 0.640 / 0.693 | 0.050 / 0.064 |
+
+Median over the eight corner half-chips of CWFS against FAM (rho dimensionless; scatter
+of CWFS about the Huber line, µm of wavefront). Pearson r is low on d14 (median per
+corner 0.02-0.50) because a few outlying triplets dominate it, so rho is the one to read.
+
+- **Agreement improves for Z5-Z8**: rho up by 0.06-0.08 and the scatter down by a third.
+- **The Z14 intra/extra split is nearly gone**: Huber offset CWFS minus FAM +0.007 to
+  +0.026 µm extra (SW0) and -0.022 to -0.009 µm intra (SW1), against +0.241 to +0.274 and
+  -0.271 to -0.253 µm for d13. Z11 shrinks from about +-0.13 to +-0.08 µm (-0.091 to
+  -0.085 extra, +0.078 to +0.081 intra). Modelling the spider is the likely cause, as
+  `../v4speed_spiderbias` predicts for Z14, but this run changes the Danish version, the
+  mask and the Zernike set too.
 
 ### 2026-12-02 — science CWFS: Danish 1.4 sparse against Danish 1.3 dense
 
