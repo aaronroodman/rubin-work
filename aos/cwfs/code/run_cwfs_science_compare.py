@@ -9,9 +9,9 @@ opposite directions and leave the corner mean unchanged.
 
 The family fit models each new-variant (sparse) term as a linear function of the
 old-variant (dense) terms of the same azimuthal order and parity, for example
-Z6_sparse = c0 + c1 Z6_dense + c2 Z12_dense + c3 Z24_dense, three ways (`METHODS`): a free
-Huber fit (statsmodels ``RLM``, ``HuberT``); the same with c1 fixed at 1; and c1 fixed at 1
-with the other c chosen to minimise the residual nMAD directly. All on the deviation,
+Z6_sparse = c0 + Z6_dense + c2 Z12_dense + c3 Z24_dense, with the own-term coefficient
+fixed at 1, two ways (`METHODS`): a Huber fit (statsmodels ``RLM``, ``HuberT``) and the
+other c chosen to minimise the residual nMAD directly. All on the deviation,
 ``zk - zk_intrinsic``, because the
 sparse fit holds the terms it does not fit at the intrinsic, so what leaks into a fitted
 term is the deviation of the unfitted ones. Fitted on the corner value by raft and over
@@ -47,6 +47,7 @@ RAFTS = ('R00', 'R04', 'R40', 'R44')
 NEW_COLOR, OLD_COLOR = '#2a78d6', '#eb6834'
 INK, MUTED = '#222222', '#888888'
 YLIM_UM = 1.0
+RAFT_COLORS = ('#2a78d6', '#eb6834', '#1baf7a', '#eda100')
 
 
 def common_noll(new, old):
@@ -241,12 +242,13 @@ def huber(y, X):
     return res.params, res.bse, res.resid, int(ok.sum())
 
 
-METHODS = ('free', 'own_slope_1', 'own_slope_1_nmad')
-"""Family-fit methods: ``free`` Huber RLM of sparse on the family; ``own_slope_1`` Huber RLM
+METHODS = ('own_slope_1', 'own_slope_1_nmad')
+"""Family-fit methods: ``own_slope_1`` Huber RLM
 of (sparse - own dense term) on the other family terms, own coefficient fixed at 1;
 ``own_slope_1_nmad`` the same model with the other coefficients chosen to minimise the
 nMAD of the residual directly (Nelder-Mead), so the scatter about the slope-1 line is what
-is minimised. Huber is robust in y but not in X, so the large engineering-night values can
+is minimised. A free Huber fit of sparse on the whole family was dropped: the noisy dense
+terms shrink its coefficients (regression dilution), leaving near-vertical point clouds. Huber is robust in y but not in X, so the large engineering-night values can
 steer it; nMAD is not. A robust orthogonal (total least squares) fit was tried and
 dropped: it diverges where a dense term has a small spread (Z8 on Z16, c = -489)."""
 
@@ -277,9 +279,6 @@ def nmad_slope_1(y, X, own):
 
 def fit_family(y, X, own, method):
     """One family fit; returns (coefficients incl. c0, errors, vertical residuals, n, extra)."""
-    if method == 'free':
-        p, e, r, n = huber(y, X)
-        return p, e, r, n, {}
     if method == 'own_slope_1':
         others = [i for i in range(X.shape[1]) if i != own]
         p, e, r, n = huber(y - X[:, own], X[:, others])
@@ -311,12 +310,11 @@ def family_fits(new_ccd, old_ccd, fams):
             y = df[f'dev_z{j}_new'].to_numpy()
             X = df[[f'dev_z{k}_old' for k in fam]].to_numpy()
             ok = np.isfinite(y) & np.isfinite(X).all(axis=1)
-            _, _, r1, _ = huber(y, X[:, [own]])
             for method in METHODS:
                 p, e, r, n, extra = fit_family(y, X, own, method)
                 row = dict(noll=j, family=' '.join(f'Z{k}' for k in fam), kind=kind,
                            scope=scope, method=method, n=n, c0_um=p[0], c0_err_um=e[0],
-                           nmad_resid_single_um=nmad(r1), nmad_resid_family_um=nmad(r),
+                           nmad_resid_family_um=nmad(r),
                            nmad_diff_own_um=nmad((y - X[:, own])[ok]),
                            nmad_sparse_um=nmad(y[ok]), **extra)
                 for i, k in enumerate(fam):
@@ -324,7 +322,8 @@ def family_fits(new_ccd, old_ccd, fams):
                     row[f'c_Z{k}_err'] = e[i + 1]
                 rows.append(row)
                 if kind == 'corner' and scope == 'all':
-                    points[(method, j)] = (y[ok], p[0] + X[ok] @ p[1:])
+                    points[(method, j)] = (y[ok], p[0] + X[ok] @ p[1:],
+                                           df.index.get_level_values('raft')[ok])
     return pd.DataFrame(rows), points
 
 
@@ -340,17 +339,16 @@ def page_family_table(pdf, ft, method, scope_kind, scopes, title, subtitle):
     ax.axis('off')
     hdr = ['sparse', 'dense family', 'scope', 'n', 'c0 [um]',
            'c per dense term (err), dimensionless', 'nMAD sparse-dense [um]',
-           'nMAD single [um]', 'nMAD family [um]']
+           'nMAD family [um]']
     cells = []
     sel = (ft.method == method) & (ft.kind == scope_kind) & ft.scope.isin(scopes)
     for r in ft[sel].itertuples():
         d = r._asdict()
         cells.append([f'Z{r.noll}', r.family, r.scope, f'{r.n:,}', f'{r.c0_um:+.3f}',
                       coef_text(d, r.family), f'{r.nmad_diff_own_um:.4f}',
-                      f'{r.nmad_resid_single_um:.4f}',
                       f'{r.nmad_resid_family_um:.4f}'])
     tab = ax.table(cellText=cells, colLabels=hdr, loc='upper center', cellLoc='center',
-                   colWidths=[0.05, 0.1, 0.05, 0.07, 0.06, 0.33, 0.11, 0.1, 0.1])
+                   colWidths=[0.06, 0.11, 0.06, 0.08, 0.07, 0.38, 0.12, 0.12])
     tab.auto_set_font_size(False)
     tab.set_fontsize(7 if len(cells) > 20 else 8)
     tab.scale(1, 1.25)
@@ -365,21 +363,25 @@ def page_family_scatter(pdf, points, ft, method, labels, title, frame):
     nrow = int(np.ceil(len(js) / ncol))
     fig, axes = plt.subplots(nrow, ncol, figsize=(14, 3.4 * nrow))
     for ax, j in zip(axes.flat, js):
-        y, yhat = points[(method, j)]
+        y, yhat, raft = points[(method, j)]
         lo, hi = np.percentile(np.r_[y, yhat], [0.5, 99.5])
-        ax.hexbin(yhat, y, gridsize=60, extent=(lo, hi, lo, hi), bins='log', cmap='Blues',
-                  mincnt=1)
+        for rr, col in zip(RAFTS, RAFT_COLORS):
+            sel = raft == rr
+            ax.scatter(yhat[sel], y[sel], s=1, alpha=0.05, color=col, rasterized=True,
+                       label=rr)
         ax.plot([lo, hi], [lo, hi], color=MUTED, lw=1)
         ax.set_xlim(lo, hi)
         ax.set_ylim(lo, hi)
         r = ft[(ft.noll == j) & (ft.scope == 'all') & (ft.method == method)].iloc[0]
         ax.set_title(f'Z{j} on {r.family}\nnMAD resid {r.nmad_resid_family_um:.3f} um '
-                     f'(single {r.nmad_resid_single_um:.3f})', fontsize=8)
-        ax.set_xlabel(f'Huber fit on {labels[1]} family [um]', fontsize=8)
+                     f'(sparse-dense {r.nmad_diff_own_um:.3f})', fontsize=8)
+        ax.set_xlabel(f'fit on {labels[1]} family [um]', fontsize=8)
         ax.set_ylabel(f'{labels[0]} Z{j} [um]', fontsize=8)
         ax.tick_params(labelsize=7)
     for ax in list(axes.flat)[len(js):]:
         ax.axis('off')
+    handles = [plt.Line2D([], [], ls='', marker='o', ms=5, color=c) for c in RAFT_COLORS]
+    fig.legend(handles, RAFTS, loc='upper right', fontsize=9, title='raft')
     fig.suptitle(f'{title}, method {method}\ndeviation (zk - intrinsic) of the corner value, all rafts, '
                  f'um of wavefront, {frame}; grey line is equality', fontsize=11)
     fig.tight_layout(rect=(0, 0, 1, 0.94))
@@ -402,14 +404,14 @@ def run_family(args, run, labels, title):
     for method in METHODS:
         am = a[a.method == method]
         print(f'--- {method}')
-        print(am[['noll', 'family', 'n', 'c0_um', 'nmad_diff_own_um', 'nmad_resid_single_um',
+        print(am[['noll', 'family', 'n', 'c0_um', 'nmad_diff_own_um',
                   'nmad_resid_family_um']].to_string(index=False, float_format='%.4f'))
         for r in am.itertuples():
             print(f'  Z{r.noll}: {coef_text(r._asdict(), r.family)}')
     ftitle = f'Family fit, {args.frame}: {args.new} (sparse) on {args.old} (dense)'
     note = ('deviation (zk - intrinsic) of the corner value, {}; c per dense term '
             'dimensionless (err; none for the nMAD fit); nMAD of residuals; sparse-dense = '
-            'own term at slope 1, no fit; single = free fit on own term only')
+            'own term at slope 1, no fit')
     with PdfPages(run.path / f'cwfs_science_family_fit_{args.frame}.pdf') as pdf:
         for method in METHODS:
             page_family_table(pdf, ft, method, 'corner', ['all'], ftitle,
