@@ -112,6 +112,11 @@ def _flags(settings):
 
 SETTINGS = coadds.build_settings(VARIANT)
 SETTING_FLAGS = _flags(SETTINGS)
+# The per-block SVD must use the MIW's sensitivity matrix.
+_SMATRIX = miw.fitted_smatrix(MIW_VARIANT)
+if _SMATRIX:
+    from rubinwork.products.fitted_smatrix import reader as _fsm
+    SETTING_FLAGS += f' --ofc-config-dir {_fsm.ofc_config_dir(*_SMATRIX)}'
 
 # The shell commands, built here rather than inline: snakemake's own parser mishandles a
 # multi-line f-string inside a rule, so the rules below use plain format placeholders.

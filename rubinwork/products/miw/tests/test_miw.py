@@ -34,6 +34,7 @@ EXPECTED_VARIANTS = [
     "d13-A_50_34_i_fsm_dense21", "d13-A_50_50_i_rbr_fsm_dense21",
     "d13s-A_50_34_i_fsm_sparse_no22", "d13s-A_50_50_i_rbr_fsm_sparse_no22",
     "d14s-A_50_34_i_fsm_sparse_with22",
+    "d14s-A_50_34_i_fsm_with22_5rot",
 ]
 """Every variant, in ``variants.yaml`` order, which is generated-file order."""
 

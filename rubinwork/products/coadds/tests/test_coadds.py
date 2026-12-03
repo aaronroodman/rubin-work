@@ -22,7 +22,8 @@ from rubinwork.products.coadds import write_manifest  # noqa: E402
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[4]
 
-EXPECTED_VARIANTS = {"d12-A_50_34_i_5rot", "d12-A_50_34_i_5rot_v2", "d13-A_50_34_i_5rot"}
+EXPECTED_VARIANTS = {"d12-A_50_34_i_5rot", "d12-A_50_34_i_5rot_v2", "d13-A_50_34_i_5rot",
+                     "d14s-A_50_34_i_fsm_with22_5rot"}
 """The registered variants: the production run, its all-extra-Zernikes sibling, and the
 production selection against the Danish 1.3 MIW."""
 
@@ -88,7 +89,7 @@ def test_variant_names_follow_the_rules():
     """Lowercase-ish, at most 32 characters, prefixed with the upstream short code."""
     for name in co_reader.variants(registered_only=False):
         assert len(name) <= 32, f"{name} is {len(name)} characters"
-        assert name.startswith(("d12-", "d13-")), name
+        assert name.startswith(("d12-", "d13-", "d14s-")), name
         assert " " not in name
 
 

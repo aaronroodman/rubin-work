@@ -119,3 +119,25 @@ variants:
     n_iter: null
     pct: 98.0
     instrument: lsst
+
+  # The same block selection against the Danish 1.4 sparse, with-Z22 MIW on the 5
+  # in-family rotator bins.  Its per-block SVD uses the MIW's fitted S-matrix.
+  d14s-A_50_34_i_fsm_with22_5rot:
+    miw_variant: d14s-A_50_34_i_fsm_with22_5rot
+    dir_name: "d14s_50_34_with22"
+    bands: null
+    min_visits: 6
+    max_blur: 1.4
+    pointing_tol: 5.0
+    wide_tol: 20.0
+    max_seq_span: 36.0
+    bounce_round: 10.0
+    bounce_programs: [BLOCK-T720, BLOCK-T724]
+    wide_programs: [BLOCK-T710, BLOCK-T710_v2]
+    ext_terms: secondary
+    cwfs_inner: null
+    cwfs_outer: 1.725
+    n_bins: null
+    n_iter: null
+    pct: 98.0
+    instrument: lsst

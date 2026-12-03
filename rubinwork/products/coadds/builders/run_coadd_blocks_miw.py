@@ -342,7 +342,7 @@ def miw_ref_grid(dd, mi_full, coord, iZidx, n_bins, fp_grid, terms=None):
     return {z: grid.get(z) for z in (terms if terms is not None else Z_TERMS)}
 
 
-def residual_subspace_basis(svd, instrument="lsst"):
+def residual_subspace_basis(svd, instrument="lsst", ofc_config_dir=None):
     """Orthonormal bases for the DZ subspaces that SURVIVE the n_dof/n_keep removal.
 
     ``(1-P)w`` splits in two (see aos/docs/miw_coadd_equations.md §2, §4.2):
@@ -358,7 +358,8 @@ def residual_subspace_basis(svd, instrument="lsst"):
     Returns (U_all, U_disc): the full reachable basis (n_kj, n_dof) and its
     discarded columns (n_kj, n_dof - n_keep)."""
     from lsst.ts.ofc import OFCData
-    S_full = np.asarray(OFCData(instrument).sensitivity_matrix)
+    S_full = np.asarray(OFCData(instrument, config_dir=(
+        None if ofc_config_dir is None else str(ofc_config_dir))).sensitivity_matrix)
     S_slab = S_full[svd.k_min:svd.k_max + 1, np.asarray(svd.iZs, int), :]
     Sh = (S_slab.reshape(-1, S_slab.shape[-1])[:, svd.dof_idx]
           @ np.diag(svd.normalization_weights))
@@ -695,6 +696,10 @@ def main():
     ap.add_argument("--pct", type=float, default=98.0)
     ap.add_argument("--instrument", default="lsst",
                     help="ts_ofc instrument name, for the residual subspace bases")
+    ap.add_argument("--ofc-config-dir", default=None,
+                    help="OFC configuration directory, and with it the sensitivity "
+                    "matrix; must match the MIW's (a fitted_smatrix build). Default: "
+                    "the ts_config_mttcs one")
     ap.add_argument("--ext-terms", default="secondary",
                     help="extra pupil Noll maps written to block_grids_ext.npz, on top "
                     "of the Z5-Z8 in block_grids.npz.  'secondary' (default) = the "
@@ -837,7 +842,8 @@ def main():
             nZk = np.stack(dd[f"zk_{coord}"].values).shape[1]
             iZs, iZidx = derive_noll_indices(nZk, noll_arr)
             svd = osv.build_ofc_svd(iZs, k_min, k_max, n_keep, n_dof=n_dof,
-                                    ofc_normalization_yaml=ofc_norm)
+                                    ofc_normalization_yaml=ofc_norm,
+                                    ofc_config_dir=args.ofc_config_dir)
             print(f"  SVD: n_dof={svd.n_dof} n_keep_eff={svd.n_keep_eff}; "
                   f"pupil Noll={iZs}", flush=True)
             if ext_spec in ("none", ""):
@@ -959,7 +965,7 @@ def main():
     # keep their exact Z5-Z8 meaning so existing consumers (recompute_coadd_metrics,
     # analyze_miw_bias_regression) are unaffected; the new DZ primitives are added
     # alongside and the extra Zernike maps go to a sidecar file.
-    U_all, U_disc = residual_subspace_basis(svd, args.instrument)
+    U_all, U_disc = residual_subspace_basis(svd, args.instrument, args.ofc_config_dir)
     np.savez_compressed(
         out_dir / "block_grids.npz",
         xbins=xbins, ybins=ybins, terms=np.array(Z_TERMS),
