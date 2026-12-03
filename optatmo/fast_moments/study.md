@@ -20,6 +20,28 @@ None yet.
 
 ## Log
 
+### 2026-12-03 — CPU timing of the Fraunhofer engine
+
+`code/time_engine.py` in Slurm 48423396 (milano, 4 cores), run
+`output/20261203_time_engine/`, all 742 bins of 2026031500200 at its fitted state. One
+value-and-gradient of chi2 (s), and the largest moment change against production in bin
+errors (dimensionless):
+
+| setting | time (s) | max change / bin error |
+|---|---|---|
+| production: FFT, stamp 24, oversample 12, one vmap, float64 | 5.74 | 0 |
+| same, float32 | 5.75 | 0.0003 |
+| chunked lax.map, 128 / 32 / 8 bins per step | 7.8 / 7.9 / 7.2 | 1e-12 |
+| oversample 11 | 4.97 | 0.28 |
+| stamp 20 | 4.00 | 7.1 |
+| MFT, 128 / 192 / 256 pupil samples | 1.35 / 2.03 / 3.10 | 237 / 63 / 61 |
+
+On CPU none of the cheap knobs pays: float32 gives no speed, chunking is slower, and the
+smaller grids cost accuracy. The MFT backend is 2 to 4 times faster, but its error does
+not fall with pupil sampling (median 2.4 bin errors at 256 samples), which points to a
+defect rather than undersampling; fixing it is the one CPU lever found. Production
+takes 5.7 s here, against about 14 s per evaluation logged by the batch fits.
+
 ### 2026-12-02 — the Zernike-integral formula still fails at fit precision
 
 `code/eval_formula.py`, run `output/20261202_eval_formula/` (`metrics.csv`,

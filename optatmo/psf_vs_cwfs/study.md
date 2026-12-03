@@ -22,6 +22,33 @@ Only focus agrees. Over campaign `famcwfs_prod` — about 924 FAM in-focus visit
 
 ## Log
 
+### 2026-12-03 — frame check: star images modelled from the corner wavefront alone
+
+A test of the frames with no fit to the stars. Visit 2026051800364 (i band, science,
+`pairs_iz_33.0`) has CWFS mean deviation Z4 +4.28 µm, astigmatism 3.02 µm, coma 1.63 µm,
+blur 0.76 arcsec and camera rotator -30.6 deg, so its stars are mini-donuts whose shape
+changes across the field (`code/frame_check_gallery.py`, run
+`output/20261203_frame_check_gallery/`, one star per raft, 21 rafts). All 189 science
+CCDs have an identity pixel-to-DVCS Jacobian, so pixel stamps are DVCS images.
+
+`code/frame_check_model.py` (run `output/20261203_frame_check_model/`): v-mode
+amplitudes from the ConsDB corner Zernikes through `cwfs_vmode_amps` on the
+`StateEstimator` basis, MIW + v-modes at each star's OCS position, Fraunhofer image
+with a round von Kármán of 0.76 arcsec, mapped back to the pixel frame by the inverse of
+the DVCS-to-OCS map. Residual sum((data - model)^2) / sum(data^2) per star (dimensionless):
+
+| frame hypothesis | median | min | max |
+|---|---|---|---|
+| nominal (swap, then rotate by +rotator) | 0.147 | 0.091 | 0.632 |
+| no swap (the 2026-08 bug) | 0.344 | 0.246 | 0.828 |
+| rotation sign flipped | 0.801 | 0.600 | 0.927 |
+
+The nominal frames give the lowest residual on 20 of 21 stars (count), and the model
+donuts reproduce the data's orientation and asymmetry across the field by eye; the two
+alternatives are visibly mis-oriented. The worst nominal star (R33_S11, 0.632) has a
+neighbour in its stamp. What the model lacks is the data's frozen-turbulence speckle.
+The wavefront and moment frames of the fit are consistent.
+
 ### 2026-12-02 — code split into a library and two products; rerun planned
 
 The fit code is now the library `rubinwork.optatmo`, and the per-visit stars and fits are
