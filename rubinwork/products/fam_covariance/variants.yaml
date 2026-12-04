@@ -1,0 +1,17 @@
+# fam_covariance variants: the per-FAM-triplet Double-Zernike (DZ) noise-plus-jitter
+# covariance, from one fam_tables build and one science program.
+#
+#   fam_variant, fam_build  the fam_tables build whose donuts and visits are read
+#   program                 science_program of the FAM triplets used
+#   d2_max_gap_min          second differences use trios (i-1, i, i+1) of one night with
+#                           t(i+1) - t(i-1) at most this, minutes, and unchanged Trim
+#   k_max                   focal Zernike order of the DZ fit (the fitter's z1toz6)
+variants:
+
+  # Danish 1.4 sparse with Z22, all BLOCK-T614 triplets (1283 on 33 nights).
+  d14s-T614:
+    fam_variant: d14-sparse
+    fam_build: "20261203"
+    program: BLOCK-T614_triplets
+    d2_max_gap_min: 6.0
+    k_max: 6
