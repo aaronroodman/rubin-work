@@ -1,7 +1,7 @@
 #!/bin/bash
 #SBATCH --job-name=refit_focal_detail_gpu
 #SBATCH --partition=hopper
-#SBATCH --account=rubin:developers@hopper
+#SBATCH --account=kipac:kipac@hopper
 #SBATCH --gpus=1
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=64G

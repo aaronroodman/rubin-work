@@ -33,9 +33,9 @@ All batch jobs finished 2026-12-03; nothing uncommitted for optatmo.
    `optatmo/data/cwfs_<visit>.parquet` are Danish 1.2; a product source for them, and for
    science visits (`cwfs_science`), is to be decided with Aaron.
 2. GPU: `rubinwork/products/optatmo_fits/run_build_gpu.sbatch`, about 20 s per visit.
-   Aaron's accounts: `rubin:developers@hopper` (waits on the Rubin 4-GPU limit),
-   `rubin:developers@hopper^preemptable` (fast start, cancelled not requeued),
-   `kipac:default@*`; not yet in `kipac:kipac` (non-preemptable KIPAC node).
+   GPU scripts default to `kipac:kipac@hopper` (normal QoS, not preemptable; Aaron added
+   2026-12-04). Others: `rubin:developers@hopper` (waits on the Rubin 4-GPU limit),
+   `rubin:developers@hopper^preemptable` (cancelled, not requeued, on preemption).
 3. Science comparison against `cwfs_science` `d14-sparse_rso1224`: later (Aaron).
 
 ## Tried and rejected, and constraints found
