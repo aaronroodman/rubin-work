@@ -3,7 +3,7 @@ study: rbr_dof_bimodality
 topic: aos
 status: active
 question: Why do the per-visit DoF recovered by 50/50 Range-Bounded Recovery (RBR) on the d14s MIW build split between two values for bending modes B1_3, B1_4-B1_20, B2_5 and above?
-answer: ''
+answer: 'The two values are made by the RBR barrier, not by two optical states: each weakly constrained bending DoF is pushed to about +-0.5 of its range, its sign set by the data; pure-noise input gives the same peaks (35 of 40 bending DoF) and penalty power p = 1 removes them (4 of 40).'
 uses:
   fam_tables: d14-sparse@20261203
   fitted_smatrix: sparse_with22@20261114
@@ -19,9 +19,40 @@ Why do the per-visit DoF recovered by 50/50 Range-Bounded Recovery (RBR) on the 
 
 ## Current answer
 
-None yet.
+The two values are an artifact of the Range-Bounded Recovery barrier
+(|d| / (κ r))^(2p), p = 3, acting on weakly constrained DoF, not two optical states.
+Along a nearly flat direction of the fit the steep barrier stops each DoF at about the
+same |d|, about ±0.5 of its range, whatever the size of the data's push; only the sign
+comes from the data. Pure-noise DZ gives the same peaks in 35 of 40 bending DoF, and
+p = 1 removes them (4 of 40). The signs do carry a block-level signal: the population
+from PC1 is constant over 19 of 25 FAM Trim blocks.
 
 ## Log
+
+### 2026-12-03 — fresh pass: populations, and the mechanism
+
+`code/populations.py`, run `20261203_populations`, on the d14s 50/50 RBR stored states
+only (301 FAM triplets).
+
+- Bimodality per DoF from one- and two-component Gaussian mixtures (Ashman's D, dBIC,
+  smaller weight) plus a kernel-density dip ratio. D and dBIC alone pass 48 of 50 DoF,
+  because a flat top fits two Gaussians; with the dip cut (below 0.763, the 1st percentile
+  of 2000 uniform samples of 301) 37 pass. Top: B2_19 D 9.07, dip 0.108; B1_3 D 8.68, dip
+  0.118 (dimensionless).
+- The two peaks of each bimodal bending DoF sit symmetrically at about ±0.5 of its range
+  (median |peak| 0.518). Per triplet a median 0.46 of the 37 DoF are in their positive
+  peak (5th to 95th pct 0.32 to 0.62), and each DoF's own label agrees with the PC1
+  population on only 0.535 to 0.934 of triplets: not one common switch.
+- PCA of the 37 (median/IQR standardized): PC1 0.299, PC2 0.107 of the variance. The PC1
+  populations (170 / 131 triplets, Ashman D 3.51) are constant over 19 of 25 Trim blocks;
+  20260315 is all B, 20260316 all A.
+- Mechanism (RBR solved to its minimum): bending DoF with a dip, of 40: real DZ p = 3 30,
+  pure-noise DZ p = 3 35, real DZ p = 2 33, real DZ p = 1 4. Median |DoF|/range 0.449,
+  0.470, 0.172, 0.003.
+
+Next: correlations of the block-level sign pattern (field coverage of the donuts, M1M3
+and M2 force state, thermal); and whether RBR with p = 3 should be used for DoF values at
+all, as the ts_ofc docstring already warns.
 
 ### 2026-12-03 — not a fitting artifact; the group is a property of the FAM block
 
