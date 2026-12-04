@@ -22,6 +22,18 @@ Only focus agrees. Over campaign `famcwfs_prod` — about 924 FAM in-focus visit
 
 ## Log
 
+### 2026-12-03 — the old and new bases span nearly the same space
+
+Of the 34 new v-modes, only v26 has much power above focal k 6 (19% of its column
+power, dimensionless); v32 has 3% and the rest 1% or less. Principal angles between
+the old and new 34-mode subspaces (double-Zernike coefficient space): 32 are 0 to 30 deg
+(24 under 8 deg), and 2 are 87 and 89 deg. So the two bases differ in two weak, high-index
+directions, not in v1 or the low modes. The rotator angle changed too: ConsDB minus
+`fam_tables`, median -0.22 deg, 1st to 99th percentile -0.61 to +0.57 deg (926 visits).
+The worse agreement with the CWFS is then more likely non-convergence (96% at the
+iteration limit) or the new ConsDB start than the basis. `refit_diag` (Slurm 48512174)
+tests that.
+
 ### 2026-12-03 — rerun with the StateEstimator basis fits less well than the old one
 
 Slurm 48352752 refit the 926 `famcwfs_prod` visits into `optatmo_fits` `se50_34-ftf`
