@@ -27,11 +27,15 @@ All batch jobs finished 2026-12-03; nothing uncommitted for optatmo.
 
 ## Next concrete action
 
-1. GPU version of the `optatmo_fits` batch script (hopper), then refit a few rerun
-   visits with no iteration limit, to tell non-convergence from the basis change.
-2. Science comparison script in `science_fit` against `cwfs_science`
-   `d14-sparse_rso1224`, after the rerun question is settled.
-3. Debug the MFT backend only if the GPU is not available.
+1. The worse fit is the basis (`psf_vs_cwfs` Log, `faa24bb`, `refit_diag`): try a
+   `StateEstimator` basis with the SVD on focal k 1 to 6 only (as the old one), or more
+   modes, with `refit_diag.py` on the GPU (about 1 min per visit). GPU batch scripts:
+   `optatmo/psf_vs_cwfs/code/batch/refit_diag_gpu.sbatch`,
+   `rubinwork/products/optatmo_fits/run_build_gpu.sbatch`. The normal hopper account
+   waits on the Rubin 4-GPU group limit; the preemptable one starts fast but is
+   cancelled, not requeued, on preemption.
+2. Science comparison against `cwfs_science` `d14-sparse_rso1224`: later (Aaron).
+3. Frame check approved on 2026051800364; plots remade with stamps at raft centres.
 
 ## Tried and rejected, and constraints found
 
