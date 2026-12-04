@@ -22,6 +22,25 @@ Only focus agrees. Over campaign `famcwfs_prod` — about 924 FAM in-focus visit
 
 ## Log
 
+### 2026-12-04 — summary PDF: corner Zernikes and data against model for three bases
+
+`summary_refit_focal.py`, run `output/20261204_summary_refit_focal/summary.pdf`, from
+`20261204_refit_focal` and a rerun of two visits that saved the model moments (Slurm
+48671968, `20261204_refit_focal_detail`, costs equal to the first run to 1e-6). Corner
+terms Z4 to Z26 for `old_long`, `k6_long`, `full_long`. Z16 and Z17 correlate negatively
+in all three (Huber slope about -0.7, Pearson r about -0.25, n = 80), to check.
+
+Model minus data rms per fitted bin (FWHM arcsec; ellipticity dimensionless; coma and
+trefoil arcsec^3, |vector|; M22 arcsec^4), old_long / k6_long / full_long:
+
+| visit | FWHM | ellipticity | coma | trefoil | M22 | atmosphere FWHM (arcsec) |
+|---|---|---|---|---|---|---|
+| 2026040400225 | 0.027 / 0.032 / 0.024 | 0.041 / 0.038 / 0.037 | 0.0016 / 0.0015 / 0.0014 | 0.0015 / 0.0020 / 0.0018 | 0.008 / 0.010 / 0.008 | 0.72 / 0.76 / 0.70 |
+| 2026032500584 | 0.023 / 0.030 / 0.027 | 0.047 / 0.048 / 0.048 | 0.0018 / 0.0019 / 0.0020 | 0.0021 / 0.0019 / 0.0021 | 0.005 / 0.007 / 0.007 | 0.63 / 0.70 / 0.72 |
+
+The bases differ by up to 0.09 arcsec in the atmosphere FWHM: optics and atmosphere
+trade off in the PSF size.
+
 ### 2026-12-04 — with the Danish 1.2 start, the StateEstimator basis fits as well as the old one
 
 `refit_diag.py --start old_table --rot old` (Slurm 48579405, one H200), run
