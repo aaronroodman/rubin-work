@@ -29,6 +29,26 @@ from PC1 is constant over 19 of 25 FAM Trim blocks.
 
 ## Log
 
+### 2026-12-03 — the bimodal modes carry field curvature of focus
+
+Prompted by the Z4 OCS maps (`miw_smatrix_consistency`, `ocs_split_maps.pdf`): 50/34
+sparse MIWs show up to 0.12 µm of Z4, RBR and v2.1 about 0.05 µm. As DZ(k, Z4), µm, fit
+over field radius up to 1.6 deg, the difference is almost all field curvature, k = 4:
+d13s 50/34 -0.055, d14s 50/34 -0.041, d14s RBR -0.013, v2.1 +0.004, Batoid -0.013; k = 1
+to 3 agree (k = 1 +0.031 to +0.036, Batoid +0.020).
+
+- Fraction of a unit DZ(4, Z4) inside the kept v-modes (dimensionless): stock S 50/34
+  (v2.1 era) 0.26, fitted sparse_with22 50/34 0.11, fitted 50/50 0.96; k = 1 to 3 are
+  1.00 in all three.
+- In the fitted matrix DZ(4, Z4) lives in v45 (0.48 of its norm squared, singular value
+  0.0016) and v38 (0.35, 0.0109), made mostly of B2_18, B1_20, B1_12 and B1_3: the same
+  v-modes and DoF that carry the two populations.
+
+Reading: the data hold a field curvature of focus that changes between nights. 50/34 on
+the fitted matrix cannot remove it, so its mean goes into the MIW; RBR removes it per
+triplet with high-order bending modes pushed to about ±0.5 of their range, which puts
+the MIW's k = 4 at Batoid's value but makes those DoF artifacts.
+
 ### 2026-12-03 — fresh pass: populations, and the mechanism
 
 `code/populations.py`, run `20261203_populations`, on the d14s 50/50 RBR stored states
