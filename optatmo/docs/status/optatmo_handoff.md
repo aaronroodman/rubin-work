@@ -1,6 +1,6 @@
 # optatmo handoff: reorganization, rerun and science campaign
 
-> **Status:** current · **Last updated:** 2026-12-03 · **Kind:** handoff
+> **Status:** current · **Last updated:** 2026-12-04 · **Kind:** handoff
 
 ## Done and committed
 
@@ -27,17 +27,21 @@ All batch jobs finished 2026-12-03; nothing uncommitted for optatmo.
 
 ## Next concrete action
 
-1. The worse fit is the basis (`psf_vs_cwfs` Log, `faa24bb`, `refit_diag`): try a
-   `StateEstimator` basis with the SVD on focal k 1 to 6 only (as the old one), or more
-   modes, with `refit_diag.py` on the GPU (about 1 min per visit). GPU batch scripts:
-   `optatmo/psf_vs_cwfs/code/batch/refit_diag_gpu.sbatch`,
-   `rubinwork/products/optatmo_fits/run_build_gpu.sbatch`. The normal hopper account
-   waits on the Rubin 4-GPU group limit; the preemptable one starts fast but is
-   cancelled, not requeued, on preemption.
-2. Science comparison against `cwfs_science` `d14-sparse_rso1224`: later (Aaron).
-3. Frame check approved on 2026051800364; plots remade with stamps at raft centres.
+1. New `optatmo_fits` variant starting from Danish 1.2 corner Zernikes, not ConsDB
+   (`psf_vs_cwfs` Log 2026-12-04: the ConsDB start, not the basis, made the rerun worse;
+   the `StateEstimator` basis is fine). For FAM in-focus visits the old corner tables
+   `optatmo/data/cwfs_<visit>.parquet` are Danish 1.2; a product source for them, and for
+   science visits (`cwfs_science`), is to be decided with Aaron.
+2. GPU: `rubinwork/products/optatmo_fits/run_build_gpu.sbatch`, about 20 s per visit.
+   Aaron's accounts: `rubin:developers@hopper` (waits on the Rubin 4-GPU limit),
+   `rubin:developers@hopper^preemptable` (fast start, cancelled not requeued),
+   `kipac:default@*`; not yet in `kipac:kipac` (non-preemptable KIPAC node).
+3. Science comparison against `cwfs_science` `d14-sparse_rso1224`: later (Aaron).
 
 ## Tried and rejected, and constraints found
+
+- **ConsDB corner Zernikes as the start.** Online Danish, old and changing over time; the
+  fits settle in a different minimum. Use Danish 1.2 corner tables.
 
 - **v-mode basis.** The old hand-built SVD (focal k 1 to 6) is replaced by the
   `StateEstimator`. Raw `StateEstimator` amplitudes condition the fit badly (column norms

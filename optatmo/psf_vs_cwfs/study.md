@@ -22,6 +22,41 @@ Only focus agrees. Over campaign `famcwfs_prod` — about 924 FAM in-focus visit
 
 ## Log
 
+### 2026-12-04 — with the Danish 1.2 start, the StateEstimator basis fits as well as the old one
+
+`refit_diag.py --start old_table --rot old` (Slurm 48579405, one H200), run
+`output/20261204_refit_focal`: the same 20 visits, started from the old Danish 1.2 corner
+tables (`aggregateAOSVisitTableRaw`, `danish_1_2_0`; all 926 old tables are of this kind)
+with the old rotator angle. ConsDB corner Zernikes come from the online Danish, an older
+version that changes over time, so they are not used as a start any more (Aaron).
+
+Final cost over the old fit's (dimensionless; median, 10th to 90th percentile):
+
+| setting | modes from SVD over | wavefront in the fit | limit | cost ratio |
+|---|---|---|---|---|
+| old_300 | old file, focal k 1-6 | k 1-6 | 300 | 1.000 (1.000 to 1.001) |
+| old_long | old file | k 1-6 | 5000 | 1.000 (0.996 to 1.000) |
+| k6w6_long | StateEstimator matrix, k 1-6, 21 pupil terms | k 1-6 | 5000 | 1.000 (0.996 to 1.000) |
+| k6_long | same | k 1-30 | 5000 | 1.013 (0.933 to 1.083) |
+| full_long | StateEstimator (31 focal x 29 pupil) | k 1-30 | 5000 | 0.990 (0.910 to 1.190) |
+
+Corner Z4 against the Danish 1.2 corners minus MIW (n = 80 corner values; Huber slope,
+dimensionless; Pearson r; Spearman rho): old fit 0.80, 0.70, 0.68; old_long 0.80, 0.69,
+0.67; k6_long 0.78, 0.73, 0.71; full_long 0.84, 0.78, 0.79; the product (ConsDB start)
+0.56, 0.44, 0.56.
+
+- `old_300` reproduces the old fits on all 20 visits: cost within 0.2%, max |dA| median
+  3.4e-4 (unit-norm amplitude). `k6w6_long` equals `old_long` (cost to 2e-7, relative).
+- The focal terms do not matter: `k6_long` and `full_long` differ from the old basis by a
+  few percent in cost, either way, and `full_long` has the best Z4 agreement.
+- So the product's worse agreement came from the ConsDB start, not the basis; the
+  2026-12-03 conclusion "the basis" was wrong. With the ConsDB start the new basis settled
+  elsewhere while the old basis did not, so the cost has more than one minimum.
+- The fit is not just keeping its start: corner Z4, fit minus start, nmad 0.22 µm
+  (`full_long`), against start minus CWFS 0.03 µm.
+
+Next: an `optatmo_fits` variant that starts from the Danish 1.2 corners.
+
 ### 2026-12-03 — refit diagnostic: the basis, not the inputs or the iteration limit
 
 `refit_diag.py` on one H200 GPU (Slurm 48512174, preempted after 4 visits; 48549413
