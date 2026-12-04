@@ -22,6 +22,27 @@ Only focus agrees. Over campaign `famcwfs_prod` — about 924 FAM in-focus visit
 
 ## Log
 
+### 2026-12-03 — refit diagnostic: the basis, not the inputs or the iteration limit
+
+`refit_diag.py` on one H200 GPU (Slurm 48512174, preempted after 4 visits; 48549413
+resumed), run `output/20261203_refit_diag`: 20 FAM in-focus visits, new inputs (product
+stars, ConsDB rotator and corner start), refit three ways. One fit takes 17 s (old basis)
+to 35 s (new basis) median on the GPU. Long fits all converged; the new basis needs a
+median 505 iterations, the old 269.
+
+Final cost over the old `famcwfs_prod` cost (dimensionless, median; 10th to 90th
+percentile): new product 1.053 (0.90 to 1.41); new basis converged 1.017 (0.90 to 1.41);
+old basis, limit 300, 0.984 (0.92 to 1.09); old basis converged 0.984 (0.88 to 1.09).
+
+Corner Z4, PSF fit against CWFS minus MIW (Huber slope, dimensionless; Pearson r;
+Spearman rho; n = 80 corner values): old fit 0.79, 0.70, 0.68; old basis new inputs
+0.76, 0.64, 0.63; new basis converged 0.62, 0.50, 0.57; new product 0.55, 0.43, 0.55.
+
+So the new inputs change little, convergence recovers a little, and most of the loss is
+the basis, though the two spans differ in only a few weak directions (entry below). Next:
+a `StateEstimator` basis whose SVD uses focal k 1 to 6 only, as the old one did, or the
+new basis with more modes so that its span holds the old one.
+
 ### 2026-12-03 — the old and new bases span nearly the same space
 
 Of the 34 new v-modes, only v26 has much power above focal k 6 (19% of its column
