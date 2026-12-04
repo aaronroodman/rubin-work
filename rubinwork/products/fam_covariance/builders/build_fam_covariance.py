@@ -66,6 +66,48 @@ def _fit(job):
     return out
 
 
+def second_differences(side_dz, vis, trim, frame, cols, max_gap_min):
+    """x[i+1] - 2 x[i] + x[i-1] of the combined DZ over trios of consecutive triplets.
+
+    A trio is kept when its three triplets are on one night, t(i+1) - t(i-1) is at most
+    `max_gap_min` minutes, and the Trim of all 50 DoF is the same for the three, so they
+    sit in one FAM block.
+
+    Parameters
+    ----------
+    side_dz : `pandas.DataFrame`
+        The ``side_dz`` table.
+    vis : `pandas.DataFrame`
+        FAM visits table rows of the triplets, with ``mjd``.
+    trim : `pandas.DataFrame`
+        Value-added ``visits`` rows with ``dof0`` to ``dof49``.
+    frame : {'OCS', 'CCS'}
+    cols : `list` [`str`]
+        The ``dz_z{j}_c{k}`` columns.
+    max_gap_min : `float`
+        Largest t(i+1) - t(i-1), minutes.
+
+    Returns
+    -------
+    d2 : `pandas.DataFrame`
+        One row per trio: ``day_obs`` and ``seq_num`` of the middle triplet, and the
+        second difference of every column, µm of wavefront.
+    """
+    key = ["day_obs", "seq_num"]
+    x = (side_dz[(side_dz.side == "both") & (side_dz.frame == frame)]
+         .merge(vis[key + ["mjd"]], on=key).merge(trim, on=key, how="left")
+         .sort_values(["day_obs", "mjd"]).reset_index(drop=True))
+    tr = x[[f"dof{i}" for i in range(50)]].to_numpy(float)
+    X = x[cols].to_numpy(float)
+    i = np.arange(1, len(x) - 1)
+    ok = ((x.day_obs.values[i - 1] == x.day_obs.values[i + 1])
+          & ((x.mjd.values[i + 1] - x.mjd.values[i - 1]) * 1440 <= max_gap_min)
+          & np.all(tr[i - 1] == tr[i], axis=1) & np.all(tr[i + 1] == tr[i], axis=1))
+    i = i[ok]
+    out = pd.DataFrame(X[i + 1] - 2 * X[i] + X[i - 1], columns=cols)
+    return pd.concat([x.loc[i, key].reset_index(drop=True), out], axis=1)
+
+
 def robust_cov(Z):
     """Robust covariance of the columns of Z: nMAD^2 diagonal, sum/difference off-diagonal."""
     p = Z.shape[1]
@@ -162,22 +204,12 @@ def main():
         terms.append(t_)
         covs.append(c_)
 
-        x = (side_dz[(side_dz.side == "both") & (side_dz.frame == frame)]
-             .merge(vis[key + ["mjd"]], on=key).merge(trim, on=key, how="left")
-             .sort_values(["day_obs", "mjd"]).reset_index(drop=True))
-        tr = x[[f"dof{i}" for i in range(50)]].to_numpy(float)
-        X = x[cols].to_numpy(float)
-        i = np.arange(1, len(x) - 1)
-        ok = ((x.day_obs.values[i - 1] == x.day_obs.values[i + 1])
-              & ((x.mjd.values[i + 1] - x.mjd.values[i - 1]) * 1440 <= cfg["d2_max_gap_min"])
-              & np.all(tr[i - 1] == tr[i], axis=1) & np.all(tr[i + 1] == tr[i], axis=1))
-        i = i[ok]
-        D2 = X[i + 1] - 2 * X[i] + X[i - 1]
-        C = robust_cov(D2 - np.median(D2, axis=0)) / 6
-        t_, c_ = long_tables("d2", frame, labels, C, len(i))
+        D2 = second_differences(side_dz, vis, trim, frame, cols, cfg["d2_max_gap_min"])
+        C = robust_cov(D2[cols].to_numpy() - D2[cols].median().to_numpy()) / 6
+        t_, c_ = long_tables("d2", frame, labels, C, len(D2))
         terms.append(t_)
         covs.append(c_)
-        print(f"  {frame}: ie {len(d)} triplets, d2 {len(i)} trios", flush=True)
+        print(f"  {frame}: ie {len(d)} triplets, d2 {len(D2)} trios", flush=True)
     pd.concat(terms, ignore_index=True).to_parquet(build_dir / "terms.parquet", index=False)
     pd.concat(covs, ignore_index=True).to_parquet(build_dir / "covariance.parquet", index=False)
 

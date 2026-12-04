@@ -22,6 +22,26 @@ None yet.
 
 ## Log
 
+### 2026-12-03 — evaluation pages added; the k2/k3 Z4 offset changes night to night
+
+`evaluate.py` remade (same run, 25 pages): second-difference histograms (CCS, OCS), the 24
+most correlated pairs of each method, and on the diagonal page the k = 1 sigma of the
+old LSST simulation, the part of `covM86.mat` (4 CWFS x Noll 4-22, nm^2) common to the
+four corners. The trio selection moved into the product builder as `second_differences`
+(reproduces the stored d2 covariance exactly).
+
+- covM86 k = 1 against d2, µm: Z5 0.075 / 0.068, Z7 0.026 / 0.024, Z11 0.0054 / 0.0065,
+  Z14 0.024 / 0.018. 62 to 86 % of each covM86 per-corner variance is common to the
+  corners.
+- Tails, fraction beyond 3 nMAD (Gaussian 0.0027): ie median 0.0125, d2 median 0.0242
+  (max 0.067 and 0.047). Both are Gaussian in the core with tails of a few percent.
+- ie k2 and k3 Z4 (focal-plane tilt of focus) are flat-topped (std/nMAD 0.91 to 1.03):
+  their intra - extra offset moves between nights, per-night medians scattering by
+  0.071 and 0.090 µm (nMAD over nights) against a within-night nMAD of 0.015 and 0.020
+  µm, and 2025 and 2026 differ (k2 Z4 median +0.012 against -0.075 µm). It does not
+  follow the rotator angle. A single median per term cannot remove it; a per-night or
+  per-block median would.
+
 ### 2026-12-03 — first build and evaluation: intra minus extra overstates the noise
 
 New product `fam_covariance/d14s-T614@20261204` (job 48557411, 12 min): DZ(k = 1-6, 15 Noll
