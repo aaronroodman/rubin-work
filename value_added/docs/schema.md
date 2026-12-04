@@ -59,7 +59,7 @@ telemetry does not exist at all, plus 20250610 (9 exposures) and 20250713 (839 e
 
 ## Two schema idioms
 
-**`visit_telemetry` is wide** — one row per exposure, keyed `visit_id`, 274 columns. The EFD
+**`visit_telemetry` is wide** — one row per exposure, keyed `visit_id`, 330 columns. The EFD
 groups genuinely are fixed: each is one value per visit per quantity, they arrive together
 from the same per-night fetch, and none has variants.
 
@@ -77,6 +77,7 @@ from the same per-night fetch, and none has variants.
 | `twilight` | 3 | value-added | time after evening twilight [min] and solar altitude [deg] |
 | `psf_shape` | 28 | value-added | PSF ellipticity over CCDs from ConsDB, Az/El frame: \|e\|, e1, e2 mean and percentiles, raw two-point functions [dimensionless] |
 | `louvers` | 4 | EFD | dome louver opening over the exposure, `MTDome.louvers`: count > 50 % open, equivalent fully open, open names, samples [dimensionless] |
+| `m1m3_support` | 56 | EFD | M1M3 support over the exposure: mean and RMS of the IMS mirror position [µm, arcsec], balance and hardpoint forces and moments [N, N m]; largest hardpoint force; `detailedState`; the raise the visit is in |
 
 ### `sonic`: wind during the exposure
 
@@ -91,6 +92,39 @@ used. Axes 0, 1 and 2 are the sensor's own axes.
   adds the spread of the 5 s means to the within-sample spread. ConsDB
   `wind_speed_stddev_<a>_mean` is the within-sample part only.
 - `mag_mean_ms` [m/s], `sonic_temp_c` [°C], `n_samp` (5 s samples used).
+
+### `m1m3_support`: M1M3 mirror position and support forces
+
+Mean and standard deviation (`_rms`) of every sample whose time stamp lies inside the
+exposure, ConsDB `obs_start` to `obs_end` (TAI converted to UTC). InfluxDB computes them on
+the raw samples, about 50 Hz, so a 30 s exposure has about 1520. Topics and units are in
+`reader.M1M3_SUPPORT_FIELDS`.
+
+- `m1m3_ims_{x,y,z}_um`, `m1m3_ims_{rx,ry,rz}_arcsec`: the Independent Measurement System
+  (IMS, `MTM1M3.imsData`) mirror position relative to the cell, M1M3 frame. The EFD stores
+  m and deg; these are µm and arcsec.
+- `m1m3_bal_{fx,fy,fz}` [N], `m1m3_bal_{mx,my,mz}` [N m]
+  (`MTM1M3.appliedBalanceForces`): the net force, and the torque about the mirror centre
+  of gravity (CG), that the balance loop adds to bring the hardpoint forces to zero. The
+  actuators sit 0.393 m below the CG, so lateral forces enter mx and my, and mz is from
+  lateral forces only.
+- `m1m3_hp{1..6}_force` [N] (`measuredForce0..5`), `m1m3_hp_{fx,fy,fz}` [N],
+  `m1m3_hp_{mx,my,mz}` [N m] (`MTM1M3.hardpointActuatorData`): hardpoint forces and their
+  net force and moment about the CG.
+- `m1m3_hp_absmax_force` [N]: the largest |measured force| on any hardpoint during the
+  exposure.
+- `m1m3_{ims,bal,hp}_n_samp`: samples used per topic.
+- `m1m3_detailed_state`: `MTM1M3.logevent_detailedState` at `obs_start`; 7 ACTIVE and
+  11 ACTIVEENGINEERING are the raised states.
+- `m1m3_raise_utc`, `m1m3_min_since_raise` [min], `m1m3_raise_el_deg` [deg]: the raise
+  (RAISING to ACTIVE, 6 to 7, or 10 to 11) that opened the session the visit is in,
+  carried through 7 and 11 changes, with the TMA elevation at it (mean over ±10 s). NULL
+  when the mirror is not raised at `obs_start`, or when the raise was more than 14 days
+  before the night. Visits sharing `m1m3_raise_utc` share a raise.
+
+Balance moments sit in discrete states that hold through a raise session and often
+for runs of nights (`scratch/m1m3_cell/README.md`). At elevations below about 20 deg the
+balance is far from its on-sky values (fy about -3800 N at the horizon) for every session.
 
 ### `louvers`: dome louver opening
 

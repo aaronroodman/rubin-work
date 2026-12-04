@@ -236,6 +236,6 @@ to be split to stay under the EFD's 50 M point limit.
 - Ask Doug the four questions.
 - Fast (1 s or 50 Hz) hardpoint forces through slews, to look for contact transients as
   elevation changes; the 1-minute means cannot see them.
-- If the moment states are worth keeping, build the `m1m3_support` group and redo the
-  coadd test per visit, with the session state as a factor.
+- The `m1m3_support` value_added group is built (2026-12-04, `value_added/docs/schema.md`):
+  redo the coadd test with its open-shutter means, with the raise session as a factor.
 - Agree whether this becomes a study (`aos/m1m3_support`?) or stays a value_added addition.

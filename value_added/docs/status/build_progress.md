@@ -1,6 +1,6 @@
 # Build progress
 
-> **Status:** current · **Last updated:** 2026-11-21 · **Kind:** working state (build log)
+> **Status:** current · **Last updated:** 2026-12-04 · **Kind:** working state (build log)
 
 What has been built into the value-added database, what is known sparse, and what failed.
 Row counts and spans read from the live database's `fetch_log` and `column_coverage` on
@@ -14,6 +14,7 @@ Row counts and spans read from the live database's `fetch_log` and `column_cover
 - [`optical_state` and `fam_dz`](#optical_state-and-fam_dz)
 - [`sonic` and `psf_shape`, added 2026-11-04](#sonic-and-psf_shape-added-2026-11-04)
 - [`louvers`, added 2026-11-05](#louvers-added-2026-11-05)
+- [`m1m3_support`, added 2026-12-04](#m1m3_support-added-2026-12-04)
 - [Mirror LUT zero-fill on a dropped actuator](#mirror-lut-zero-fill-on-a-dropped-actuator)
 - [`m1m3_thermal_r2` coverage](#m1m3_thermal_r2-coverage)
 - [Corrupt `vt_day_obs` index — fixed in `v1/live`](#corrupt-vt_day_obs-index--fixed-in-v1live-2026-11-04)
@@ -258,6 +259,29 @@ Next build: add `louvers_pneumatic_n_open` [count] to the `louvers` group from
 six pneumatic louvers open 20260423 to 20260614, no EFD record). Until then studies call
 the function directly.
 
+## `m1m3_support`, added 2026-12-04
+
+Built for all 386 nights in `v1/live`, 20250415 to 20261114, and merged. Code `ee77721`.
+Every night is `ok` in `fetch_log`. Of 228,565 exposures:
+
+- 213,573 carry the balance forces (`m1m3_bal_mx`), 224,084 the IMS position, 225,163 the
+  hardpoints and 214,850 a raise (330 distinct raises).
+- 13,415 were taken with the mirror lowered (`m1m3_detailed_state` 1, 2, 5 or 9), mostly
+  calibrations; the balance loop does not publish there.
+- 1293 raised exposures have no balance values; 1161 of them are 0 s biases, which hold
+  no samples.
+- Samples per exposure, median: 1526 (balance, hardpoints) and 1277 (IMS).
+
+Two batch passes. The first, 17 shards of 24 nights (`logs/batch_telemetry_20261204_131002_*`),
+ran 16 shards into the 1 h limit after 222 nights: with 17 shards querying, a night took
+about 4 min against 10 to 35 s alone, so the EFD, not the shard count, sets the rate (about
+220 nights per hour overall). The second pass ran the 164 missing nights as 9 shards of 19
+with `SB_TIME=02:00:00` (`logs/batch_telemetry_20261204_141844_*`, 37 to 56 min each). A
+full rebuild needs about 2 h of wall time whatever the sharding; use 2 h shards.
+
+Snapshot `snapshots/20261204` (md5 `7f61f77a61b1f629ad4f481f0b31d892`, 5,642,137,600 B) is
+`current`.
+
 ## Mirror LUT zero-fill on a dropped actuator
 
 The forty mirror look-up-table (LUT) degrees of freedom `lut_dof10` to `lut_dof49` have no
@@ -427,7 +451,11 @@ Still open: rebuild `turbulence` and `camera` with the fixed anchor.
 
 ## Nightly update
 
-### State on 2026-11-21: `current` is `snapshots/20261118`, through 20261114
+### State on 2026-12-04: `current` is `snapshots/20261204`, through 20261114
+
+`snapshots/20261204` is `20261118` plus the `m1m3_support` group; no new nights.
+
+### State on 2026-11-21: `current` was `snapshots/20261118`, through 20261114
 
 - `snapshots/20261118` (md5 `f0b739dc5d196550cfed03d311e7981b`) holds every group,
   `m1m3_thermal_r2` and `optical_state` for all 4 variants through 20261114, with no
