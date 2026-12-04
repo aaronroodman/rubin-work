@@ -201,21 +201,9 @@ yet shown to drive the MIW changes.
 
 ## A value_added group
 
-Proposed EFD group `m1m3_support`, one value per visit, mean over the exposure, about 24
-columns:
-
-| columns | source | units |
-|---|---|---|
-| `ims_x/y/z_mm`, `ims_rx/ry/rz_arcsec` | `MTM1M3.imsData` pose | mm, arcsec |
-| `bal_fx/fy/fz_n`, `bal_mx/my/mz_nm` | `MTM1M3.appliedBalanceForces` | N, N m |
-| `hp_force0-5_n`, `hp_fz_n`, `hp_mx/my_nm` | `MTM1M3.hardpointActuatorData` | N, N m |
-| `hp_force_max_abs_n` | max \|measuredForce\| over the exposure | N |
-| `m1m3_raise_time`, `m1m3_raise_el_deg` | last RAISING to ACTIVE before the visit | UTC, deg |
-
-The raise time ties each visit to its session, so the balance-moment state is a group-by.
-The IMS raw sensors and HP encoders add little in normal operation (the HP pose is 0 by
-construction) and are left out. Both topics run at about 50 Hz, so the per-night query has
-to be split to stay under the EFD's 50 M point limit.
+Built as the `m1m3_support` group, 56 columns per visit: mean and RMS over the samples
+inside each exposure. Columns and units are in `value_added/docs/schema.md`, the build in
+`value_added/docs/status/build_progress.md`.
 
 ## Scripts
 
