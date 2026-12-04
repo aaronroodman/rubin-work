@@ -120,6 +120,15 @@ Medians over sessions, normal state (297 sessions) and high state (50 sessions):
   mz -1380 N m), 2025-09-12 to 10-24 (16 sessions, +1048, +1923, -1620 N m),
   2026-02-22 to 03-03 (10 sessions, +1017, 0, -4 N m), 2026-10-26 to 10-30 (4 sessions,
   -2047, -1123, +188 N m). Each run has its own signature.
+- Per visit (`figures/moment_history_visits.png`, 1-minute mean nearest `obs_start`, 202,355
+  visits): 17,585 visits at elevation > 20 deg (8.7 %) on 48 nights are high. Within a high
+  night the moments vary from visit to visit: on 20250912, my runs 830 to 1980 N m and mz
+  -3443 to -1539 N m (5-95 percentile, open-shutter means). The 6501 visits below 20 deg
+  sit at the horizon balance and are left out.
+- Open-shutter means against the nearest 1-minute mean (`x_pervisit_test.py`, 1-s means
+  over `obs_start` to `obs_start + exp_time_sec`, 1612 visits on 20250907, 20250912,
+  20260331): median difference under 20 N m, nMAD 1-30 N m, largest single visit 473 N m.
+  The session medians in the table above include slews, parked time and the horizon.
 - Elevation at raise does not predict it: 10-27 % of sessions are high in every elevation
   bin.
 - The glass is in the same place in both states. IMS Rx is +3.62 against +3.60 arcsec, and
@@ -214,6 +223,7 @@ to be split to stay under the EFD's 50 M point limit.
   `<data root>/scratch/m1m3_cell/nightly_1min/` (598 nights, 20250415-20261203).
 - `sessions.py`: one row per raise session.
 - `ims_vs_el.py`, `bal_history.py`, `moment_history.py`: figures 2 and 6.
+- `moment_history_visits.py`: per-visit history.
 - `coadd_vs_state.py`: coadd-minus-MIW residuals against the state, per block.
 - `join_blocks.py`, `analyze.py`, `block_check.py`, `block_cv.py`: coadd blocks and FAM DZ
   against the telemetry.
