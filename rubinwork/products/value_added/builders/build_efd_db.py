@@ -67,6 +67,14 @@ Groups
     [percent open]: louvers more than 50 percent open, the sum of positions / 100, and the
     names of the open louvers (A..N around the dome, rings 1 to 3).
 
+``m1m3_support``
+    M1M3 support over the exposure, from the raw (about 50 Hz) samples inside
+    ``obs_start`` to ``obs_end``: mean and RMS of the IMS mirror position relative to the
+    cell [um, arcsec], the balance forces and moments [N, N m] and the hardpoint forces and
+    net forces and moments [N, N m]; the largest hardpoint |force| [N]; the
+    ``detailedState`` at ``obs_start``; and the raise the visit is in (UTC time, minutes
+    since, TMA elevation at it [deg]).
+
 Notes
 -----
 Nights are independent and each ``(day_obs, group)`` outcome is recorded in ``fetch_log``,
@@ -609,6 +617,187 @@ def fetch_louvers(spine, ctx):
     return out
 
 
+def _influx_utc(mjd_utc):
+    """RFC 3339 UTC time strings for InfluxQL, from MJD [days, UTC]."""
+    from astropy.time import Time
+    return [s + 'Z' for s in Time(np.asarray(mjd_utc, float), format='mjd', scale='utc').isot]
+
+
+async def _influx_statements(client, statements, per_request=50, concurrency=4, retries=3):
+    """Run InfluxQL statements in multi-statement requests, keeping their order.
+
+    Returns
+    -------
+    results : `list` [`pandas.DataFrame` or `None`]
+        One per statement; `None` when the statement found no points.
+    """
+    import asyncio
+    sem = asyncio.Semaphore(concurrency)
+    out = [None] * len(statements)
+
+    async def one(i0):
+        batch = statements[i0:i0 + per_request]
+        for attempt in range(retries):
+            try:
+                async with sem:
+                    r = await client.influx_client.query('; '.join(batch))
+                break
+            except Exception:
+                if attempt == retries - 1:
+                    raise
+                await asyncio.sleep(5.0 * (attempt + 1))
+        if not isinstance(r, list):
+            r = [r]
+        if len(r) != len(batch):
+            raise RuntimeError(f'{len(batch)} statements returned {len(r)} results')
+        for k, res in enumerate(r):
+            if isinstance(res, dict) and res:
+                out[i0 + k] = next(iter(res.values()))
+            elif isinstance(res, pd.DataFrame) and len(res):
+                out[i0 + k] = res
+
+    await asyncio.gather(*(one(i) for i in range(0, len(statements), per_request)))
+    return out
+
+
+def m1m3_raise_table(states):
+    """Raise time for each ``detailedState`` event, or NaT outside a raised session.
+
+    Parameters
+    ----------
+    states : `pandas.Series`
+        ``detailedState`` [int] indexed by UTC event time, sorted.
+
+    Returns
+    -------
+    raise_time : `pandas.Series`
+        Same index. The time of the RAISING to ACTIVE (6 to 7) or RAISINGENGINEERING to
+        ACTIVEENGINEERING (10 to 11) event that opened the session, carried through later
+        7 <-> 11 changes; NaT for any other state, or when the opening raise precedes the
+        events given.
+    """
+    out, cur, prev = [], pd.NaT, None
+    for t, s in states.items():
+        if s in (7, 11) and prev in (6, 10):
+            cur = t
+        elif not (s in (7, 11) and prev in (7, 11)):
+            cur = pd.NaT
+        out.append(cur)
+        prev = s
+    return pd.Series(out, index=states.index, dtype='datetime64[ns, UTC]')
+
+
+def fetch_m1m3_support(spine, ctx):
+    """M1M3 support telemetry per visit, from the samples inside the exposure only.
+
+    Returns the mean and standard deviation (``_rms``) over ``obs_start`` to ``obs_end``
+    of every `efd_db.M1M3_SUPPORT_FIELDS` field (IMS mirror position [um, arcsec], balance
+    forces and moments [N, N m], hardpoint forces and net forces and moments [N, N m]),
+    sample counts, the largest hardpoint |force| [N], the ``detailedState`` at
+    ``obs_start``, and the raise this visit falls in: its UTC time, minutes since it and
+    the TMA elevation at it [deg].
+
+    Notes
+    -----
+    The statistics are computed by InfluxDB on the raw samples (about 50 Hz) whose time
+    stamps lie in the window, ConsDB ``obs_start``/``obs_end`` converted from TAI to UTC.
+    InfluxQL ``stddev`` is the sample standard deviation (n - 1); over the ~1500 samples of
+    a 30 s exposure the difference from the population RMS is negligible. Raise columns
+    are NULL when the mirror is not raised at ``obs_start``, or when its raise was more than
+    14 days before the night.
+    """
+    import asyncio
+    from astropy.time import Time
+
+    out = spine[['visit_id', 'day_obs', 'seq_num', 'obs_start']].copy()
+    t0 = spine['mjd'].to_numpy(float).copy()
+    t1 = spine['mjd_end'].to_numpy(float).copy()
+    for t in (t0, t1):
+        f = np.isfinite(t)
+        t[f] = Time(t[f], format='mjd', scale='tai').utc.mjd
+    ok = np.flatnonzero(np.isfinite(t0) & np.isfinite(t1) & (t1 >= t0))
+    a, b = _influx_utc(t0[ok]), _influx_utc(t1[ok])
+
+    statements, keys = [], []
+    for topic, (short, _src, fields) in efd_db.M1M3_SUPPORT_FIELDS.items():
+        sel = [f'mean("{f}") AS "{f}__mean", stddev("{f}") AS "{f}__rms"'
+               for f, *_ in fields]
+        sel.append(f'count("{fields[0][0]}") AS "n"')
+        if short == 'hp':
+            sel += [f'max("measuredForce{i}") AS "hpmax{i}", min("measuredForce{i}") AS "hpmin{i}"'
+                    for i in range(6)]
+        sel = ', '.join(sel)
+        for j, (s0, s1) in enumerate(zip(a, b)):
+            statements.append(f'SELECT {sel} FROM "efd"."autogen"."{topic}" '
+                              f"WHERE time >= '{s0}' AND time <= '{s1}'")
+            keys.append((topic, ok[j]))
+
+    night0 = Time(np.nanmin(t0) - 14.0, format='mjd', scale='utc')
+    night1 = Time(np.nanmax(t1), format='mjd', scale='utc')
+
+    async def _go():
+        client = make_efd_client()
+        try:
+            res = await _influx_statements(client, statements)
+            st = await client.select_time_series(
+                'lsst.sal.MTM1M3.logevent_detailedState', ['detailedState'],
+                night0, night1, convert_influx_index=False)
+            st = st['detailedState'].astype(int).sort_index() if len(st) else pd.Series(dtype=int)
+            rt = m1m3_raise_table(st) if len(st) else pd.Series(dtype='datetime64[ns, UTC]')
+            raises = pd.DatetimeIndex(rt.dropna().unique())
+            el = []
+            if len(raises):
+                el = await _influx_statements(client, [
+                    'SELECT mean("actualPosition") AS "el" FROM "efd"."autogen".'
+                    f'"lsst.sal.MTMount.elevation" WHERE time >= '
+                    f"'{(r - pd.Timedelta('10s')).strftime('%Y-%m-%dT%H:%M:%S.%fZ')}' AND time <= "
+                    f"'{(r + pd.Timedelta('10s')).strftime('%Y-%m-%dT%H:%M:%S.%fZ')}'"
+                    for r in raises])
+        finally:
+            await _close_efd_sessions(client)
+        return res, st, rt, dict(zip(raises, [float(e['el'].iloc[0]) if e is not None else np.nan
+                                              for e in el]))
+
+    res, st, rt, el_at = asyncio.run(_go())
+
+    cols = {c[0]: np.full(len(out), np.nan) for c in efd_db.group_columns('m1m3_support')}
+    for (topic, i), r in zip(keys, res):
+        short, _src, fields = efd_db.M1M3_SUPPORT_FIELDS[topic]
+        if r is None:
+            cols[f'm1m3_{short}_n_samp'][i] = 0
+            continue
+        row = pd.to_numeric(r.iloc[0], errors='coerce')     # None (no stddev at n = 1) -> NaN
+        for f, stem, scale, _u in fields:
+            cols[stem][i] = row.get(f'{f}__mean', np.nan) * scale
+            cols[f'{stem}_rms'][i] = row.get(f'{f}__rms', np.nan) * scale
+        cols[f'm1m3_{short}_n_samp'][i] = row.get('n', 0)
+        if short == 'hp':
+            ext = [abs(row.get(f'hp{m}{k}', np.nan)) for k in range(6) for m in ('max', 'min')]
+            cols['m1m3_hp_absmax_force'][i] = np.nanmax(ext) if np.isfinite(ext).any() else np.nan
+
+    raise_utc = [None] * len(out)
+    if len(st):
+        tv = pd.to_datetime(pd.Series(t0), unit='D', origin=pd.Timestamp('1858-11-17'),
+                            utc=True)
+        k = st.index.searchsorted(tv, side='right') - 1
+        for i, kk in enumerate(k):
+            if kk < 0 or pd.isna(tv[i]):
+                continue
+            cols['m1m3_detailed_state'][i] = st.iloc[kk]
+            r0 = rt.iloc[kk]
+            if pd.notna(r0):
+                raise_utc[i] = r0.strftime('%Y-%m-%dT%H:%M:%S.%f')
+                cols['m1m3_min_since_raise'][i] = (tv[i] - r0).total_seconds() / 60.0
+                cols['m1m3_raise_el_deg'][i] = el_at.get(r0, np.nan)
+    del cols['m1m3_raise_utc']
+    for c, v in cols.items():
+        out[c] = v
+    for c in ('m1m3_ims_n_samp', 'm1m3_bal_n_samp', 'm1m3_hp_n_samp', 'm1m3_detailed_state'):
+        out[c] = out[c].round().astype('Int64')
+    out['m1m3_raise_utc'] = raise_utc
+    return out
+
+
 def fetch_psf_shape(spine, ctx):
     """Per-visit PSF ellipticity statistics from the ConsDB per-CCD moments, Az/El frame.
 
@@ -768,6 +957,7 @@ FETCHERS = {
     'sonic': (fetch_sonic, False),
     'psf_shape': (fetch_psf_shape, False),
     'louvers': (fetch_louvers, False),
+    'm1m3_support': (fetch_m1m3_support, False),
 }
 
 

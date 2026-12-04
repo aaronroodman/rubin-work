@@ -251,6 +251,69 @@ PSF_SHAPE_COLS = (
     + [(f'psf_xi_npair_r{k}', 'INTEGER', f'dimensionless (CCD pairs {k}+/-0.5 CCD apart)')
        for k in (2, 6)])
 
+#: ``m1m3_support`` per-visit statistics over the exposure: EFD topic -> (short name,
+#: source tag, [(EFD field, column stem, scale from EFD units, units)]). Each field gives a
+#: mean column (the stem) and a ``<stem>_rms`` column (standard deviation about the mean).
+M1M3_SUPPORT_FIELDS = {
+    'lsst.sal.MTM1M3.imsData': ('ims', 'efd_MTM1M3_imsData', [
+        ('xPosition', 'm1m3_ims_x_um', 1e6, 'um'),
+        ('yPosition', 'm1m3_ims_y_um', 1e6, 'um'),
+        ('zPosition', 'm1m3_ims_z_um', 1e6, 'um'),
+        ('xRotation', 'm1m3_ims_rx_arcsec', 3600.0, 'arcsec'),
+        ('yRotation', 'm1m3_ims_ry_arcsec', 3600.0, 'arcsec'),
+        ('zRotation', 'm1m3_ims_rz_arcsec', 3600.0, 'arcsec'),
+    ]),
+    'lsst.sal.MTM1M3.appliedBalanceForces': ('bal', 'efd_MTM1M3_appliedBalanceForces', [
+        ('fx', 'm1m3_bal_fx', 1.0, 'N'), ('fy', 'm1m3_bal_fy', 1.0, 'N'),
+        ('fz', 'm1m3_bal_fz', 1.0, 'N'), ('mx', 'm1m3_bal_mx', 1.0, 'N m'),
+        ('my', 'm1m3_bal_my', 1.0, 'N m'), ('mz', 'm1m3_bal_mz', 1.0, 'N m'),
+    ]),
+    'lsst.sal.MTM1M3.hardpointActuatorData': ('hp', 'efd_MTM1M3_hardpointActuatorData', [
+        *[(f'measuredForce{i}', f'm1m3_hp{i + 1}_force', 1.0, 'N') for i in range(6)],
+        ('fx', 'm1m3_hp_fx', 1.0, 'N'), ('fy', 'm1m3_hp_fy', 1.0, 'N'),
+        ('fz', 'm1m3_hp_fz', 1.0, 'N'), ('mx', 'm1m3_hp_mx', 1.0, 'N m'),
+        ('my', 'm1m3_hp_my', 1.0, 'N m'), ('mz', 'm1m3_hp_mz', 1.0, 'N m'),
+    ]),
+}
+
+#: What each ``m1m3_support`` topic's values mean, for the column descriptions.
+_M1M3_MEANING = {
+    'ims': 'IMS mirror position relative to the cell, M1M3 frame',
+    'bal': 'balance force or moment about the mirror centre of gravity',
+    'hp': 'hardpoint measured force, or hardpoint net force or moment about the mirror CG',
+}
+
+
+def _m1m3_support_columns():
+    cols = []
+    for _topic, (short, src, fields) in M1M3_SUPPORT_FIELDS.items():
+        what = _M1M3_MEANING[short]
+        for _f, stem, _s, units in fields:
+            cols.append((stem, 'DOUBLE', f'{units} ({what}; mean over the exposure)', src))
+            cols.append((f'{stem}_rms', 'DOUBLE',
+                         f'{units} (standard deviation about the mean over the exposure)',
+                         src))
+        cols.append((f'm1m3_{short}_n_samp', 'INTEGER',
+                     'dimensionless (samples inside the exposure)', src))
+    cols += [
+        ('m1m3_hp_absmax_force', 'DOUBLE',
+         'N (largest |measured force| on any hardpoint during the exposure)',
+         'efd_MTM1M3_hardpointActuatorData'),
+        ('m1m3_detailed_state', 'INTEGER',
+         'dimensionless (MTM1M3 detailedState at obs_start: 7 ACTIVE, 11 ACTIVEENGINEERING)',
+         'efd_MTM1M3_logevent_detailedState'),
+        ('m1m3_raise_utc', 'VARCHAR',
+         'UTC ISO-8601 (end of the raise this visit is in: RAISING to ACTIVE)',
+         'efd_MTM1M3_logevent_detailedState'),
+        ('m1m3_min_since_raise', 'DOUBLE', 'min (obs_start minus m1m3_raise_utc)',
+         'efd_MTM1M3_logevent_detailedState'),
+        ('m1m3_raise_el_deg', 'DOUBLE',
+         'deg (TMA elevation at the end of the raise, mean over +/-10 s)',
+         'efd_MTMount_elevation'),
+    ]
+    return cols
+
+
 GROUPS = {
     # --- raw EFD -----------------------------------------------------------
     'trim': (
@@ -326,12 +389,14 @@ GROUPS = {
         ('louvers_n_samp', 'INTEGER', 'dimensionless (samples averaged)',
          'efd_MTDome_louvers'),
     ],
+    'm1m3_support': _m1m3_support_columns(),
 }
 
 #: Groups whose columns live in ``visit_telemetry``, in build order. ``hexhist``
 #: depends on ``lut``/``trim`` already being present, so it is last.
 GROUP_ORDER = ('trim', 'lut', 'camera', 'turbulence', 'gradients', 'tweak',
-               'wind_derived', 'hexhist', 'twilight', 'sonic', 'psf_shape', 'louvers')
+               'wind_derived', 'hexhist', 'twilight', 'sonic', 'psf_shape', 'louvers',
+               'm1m3_support')
 
 
 def group_columns(group):
