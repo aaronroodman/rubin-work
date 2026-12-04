@@ -6,11 +6,17 @@ the value-added database. The high bending DoF (B1_3 to B1_20, B2_5 to B2_20) ar
 in units of their allowed range, and their first principal component (PC1) splits the
 visits into two groups with a two-component Gaussian mixture.
 
-Pages: summary; per-night median of each high bending DoF over its range; PC1 by night
-and visit; RBR against unconstrained v-mode amplitude per mode (heat maps); how well each
-v-mode separates the two groups, before and after RBR; PC1 against the Trim.
+Each row is one FAM triplet. For an RBR build the objective is also solved to its
+minimum by damped Newton, to test whether the stored (IRLS) state is a fitting artifact.
 
-Writes ``locate_split.pdf`` and ``night_medians.csv`` into the run directory.
+Pages: summary; per-night median of each high bending DoF over its range; PC1 by night;
+how well each v-mode separates the two groups, before and after RBR; solved against
+unconstrained v-mode amplitude, v-modes 31 and up (heat maps); group against ordinal
+triplet number with the rotator angle and the Trim blocks; Trim of the 22-DoF set by
+group; stored PC1 against PC1 at the minimum.
+
+Writes ``locate_split.pdf``, ``night_medians.csv`` and ``trim_blocks.csv`` into the run
+directory.
 
 Usage::
 
@@ -21,7 +27,6 @@ Usage::
 """
 
 import argparse
-import re
 
 import matplotlib
 
@@ -31,56 +36,15 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 from matplotlib.backends.backend_pdf import PdfPages  # noqa: E402
 from matplotlib.colors import LogNorm  # noqa: E402
-import yaml  # noqa: E402
-from astropy.table import Table  # noqa: E402
-from lsst.ts.intrinsic.wavefront import ofc_svd  # noqa: E402
-from scipy.stats import pearsonr, spearmanr  # noqa: E402
 from sklearn.mixture import GaussianMixture  # noqa: E402
 
+import yaml  # noqa: E402
+
 from rubinwork.common import study_run  # noqa: E402
-from rubinwork.products import catalog, value_added  # noqa: E402
+from rubinwork.products import miw, value_added  # noqa: E402
 
-TRIM_DOFS = ["B1_3", "B1_6", "B1_7", "B2_5", "M2_dz", "Cam_dz"]
-
-
-def ofc_config_dir(variant, build):
-    """The OFC config (fitted S-matrix) the build used, from its rot_-3_3 build log."""
-    log = catalog.path("miw", variant, build) / "_work" / "logs" / "build_rot_-3_3.log"
-    m = re.search(r"OFC config: (\S+)", log.read_text())
-    return None if m is None or m.group(1) == "ts_config_mttcs" else m.group(1)
-
-
-def load_case(variant, build):
-    """Per-visit rows of all bins in plotting order, the SVD, and per-bin markers."""
-    base = catalog.path("miw", variant, build)
-    vis = pd.read_parquet(base / "fits.parquet", columns=["day_obs", "seq_num",
-                                                          "rotator_angle"])
-    parts = []
-    for p in (base / "build").glob("rot_*/dz_fits.parquet"):
-        d = pd.read_parquet(p).merge(vis, on=["day_obs", "seq_num"], how="left")
-        parts.append(d.assign(rot_bin=p.parent.name,
-                              rot_mean=d.rotator_angle.mean()))
-    d = (pd.concat(parts, ignore_index=True)
-         .sort_values(["rot_mean", "day_obs", "seq_num"], ignore_index=True))
-
-    cfg = yaml.safe_load((base / "build" / "rot_-3_3" / "mi_config.yaml").read_text())
-    b = cfg["build"]
-    js = sorted({int(m.group(1)) for c in d.columns
-                 if (m := re.fullmatch(r"dz_z(\d+)_c1", c))})
-    svd = ofc_svd.build_ofc_svd(js, b.get("k_min", 1), b.get("k_max", 6), cfg["n_keep"],
-                                n_dof=cfg["n_dof"],
-                                ofc_normalization_yaml=b.get("ofc_normalization_yaml"),
-                                ofc_config_dir=ofc_config_dir(variant, build))
-    t = Table.from_pandas(d)
-    v_before = ofc_svd.project_dz_table(t, "dz", svd)[0]
-    v_after = ofc_svd.project_dz_table(t, "dz_resid", svd)[0]
-    stored = d[[f"vmode_{i + 1}" for i in range(v_before.shape[1])]].to_numpy(float)
-    dev = np.nanmax(np.abs(v_before - stored))
-    print(f"{variant}@{build}: {len(d)} visits, n_keep {svd.n_keep_eff}, "
-          f"max |recomputed - stored v-mode| = {dev:.2e}")
-    edges = np.flatnonzero(np.r_[True, d.rot_bin.values[1:] != d.rot_bin.values[:-1]])
-    marks = [(i, d.rot_mean.iloc[i]) for i in edges]
-    return d, v_before, v_after, svd, marks
+# The 22-DoF set: 10 hexapod, B1_1..B1_7, B2_1..B2_5 (ts_ofc 50-DoF indices).
+DOF22 = list(range(0, 17)) + list(range(30, 35))
 
 
 def high_bending(names):
@@ -92,13 +56,17 @@ def high_bending(names):
 
 def analyse(variant, build, trim):
     """Per-visit state, PC1 and group label for one build."""
-    d, v_ls, _v_after, svd, _marks = load_case(variant, build)
+    d, v_ls, _v_after, svd, marks = miw.visit_state(variant, build)
     names, _ = svd.estimator.dof_labels()
     rng = np.asarray(svd.estimator.dof_ranges(), float)
     dof = np.column_stack([d[f"dof_{n}"].to_numpy(float) for n in names])
     w = np.asarray(svd.normalization_weights, float)
     v_state = (dof / w) @ np.asarray(svd.V, float)[:, :svd.n_keep_eff]
     hi = high_bending(names)
+    settings = rbr_settings(variant)
+    dof_min = ratio = None
+    if settings is not None:
+        dof_min, ratio = rbr_true_minimum(d, svd, settings)
     r = dof[:, hi] / rng[hi]
     u, s, _ = np.linalg.svd(r - r.mean(0), full_matrices=False)
     pc1 = u[:, 0] * s[0]
@@ -108,12 +76,90 @@ def analyse(variant, build, trim):
     group = gm.predict(pc1[:, None])
     if pc1[group == 0].mean() > pc1[group == 1].mean():
         group = 1 - group
-    m = d[["day_obs", "seq_num"]].assign(pc1=pc1, group=group).merge(
-        trim, on=["day_obs", "seq_num"], how="left")
+    pc1_min = None
+    if dof_min is not None:
+        rm = dof_min[:, hi] / rng[hi]
+        um, sm, _ = np.linalg.svd(rm - rm.mean(0), full_matrices=False)
+        pc1_min = um[:, 0] * sm[0]
+        pc1_min *= np.sign(np.corrcoef(pc1_min, pc1)[0, 1])
+    m = d[["day_obs", "seq_num", "rotator_angle"]].assign(pc1=pc1, group=group).merge(
+        trim.rename(columns={f"dof{i}": f"trim_{n}" for i, n in enumerate(names)}),
+        on=["day_obs", "seq_num"], how="left")
+    m["block"] = trim_blocks(m, names)
     return dict(d=d, names=names, rng=rng, dof=dof, hi=hi, pc1=pc1, group=group,
+                marks=marks, dof_min=dof_min, ratio=ratio, pc1_min=pc1_min,
                 v_ls=v_ls[:, :svd.n_keep_eff], v_state=v_state,
                 sigma=np.asarray(svd.Sigma, float)[:svd.n_keep_eff],
                 pc1_frac=float(s[0] ** 2 / (s ** 2).sum()), m=m)
+
+
+def rbr_settings(variant):
+    """(kappa, power, penalty_weight) of an RBR build, or None for a non-RBR build."""
+    b = (yaml.safe_load(miw.variant_config(variant)["text"])[0].get("build") or {})
+    if not b.get("range_bounded_recovery"):
+        return None
+    return float(b["rbr_kappa"]), int(b["rbr_power"]), float(b["rbr_penalty_weight"])
+
+
+def rbr_true_minimum(d, svd, settings):
+    """Each triplet's full-DoF RBR objective solved to its minimum by damped Newton.
+
+    The objective ``||w - F d||^2 + lambda * sum (|d_j| / (kappa r_j))^(2p)`` is the one
+    `lsst.ts.ofc.range_bounded_recovery.invert_range_penalty` minimizes with
+    ``forward_operator``; it is convex and smooth, so Newton with the exact Hessian and a
+    backtracking line search reaches its unique minimum. Started from the stored state.
+
+    Returns
+    -------
+    dof_min : `numpy.ndarray`, shape (n_rows, n_dof)
+        DoF at the minimum, µm or deg.
+    ratio : `numpy.ndarray`, shape (n_rows,)
+        Objective at the stored (IRLS) state over the objective at the minimum,
+        dimensionless.
+    """
+    kap, p, lam = settings
+    est = svd.estimator
+    names, _ = est.dof_labels()
+    sc = kap * np.asarray(est.dof_ranges(), float)
+    F = np.asarray(est.forward_operator(), float)
+    FtF = 2 * F.T @ F
+    W = np.nan_to_num(np.column_stack([d[f"dz_z{j}_c{k}"].to_numpy(float)
+                                       for k, j in svd.kj_grid]))
+    D = np.column_stack([d[f"dof_{n}"].to_numpy(float) for n in names])
+
+    def obj(x, w):
+        r, t = w - F @ x, x / sc
+        return (r @ r + lam * np.sum(t ** (2 * p)),
+                -2 * F.T @ r + lam * 2 * p * t ** (2 * p - 1) / sc)
+
+    out, ratio = np.empty_like(D), np.empty(len(D))
+    for i, (w, x) in enumerate(zip(W, D)):
+        f0 = f = obj(x, w)[0]
+        g = obj(x, w)[1]
+        for _ in range(300):
+            t = x / sc
+            H = FtF + np.diag(lam * 2 * p * (2 * p - 1) * t ** (2 * p - 2) / sc ** 2)
+            step, a = np.linalg.solve(H, g), 1.0
+            while True:
+                fn, gn = obj(x - a * step, w)
+                if fn <= f - 1e-4 * a * (g @ step) or a < 1e-12:
+                    break
+                a *= 0.5
+            x, f, g = x - a * step, fn, gn
+            if a * np.sqrt(step @ step) < 1e-13 * (1 + np.sqrt(x @ x)):
+                break
+        out[i], ratio[i] = x, f0 / f
+    return out, ratio
+
+
+def trim_blocks(m, names):
+    """Label runs of consecutive triplets (time order, one night) with unchanged Trim."""
+    t = m.sort_values(["day_obs", "seq_num"])
+    cols = [f"trim_{n}" for n in names]
+    x = t[cols].to_numpy(float)
+    new = np.r_[True, (np.nanmax(np.abs(np.diff(x, axis=0)), axis=1) > 0)
+                | (t.day_obs.values[1:] != t.day_obs.values[:-1])]
+    return pd.Series(np.cumsum(new), index=t.index).reindex(m.index)
 
 
 def separation(v, group):
@@ -143,8 +189,15 @@ def main():
     for lab, (v, b) in cases.items():
         res[lab] = analyse(v, b, trim)
     names = next(iter(res.values()))["names"]
-    for r in res.values():
-        r["m"] = r["m"].rename(columns={f"dof{i}": f"trim_{n}" for i, n in enumerate(names)})
+    blocks = []
+    for lab, r in res.items():
+        g = r["m"].groupby("block")
+        blocks.append(pd.DataFrame(dict(miw=lab, day_obs=g.day_obs.first(),
+                                        seq_min=g.seq_num.min(), seq_max=g.seq_num.max(),
+                                        n_triplets=g.size(), n_group1=g.group.sum(),
+                                        rotator_mean_deg=g.rotator_angle.mean())))
+    blocks = pd.concat(blocks).reset_index()
+    blocks.to_csv(run.path / "trim_blocks.csv", index=False)
 
     rows = []
     for lab, r in res.items():
@@ -171,13 +224,21 @@ def main():
             for night, c in ct.iterrows():
                 lines.append(f"    {night}: group 0 {c.get(0, 0):3d}, group 1 {c.get(1, 0):3d} "
                              "visits")
-            ok = r["m"][[f"trim_{n}" for n in TRIM_DOFS]].std() > 0
-            for n in [n for n, k in zip(TRIM_DOFS, ok) if k]:
-                x = r["m"][f"trim_{n}"].to_numpy(float)
-                f = np.isfinite(x)
-                lines.append(f"    PC1 vs Trim {n}: Pearson r {pearsonr(r['pc1'][f], x[f])[0]:+.2f}"
-                             f", Spearman rho {spearmanr(r['pc1'][f], x[f])[0]:+.2f}, "
-                             f"n {f.sum()}")
+            bl = blocks[blocks.miw == lab]
+            pure = ((bl.n_group1 == 0) | (bl.n_group1 == bl.n_triplets)).sum()
+            lines.append(f"    Trim blocks (runs of triplets with unchanged Trim): {len(bl)}; "
+                         f"all one group: {pure}; median triplets per block "
+                         f"{bl.n_triplets.median():.0f}")
+            if r["dof_min"] is not None:
+                dm = np.abs(r["dof_min"] - r["dof"])[:, r["hi"]] / r["rng"][r["hi"]]
+                lines.append(f"    RBR solved to its minimum (damped Newton): objective at the "
+                             f"stored state over the minimum, median {np.median(r['ratio']):.4f}, "
+                             f"max {r['ratio'].max():.4f} (dimensionless)")
+                lines.append(f"      |stored - minimum| DoF / range, high modes: median "
+                             f"{np.median(dm):.3f}, 95th pct {np.percentile(dm, 95):.3f}; "
+                             f"PC1 at the minimum: bimodality coefficient "
+                             f"{bimodality_coefficient(r['pc1_min']):.2f}, Pearson r with the "
+                             f"stored PC1 {np.corrcoef(r['pc1'], r['pc1_min'])[0, 1]:.3f}")
             lines.append("")
         fig.text(0.04, 0.96, "\n".join(lines), va="top", family="monospace", fontsize=7)
         pdf.savefig(fig)
@@ -264,20 +325,75 @@ def main():
             pdf.savefig(fig)
             plt.close(fig)
 
-        # PC1 against Trim
+        # group against ordinal triplet number, rotator-bin order, rotator angle shown
         for lab, r in res.items():
-            ok = [n for n in TRIM_DOFS if r["m"][f"trim_{n}"].std() > 0]
-            fig, axs = plt.subplots(1, len(ok), figsize=(3.4 * len(ok), 3.4),
-                                    layout="constrained", squeeze=False)
-            for ax, n in zip(axs[0], ok):
-                for night, g in r["m"].groupby("day_obs"):
-                    ax.plot(g[f"trim_{n}"], g.pc1, ".", ms=3, label=str(night))
-                ax.set_xlabel(f"Trim {n} [{'deg' if n.endswith(('rx', 'ry')) else 'µm'}]",
-                              fontsize=8)
+            m = r["m"]
+            fig, (ax, ax2) = plt.subplots(2, 1, figsize=(14, 6.5), sharex=True,
+                                          layout="constrained", height_ratios=[2, 1])
+            x = np.arange(len(m))
+            lim = np.percentile(m.pc1, [1, 99])
+            for g, col in ((0, "C0"), (1, "C3")):
+                k = m.group.to_numpy() == g
+                ax.plot(x[k], np.clip(m.pc1.to_numpy()[k], *lim), ".", ms=4, color=col,
+                        label=f"group {g}: {k.sum()} triplets")
+            ax2.plot(x, m.rotator_angle, ".", ms=2, color="k")
+            newblk = np.flatnonzero(np.r_[True, m.block.values[1:] != m.block.values[:-1]])
+            for i in newblk:
+                for a_ in (ax, ax2):
+                    a_.axvline(i - 0.5, color="0.75", lw=0.4, ls=":")
+            for i, rot in r["marks"]:
+                for a_ in (ax, ax2):
+                    a_.axvline(i - 0.5, color="0.3", lw=0.8)
+                ax.text(i, 1.0, f"rot {rot:+.0f}°", transform=ax.get_xaxis_transform(),
+                        fontsize=6, va="bottom")
+            ax.set_ylim(lim)
+            ax.set_ylabel("PC1 of high bending DoF / range\n(dimensionless)")
+            ax.legend(fontsize=7, markerscale=2)
+            ax2.set_ylabel("camera rotator angle [deg]")
+            ax2.set_xlabel("ordinal FAM triplet number (rotator-bin order, then time); solid "
+                           "lines: rotator bins, dotted: Trim blocks")
+            fig.suptitle(f"{lab}: group of each FAM triplet")
+            pdf.savefig(fig)
+            plt.close(fig)
+
+        # Trim of the 22-DoF set, group 0 against group 1
+        for lab, r in res.items():
+            m = r["m"]
+            fig, axs = plt.subplots(4, 6, figsize=(17, 10), layout="constrained")
+            for ax in axs.ravel()[len(DOF22):]:
+                ax.set_visible(False)
+            for ax, i in zip(axs.ravel(), DOF22):
+                n = names[i]
+                x = m[f"trim_{n}"].to_numpy(float)
+                f = np.isfinite(x)
+                lo, hi_ = np.percentile(x[f], [0.5, 99.5]) if f.any() else (-1, 1)
+                if hi_ <= lo:
+                    lo, hi_ = lo - 1, hi_ + 1
+                bins = np.linspace(lo, hi_, 31)
+                for g, col in ((0, "C0"), (1, "C3")):
+                    k = f & (m.group.to_numpy() == g)
+                    ax.hist(np.clip(x[k], lo, hi_), bins=bins, histtype="step", color=col,
+                            lw=1.2, label=f"group {g}")
+                unit = "deg" if n.endswith(("_rx", "_ry")) else "µm"
+                ax.set_title(f"Trim {n} [{unit}]", fontsize=8)
                 ax.tick_params(labelsize=6)
-            axs[0, 0].set_ylabel("PC1 of DoF / range (dimensionless)")
-            axs[0, -1].legend(fontsize=6, markerscale=3)
-            fig.suptitle(f"{lab}: PC1 against the Trim, coloured by night")
+            axs[0, 0].set_ylabel("FAM triplets")
+            axs[0, 0].legend(fontsize=7)
+            fig.suptitle(f"{lab}: Trim of the 22-DoF set by group. Trim is constant within a "
+                         "FAM block of 8 to 12 triplets, so the counts move block by block")
+            pdf.savefig(fig)
+            plt.close(fig)
+
+        # stored (IRLS) PC1 against PC1 at the true minimum
+        for lab, r in res.items():
+            if r["pc1_min"] is None:
+                continue
+            fig, ax = plt.subplots(figsize=(6, 6), layout="constrained")
+            ax.plot(r["pc1"], r["pc1_min"], ".", ms=4)
+            ax.set_xlabel("PC1, stored RBR state (dimensionless)")
+            ax.set_ylabel("PC1, RBR objective at its minimum (dimensionless)")
+            ax.set_aspect("equal")
+            ax.set_title(f"{lab}: the two levels survive at the minimum")
             pdf.savefig(fig)
             plt.close(fig)
     print(pdf_path)

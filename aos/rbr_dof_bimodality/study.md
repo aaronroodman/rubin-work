@@ -23,6 +23,29 @@ None yet.
 
 ## Log
 
+### 2026-12-03 — not a fitting artifact; the group is a property of the FAM block
+
+`locate_split.py` remade (same run): the loader is now `rubinwork.products.miw.visit_state`;
+new pages for the group of each FAM triplet against ordinal triplet number with the
+rotator angle and the Trim blocks, and Trim histograms of the 22-DoF set by group. Each
+row is one FAM triplet.
+
+- One minimum. The RBR objective solved by damped Newton from the stored state, from zero
+  and from 4 random starts reaches the same DoF (0.0 of the range apart, 21 triplets).
+  The stored IRLS state stops short: objective 1.0497 times the minimum (median, max
+  1.1569, dimensionless), high bending DoF a median 0.086 of the range off (95th pct
+  0.183). At the minimum the two levels remain: bimodality coefficient of PC1 0.63 (0.634
+  stored), Pearson r with the stored PC1 0.999. So it is not two local minima; IRLS
+  convergence is a separate, smaller issue.
+- The group follows the Trim block (runs of triplets with unchanged Trim, median 12
+  triplets): 21 of 25 blocks are all one group in d14s RBR, 24 of 25 in d14s 50/34. The
+  20260409 flicker in rotator-bin order was blocks interleaving: there, blocks 433–466 and
+  479–512 are group 0 (0 and 1 of 12) and the other six group 1 (9 to 12 of 12).
+- On 20260409 the group-0 blocks have Trim B1_3 5.14 and 4.00 and B2_5 3.90 and 3.30
+  times their range, against 2.07 to 3.81 and 1.73 to 2.89 for five of the six group-1
+  blocks; the sixth (295–328, B1_3 5.18) breaks the pattern. Across nights, 20260315
+  (group 0) has positive B1_3 and B2_5 Trim, 20260316–0324 (group 1) negative.
+
 ### 2026-12-03 — first pass: the split is per night and is in the data
 
 `code/locate_split.py`, run `20261203_locate_split`, on d14s RBR, d14s 50/34 and d13s RBR.
