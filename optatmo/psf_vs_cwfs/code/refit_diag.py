@@ -8,10 +8,12 @@ corner start) with these settings:
 - ``new_long``: new basis, iteration limit ``--maxiter``;
 - ``old_300``: old basis, limit 300 (the old fits' setting on the new inputs);
 - ``old_long``: old basis, limit ``--maxiter``;
-- ``k6_long``: ``StateEstimator`` normalization, v-modes from the SVD over focal k 1 to
-  6 (as the old basis), wavefront over all focal k; limit ``--maxiter``;
-- ``k6w6_long``: the same with the wavefront cut at focal k 6, which is the old basis
-  rebuilt through ``vmode_basis``; limit ``--maxiter``.
+- ``k6_long``: the v-modes (DOF combinations) chosen by the SVD of the normalized
+  sensitivity matrix over focal k 1 to 6 and the 21 fitted pupil terms, as the old basis
+  chose them; the fit then uses each mode's full wavefront, the sensitivity matrix
+  times its DOF vector over focal k 1 to 30; limit ``--maxiter``;
+- ``k6w6_long``: the same modes with their wavefront cut to focal k 1 to 6, as the old
+  basis did, so it is the old basis rebuilt through ``vmode_basis``; limit ``--maxiter``.
 
 The old fit (``old_prod``) and the product fit (``new_prod``) are evaluated alongside.
 For each, the deviation wavefront at the old corner-table positions is compared with
