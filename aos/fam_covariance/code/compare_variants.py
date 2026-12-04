@@ -48,10 +48,12 @@ def main():
 
     with PdfPages(run.path / "compare_variants.pdf") as pdf:
         fig, ax = plt.subplots(figsize=(18, 7), layout="constrained")
+        # One connected line per focal order k for each variant, across its own terms.
         for n, (v, s) in enumerate(sig.items()):
-            kj = sorted(s)
-            ax.plot([x[q] for q in kj], [s[q] for q in kj], "o", ms=4, color=f"C{n}",
-                    label=DESCRIPTION.get(v, v))
+            for k in sorted({k for k, _ in s}):
+                kj = sorted(q for q in s if q[0] == k)
+                ax.plot([x[q] for q in kj], [s[q] for q in kj], "o-", ms=4, lw=1.0,
+                        color=f"C{n}", label=DESCRIPTION.get(v, v) if k == 1 else None)
         if args.covm86:
             sim = covm86_k1(args.covm86)
             pts = [(x[(1, j)], s) for j, s in sim.items() if (1, j) in x]
