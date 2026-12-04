@@ -1,7 +1,7 @@
 ---
 study: aos_byvisit
 topic: aos
-status: active
+status: answered
 question: 'For one visit, what corner Zernikes (OPD and deviation), optical state (v-modes and DOF), PID input and output, and tweak and trim did MTAOS produce, and can we reproduce the tweak? First case: 20261108 seq 468, whose large tweak should have come from seq 466, which had no recovered donuts.'
 answer: 'Reproduced. The Tweak in effect during 20261108 seq 468 came from seq 466, which had Zernikes on only two corners (199, 203); MTAOS logged 4/4 measurements, because ts_mtaos counts non-empty tables and never checks for NaN Zernikes; its "fewer than 3" skip is only a log message, and the 2-corner solve gave camera dx -1380 um and dz -1153 um of state. With kp = 0.3 and ki = kd = 0 (dimensionless gains) the Tweak is kp times the unclipped error (camera dx -414 um); the +-100/+-500 um clip acts only on the unused integral term. The summit ts_ofc v4.8.1 and config v13 reproduce the logged PID error to 8.0e-4 relative for the seq 466 step (dimensionless; max abs difference over max abs logged).'
 uses: {}
@@ -18,13 +18,31 @@ For one visit, what corner Zernikes (OPD and deviation), optical state (v-modes 
 
 Reproduced. The Tweak in effect during 20261108 seq 468 came from seq 466, which had Zernikes on only two corners (199, 203); MTAOS logged 4/4 measurements, because ts_mtaos counts non-empty tables and never checks for NaN Zernikes; its "fewer than 3" skip is only a log message, and the 2-corner solve gave camera dx -1380 um and dz -1153 um of state. With kp = 0.3 and ki = kd = 0 (dimensionless gains) the Tweak is kp times the unclipped error (camera dx -414 um); the +-100/+-500 um clip acts only on the unused integral term. The summit ts_ofc v4.8.1 and config v13 reproduce the logged PID error to 8.0e-4 relative for the seq 466 step (dimensionless; max abs difference over max abs logged).
 
-Visit report with the evidence for each claim: [visit_20261108_00468.md](visit_20261108_00468.md).
+Visit report with the evidence for each claim: [visit_20261108_00468.md](visit_20261108_00468.md). Proposed MTAOS fix: [mtaos_finite_zernike_check.md](mtaos_finite_zernike_check.md).
 
 ## Log
 
-### 2026-11-09 — started
+### 2026-12-04 — visit report, MTAOS skip logic, proposed fix
 
-Study created.
+- The visit report [visit_20261108_00468.md](visit_20261108_00468.md) gives the evidence
+  for each claim and the numbers for both steps (dc74d51). It traces the "4/4" count in
+  the ts_mtaos v0.30.0-alpha.5 code (06387a4).
+- **The cause in the code.** `_poll_butler_outputs` keeps any corner table with
+  `len(table) > 0`; config v13 needs 4 such tables. `WavefrontCollection.pop` reads each
+  table's `average` row without a NaN check. The "fewer than 3" text is only a log
+  message. `main` as of 2026-09-02 is the same.
+- A fix in `_poll_butler_outputs` is in
+  [mtaos_finite_zernike_check.md](mtaos_finite_zernike_check.md). It requires finite
+  average Zernikes and raises `NotEnoughWaveFrontDataError`, which the closed loop treats
+  as a skip. It was tested only on synthetic tables. Aaron asked for the code, not a PR,
+  so nothing was submitted to ts_mtaos.
+- Rejected: a check inside `calculate_corrections`. It runs within the issueCorrection
+  command, so raising there rejects the command instead of skipping the image.
+- Next: for a new visit, set `DAY_OBS` and `SEQ_NUM` in
+  `notebooks/mtaos_visit_step_v1.ipynb` and run it. Still open:
+  - the seq 466 camera-tilt hypothesis for seq 468's corners 191 and 195;
+  - ConsDB OPD versus frame;
+  - why the local stack's ts_ofc misses the summit by 4-28% relative.
 
 ### 2026-11-09 — seq 468 of 20261108
 
@@ -59,3 +77,7 @@ Notebook `notebooks/mtaos_visit_step_v1.ipynb`, run `output/20261109_visit_20261
 - Open: ConsDB `ccdvisit1_quicklook` z4-z28 differ from the EFD deviation (191, seq 468:
   z7 -1.017 against 0.004 um of wavefront); whether ConsDB holds OPD or another frame is
   not settled. The summit quickLook `zernikes` tables are not in the USDF embargo Butler.
+
+### 2026-11-09 — started
+
+Study created.
