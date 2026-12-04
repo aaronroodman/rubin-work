@@ -233,8 +233,7 @@ def main():
             ax.set_xticks(x, [f"k{k} Z{j}" for k, j in labels], rotation=90, fontsize=5)
             for b in range(len(js), len(labels), len(js)):
                 ax.axvline(b - 0.5, color="0.6", lw=0.5)
-        fig.suptitle("Diagonal of the two estimates: above 1 means noise beyond a minute "
-                     "(slow jitter or non-linear drift)")
+        fig.suptitle("sqrt(Variance of DZ_kj) for Second Differences (d2) and Intra-Extra (ie)")
         pdf.savefig(fig)
         plt.close(fig)
 
