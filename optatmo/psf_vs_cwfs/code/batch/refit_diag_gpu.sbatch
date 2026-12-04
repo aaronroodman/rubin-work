@@ -7,9 +7,12 @@
 #SBATCH --mem=64G
 #SBATCH --time=08:00:00
 #SBATCH --output=optatmo/logs/refit_diag_gpu_%j.log
+#SBATCH --open-mode=append
 #
 # refit_diag.py on one hopper GPU: 20 famcwfs_prod visits, new and old basis, iteration
 # limit 5000 and 300. Needs the CUDA JAX venv /sdf/group/rubin/u/roodman/venvs/jax_cuda.
+# Preemptable-safe: the run date is fixed at first start (kept across a requeue, same
+# job ID) and refit_diag.py skips visits already done.
 # Submit from the repository root:
 #   cd ~/notebooks/rubin-work && sbatch optatmo/psf_vs_cwfs/code/batch/refit_diag_gpu.sbatch
 set -eo pipefail
@@ -19,4 +22,8 @@ source "$HOME/u/LSST/setup.sh"
 source /sdf/group/rubin/u/roodman/venvs/jax_cuda/bin/activate
 set -e
 python -c "import jax; print(jax.devices())"
-python optatmo/psf_vs_cwfs/code/refit_diag.py --n-visits 20 --maxiter 5000
+DATEFILE=optatmo/logs/refit_diag_gpu_${SLURM_JOB_ID:-local}.date
+[ -s "$DATEFILE" ] || date +%Y%m%d > "$DATEFILE"
+echo "== $(date) $(hostname) run date $(cat "$DATEFILE") restart ${SLURM_RESTART_COUNT:-0}"
+python optatmo/psf_vs_cwfs/code/refit_diag.py --n-visits 20 --maxiter 5000 \
+    --run-date "$(cat "$DATEFILE")"

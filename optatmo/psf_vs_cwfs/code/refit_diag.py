@@ -14,6 +14,8 @@ For each, the deviation wavefront at the old corner-table positions is compared 
 the CWFS corners minus the MIW, as in ``compare_rerun.py``. Writes ``fits.parquet``
 (one row per visit and setting), ``corners.parquet`` and ``terms.csv`` to a
 ``refit_diag`` study run. Meant for a GPU (``code/batch/refit_diag_gpu.sbatch``).
+Resumable: a visit already in the run's ``fits.parquet`` with all three settings at the
+same iteration limits is not refit.
 
     python optatmo/psf_vs_cwfs/code/refit_diag.py --n-visits 20 --maxiter 5000
 """
@@ -63,6 +65,7 @@ def main():
     ap.add_argument('--maxiter', type=int, default=5000)
     ap.add_argument('--seed', type=int, default=0)
     ap.add_argument('--old-maxiter', type=int, default=300, help='limit for old_300')
+    ap.add_argument('--run-date', help='YYYYMMDD of the run directory (default today)')
     args = ap.parse_args()
     from lsst.obs.lsst import LsstCam
     cam = LsstCam.getCamera()
@@ -83,9 +86,22 @@ def main():
                 ('old_long', 'old', args.maxiter)]
     print(f'{len(visits)} visits (count), device {jax.devices()[0].platform}', flush=True)
 
-    run = study_run('optatmo/psf_vs_cwfs', 'refit_diag')
+    run = study_run('optatmo/psf_vs_cwfs', 'refit_diag', date=args.run_date)
     fits, corners = [], []
+    f0 = (pd.read_parquet(run.path / 'fits.parquet')
+          if (run.path / 'fits.parquet').exists() else pd.DataFrame())
+    if 'maxiter' in f0.columns:
+        c0 = pd.read_parquet(run.path / 'corners.parquet')
+        want = {label: m for label, _, m in settings}
+        ok = f0[f0.setting.isin(want) & (f0.maxiter == f0.setting.map(want))]
+        keep = set(ok.groupby('visit').setting.nunique().loc[lambda n: n == len(want)].index)
+        fits = f0[f0.visit.isin(keep)].to_dict('records')
+        corners = c0[c0.visit.isin(keep)].to_dict('records')
+        print(f'resuming: {len(keep)} visits (count) already done', flush=True)
+    done_visits = {r['visit'] for r in fits}
     for v in visits:
+        if v in done_visits:
+            continue
         meta = psf_star_moments.load_visit(v, vcfg['psf_star_moments'])
         rot = float(meta['rot_deg'])
         stars = psf_star_moments.load_stars(v, vcfg['psf_star_moments'])
@@ -118,7 +134,8 @@ def main():
                                        cfg, plan=vcfg['plan'], A_init=A0,
                                        label=f'{v} {label}')
             r = res['res']
-            fits.append(dict(visit=v, setting=label, cost=float(res['cost'][-1]),
+            fits.append(dict(visit=v, setting=label, maxiter=maxiter,
+                             cost=float(res['cost'][-1]),
                              success=bool(res['success'][-1]), nit=int(r.nit),
                              n_eval=int(res['stage_evals'][-1]), message=str(r.message),
                              fwhm=float(res['atm'][-1][0]), time_s=time.time() - t0))
