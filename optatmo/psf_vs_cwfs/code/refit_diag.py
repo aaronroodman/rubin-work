@@ -18,12 +18,16 @@ corner start) with these settings:
 The old fit (``old_prod``) and the product fit (``new_prod``) are evaluated alongside.
 For each, the deviation wavefront at the old corner-table positions is compared with
 the CWFS corners minus the MIW, as in ``compare_rerun.py``. Writes ``fits.parquet``
-(one row per visit and setting), ``corners.parquet`` and ``terms.csv`` to a
-``refit_diag`` study run. Meant for a GPU (``code/batch/refit_diag_gpu.sbatch``).
+(one row per visit and setting), ``corners.parquet`` and ``terms.csv`` to a study run
+(label ``--label``). ``--start old_table --rot old`` uses the old fits' Danish 1.2
+corner tables and rotator angle instead of ConsDB; ``full_long`` is the product's
+``StateEstimator`` basis built here. Meant for a GPU (``code/batch/refit_diag_gpu.sbatch``).
 Resumable: a visit and setting already in the run's ``fits.parquet`` at the same
 iteration limit is not refit.
 
     python optatmo/psf_vs_cwfs/code/refit_diag.py --n-visits 20 --maxiter 5000
+    python optatmo/psf_vs_cwfs/code/refit_diag.py --start old_table --rot old \
+        --label refit_focal --settings old_300 old_long k6w6_long k6_long full_long
 """
 import argparse
 import time
@@ -73,6 +77,15 @@ def main():
     ap.add_argument('--old-maxiter', type=int, default=300, help='limit for old_300')
     ap.add_argument('--run-date', help='YYYYMMDD of the run directory (default today)')
     ap.add_argument('--dry-run', action='store_true', help='list the fits to run and stop')
+    ap.add_argument('--start', choices=['consdb', 'old_table'], default='consdb',
+                    help='corner Zernikes for the start: ConsDB quicklook, or the old '
+                         'Danish 1.2 corner table optatmo/data/cwfs_<visit>.parquet')
+    ap.add_argument('--rot', choices=['consdb', 'old'], default='consdb',
+                    help='rotator angle: psf_star_moments (ConsDB) or the old fit\'s '
+                         '(fam_tables rotTelPos)')
+    ap.add_argument('--label', default='refit_diag', help='study run label')
+    ap.add_argument('--settings', nargs='+', default=['new_long', 'old_300', 'old_long',
+                                                      'k6_long', 'k6w6_long'])
     args = ap.parse_args()
     from lsst.obs.lsst import LsstCam
     cam = LsstCam.getCamera()
@@ -87,16 +100,19 @@ def main():
     rng = np.random.default_rng(args.seed)
     visits = sorted(set([2026031500200]) | set(rng.choice(pool, args.n_visits - 1,
                                                           replace=False).tolist()))
-    zk = fetch_consdb_corners(visits)
+    zk = fetch_consdb_corners(visits) if args.start == 'consdb' else None
     bases = {'new': None, 'old': old_basis(),
+             'full': unit_basis(vmode_basis()),
              'k6': unit_basis(vmode_basis(svd_focal_max=6)),
              'k6w6': unit_basis(vmode_basis(svd_focal_max=6, focal_max=6))}
-    settings = [('new_long', 'new', args.maxiter), ('old_300', 'old', args.old_maxiter),
-                ('old_long', 'old', args.maxiter), ('k6_long', 'k6', args.maxiter),
-                ('k6w6_long', 'k6w6', args.maxiter)]
+    known = {'new_long': ('new', args.maxiter), 'full_long': ('full', args.maxiter),
+             'old_300': ('old', args.old_maxiter), 'old_long': ('old', args.maxiter),
+             'k6_long': ('k6', args.maxiter), 'k6w6_long': ('k6w6', args.maxiter)}
+    settings = [(name, *known[name]) for name in args.settings]
+    print(f'start {args.start}, rotator {args.rot}, settings {args.settings}', flush=True)
     print(f'{len(visits)} visits (count), device {jax.devices()[0].platform}', flush=True)
 
-    run = study_run('optatmo/psf_vs_cwfs', 'refit_diag', date=args.run_date)
+    run = study_run('optatmo/psf_vs_cwfs', args.label, date=args.run_date)
     fits, corners = [], []
     f0 = (pd.read_parquet(run.path / 'fits.parquet')
           if (run.path / 'fits.parquet').exists() else pd.DataFrame())
@@ -114,15 +130,29 @@ def main():
         todo = [(v, label) for v in visits for label, _, _ in settings if (v, label) not in done]
         print(f'{len(todo)} fits (count) to run:', pd.Series([t[1] for t in todo])
               .value_counts().to_dict())
+        if args.start == 'old_table' and args.rot == 'old':
+            cfg = staged_fit.apply_model_overrides(load_config(), vcfg['config_overrides'])
+            d = []
+            for v in visits:
+                old = np.load(olds[v])
+                A0 = cwfs_vmode_amps(pd.read_parquet(OLD / 'data' / f'cwfs_{v}.parquet'),
+                                     miw, bases['old'], np.deg2rad(float(old['rot'])),
+                                     cfg['geometry']['jmax'], fp_radius=1.75,
+                                     offsets=cfg.get('cwfs', {}).get('offsets', {}))
+                d.append(np.max(np.abs(A0 - old['A_init'])))
+            print(f'old-basis start against the old fits\' A_init: max |dA| {max(d):.2e} '
+                  f'(unit-norm amplitude, over {len(visits)} visits)')
         return
     for v in visits:
         if all((v, label) in done for label, _, _ in settings):
             continue
         meta = psf_star_moments.load_visit(v, vcfg['psf_star_moments'])
-        rot = float(meta['rot_deg'])
         stars = psf_star_moments.load_stars(v, vcfg['psf_star_moments'])
         pos = corner_positions(v)
         old = np.load(olds[v])
+        rot = float(old['rot']) if args.rot == 'old' else float(meta['rot_deg'])
+        start = (corner_table(zk.loc[v], rot) if args.start == 'consdb'
+                 else pd.read_parquet(OLD / 'data' / f'cwfs_{v}.parquet'))
         prod = optatmo_fits.load_fit(v, VARIANT)
         bases['new'] = unit_basis(optatmo_fits.load_basis(v, VARIANT))
         if (v, 'old_prod') not in done:
@@ -147,7 +177,7 @@ def main():
             layout = ParamLayout({**cfg, 'moment_offsets': {'moments': [], 'init': 0.0}},
                                  names)
             prep, cat = staged_fit.prepare_visit(stars, rot, cfg)
-            A0 = cwfs_vmode_amps(corner_table(zk.loc[v], rot), miw, basis, np.deg2rad(rot),
+            A0 = cwfs_vmode_amps(start, miw, basis, np.deg2rad(rot),
                                  cfg['geometry']['jmax'], fp_radius=1.75,
                                  offsets=cfg.get('cwfs', {}).get('offsets', {}))
             t0 = time.time()
@@ -159,7 +189,11 @@ def main():
                              cost=float(res['cost'][-1]),
                              success=bool(res['success'][-1]), nit=int(r.nit),
                              n_eval=int(res['stage_evals'][-1]), message=str(r.message),
-                             fwhm=float(res['atm'][-1][0]), time_s=time.time() - t0))
+                             fwhm=float(res['atm'][-1][0]), time_s=time.time() - t0,
+                             A_unit=res['A'][-1].tolist(),
+                             max_abs_dA_vs_old_prod=(float(np.max(np.abs(res['A'][-1]
+                                                                         - old['A'][-1])))
+                                                     if bname == 'old' else np.nan)))
             corners += corner_rows(v, label, res['A'][-1], basis, pos, miw, name2id,
                                    np.deg2rad(rot))
             print({k: fits[-1][k] for k in ('visit', 'setting', 'cost', 'nit', 'time_s')},
