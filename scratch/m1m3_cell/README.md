@@ -90,16 +90,36 @@ sensors, but in the z test it contacts something at -4.0 mm. A rigid static supp
 4 mm would stop the parked glass at 4 mm. So either the first contact is compliant, or it
 is not a static support. A question for Doug.
 
-### 6. The balance moments sit in discrete states, set at each raise
+### 6. The balance moments sit in discrete states, in runs of nights
 
-The balance system adds actuator forces until the hardpoint forces read zero. Its net moment
-is normally -100 to -300 N m. In 68 of 365 raise sessions (19 %) it sits at 700 to 2800 N m
-instead (`figures/bal_history.png`):
+The balance system adds actuator forces until the hardpoint net forces and moments read
+zero (a PID on `hardpointActuatorData` fx..mz, `BalanceForceComponent.cpp`). Its moments
+mx, my, mz are torques about the mirror centre of gravity (CG), M = sum over actuators of
+r x F with r from the CG, in N m; they are not moments of inertia. The force actuators sit
+0.393 m below the CG (z -2.1587 m against CG z -1.7657 m), so lateral forces enter mx and
+my, and mz comes from lateral forces only. `figures/moment_history.png` has all six, one
+point per raise session.
 
-- The state is fixed for a whole session. Within a session mx changes by a median +30 N m
-  (nMAD 259 N m, n = 320 sessions); between sessions it jumps by 700 to 2500 N m.
-- One state recurs: mx about -900 N m with my about +400 to +600 N m. Others reach
-  mx = -2540 N m, my = +2050 N m (20250521) and mx = +1505 N m, my = +1449 N m (20260701).
+Medians over sessions, normal state (297 sessions) and high state (50 sessions):
+
+| | fx (N) | fy (N) | fz (N) | mx (N m) | my (N m) | mz (N m) |
+|---|---|---|---|---|---|---|
+| normal | +10 | +37 | +73 | -191 | -95 | -12 |
+| high | +14 | +80 | +57 | +1002 | +1580 | -1237 |
+
+- **Correction:** 18 of the 68 sessions first called high are horizon sessions (median
+  elevation 0 deg, all 18). There the balance is fy = -3786 N, fz = -515 N, mz = +2494 N m
+  every time, and fy changes by 65 N per deg of elevation. That is the normal horizon
+  balance, not an anomaly. The anomaly is the other 50 sessions (14 % of 365).
+- In the high state the net lateral force is near zero but mz is -1000 to -3100 N m: the
+  lateral actuators carry a twist about the optical axis as well as the axial tilt
+  moments. mx and my are axial; removing the lateral part changes them by under 50 N m.
+- The state does not change within a session (mx changes by a median +30 N m, nMAD
+  259 N m, n = 320 sessions). It changes only at a raise, but it persists over several
+  raises: 12 runs, e.g. 2025-04-17 to 04-21 (6 sessions, mx +1293, my +1603,
+  mz -1380 N m), 2025-09-12 to 10-24 (16 sessions, +1048, +1923, -1620 N m),
+  2026-02-22 to 03-03 (10 sessions, +1017, 0, -4 N m), 2026-10-26 to 10-30 (4 sessions,
+  -2047, -1123, +188 N m). Each run has its own signature.
 - Elevation at raise does not predict it: 10-27 % of sessions are high in every elevation
   bin.
 - The glass is in the same place in both states. IMS Rx is +3.62 against +3.60 arcsec, and
@@ -115,15 +135,30 @@ instead (`figures/bal_history.png`):
 ### 7. Do the states touch the wavefront? Some sign, not established
 
 - **Coadd-minus-MIW residuals** (`d14s-A_50_34_i_fsm_with22_5rot@20261203`, 133 blocks,
-  37 nights). In-sample, the combined residual RMS correlates with block-median balance mx,
-  Pearson r = +0.45, Spearman rho = +0.49 (dimensionless). After removing the M1M3
-  vertical gradient the partial r is +0.36 (n = 116), with Huber slope +0.014 ± 0.002 µm
-  of wavefront per 1000 N m. With the high-moment blocks dropped, r = +0.35 (n = 117).
-  But leave-night-out cross-validated R² (dimensionless, combined, Huber, n = 116, 31
-  nights) is +0.41 for the thermal gradients plus elevation, falls to +0.26 when mx is
-  added, and rises to +0.52 only with mx, my and fz together; mx alone gives -0.22. The
-  d13 build (88 blocks, 16 nights) shows nothing for any model. So the in-sample signal
-  comes from a few nights, and it does not yet predict across nights.
+  37 nights; `coadd_vs_state.py`). The residual is `resid_rms_combined`: the RMS, over
+  focal-plane grid cells and Z5-Z8 (OCS), of the block coadd remnant minus the MIW
+  reference map, in µm of wavefront. Figures `d14s_coadd_state_timeseries.png`,
+  `_scatter.png`, `_partial.png`.
+  - In-sample, against block-median mx: Pearson r = +0.45, Spearman rho = +0.49
+    (dimensionless, n = 133). The state is bimodal, so this is a two-group difference:
+    high blocks median 0.060 µm against normal 0.041 µm (Mann-Whitney p = 9e-7). But the
+    16 high blocks come from only 6 nights.
+  - April 2025: the high nights 20250417, 0418, 0420 (0.052-0.066 µm, mean spatial r
+    0.69-0.78) are no worse than the normal nights just after, 20250421 and 0424
+    (0.065-0.071 µm, r 0.51-0.58). The vertical gradient is missing for April, so the
+    gradient-corrected fits drop these blocks.
+  - The worst high night, 20250912 (0.080 µm, r 0.34), also has the most negative M1M3
+    vertical gradient in the build, -0.54 C/m. 20250907, normal at -0.43 C/m, is
+    0.053 µm, r 0.64.
+  - After a Huber fit on the vertical gradient, the 3 high nights with a gradient rank 7,
+    1 and 3 of 31 nights by night-median residual (Mann-Whitney p = 0.007, 3 against 28
+    nights). With a quadratic gradient term they rank 4, 13 and 2 (p = 0.055).
+  - The large residual excursions of 2026 (20260331-0401, 0409, 0419-0420) all happen in
+    the normal state. So the states do not explain the MIW changes over time in general.
+  - Leave-night-out cross-validated R² (dimensionless, combined, Huber, n = 116, 31
+    nights) is +0.41 for the thermal gradients plus elevation, +0.26 with mx added, and
+    +0.52 only with mx, my and fz together; mx alone gives -0.22. d13 has the same high
+    nights and the same pattern (13 high blocks on 4 nights).
 - **FAM DZ(4,4), DZ(5,5), DZ(6,6)** (`fam__danish_1_3__batoid__z1toz6__50_34`, 1821
   pairs, 44 nights). On 20250417-20250419 (high state) these are -0.03 to -0.06, -0.25 to
   -0.40 and -0.14 to -0.28 µm of wavefront, against +0.07 to +0.13, -0.09 to +0.02 and
@@ -139,7 +174,8 @@ instead (`figures/bal_history.png`):
   and M1M3 modes 9 and 12. A small effect, spread over many modes.
 
 Bottom line: the glass position in the cell is stable, and an unmodelled moment of
-1000-2500 N m appears on about one raise in five. That is a real "strange force". Its
+1000-2500 N m, with a twist about the optical axis, appears in 14 % of raise sessions, in
+runs of nights. That is a real "strange force". Its
 optical effect is at most a few hundredths of a µm of wavefront per mode, and it is not
 yet shown to drive the MIW changes.
 
@@ -177,7 +213,8 @@ to be split to stay under the EFD's 50 M point limit.
 - `pull_m1m3_cell.py`: nightly 1-minute means of all the topics above. Output in
   `<data root>/scratch/m1m3_cell/nightly_1min/` (598 nights, 20250415-20261203).
 - `sessions.py`: one row per raise session.
-- `ims_vs_el.py`, `bal_history.py`: figures 2 and 6.
+- `ims_vs_el.py`, `bal_history.py`, `moment_history.py`: figures 2 and 6.
+- `coadd_vs_state.py`: coadd-minus-MIW residuals against the state, per block.
 - `join_blocks.py`, `analyze.py`, `block_check.py`, `block_cv.py`: coadd blocks and FAM DZ
   against the telemetry.
 - `olr_vs_state.py`, `olr_paired.py`: the open-loop state test.
