@@ -7,39 +7,31 @@ and ``full_long`` (the ``StateEstimator`` basis).
 - Corner wavefront, PSF fit against the Danish 1.2 corners minus the MIW, for every
   fitted pupil Noll term: Huber slope, Pearson r, Spearman rho, and scatter plots.
 - For ``--visits``: data against model, per fitted bin, for FWHM, ellipticity, coma and
-  trefoil whiskers and the 4th moment M22, with residuals. The run saved only the
-  v-mode amplitudes and the FWHM, so the atmosphere (FWHM, g1, g2) is refit here with the
-  v-modes held at their fitted values; its cost is checked against the saved one.
+  trefoil whiskers and the 4th moment M22, with residuals. These come from a second
+  ``refit_diag`` run on those visits that saved the model moments (``--detail-dir``); its
+  cost is checked against the ``--refit-dir`` cost.
 
-Writes ``summary.pdf``, ``corner_terms.csv`` and ``model_cells_<visit>.npy`` (the refit
-model moments, reused on a rerun) to a ``summary_refit_focal`` study run.
+Writes ``summary.pdf`` and ``corner_terms.csv`` to a ``summary_refit_focal`` study run.
 
     python optatmo/psf_vs_cwfs/code/summary_refit_focal.py \\
         --refit-dir optatmo/psf_vs_cwfs/output/20261204_refit_focal \\
+        --detail-dir optatmo/psf_vs_cwfs/output/20261204_refit_focal_detail \\
         --visits 2026040400225 2026032500584
 """
 import argparse
 
-import jax
-jax.config.update('jax_enable_x64', True)
-import matplotlib  # noqa: E402
+import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 from matplotlib.backends.backend_pdf import PdfPages  # noqa: E402
 
-from compare_rerun import huber, old_fits  # noqa: E402
-from refit_diag import old_basis  # noqa: E402
 from rubinwork.common import study_run  # noqa: E402
+from compare_rerun import huber  # noqa: E402
 from rubinwork.common.utils import nmad  # noqa: E402
-from rubinwork.optatmo import fit as fitmod, staged_fit  # noqa: E402
-from rubinwork.optatmo.config import ParamLayout, load_config  # noqa: E402
 from rubinwork.optatmo.jax_optatmo import MOMENT_LABELS  # noqa: E402
-from rubinwork.optatmo.miw import MIWCalib  # noqa: E402
-from rubinwork.optatmo.vmode_basis import unit_basis, vmode_basis  # noqa: E402
 from rubinwork.optatmo.vmode_fit import NOLL_CWFS  # noqa: E402
-from rubinwork.products import catalog, optatmo_fits, psf_star_moments  # noqa: E402
 
 VARIANT = 'se50_34-ftf'
 SETTINGS = ['old_long', 'k6_long', 'full_long']
@@ -113,29 +105,15 @@ def corner_pages(pdf, c, t):
         plt.close(fig)
 
 
-def model_cells(v, fits, ctx):
-    """Data and per-setting model moments in the fitted bins, atmosphere refit."""
-    cfg, miw, model, olds = ctx['cfg'], ctx['miw'], ctx['model'], ctx['olds']
-    old = np.load(olds[v])
-    rot = float(old['rot'])
-    stars = psf_star_moments.load_stars(v, optatmo_fits.variant_config(VARIANT)
-                                        ['psf_star_moments'])
-    prep, cat = staged_fit.prepare_visit(stars, rot, cfg)
-    staged_fit.PLANS['atm_only'] = [staged_fit.Stage('atm', [], True)]
-    out = dict(thx=cat['thx_deg'], thy=cat['thy_deg'], data=cat['moments'], rot=rot)
+def model_cells(v, detail_dir, fits):
+    """Data and per-setting model moments in the fitted bins, from the fits' npz files."""
+    out = {}
     for s in SETTINGS:
-        basis = ctx['bases'][s]
+        f = np.load(f'{detail_dir}/fit_{v}_{s}.npz')
+        out.update(thx=f['thx'], thy=f['thy'], data=f['data_mom'], rot=float(f['rot']))
         row = fits[(fits.visit == v) & (fits.setting == s)].iloc[0]
-        names = [f'v{i + 1}' for i in range(basis['U_eff'].shape[1])]
-        layout = ParamLayout({**cfg, 'moment_offsets': {'moments': [], 'init': 0.0}},
-                             names)
-        res = staged_fit.fit_visit(prep, cat, basis, miw, model, layout, cfg,
-                                   plan='atm_only', A_init=np.asarray(row.A_unit),
-                                   label=f'{v} {s} atm')
-        out[s] = dict(model=res['model_mom'][-1], atm=res['atm'][-1],
-                      cost=float(res['cost'][-1]), cost_saved=float(row.cost))
-        print(f'{v} {s}: cost {out[s]["cost"]:.3f} (saved {row.cost:.3f}), '
-              f'atm {np.round(res["atm"][-1], 4)}', flush=True)
+        out[s] = dict(model=f['model_mom'], atm=f['atm'], cost=float(f['cost']),
+                      cost_saved=float(row.cost))
     return out
 
 
@@ -244,7 +222,7 @@ def summary_page(pdf, fits, t, mcs):
             u = t[(t.setting == s) & (t.noll == j)].iloc[0]
             lines.append(f'  {s:10s}  Z{j:<3d} {u.slope:10.2f} {u.pearson:10.2f} '
                          f'{u.spearman:12.2f} {u.nmad_diff_um:14.3f}')
-    lines += ['', 'Atmosphere refit with v-modes fixed (cost refit / saved, dimensionless):']
+    lines += ['', 'Detail rerun cost over the refit_focal cost (dimensionless):']
     for v, mc in mcs.items():
         lines.append(f'  {v}: ' + ', '.join(f'{s} {mc[s]["cost"] / mc[s]["cost_saved"]:.6f}'
                                            for s in SETTINGS))
@@ -257,27 +235,14 @@ def summary_page(pdf, fits, t, mcs):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--refit-dir', required=True)
+    ap.add_argument('--detail-dir', required=True,
+                    help='refit_diag run with fit_<visit>_<setting>.npz for --visits')
     ap.add_argument('--visits', type=int, nargs='+', default=[2026040400225, 2026032500584])
     args = ap.parse_args()
     fits = pd.read_parquet(f'{args.refit_dir}/fits.parquet')
     corners = pd.read_parquet(f'{args.refit_dir}/corners.parquet')
-    vcfg = optatmo_fits.variant_config(VARIANT)
-    cfg = staged_fit.apply_model_overrides(load_config(), vcfg['config_overrides'])
-    man = catalog.manifest('miw', vcfg['miw'], build='external')
-    ctx = dict(cfg=cfg, miw=MIWCalib(man['location'], physical_filter=vcfg['miw_filter']),
-               model=fitmod.build_model(cfg), olds=old_fits(),
-               bases={'old_long': old_basis(),
-                      'k6_long': unit_basis(vmode_basis(svd_focal_max=6)),
-                      'full_long': unit_basis(vmode_basis())})
     run = study_run('optatmo/psf_vs_cwfs', 'summary_refit_focal')
-    mcs = {}
-    for v in args.visits:
-        cache = run.path / f'model_cells_{v}.npy'
-        if cache.exists():                 # the atmosphere refit is slow on a CPU
-            mcs[v] = np.load(cache, allow_pickle=True).item()
-        else:
-            mcs[v] = model_cells(v, fits, ctx)
-            np.save(cache, mcs[v], allow_pickle=True)
+    mcs = {v: model_cells(v, args.detail_dir, fits) for v in args.visits}
     t = corner_terms(corners)
     t.to_csv(run.path / 'corner_terms.csv', index=False)
     fwhm = lambda m: np.sqrt(np.clip(m[:, 0], 0, None) * np.log(256.0))  # noqa: E731

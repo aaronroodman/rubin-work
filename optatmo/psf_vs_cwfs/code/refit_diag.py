@@ -21,7 +21,8 @@ the CWFS corners minus the MIW, as in ``compare_rerun.py``. Writes ``fits.parque
 (one row per visit and setting), ``corners.parquet`` and ``terms.csv`` to a study run
 (label ``--label``). ``--start old_table --rot old`` uses the old fits' Danish 1.2
 corner tables and rotator angle instead of ConsDB; ``full_long`` is the product's
-``StateEstimator`` basis built here. Meant for a GPU (``code/batch/refit_diag_gpu.sbatch``).
+``StateEstimator`` basis built here. Each fit also writes ``fit_<visit>_<setting>.npz``
+(binned data and model moments, OCS bin positions, amplitudes, atmosphere). Meant for a GPU (``code/batch/refit_diag_gpu.sbatch``).
 Resumable: a visit and setting already in the run's ``fits.parquet`` at the same
 iteration limit is not refit.
 
@@ -72,6 +73,8 @@ def corner_rows(visit, label, A, basis, pos, miw, name2id, rot):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--n-visits', type=int, default=20)
+    ap.add_argument('--visits', type=int, nargs='+',
+                    help='fit these visits instead of the random --n-visits sample')
     ap.add_argument('--maxiter', type=int, default=5000)
     ap.add_argument('--seed', type=int, default=0)
     ap.add_argument('--old-maxiter', type=int, default=300, help='limit for old_300')
@@ -100,6 +103,8 @@ def main():
     rng = np.random.default_rng(args.seed)
     visits = sorted(set([2026031500200]) | set(rng.choice(pool, args.n_visits - 1,
                                                           replace=False).tolist()))
+    if args.visits:
+        visits = sorted(args.visits)
     zk = fetch_consdb_corners(visits) if args.start == 'consdb' else None
     bases = {'new': None, 'old': old_basis(),
              'full': unit_basis(vmode_basis()),
@@ -194,6 +199,11 @@ def main():
                              max_abs_dA_vs_old_prod=(float(np.max(np.abs(res['A'][-1]
                                                                          - old['A'][-1])))
                                                      if bname == 'old' else np.nan)))
+            np.savez(run.path / f'fit_{v}_{label}.npz', thx=cat['thx_deg'],
+                     thy=cat['thy_deg'], detector=cat['detector'], data_mom=cat['moments'],
+                     data_err=cat['errors'], model_mom=res['model_mom'][-1],
+                     A_unit=res['A'][-1], atm=res['atm'][-1],
+                     atm_names=np.array(layout.atm_free), cost=res['cost'][-1], rot=rot)
             corners += corner_rows(v, label, res['A'][-1], basis, pos, miw, name2id,
                                    np.deg2rad(rot))
             print({k: fits[-1][k] for k in ('visit', 'setting', 'cost', 'nit', 'time_s')},
