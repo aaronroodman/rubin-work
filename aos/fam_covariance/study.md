@@ -5,8 +5,8 @@ status: active
 question: Is the per-FAM-triplet DZ noise-plus-jitter covariance from intra-minus-extra fits consistent with the one from second differences of consecutive triplets, for the d14s T614 sample?
 answer: ''
 uses:
-  fam_covariance: d14s-T614@20261204
-  fam_tables: d14-sparse@20261203
+  fam_covariance: d12-T614@20261204, d13-T614@20261204, d14s-T614@20261204
+  fam_tables: d14-sparse@20261203, danish_1_2@20261025b, danish_1_3@20261028b
 started: 2026-12-03
 ---
 
@@ -21,6 +21,23 @@ Is the per-FAM-triplet DZ noise-plus-jitter covariance from intra-minus-extra fi
 None yet.
 
 ## Log
+
+### 2026-12-03 — dense fits: Danish 1.2 and 1.3
+
+New builds `d12-T614@20261204` (Danish 1.2 dense, paired, so second differences only;
+1035 trios) and `d13-T614@20261204` (Danish 1.3 dense, blitz unpaired; 966 triplets, 827
+trios), 21 Noll terms. Runs `20261203_evaluate_d12`, `20261203_evaluate_d13`; d14s remade
+(`20261203_evaluate`). The sigma page now has a fixed y range, 1.9e-4 to 0.12 µm, and the
+ratio panel 0 to 1.5, so the three compare directly.
+
+- d2 sigma, CCS, median over the 11 Noll terms all three fit, µm, d14s / d13 / d12: k1
+  0.0263 / 0.0327 / 0.0391, k2 0.0054 / 0.0068 / 0.0078, k4 0.0024 / 0.0038 / 0.0036; the
+  dense fits are 1.25 to 1.45 times the sparse one (median ratio over j, every k).
+- By term at k = 1: Z4, Z11 and Z22 agree (Z4 0.0307 / 0.0301 / 0.0319); Z5 to Z10, Z14,
+  Z15 are 1.2 to 1.7 times larger dense (Z7 0.0240 / 0.0390 / 0.0411). These are the
+  terms whose higher-order family members the sparse fit holds fixed.
+- Danish 1.2 and 1.3 dense agree to about 10 %, so the change is sparse against dense, not
+  the Danish version. d13's d2/ie sigma ratio (median 0.628) matches d14s's.
 
 ### 2026-12-03 — evaluation pages added; the k2/k3 Z4 offset changes night to night
 

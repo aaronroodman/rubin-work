@@ -35,6 +35,9 @@ from rubinwork.products.fam_covariance.builders.build_fam_covariance import (  #
     second_differences)
 
 N_TOP = 24
+# Fixed so pages of different variants compare directly.
+SIGMA_YLIM = (1.9e-4, 0.12)   # µm
+RATIO_YLIM = (0.0, 1.5)       # dimensionless
 
 
 def ie_differences(side_dz, frame, cols):
@@ -144,76 +147,97 @@ def main():
 
     side_dz = fc.load("side_dz", args.variant, args.build)
     terms = fc.load("terms", args.variant, args.build)
-    labels, _ = fc.matrix(args.variant, "ie", "CCS", build=args.build)
+    methods = [m for m in ("ie", "d2") if (terms.method == m).any()]
+    labels, _ = fc.matrix(args.variant, "d2", "CCS", build=args.build)
     ks = sorted({k for k, _ in labels})
     js = sorted({j for _, j in labels}, key=lambda j: [jj for _, jj in labels].index(j))
     cols = [f"dz_z{j}_c{k}" for k, j in labels]
     corr = {(m, f): fc.matrix(args.variant, m, f, kind="corr", build=args.build)[1]
-            for m in ("ie", "d2") for f in ("CCS", "OCS")}
+            for m in methods for f in ("CCS", "OCS")}
+    name = {"ie": "Intra minus extra", "d2": "Second differences"}
+    td = terms[(terms.method == "d2") & (terms.frame == "CCS")].set_index(["k", "j"])
+    ti = (terms[(terms.method == "ie") & (terms.frame == "CCS")].set_index(["k", "j"])
+          if "ie" in methods else None)
+    iu = np.triu_indices(len(labels), 1)
 
     pdf_path = run.path / "evaluate.pdf"
     with PdfPages(pdf_path) as pdf:
         # summary
         fig = plt.figure(figsize=(11, 8.5))
-        lines = [f"fam_covariance {args.variant}@{args.build}", ""]
+        cfg = fc.variant_config(args.variant)
+        lines = [f"fam_covariance {args.variant}@{args.build}: fam_tables "
+                 f"{cfg['fam_variant']}@{cfg['fam_build']}, {cfg['program']}, "
+                 f"{len(labels)} DZ terms", ""]
+        if "ie" not in methods:
+            lines += ["Paired Danish fit: no per-side Zernikes, so second differences only", ""]
         for f in ("CCS", "OCS"):
-            for m in ("ie", "d2"):
+            for m in methods:
                 t = terms[(terms.method == m) & (terms.frame == f)]
                 lines.append(f"{m} {f}: n = {int(t.n.iloc[0])} "
                              f"{'triplets' if m == 'ie' else 'trios'}")
         lines.append("")
         lines.append("sigma per k, median over Noll j, µm of wavefront (CCS):")
-        lines.append("   k    ie     d2    d2/ie (dimensionless)")
-        ti = terms[(terms.method == "ie") & (terms.frame == "CCS")].set_index(["k", "j"])
-        td = terms[(terms.method == "d2") & (terms.frame == "CCS")].set_index(["k", "j"])
+        lines.append("   k    d2" + ("     ie    d2/ie (dimensionless)" if ti is not None else ""))
         for k in ks:
-            a, b = ti.loc[k].sigma_um, td.loc[k].sigma_um
-            lines.append(f"  {k}  {a.median():.4f} {b.median():.4f}  {np.median(b / a):.3f}")
-        off = np.abs(corr[("ie", "CCS")][np.triu_indices(len(labels), 1)])
+            b_ = td.loc[k].sigma_um
+            row = f"  {k}  {b_.median():.4f}"
+            if ti is not None:
+                a_ = ti.loc[k].sigma_um
+                row += f" {a_.median():.4f}  {np.median(b_ / a_):.3f}"
+            lines.append(row)
         lines.append("")
-        lines.append(f"ie CCS off-diagonal |correlation|: median {np.median(off):.3f}, "
-                     f"95th pct {np.percentile(off, 95):.3f}, max {off.max():.3f}")
-        dd = (corr[("d2", "CCS")] - corr[("ie", "CCS")])[np.triu_indices(len(labels), 1)]
-        lines.append(f"d2 - ie correlation, CCS off-diagonal: median |diff| "
-                     f"{np.median(np.abs(dd)):.3f}, 95th pct {np.percentile(np.abs(dd), 95):.3f}")
+        for m in methods:
+            off = np.abs(corr[(m, "CCS")][iu])
+            lines.append(f"{m} CCS off-diagonal |correlation|: median {np.median(off):.3f}, "
+                         f"95th pct {np.percentile(off, 95):.3f}, max {off.max():.3f}")
+        if ti is not None:
+            dd = np.abs((corr[("d2", "CCS")] - corr[("ie", "CCS")])[iu])
+            lines.append(f"d2 - ie correlation, CCS off-diagonal: median |diff| "
+                         f"{np.median(dd):.3f}, 95th pct {np.percentile(dd, 95):.3f}")
         fig.text(0.05, 0.95, "\n".join(lines), va="top", family="monospace", fontsize=9)
         pdf.savefig(fig)
         plt.close(fig)
 
         # histograms: intra minus extra, then second differences
-        cfg = fc.variant_config(args.variant)
         vis = pd.read_parquet(catalog.path("fam_tables", cfg["fam_variant"], cfg["fam_build"])
                               / "visits.parquet")
         trim = value_added.visits((int(side_dz.day_obs.min()), int(side_dz.day_obs.max())),
                                   columns=[f"dof{i}" for i in range(50)])
         d2 = {f: second_differences(side_dz, vis, trim, f, cols, cfg["d2_max_gap_min"])
               for f in ("CCS", "OCS")}
+        if "ie" in methods:
+            for f in ("CCS", "OCS"):
+                d = ie_differences(side_dz, f, cols)
+                hist_pages(pdf, d, ks, js, f"DZ_intra - DZ_extra, {f}, {len(d)} triplets",
+                           f"DZ_intra - DZ_extra, {f} [µm]; red: median (the offset removed), "
+                           "blue dashed: median ± nMAD; sigma = nMAD / 2, the combined-DZ "
+                           "value; range 0.5-99.5 percentiles", scale=2.0)
         for f in ("CCS", "OCS"):
-            d = ie_differences(side_dz, f, cols)
-            hist_pages(pdf, d, ks, js, f"Intra minus extra, {f}, {len(d)} triplets",
-                       f"DZ_intra - DZ_extra, {f} [µm]; red: median (the offset removed), blue "
-                       "dashed: median ± nMAD; sigma = nMAD / 2, the combined-DZ value; "
-                       "range 0.5-99.5 percentiles", scale=2.0)
-        for f in ("CCS", "OCS"):
-            hist_pages(pdf, d2[f], ks, js, f"Second differences, {f}, {len(d2[f])} trios",
+            hist_pages(pdf, d2[f], ks, js,
+                       f"Second differences of DZ_kj, {f}, {len(d2[f])} trios",
                        f"x[i+1] - 2 x[i] + x[i-1], combined DZ, {f} [µm]; red: median, blue "
                        "dashed: median ± nMAD; sigma = nMAD / sqrt(6); range 0.5-99.5 "
                        "percentiles", scale=np.sqrt(6))
 
         # correlation matrices
-        for m, f in (("ie", "CCS"), ("ie", "OCS"), ("d2", "CCS"), ("d2", "OCS")):
-            heat(pdf, corr[(m, f)], labels,
-                 f"{'Intra minus extra' if m == 'ie' else 'Second differences'}, {f}: robust "
-                 "correlation of the median-subtracted terms")
-        heat(pdf, corr[("d2", "CCS")] - corr[("ie", "CCS")], labels,
-             "Correlation, second differences minus intra-minus-extra, CCS", vlim=0.5,
-             cbar="difference of correlations (dimensionless)")
+        for m in methods:
+            for f in ("CCS", "OCS"):
+                heat(pdf, corr[(m, f)], labels,
+                     f"Robust correlation of DZ_kj, {name[m]} ({m}), {f}")
+        if ti is not None:
+            heat(pdf, corr[("d2", "CCS")] - corr[("ie", "CCS")], labels,
+                 "Correlation of DZ_kj, Second Differences (d2) minus Intra-Extra (ie), CCS",
+                 vlim=0.5, cbar="difference of correlations (dimensionless)")
 
-        # diagonals
-        fig, axs = plt.subplots(2, 1, figsize=(15, 9), layout="constrained")
+        # sqrt of the variances
+        fig, axs = plt.subplots(2 if ti is not None else 1, 1, figsize=(15, 9 if ti is not None else 5.5),
+                                layout="constrained", squeeze=False)
+        axs = axs[:, 0]
         x = np.arange(len(labels))
         for f, ls in (("CCS", "-"), ("OCS", ":")):
             for m, col in (("ie", "C0"), ("d2", "C3")):
+                if m not in methods:
+                    continue
                 t = terms[(terms.method == m) & (terms.frame == f)].set_index(["k", "j"])
                 axs[0].plot(x, [t.loc[kj].sigma_um for kj in labels], ls, color=col,
                             marker=".", label=f"{m} {f}")
@@ -223,25 +247,31 @@ def main():
             axs[0].plot(xs, [sim[labels[i][1]] for i in xs], "k*", ms=9,
                         label="old LSST simulation (covM86), k = 1: part common to the 4 CWFS")
         axs[0].set_yscale("log")
-        axs[0].set_ylabel("sigma = sqrt(covariance diagonal) [µm]")
+        axs[0].set_ylim(SIGMA_YLIM)
+        axs[0].set_ylabel("sqrt(Variance of DZ_kj) [µm]")
         axs[0].legend(fontsize=8)
-        rat = [td.loc[kj].sigma_um / ti.loc[kj].sigma_um for kj in labels]
-        axs[1].bar(x, rat, color="0.4")
-        axs[1].axhline(1, color="k", lw=0.8)
-        axs[1].set_ylabel("sigma d2 / sigma ie, CCS\n(dimensionless)")
+        if ti is not None:
+            rat = [td.loc[kj].sigma_um / ti.loc[kj].sigma_um for kj in labels]
+            axs[1].bar(x, np.clip(rat, *RATIO_YLIM), color="0.4")
+            axs[1].axhline(1, color="k", lw=0.8)
+            axs[1].set_ylim(RATIO_YLIM)
+            axs[1].set_ylabel("sigma d2 / sigma ie, CCS\n(dimensionless)")
         for ax in axs:
             ax.set_xticks(x, [f"k{k} Z{j}" for k, j in labels], rotation=90, fontsize=5)
-            for b in range(len(js), len(labels), len(js)):
-                ax.axvline(b - 0.5, color="0.6", lw=0.5)
-        fig.suptitle("sqrt(Variance of DZ_kj) for Second Differences (d2) and Intra-Extra (ie)")
+            for b_ in range(len(js), len(labels), len(js)):
+                ax.axvline(b_ - 0.5, color="0.6", lw=0.5)
+        fig.suptitle("sqrt(Variance of DZ_kj) for Second Differences (d2)"
+                     + (" and Intra-Extra (ie)" if ti is not None else "")
+                     + f", {args.variant}")
         pdf.savefig(fig)
         plt.close(fig)
 
         # most correlated pairs
-        pair_page(pdf, ie_differences(side_dz, "CCS", cols), labels, corr[("ie", "CCS")],
-                  f"Intra minus extra, CCS: the {N_TOP} most correlated pairs")
+        if "ie" in methods:
+            pair_page(pdf, ie_differences(side_dz, "CCS", cols), labels, corr[("ie", "CCS")],
+                      f"DZ_intra - DZ_extra, CCS: the {N_TOP} most correlated pairs")
         pair_page(pdf, d2["CCS"], labels, corr[("d2", "CCS")],
-                  f"Second differences, CCS: the {N_TOP} most correlated pairs")
+                  f"Second differences of DZ_kj, CCS: the {N_TOP} most correlated pairs")
     print(pdf_path)
 
 
