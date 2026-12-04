@@ -18,7 +18,7 @@ For one visit, what corner Zernikes (OPD and deviation), optical state (v-modes 
 
 Reproduced. The Tweak in effect during 20261108 seq 468 came from seq 466, which had Zernikes on only two corners (199, 203); MTAOS logged 4/4 measurements, because ts_mtaos counts non-empty tables and never checks for NaN Zernikes; its "fewer than 3" skip is only a log message, and the 2-corner solve gave camera dx -1380 um and dz -1153 um of state. With kp = 0.3 and ki = kd = 0 (dimensionless gains) the Tweak is kp times the unclipped error (camera dx -414 um); the +-100/+-500 um clip acts only on the unused integral term. The summit ts_ofc v4.8.1 and config v13 reproduce the logged PID error to 8.0e-4 relative for the seq 466 step (dimensionless; max abs difference over max abs logged).
 
-Visit report with the evidence for each claim: [visit_20261108_00468.md](visit_20261108_00468.md). Proposed MTAOS fix: [mtaos_finite_zernike_check.md](mtaos_finite_zernike_check.md).
+Visit report with the evidence for each claim: [visit_20261108_00468.md](visit_20261108_00468.md). Fixed in ts_mtaos v0.32.0 (Bryce Kalmbach, 2026-11-19); the earlier local proposal is [mtaos_finite_zernike_check.md](mtaos_finite_zernike_check.md).
 
 ## Log
 
@@ -36,8 +36,12 @@ Visit report with the evidence for each claim: [visit_20261108_00468.md](visit_2
   average Zernikes and raises `NotEnoughWaveFrontDataError`, which the closed loop treats
   as a skip. It was tested only on synthetic tables. Aaron asked for the code, not a PR,
   so nothing was submitted to ts_mtaos.
-- Rejected: a check inside `calculate_corrections`. It runs within the issueCorrection
-  command, so raising there rejects the command instead of skipping the image.
+- **Fixed upstream.** Bryce Kalmbach fixed this in ts_mtaos on 2026-11-19 (714de7d,
+  42edb27; released in v0.32.0). Corners with NaN averages are dropped, and
+  `calculate_corrections` raises when fewer than `num_expected_tables_min` remain. The
+  closed loop counts that as an OFC failure and skips the image, so the local proposal is
+  superseded. An earlier note here said a raise in `calculate_corrections` would reject
+  the command rather than skip the image; that was wrong. `run_closed_loop` catches it.
 - Next: for a new visit, set `DAY_OBS` and `SEQ_NUM` in
   `notebooks/mtaos_visit_step_v1.ipynb` and run it. Still open:
   - the seq 466 camera-tilt hypothesis for seq 468's corners 191 and 195;

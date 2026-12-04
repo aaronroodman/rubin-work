@@ -1,6 +1,13 @@
 # Proposed MTAOS check for finite corner Zernikes
 
-> **Status:** proposal, not submitted · **Last updated:** 2026-12-04 · **Kind:** reference (code change)
+> **Status:** superseded: fixed in ts_mtaos v0.32.0 · **Last updated:** 2026-12-04 · **Kind:** reference (code change)
+
+J. Bryce Kalmbach fixed this in ts_mtaos on 2026-11-19 (commits 714de7d and 42edb27,
+released in v0.32.0). `WavefrontCollection.append` now drops any corner whose `average`
+row has `used` False or a NaN Zernike. `calculate_corrections` then raises
+`NotEnoughWaveFrontDataError` when fewer than `num_expected_tables_min` corners remain.
+In the closed loop, `run_closed_loop` catches that exception, counts it as an OFC
+failure and skips the image. The proposal below is kept for reference only.
 
 A change to the Main Telescope Active Optics System (MTAOS) code, ts_mtaos
 v0.30.0-alpha.5. It makes MTAOS skip an image unless at least `num_expected_tables_min`
@@ -10,8 +17,7 @@ has at least one row, even if its `average` row is NaN; see
 
 The check sits in `Model._poll_butler_outputs` (`python/lsst/ts/mtaos/model.py`). There a
 shortfall raises `NotEnoughWaveFrontDataError`, which the closed loop catches: it skips
-the image and continues. A check in `calculate_corrections` would instead run inside
-the issueCorrection command, where an exception rejects the command.
+the image and continues.
 
 New method on `Model`:
 
