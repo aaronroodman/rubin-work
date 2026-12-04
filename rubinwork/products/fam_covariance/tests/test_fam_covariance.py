@@ -6,7 +6,7 @@ from rubinwork.products.fam_covariance.builders.build_fam_covariance import (
 
 
 def test_variants():
-    assert fc.variants() == ["d14s-T614"]
+    assert fc.variants() == ["d14s-T614", "d12-T614", "d13-T614"]
     cfg = fc.variant_config("d14s-T614")
     assert cfg["fam_variant"] == "d14-sparse" and cfg["k_max"] == 6
 

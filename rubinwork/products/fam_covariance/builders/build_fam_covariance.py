@@ -160,8 +160,10 @@ def main():
     keep = set(zip(vis.day_obs.astype(int), vis.seq_num.astype(int)))
     print(f"[fam_covariance] {len(keep)} {cfg['program']} triplets", flush=True)
 
+    # A paired Danish table has one Zernike set per donut pair: no per-side fits, no ie.
+    sides = SIDES if "zk_OCS_intra" in pq.read_schema(fam / "donuts.parquet").names else ("both",)
     jobs = []
-    for side in SIDES:
+    for side in sides:
         tab = work / f"donuts_{side}.parquet"
         if not tab.exists():
             side_table(fam / "donuts.parquet", keep, tab, side)
@@ -179,7 +181,7 @@ def main():
     labels = [(k, j) for k in range(1, k_max + 1) for j in noll]
     dz = [f"z1toz6_z{j}_c{k}" for k, j in labels]
     rows = []
-    for side in SIDES:
+    for side in sides:
         for frame in FRAMES:
             f = pd.read_parquet(work / f"fits_{side}_{frame}.parquet")
             f = f[~f.z1toz6_bad_fit.astype(bool)]
@@ -195,21 +197,24 @@ def main():
     terms, covs = [], []
     for frame in FRAMES:
         key = ["day_obs", "seq_num"]
-        a = side_dz[(side_dz.side == "intra") & (side_dz.frame == frame)].set_index(key)[cols]
-        b = side_dz[(side_dz.side == "extra") & (side_dz.frame == frame)].set_index(key)[cols]
-        d = (a - b).dropna()
-        off = d.median().to_numpy()
-        C = robust_cov(d.to_numpy() - off) / 4
-        t_, c_ = long_tables("ie", frame, labels, C, len(d), off)
-        terms.append(t_)
-        covs.append(c_)
+        n_ie = 0
+        if "intra" in sides:
+            a = side_dz[(side_dz.side == "intra") & (side_dz.frame == frame)].set_index(key)[cols]
+            b = side_dz[(side_dz.side == "extra") & (side_dz.frame == frame)].set_index(key)[cols]
+            d = (a - b).dropna()
+            off = d.median().to_numpy()
+            C = robust_cov(d.to_numpy() - off) / 4
+            t_, c_ = long_tables("ie", frame, labels, C, len(d), off)
+            terms.append(t_)
+            covs.append(c_)
+            n_ie = len(d)
 
         D2 = second_differences(side_dz, vis, trim, frame, cols, cfg["d2_max_gap_min"])
         C = robust_cov(D2[cols].to_numpy() - D2[cols].median().to_numpy()) / 6
         t_, c_ = long_tables("d2", frame, labels, C, len(D2))
         terms.append(t_)
         covs.append(c_)
-        print(f"  {frame}: ie {len(d)} triplets, d2 {len(D2)} trios", flush=True)
+        print(f"  {frame}: ie {n_ie} triplets, d2 {len(D2)} trios", flush=True)
     pd.concat(terms, ignore_index=True).to_parquet(build_dir / "terms.parquet", index=False)
     pd.concat(covs, ignore_index=True).to_parquet(build_dir / "covariance.parquet", index=False)
 
