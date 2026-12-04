@@ -3,19 +3,23 @@
 The ``optatmo_fits`` rerun (``StateEstimator`` basis, 300-iteration limit) fits worse
 than the old ``famcwfs_prod`` fits (old SVD basis, focal k 1 to 6). For each visit this
 refits the product's inputs (``psf_star_moments`` stars, ConsDB rotator angle and
-corner start) with three settings:
+corner start) with these settings:
 
 - ``new_long``: new basis, iteration limit ``--maxiter``;
 - ``old_300``: old basis, limit 300 (the old fits' setting on the new inputs);
-- ``old_long``: old basis, limit ``--maxiter``.
+- ``old_long``: old basis, limit ``--maxiter``;
+- ``k6_long``: ``StateEstimator`` normalization, v-modes from the SVD over focal k 1 to
+  6 (as the old basis), wavefront over all focal k; limit ``--maxiter``;
+- ``k6w6_long``: the same with the wavefront cut at focal k 6, which is the old basis
+  rebuilt through ``vmode_basis``; limit ``--maxiter``.
 
 The old fit (``old_prod``) and the product fit (``new_prod``) are evaluated alongside.
 For each, the deviation wavefront at the old corner-table positions is compared with
 the CWFS corners minus the MIW, as in ``compare_rerun.py``. Writes ``fits.parquet``
 (one row per visit and setting), ``corners.parquet`` and ``terms.csv`` to a
 ``refit_diag`` study run. Meant for a GPU (``code/batch/refit_diag_gpu.sbatch``).
-Resumable: a visit already in the run's ``fits.parquet`` with all three settings at the
-same iteration limits is not refit.
+Resumable: a visit and setting already in the run's ``fits.parquet`` at the same
+iteration limit is not refit.
 
     python optatmo/psf_vs_cwfs/code/refit_diag.py --n-visits 20 --maxiter 5000
 """
@@ -34,7 +38,7 @@ from rubinwork.optatmo import fit as fitmod, staged_fit  # noqa: E402
 from rubinwork.optatmo.config import ParamLayout, load_config  # noqa: E402
 from rubinwork.optatmo.cwfs_corners import corner_table, fetch_consdb_corners  # noqa: E402
 from rubinwork.optatmo.miw import MIWCalib  # noqa: E402
-from rubinwork.optatmo.vmode_basis import unit_basis  # noqa: E402
+from rubinwork.optatmo.vmode_basis import unit_basis, vmode_basis  # noqa: E402
 from rubinwork.optatmo.vmode_fit import NOLL_CWFS, cwfs_vmode_amps, wavefront_at  # noqa: E402
 from rubinwork.products import catalog, optatmo_fits, psf_star_moments  # noqa: E402
 
@@ -66,6 +70,7 @@ def main():
     ap.add_argument('--seed', type=int, default=0)
     ap.add_argument('--old-maxiter', type=int, default=300, help='limit for old_300')
     ap.add_argument('--run-date', help='YYYYMMDD of the run directory (default today)')
+    ap.add_argument('--dry-run', action='store_true', help='list the fits to run and stop')
     args = ap.parse_args()
     from lsst.obs.lsst import LsstCam
     cam = LsstCam.getCamera()
@@ -81,9 +86,12 @@ def main():
     visits = sorted(set([2026031500200]) | set(rng.choice(pool, args.n_visits - 1,
                                                           replace=False).tolist()))
     zk = fetch_consdb_corners(visits)
-    bases = {'new': None, 'old': old_basis()}
+    bases = {'new': None, 'old': old_basis(),
+             'k6': unit_basis(vmode_basis(svd_focal_max=6)),
+             'k6w6': unit_basis(vmode_basis(svd_focal_max=6, focal_max=6))}
     settings = [('new_long', 'new', args.maxiter), ('old_300', 'old', args.old_maxiter),
-                ('old_long', 'old', args.maxiter)]
+                ('old_long', 'old', args.maxiter), ('k6_long', 'k6', args.maxiter),
+                ('k6w6_long', 'k6w6', args.maxiter)]
     print(f'{len(visits)} visits (count), device {jax.devices()[0].platform}', flush=True)
 
     run = study_run('optatmo/psf_vs_cwfs', 'refit_diag', date=args.run_date)
@@ -93,14 +101,20 @@ def main():
     if 'maxiter' in f0.columns:
         c0 = pd.read_parquet(run.path / 'corners.parquet')
         want = {label: m for label, _, m in settings}
-        ok = f0[f0.setting.isin(want) & (f0.maxiter == f0.setting.map(want))]
-        keep = set(ok.groupby('visit').setting.nunique().loc[lambda n: n == len(want)].index)
-        fits = f0[f0.visit.isin(keep)].to_dict('records')
-        corners = c0[c0.visit.isin(keep)].to_dict('records')
-        print(f'resuming: {len(keep)} visits (count) already done', flush=True)
-    done_visits = {r['visit'] for r in fits}
+        ok = f0[f0.setting.isin(['old_prod', 'new_prod'])
+                | (f0.setting.isin(want) & (f0.maxiter == f0.setting.map(want)))]
+        pairs = set(zip(ok.visit, ok.setting))
+        fits = ok.to_dict('records')
+        corners = [r for r in c0.to_dict('records') if (r['visit'], r['setting']) in pairs]
+        print(f'resuming: {len(pairs)} visit-settings (count) already done', flush=True)
+    done = {(r['visit'], r['setting']) for r in fits}
+    if args.dry_run:
+        todo = [(v, label) for v in visits for label, _, _ in settings if (v, label) not in done]
+        print(f'{len(todo)} fits (count) to run:', pd.Series([t[1] for t in todo])
+              .value_counts().to_dict())
+        return
     for v in visits:
-        if v in done_visits:
+        if all((v, label) in done for label, _, _ in settings):
             continue
         meta = psf_star_moments.load_visit(v, vcfg['psf_star_moments'])
         rot = float(meta['rot_deg'])
@@ -109,16 +123,21 @@ def main():
         old = np.load(olds[v])
         prod = optatmo_fits.load_fit(v, VARIANT)
         bases['new'] = unit_basis(optatmo_fits.load_basis(v, VARIANT))
-        corners += corner_rows(v, 'old_prod', old['A'][-1], str(OLD / old['svd_file'].item()),
-                               pos, miw, name2id, np.deg2rad(rot))
-        corners += corner_rows(v, 'new_prod', prod['A_unit'][-1], bases['new'], pos, miw,
-                               name2id, np.deg2rad(rot))
-        fits.append(dict(visit=v, setting='old_prod', cost=float(old['cost'][-1]),
-                         success=bool(old['success'][-1]), n_eval=int(old['stage_evals'][-1])))
-        fits.append(dict(visit=v, setting='new_prod', cost=float(prod['cost'][-1]),
-                         success=bool(prod['success'][-1]),
-                         n_eval=int(prod['stage_evals'][-1])))
+        if (v, 'old_prod') not in done:
+            corners += corner_rows(v, 'old_prod', old['A'][-1],
+                                   str(OLD / old['svd_file'].item()), pos, miw, name2id,
+                                   np.deg2rad(rot))
+            corners += corner_rows(v, 'new_prod', prod['A_unit'][-1], bases['new'], pos,
+                                   miw, name2id, np.deg2rad(rot))
+            fits.append(dict(visit=v, setting='old_prod', cost=float(old['cost'][-1]),
+                             success=bool(old['success'][-1]),
+                             n_eval=int(old['stage_evals'][-1])))
+            fits.append(dict(visit=v, setting='new_prod', cost=float(prod['cost'][-1]),
+                             success=bool(prod['success'][-1]),
+                             n_eval=int(prod['stage_evals'][-1])))
         for label, bname, maxiter in settings:
+            if (v, label) in done:
+                continue
             cfg = staged_fit.apply_model_overrides(load_config(), vcfg['config_overrides'])
             cfg['optimizer']['maxiter'] = maxiter
             basis = bases[bname]
