@@ -23,20 +23,16 @@ Usage::
 """
 
 import argparse
-import re
 
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
-import yaml  # noqa: E402
-from astropy.table import Table  # noqa: E402
-from lsst.ts.intrinsic.wavefront import ofc_svd  # noqa: E402
 from matplotlib.backends.backend_pdf import PdfPages  # noqa: E402
 
 from rubinwork.common import study_run  # noqa: E402
-from rubinwork.products import catalog  # noqa: E402
+from rubinwork.products import miw  # noqa: E402
 
 DZ_KJ = ([(k, j) for k in (1, 2, 3) for j in range(4, 12)]
          + [(k, j) for k in (4, 5, 6) for j in (5, 6, 7, 8)])
@@ -48,43 +44,13 @@ def dof_unit(name):
     return "deg" if name.endswith(("_rx", "_ry")) else "µm"
 
 
-def ofc_config_dir(variant, build):
-    """The OFC config (fitted S-matrix) the build used, from its rot_-3_3 build log."""
-    log = catalog.path("miw", variant, build) / "_work" / "logs" / "build_rot_-3_3.log"
-    m = re.search(r"OFC config: (\S+)", log.read_text())
-    return None if m is None or m.group(1) == "ts_config_mttcs" else m.group(1)
-
-
 def load_case(variant, build):
-    """Per-visit rows of all bins in plotting order, the SVD, and per-bin markers."""
-    base = catalog.path("miw", variant, build)
-    vis = pd.read_parquet(base / "fits.parquet", columns=["day_obs", "seq_num",
-                                                          "rotator_angle"])
-    parts = []
-    for p in (base / "build").glob("rot_*/dz_fits.parquet"):
-        d = pd.read_parquet(p).merge(vis, on=["day_obs", "seq_num"], how="left")
-        parts.append(d.assign(rot_bin=p.parent.name,
-                              rot_mean=d.rotator_angle.mean()))
-    d = (pd.concat(parts, ignore_index=True)
-         .sort_values(["rot_mean", "day_obs", "seq_num"], ignore_index=True))
-
-    cfg = yaml.safe_load((base / "build" / "rot_-3_3" / "mi_config.yaml").read_text())
-    b = cfg["build"]
-    js = sorted({int(m.group(1)) for c in d.columns
-                 if (m := re.fullmatch(r"dz_z(\d+)_c1", c))})
-    svd = ofc_svd.build_ofc_svd(js, b.get("k_min", 1), b.get("k_max", 6), cfg["n_keep"],
-                                n_dof=cfg["n_dof"],
-                                ofc_normalization_yaml=b.get("ofc_normalization_yaml"),
-                                ofc_config_dir=ofc_config_dir(variant, build))
-    t = Table.from_pandas(d)
-    v_before = ofc_svd.project_dz_table(t, "dz", svd)[0]
-    v_after = ofc_svd.project_dz_table(t, "dz_resid", svd)[0]
+    """`rubinwork.products.miw.visit_state`, with a check of the stored v-modes."""
+    d, v_before, v_after, svd, marks = miw.visit_state(variant, build)
     stored = d[[f"vmode_{i + 1}" for i in range(v_before.shape[1])]].to_numpy(float)
     dev = np.nanmax(np.abs(v_before - stored))
     print(f"{variant}@{build}: {len(d)} visits, n_keep {svd.n_keep_eff}, "
           f"max |recomputed - stored v-mode| = {dev:.2e}")
-    edges = np.flatnonzero(np.r_[True, d.rot_bin.values[1:] != d.rot_bin.values[:-1]])
-    marks = [(i, d.rot_mean.iloc[i]) for i in edges]
     return d, v_before, v_after, svd, marks
 
 

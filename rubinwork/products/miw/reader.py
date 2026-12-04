@@ -502,3 +502,73 @@ Kept so the four ``aos/code/static_optics/`` scripts and the four ``aos/code/miw
 comparison scripts keep working through the shim at the old path. New code calls
 `load_maps`, which says what it reads.
 """
+
+
+def visit_state(variant, build=catalog.CURRENT):
+    """Per-FAM-triplet solved state of every rotator bin, with the build's own SVD.
+
+    Reads each bin's ``build/rot_*/dz_fits.parquet`` (one row per FAM triplet: the DZ fit
+    to the donut Zernikes minus the bin's MIW, ``dz_``, its residual after the
+    optical-state correction, ``dz_resid_``, the solved state ``dof_`` and the v-mode
+    amplitudes ``vmode_``), joins the camera rotator angle from ``fits.parquet``, and
+    rebuilds the SVD the build used (its fitted S-matrix, ``n_dof``, ``n_keep``). A
+    ``build_from`` variant reads its parent build's bins.
+
+    Parameters
+    ----------
+    variant : `str`
+        Variant name.
+    build : `str`, optional
+        Build name; the ``current`` build by default.
+
+    Returns
+    -------
+    rows : `pandas.DataFrame`
+        One row per FAM triplet, sorted by mean bin rotator angle, then ``day_obs`` and
+        ``seq_num``; adds ``rotator_angle`` (deg), ``rot_bin`` and ``rot_mean`` (deg).
+    v_before : `numpy.ndarray`, shape (n_rows, n_keep)
+        v-mode amplitudes of ``dz_``, normalized DoF units.
+    v_after : `numpy.ndarray`, shape (n_rows, n_keep)
+        v-mode amplitudes of ``dz_resid_``, normalized DoF units.
+    svd : `lsst.ts.intrinsic.wavefront.ofc_svd` SVD object
+        The build's SVD; ``svd.estimator`` gives the DoF labels and ranges.
+    marks : `list` [`tuple`]
+        ``(first row index, rot_mean)`` for each rotator bin.
+    """
+    from astropy.table import Table
+    from lsst.ts.intrinsic.wavefront import ofc_svd
+
+    base = catalog.path(PRODUCT, variant, build)
+    source = build_source(variant)
+    grids = base
+    if source != variant:
+        src = catalog.manifest(PRODUCT, variant, base.name)["config"]["build_options"]
+        grids = catalog.path(PRODUCT, source, src["src_build"])
+    vis = pd.read_parquet(base / "fits.parquet",
+                          columns=["day_obs", "seq_num", "rotator_angle"])
+    parts = []
+    for p in (grids / "build").glob("rot_*/dz_fits.parquet"):
+        d = pd.read_parquet(p).merge(vis, on=["day_obs", "seq_num"], how="left")
+        parts.append(d.assign(rot_bin=p.parent.name, rot_mean=d.rotator_angle.mean()))
+    rows = (pd.concat(parts, ignore_index=True)
+            .sort_values(["rot_mean", "day_obs", "seq_num"], ignore_index=True))
+
+    cfg = yaml.safe_load((grids / "build" / "rot_-3_3" / "mi_config.yaml").read_text())
+    b = cfg["build"]
+    js = sorted({int(c[4:-3]) for c in rows.columns
+                 if c.startswith("dz_z") and c.endswith("_c1")})
+    smatrix = fitted_smatrix(variant)
+    ofc_dir = None
+    if smatrix:
+        from ..fitted_smatrix import reader as fsm
+        ofc_dir = fsm.ofc_config_dir(*smatrix)
+    svd = ofc_svd.build_ofc_svd(js, b.get("k_min", 1), b.get("k_max", 6), cfg["n_keep"],
+                                n_dof=cfg["n_dof"],
+                                ofc_normalization_yaml=b.get("ofc_normalization_yaml"),
+                                ofc_config_dir=ofc_dir)
+    t = Table.from_pandas(rows)
+    v_before = ofc_svd.project_dz_table(t, "dz", svd)[0]
+    v_after = ofc_svd.project_dz_table(t, "dz_resid", svd)[0]
+    edges = np.flatnonzero(np.r_[True, rows.rot_bin.values[1:] != rows.rot_bin.values[:-1]])
+    marks = [(i, rows.rot_mean.iloc[i]) for i in edges]
+    return rows, v_before, v_after, svd, marks
