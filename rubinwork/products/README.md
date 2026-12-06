@@ -37,6 +37,10 @@ flowchart LR
     fam_tables --> coadds
     fam_tables --> wfs_corner_compare
     cwfs_tables --> wfs_corner_compare
+    fam_tables --> fam_covariance
+    value_added --> fam_covariance
+    wfs_corner_compare --> cwfs_covariance
+    value_added --> cwfs_covariance
     efd[(EFD and ConsDB)] --> value_added
     fam_tables --> value_added
     miw --> value_added
@@ -65,6 +69,8 @@ the M1M3 gradients it attaches to `visits.parquet`.
 | `bounce_aba` | A–B–A optical-state change per (night, leg) of the T720 elevation sweep (B against A interpolated in time), per DZ term, v-mode and DOF, with Monte Carlo errors from a fitted white plus DZ(1,4) red noise model | `python -m rubinwork.products.bounce_aba.builders.build` (`rubinwork.bounce.aba`) | one per (scheme, intrinsic): `d13-batoid-22_12`, `d13-A_50_50_i_rbr_5rot-rbr_50_50` (both current 20261121) | `bounce_aba.load(variant)` |
 | `coadds` | Per-FAM-block MIW remnant maps and metrics against the MIW | `coadds/Snakefile` (`run_coadd_blocks_miw`) | one per MIW variant and block selection: `d12-A_50_34_i_5rot`, `d13-A_50_34_i_5rot` (`_v2` old tree) | `coadds.load(variant)` |
 | `wfs_corner_compare` | CWFS against FAM wavefront at each corner, with per-corner Huber fits and correlations | `wfs_corner_compare/Snakefile` (`rubinwork.corner_compare`) | one per CWFS variant: `d12-refitWcs`, `d13-blitz_unpaired` current | `wfs_corner_compare.load(variant)` |
+| `fam_covariance` | Per-FAM-triplet DZ_kj noise-plus-jitter covariance, from intra minus extra (`ie`) and second differences over consecutive triplets (`d2`), OCS and CCS | `python -m rubinwork.products.fam_covariance.builders.build_fam_covariance` | one per FAM build and program: `d14s-T614`, `d12-T614`, `d13-T614` | `fam_covariance.load(table, variant)`, `fam_covariance.matrix(variant, method, frame)` |
+| `cwfs_covariance` | Per-triplet noise-plus-jitter covariance of the in-focus CWFS Zernikes over (corner, j), from CWFS minus the interpolated FAM (`cf`) and second differences of the CWFS (`d2`) and of the FAM (`d2_fam`), OCS and CCS | `python -m rubinwork.products.cwfs_covariance.builders.build_cwfs_covariance` | one per corner comparison: `d14s-T614`, `d12-T614`, `d13-T614` | `cwfs_covariance.load(table, variant)`, `cwfs_covariance.matrix(variant, method, frame)` |
 | `fitted_smatrix` | Double-Zernike sensitivity matrices (31 field x 29 pupil x 50 DOF) from Danish fits of ray-traced donuts, in the ts_ofc formats, with a v13 OFC config directory per variant | `python -m rubinwork.products.fitted_smatrix.builders.build`, from the `smatrix/sparse_fit` responses | one per fit set: `dense21`, `sparse_no22`, `sparse_with22` | `fitted_smatrix.load(variant)`, `fitted_smatrix.state_estimator(variant)` |
 | `value_added` | DuckDB database of per-visit EFD telemetry, recovered optical state and FAM DZ projections (`visit_telemetry`, `optical_state`, `fam_dz`, `m1m3_thermal_r2`) | builders in `value_added/builders/` write `v1/live`; a snapshot is copied to `v1/snapshots/<date>` and set current | `v1` | `rubinwork.products.value_added.reader` (`load`, `visits`, `fam_dz`, `optical_state`) |
 | `guider_moments` | Per-night guider-sensor second and third moments, star tables and metrics | `guider_moments/Snakefile`, one night at a time | schema versions: `v6` (built), `v4` (copied, 20260512–20260712); nights are partitions, no `current` | `guider_moments.load_night(night)`, `guider_moments.nights()` |

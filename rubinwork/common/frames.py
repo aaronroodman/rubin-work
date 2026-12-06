@@ -11,7 +11,7 @@ See ``aos/docs/frame_conventions.md``. Import as
 """
 import numpy as np
 
-__all__ = ["dvcs_to_ccs_field", "ccs_to_ocs_field", "ccs_to_ocs_zk"]
+__all__ = ["dvcs_to_ccs_field", "ccs_to_ocs_field", "ccs_to_ocs_zk", "ocs_to_ccs_zk"]
 
 
 def dvcs_to_ccs_field(x, y):
@@ -68,4 +68,25 @@ def ccs_to_ocs_zk(zk, rotator_angle_deg):
     import galsim
     zk = np.asarray(zk)
     rot = galsim.zernike.zernikeRotMatrix(zk.shape[-1] - 1, -np.deg2rad(rotator_angle_deg))
+    return zk @ rot
+
+
+def ocs_to_ccs_zk(zk, rotator_angle_deg):
+    """OCS Zernike coefficients to CCS, the inverse of `ccs_to_ocs_zk`.
+
+    Parameters
+    ----------
+    zk : `numpy.ndarray`
+        Shape ``(..., jmax + 1)``, Noll 0..jmax, any unit.
+    rotator_angle_deg : `float`
+        Camera rotator angle ``rotTelPos``, deg.
+
+    Returns
+    -------
+    zk_ccs : `numpy.ndarray`
+        Same shape and unit.
+    """
+    import galsim
+    zk = np.asarray(zk)
+    rot = galsim.zernike.zernikeRotMatrix(zk.shape[-1] - 1, np.deg2rad(rotator_angle_deg))
     return zk @ rot

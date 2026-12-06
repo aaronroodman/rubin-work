@@ -1,8 +1,8 @@
 import numpy as np
 
 from rubinwork.products import fam_covariance as fc
-from rubinwork.products.fam_covariance.builders.build_fam_covariance import (
-    long_tables, robust_cov)
+from rubinwork.common.covariance import robust_cov
+from rubinwork.products.fam_covariance.builders.build_fam_covariance import long_tables
 
 
 def test_variants():

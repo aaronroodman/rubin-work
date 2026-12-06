@@ -26,7 +26,7 @@ import numpy as np
 import pandas as pd
 import pyarrow.parquet as pq
 
-from rubinwork.common.utils import nmad
+from rubinwork.common.covariance import robust_cov, trio_index
 from rubinwork.products import catalog, manifest, value_added
 from rubinwork.products import fam_covariance as fc
 
@@ -97,27 +97,11 @@ def second_differences(side_dz, vis, trim, frame, cols, max_gap_min):
     x = (side_dz[(side_dz.side == "both") & (side_dz.frame == frame)]
          .merge(vis[key + ["mjd"]], on=key).merge(trim, on=key, how="left")
          .sort_values(["day_obs", "mjd"]).reset_index(drop=True))
-    tr = x[[f"dof{i}" for i in range(50)]].to_numpy(float)
     X = x[cols].to_numpy(float)
-    i = np.arange(1, len(x) - 1)
-    ok = ((x.day_obs.values[i - 1] == x.day_obs.values[i + 1])
-          & ((x.mjd.values[i + 1] - x.mjd.values[i - 1]) * 1440 <= max_gap_min)
-          & np.all(tr[i - 1] == tr[i], axis=1) & np.all(tr[i + 1] == tr[i], axis=1))
-    i = i[ok]
+    i = trio_index(x.day_obs.values, x.mjd.values,
+                   x[[f"dof{i}" for i in range(50)]].to_numpy(float), max_gap_min)
     out = pd.DataFrame(X[i + 1] - 2 * X[i] + X[i - 1], columns=cols)
     return pd.concat([x.loc[i, key].reset_index(drop=True), out], axis=1)
-
-
-def robust_cov(Z):
-    """Robust covariance of the columns of Z: nMAD^2 diagonal, sum/difference off-diagonal."""
-    p = Z.shape[1]
-    s = np.array([nmad(Z[:, a]) for a in range(p)])
-    C = np.diag(s ** 2)
-    for a in range(p):
-        for b in range(a + 1, p):
-            C[a, b] = C[b, a] = (nmad(Z[:, a] + Z[:, b]) ** 2
-                                 - nmad(Z[:, a] - Z[:, b]) ** 2) / 4
-    return C
 
 
 def long_tables(method, frame, labels, C, n, offsets=None):
