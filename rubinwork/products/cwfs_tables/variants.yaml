@@ -112,6 +112,10 @@ variants:
   # Chris Suberlak), paired to the d14-sparse FAM: sparse fit with Z22, spider shadows
   # modelled, v4_speed cadaper + pylon mask.  3,585 visits over 149 nights
   # 20250415-20260713 (Butler, 2026-12-02); 17 of the 3,602 FAM visits have no partner.
+  # TO FIX (not urgent): rotator_angle, and so thx_OCS/thy_OCS and zk_OCS, use the FAM key
+  # visit's angle, not the in-focus visit's own. Against ConsDB physical_rotator_angle of
+  # the in-focus visit (898 visits): median +0.20 deg, 16th-84th pct -0.13 to +0.44 deg,
+  # max 0.87 deg. Rebuild with the in-focus visit's exact angle.
   d14s-fam_infocus:
     fam_variant: d14-sparse
     upstream_name: fam_infocus

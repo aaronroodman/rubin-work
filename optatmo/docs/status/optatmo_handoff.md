@@ -35,8 +35,9 @@ All batch jobs finished 2026-12-03; nothing uncommitted for optatmo.
    0.44 against 0.56 arcsec.
 2. Then: corner comparison against the d14s CWFS (FAM `cwfs_tables` `d14s-fam_infocus`,
    science `cwfs_science` `d14-sparse_rso1224`), and the Z16/Z17 sign check.
-3. Open with Aaron: `cwfs_tables` `d14s-fam_infocus` gives the in-focus visit the FAM key
-   visit's rotator angle (2026031500200: -59.70 deg against -60.11 deg ConsDB).
+3. Later, not urgent (Aaron): fix `cwfs_tables` `d14s-fam_infocus` to use the in-focus
+   visit's exact rotator angle; it uses the FAM key visit's (median +0.20 deg, max
+   0.87 deg against ConsDB over 898 visits). Noted in its `variants.yaml`.
 
 ## Tried and rejected, and constraints found
 
