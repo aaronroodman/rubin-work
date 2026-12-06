@@ -3,10 +3,11 @@ study: ladder_slopes
 topic: smatrix
 status: active
 question: Do the S-matrix test-block ladders, measured with d14s FAM double Zernikes and in-focus CWFS Zernikes, agree DOF by DOF with the fitted sparse_with22 sensitivity matrix?
-answer: 'Yes for the hexapods and most M2 bending modes (gain 0.95-1.06, cosine 0.95-0.99); M1M3 bending responds 1.22x the prediction (median), with B3, B6, B7 at 1.6-1.85x. A Trim step d changes the wavefront by -S d.'
+answer: 'Yes for the hexapods and most bending modes, in both d14s (vs sparse_with22) and d13 (vs dense21): median gain 1.07 and 1.03. M1M3 B3, B6, B7 respond 1.6-1.8x the prediction in both processings, so it is not a fit-set effect. A Trim step d changes the wavefront by -S d.'
 uses:
   fitted_smatrix: [dense21@20261114, sparse_with22@20261114]
-  smatrix_ladders: d14s@20261206
+  psd_covariance: [d13-T614@20261206, d14s-T614@20261206]
+  smatrix_ladders: [d13@20261206, d14s@20261206]
 started: 2026-12-06
 ---
 
@@ -20,50 +21,56 @@ Do the S-matrix test-block ladders, measured with d14s FAM double Zernikes and i
 
 ## Current answer
 
-**A Trim step δ changes the wavefront by −S·δ.** Every DOF group shows it, so it is the
-Trim sign convention (`value_added/docs/schema.md`: the optical state is Trim − Deviation),
-not a matrix error. Below, "predicted" means −S.
+**A Trim step δ changes the wavefront by −S·δ.** Every DOF group shows it; it is the Trim
+sign convention (`value_added/docs/schema.md`), not a matrix error. "Predicted" below is
+−S, and each processing is compared with the matrix made from its own Zernike fit set.
+The tables leave out the three rotator-sweep ladders (see below).
 
-With that sign, the fitted `sparse_with22` matrix matches the measured slopes. Over 84
-ladders (FAM double Zernikes, k ≤ 6, OCS):
+Median weighted gain, the measured slope projected on the prediction over
+|predicted|² (dimensionless). FAM double Zernikes, k ≤ 6, OCS, full covariance (GLS).
 
-- the median weighted gain is **1.07** (16th-84th percentile 0.95-1.30);
-- the median cosine is **0.96**.
+| DOF group | d14s vs sparse_with22 | d13 vs dense21 |
+|---|---|---|
+| M2 hexapod | 1.01 | 1.01 |
+| camera hexapod | 0.99 | 0.99 |
+| M2 bending | 1.08 | 1.01 |
+| M1M3 bending | 1.22 | 1.14 |
 
-Here gain is the measured slope projected on the predicted one, over |predicted|²
-(dimensionless).
-
-| DOF group | ladders | median gain | median cosine |
-|---|---|---|---|
-| M2 hexapod | 11 | 0.96 | 0.98 |
-| camera hexapod | 9 | 0.99 | 0.98 |
-| M2 bending | 30 | 1.08 | 0.95 |
-| M1M3 bending | 34 | 1.22 | 0.84 |
-
-- **M1M3 B3, B6 and B7** measure 1.83, 1.63 and 1.62 times the prediction (median gain,
-  dimensionless). Each has 2-3 ladders that agree.
-  - B3 is high against all three matrices: `dense21` gives 1.78 and v13 1.69.
-  - B6 and B7 are about 0.93 against `dense21`. So `sparse_with22` underpredicts these two
-    modes and `dense21` does not.
-- **M1M3 B14-B20 and M2 B16-B18** have weak k ≤ 6 signal: predicted S/N 7-23
-  (dimensionless). Their cosines are 0.25-0.7.
-- **The other matrices fit worse.** The median gain is 0.87 for `dense21` and 0.66 for
-  v13. Both underpredict the bending modes; the v13 gain is negative for M2 B10, B11,
-  B14 and B15.
-- **The corner sensors agree.** The in-focus CWFS per-corner slopes give a median gain of
-  1.09 over 82 ladders.
-- **Neither the frame nor centering matters.** The rotator moves up to 5.2 deg in a
-  ladder. Even so, fitting in CCS with the prediction rotated, or subtracting each star's
-  ladder mean first, changes the gain by under 0.01 for almost every ladder.
-- **Drift is a minor part of the residual.** 49 pairs of consecutive same-night ladders
-  share a baseline Trim, covering 65 ladders. Their intercept differences give a drift
-  rate. As a slope bias, its RMS over the terms is about a third of the measured − predicted
-  RMS.
-- **The noise is about 1.5 times the d2 estimate.** The line fits have median
-  chi2/dof 2.15, with dof = n_triplets − 2. So the true per-triplet noise is 1.47× the
-  `fam_covariance` d2 sigma in amplitude. Repeat ladders of one DOF differ by
-  chi2/dof 5.2, with dof = 90 terms. That is more than noise, so it is drift and
-  elevation.
+- **M1M3 B3, B6 and B7 respond 1.6-1.85 times the prediction in both processings.**
+  - d14s: 1.83, 1.69 and 1.70. d13: 1.82, 1.68 and 1.68 (median gain, dimensionless).
+  - Two non-sweep ladders per mode agree within 0.06-0.14.
+  - So the excess is not how a fit set absorbs the Zernikes it does not fit. It is in the
+    response itself: the bending amplitude actually achieved, or the mode shapes in the
+    optical model.
+- **d14s − d13 follows the fit-set difference.**
+  - This is the measured slope difference on the 66 shared (k, j) terms, against the
+    prediction −(sparse_with22 − dense21).
+  - Over three decades, the terms predicted at more than 2× their error lie on the
+    diagonal.
+  - The leakage gain is 0.84 (median, dimensionless). chi2/dof is 1.85 against the
+    predicted difference and 2.55 against zero (dof = n_terms). A pooled 66-term empirical
+    inverse inflates chi2 by about 1.3.
+- **The difference needs its own covariance.** The same donuts feed both processings, so
+  their line-fit residuals correlate with a median coefficient of 0.53 (dimensionless,
+  66 terms). Then var(d14s − d13) is 0.49 of var(d14s) + var(d13). With independent errors
+  the difference would look about √2 less significant than it is. Here the difference
+  covariance comes from the paired ladder residuals.
+- **Ladder noise is about 2.1× the T614 noise.** Pooled line-fit residuals, whitened by
+  the `psd_covariance` OGK d2 covariance, have an amplitude scale of 2.09 for d14s and 2.18
+  for d13 (dimensionless, about 260 residual dof). The GLS fits use C·scale². With that,
+  measured − gain × predicted has median chi2/dof 1.1 (dof = n_terms − 1).
+- **Three ladders are rotator sweeps: drop them.** 20250511_744 (M2 dz) and
+  20250527_1000 and _1027 (M1M3 B6, B7) sweep the rotator from −74 to +79 deg while
+  stepping. A static wavefront rotates with x in either frame, so their slopes are biased.
+  For B7 the gain is 1.13 in OCS and −1.13 in CCS.
+  - The camera hexapod LUT moves 1.9 mm in x during them, and the hexapod really moves.
+    The motion is compensation: fitted against −S·ΔLUT the residuals give a gain of 0.05-0.2.
+- **The corner sensors agree:** the in-focus CWFS per-corner slopes give a median gain of
+  1.09 for d14s.
+- **Frame and centering do not matter.** Outside the sweeps, OCS against CCS and direct
+  against per-star centering change the gain by under 0.01 for almost every ladder.
+- **Drift is minor.** The intercept differences of 49 shared-baseline ladder pairs, as a
+  slope bias, are about a third of the measured − predicted RMS.
 
 ![Summary scatter](figures/summary_scatter.png)
 
@@ -100,3 +107,33 @@ Next:
 - Check whether the M1M3 B3 excess is an applied-force scale (bending-mode amplitude
   achieved against commanded) rather than an optics error.
 - Inflate the slope errors by the measured 1.47 before quoting gain errors.
+
+### 2026-12-06 — d13, full covariance, d14s − d13 difference
+
+- **New products.**
+  - `psd_covariance` d14s-T614 and d13-T614 @20261206: positive-definite
+    fam_covariance and cwfs_covariance matrices. The source matrices are far from
+    positive definite: the smallest correlation eigenvalue is −2.0 for d14s and −4.5 for
+    d13 (fam d2 OCS), with 19 and 41 negative eigenvalues.
+  - `ogk` is the orthogonalized Gnanadesikan-Kettenring estimate of the same samples.
+    It is positive definite (smallest correlation eigenvalue 0.10-0.24) and its variances
+    are 1.0-1.15× nMAD². `higham` is the nearest-correlation repair of the source matrix;
+    it moves some correlations by more than 1.
+  - Rejected: MCD gives variances 0.73-0.76× nMAD²; the plain sample covariance gives
+    1.3-3.3×, from heavy tails.
+  - `smatrix_ladders` d13@20261206 (danish_1_3@20261028b): 450 triplets used.
+- **The three rotator-sweep ladders** carried the three largest residual modes:
+  DZ(2,4), (3,4) and (1,7), at 37-85× the OGK noise. They are now flagged
+  (rotator span > 10 deg) and left out of the noise estimate and the tables.
+- **Correction to the first pass.** The d14s gain of 0.93 against dense21 for B6 and B7
+  compared the sparse data with the wrong fit set. d13 against dense21 gives 1.68.
+- Run `20261206_slopes_d14s_d13`: `ladder_slopes.pdf` (26 pages, overview and difference
+  first), per-processing ladder, term and DOF tables, `difference_d14s_d13.parquet`.
+
+![d14s - d13](figures/difference_d14s_d13.png)
+
+Next:
+- If the difference is to be used elsewhere, add a d14s − d13 covariance from paired
+  T614 triplets to `psd_covariance`.
+- Check M1M3 B3, B6 and B7: achieved bending amplitude (M1M3 force telemetry) against
+  commanded.

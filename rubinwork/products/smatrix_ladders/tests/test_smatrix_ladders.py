@@ -7,7 +7,7 @@ from rubinwork.products.smatrix_ladders.builders.build_smatrix_ladders import li
 
 
 def test_variants():
-    assert sl.variants() == ["d14s"]
+    assert sl.variants() == ["d14s", "d13"]
     assert sl.variant_config("d14s")["k_max"] == 6
 
 

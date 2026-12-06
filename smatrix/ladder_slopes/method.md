@@ -75,8 +75,18 @@ a ladder lasting a median of 7.1 min.
   state is Trim − Deviation, `value_added/docs/schema.md`). The predicted slope of a
   ladder is −Σ_i S_i · dTrim_i/dx, with each dTrim_i/dx regressed over the ladder; it is 1
   for the stepped DOF and 0 elsewhere, except `z11_sensitivity` (M2 dz +1, camera dz −1).
-- **Weights.** The weighted gain and the chi2 use the d2 slope error. The line fits show
-  that error is 1.47× too small (dimensionless; median sqrt(chi2/dof)).
+- **Matrices.** Each processing is compared with the matrix of its own fit set: d14s
+  with `sparse_with22`, d13 with `dense21`.
+- **Weights.** The GLS gain and chi2 use the `psd_covariance` OGK d2 covariance (fam,
+  OCS) divided by Σ(x − x̄)². It is scaled by the noise factor of the pooled line-fit
+  residuals, the square root of the mean whitened eigenvalue, from ladders that are not
+  rotator sweeps. The "diagonal" gain uses the d2 sigma alone.
+- **Rotator sweeps** (rotator span > 10 deg within a ladder: 20250511_744,
+  20250527_1000, 20250527_1027) are left out of the noise estimate and the per-DOF table.
+- **Difference.** On the (k, j) terms both fit sets share, the measured d14s − d13 slope
+  is compared with −(sparse_with22 − dense21)·dTrim/dx. The noise covariance is the pooled
+  covariance of the paired residuals (r_d14s − r_d13) over the triplets used in both,
+  divided by Σ(x − x̄)².
 
 - Per ladder:
   - gain = s_meas·s_pred / |s_pred|² (dimensionless);

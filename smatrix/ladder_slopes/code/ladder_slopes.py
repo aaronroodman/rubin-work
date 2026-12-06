@@ -1,4 +1,4 @@
-"""Measured S-matrix ladder slopes against fitted_smatrix ``sparse_with22``.
+"""Measured S-matrix ladder slopes against the fitted S-matrices, for d14s and d13.
 
 Reads one ``smatrix_ladders`` build and writes one PDF, ``ladder_slopes.pdf``, plus the
 per-ladder comparison table ``ladder_compare.parquet``, to a dated run directory.
@@ -16,10 +16,17 @@ import matplotlib.pyplot as plt
 from matplotlib.backends.backend_pdf import PdfPages
 
 from rubinwork.common import study_run
-from rubinwork.products import fitted_smatrix, value_added
+from rubinwork.products import fitted_smatrix, psd_covariance
 from rubinwork.products import smatrix_ladders as sl
 
-VARIANT, BUILD = "d14s", "20261206"
+BUILD = "20261206"
+# Each processing against the matrix made with its own Zernike fit set.
+PROCS = {"d14s": dict(psd="d14s-T614", matrix="sparse_with22"),
+         "d13": dict(psd="d13-T614", matrix="dense21")}
+CUR = dict(proc="d14s", matrix="sparse_with22")
+# 20250511_744 and 20250527_1000/1027 sweep the rotator over 153 deg while stepping, so a
+# static wavefront fixed to the camera or to the telescope rotates with x in either frame.
+ROT_SWEEP_DEG = 10.0
 K_MAX = 6
 GROUPS = {"M2 hexapod": "C0", "camera hexapod": "C1", "M1M3 bending": "C2",
           "M2 bending": "C3"}
@@ -118,7 +125,7 @@ def fam_table(slopes, ladders, tri, preds, rf, frame="OCS", method="direct"):
             ok = np.isin(j, noll)
             c = compare(g.slope.to_numpy()[ok], sp[ok], g.slope_err.to_numpy()[ok])
             row.update({f"{q}_{name}": v for q, v in c.items()})
-            if name == "sparse_with22":
+            if name == CUR["matrix"]:
                 norm = rf[dof] / np.linalg.norm(sp)
                 terms.append(g[["ladder_id", "k", "j", "slope", "slope_err"]].assign(
                     pred=sp, dof=dof, dof_group=L.dof_group, norm=norm))
@@ -127,7 +134,7 @@ def fam_table(slopes, ladders, tri, preds, rf, frame="OCS", method="direct"):
 
 
 def cwfs_table(slopes, cz, ladders, tri, S, rf):
-    """Per-(ladder, corner, j) CWFS slope and the sparse_with22 corner prediction."""
+    """Per-(ladder, corner, j) CWFS slope and the corner prediction of matrix S."""
     beta = trim_rates(tri)
     s = slopes[(slopes.source == "cwfs") & (slopes.frame == "OCS")]
     pos = (cz[cz.frame == "OCS"].groupby(["ladder_id", "corner"])[["thx", "thy"]]
@@ -174,51 +181,304 @@ def baseline_chain(ladders, tri, fdz):
     return pd.DataFrame(pairs), cen
 
 
+def residuals(d, frame="OCS", method="direct"):
+    """Line-fit residuals, one row per used triplet, one column per (k, j), µm."""
+    f = d["fam_dz"][(d["fam_dz"].frame == frame) & (d["fam_dz"].method == method)]
+    s = d["slopes"]
+    s = s[(s.source == "fam") & (s.frame == frame) & (s.method == method)]
+    tri = d["triplets"]
+    x = tri[tri.use][["ladder_id", "seq_num", "x"]]
+    m = (f.merge(x, on=["ladder_id", "seq_num"])
+         .merge(s[["ladder_id", "k", "j", "slope", "intercept_um"]], on=["ladder_id", "k", "j"]))
+    m["r"] = m.dz_um - m.intercept_um - m.slope * m.x
+    W = m.pivot_table(index=["ladder_id", "seq_num"], columns=["k", "j"], values="r").dropna()
+    W.columns = [(int(k), int(j)) for k, j in W.columns]
+    return W, x.set_index(["ladder_id", "seq_num"]).x
+
+
+def pooled_cov(W):
+    """Pooled residual covariance: sum r r^T over sum (n_ladder - 2), µm^2."""
+    n = W.groupby(level=0).size()
+    return W.to_numpy().T @ W.to_numpy() / float((n - 2).clip(lower=0).sum())
+
+
+def sxx(x):
+    """Sum (x - mean)^2 per ladder, DOF units squared."""
+    return x.groupby(level=0).apply(lambda v: float(((v - v.mean()) ** 2).sum()))
+
+
+def noise_check(W, labels, C):
+    """Whitened pooled residual covariance: eigenvalues, scale, and a null spectrum."""
+    idx = [labels.index(c) for c in W.columns]
+    Cw = C[np.ix_(idx, idx)]
+    L = np.linalg.cholesky(Cw)
+    Li = np.linalg.inv(L)
+    M = Li @ pooled_cov(W) @ Li.T
+    w = np.sort(np.linalg.eigvalsh(M))[::-1]
+    n = W.groupby(level=0).size()
+    dof = int((n - 2).clip(lower=0).sum())
+    rng = np.random.default_rng(0)
+    null = np.mean([np.sort(np.linalg.eigvalsh(np.cov(rng.normal(size=(dof, len(w))).T,
+                                                       bias=True)))[::-1]
+                    for _ in range(20)], axis=0)
+    return dict(eig=w, scale=np.sqrt(w.mean()), null=null, dof=dof, m=len(w))
+
+
+def gls(sm, sp, Ci):
+    """Weighted gain, its error and chi2/dof, with the full inverse covariance Ci."""
+    a = sp @ Ci @ sp
+    g = sp @ Ci @ sm / a
+    r = sm - g * sp
+    q = sm - sp
+    n = len(sm)
+    return dict(gain=g, gain_err=1 / np.sqrt(a), chi2_gain=r @ Ci @ r / (n - 1),
+                chi2_pred=q @ Ci @ q / n)
+
+
+def gls_table(terms, x, labels, C, scale):
+    """Per-ladder GLS comparison; C is the per-triplet covariance, scaled by scale^2."""
+    S = sxx(x)
+    rows = []
+    for lid, t in terms.groupby("ladder_id"):
+        t = t.set_index(["k", "j"])
+        lab = [c for c in labels if c in t.index]
+        idx = [labels.index(c) for c in lab]
+        Ci = np.linalg.inv(scale ** 2 * C[np.ix_(idx, idx)] / S[lid])
+        g = gls(t.loc[lab, "slope"].to_numpy(), t.loc[lab, "pred"].to_numpy(), Ci)
+        rows.append(dict(ladder_id=lid, **g))
+    return pd.DataFrame(rows)
+
+
+def run_proc(proc, preds, rf):
+    """Every per-processing table."""
+    CUR.update(proc=proc, matrix=PROCS[proc]["matrix"])
+    d = {t: sl.load(t, proc, BUILD) for t in sl.TABLES}
+    ladders, tri, slopes = d["ladders"], d["triplets"], d["slopes"]
+    out = dict(d=d)
+    out["cmp_o"], out["terms"] = fam_table(slopes, ladders, tri, preds, rf, "OCS", "direct")
+    out["cmp_c"], _ = fam_table(slopes, ladders, tri, preds, rf, "CCS", "direct")
+    out["cmp_n"], _ = fam_table(slopes, ladders, tri, preds, rf, "OCS", "centered")
+    out["cw"] = cwfs_table(slopes, d["cwfs_z"], ladders, tri, preds[CUR["matrix"]][0], rf)
+    out["pairs"], out["cen"] = baseline_chain(ladders, tri, d["fam_dz"])
+    labels, C = psd_covariance.matrix(PROCS[proc]["psd"], "fam", "d2", "OCS")
+    W, x = residuals(d)
+    rot = tri[tri.use].groupby("ladder_id").rotator_angle.agg(np.ptp)
+    sweep = set(rot.index[rot > ROT_SWEEP_DEG])
+    for c in ("cmp_o", "cmp_c", "cmp_n"):
+        out[c]["rot_sweep"] = out[c].ladder_id.isin(sweep)
+    keep = ~W.index.get_level_values(0).isin(sweep)
+    out.update(labels=labels, C=C, W=W[keep], x=x, sweep=sweep)
+    out["noise"] = noise_check(W[keep], labels, C)
+    out["gls"] = gls_table(out["terms"], x, labels, C, out["noise"]["scale"])
+    return out
+
+
+def difference(P14, P13, rf):
+    """d14s - d13 slopes on the shared (k, j) terms, against -(sparse_with22 - dense21)."""
+    t14 = P14["terms"].set_index(["ladder_id", "k", "j"])
+    t13 = P13["terms"].set_index(["ladder_id", "k", "j"])
+    common = t14.index.intersection(t13.index)
+    labs = sorted({(k, j) for _, k, j in common})
+    # Residuals of the same triplets in both processings.
+    W14, W13 = P14["W"], P13["W"]
+    rows = W14.index.intersection(W13.index)
+    R14, R13 = W14.loc[rows, labs], W13.loc[rows, labs]
+    Cd = pooled_cov(R14 - R13)
+    C14, C13 = pooled_cov(R14), pooled_cov(R13)
+    ratio = np.diag(Cd) / (np.diag(C14) + np.diag(C13))
+    rho = (np.diag(C14) + np.diag(C13) - np.diag(Cd)) / (2 * np.sqrt(np.diag(C14) * np.diag(C13)))
+    x = P14["x"].loc[rows]
+    S = sxx(x)
+    out, terms = [], []
+    for lid in sorted({l for l, _, _ in common}):
+        if lid not in S.index:
+            continue
+        a = t14.loc[lid].reindex(labs)
+        b = t13.loc[lid].reindex(labs)
+        ok = (a.slope.notna() & b.slope.notna()).to_numpy()
+        lab = [l for l, o in zip(labs, ok) if o]
+        idx = [labs.index(l) for l in lab]
+        dm = (a.slope - b.slope).to_numpy()[ok]
+        dp = (a.pred - b.pred).to_numpy()[ok]
+        Cpair = Cd[np.ix_(idx, idx)] / S[lid]
+        Cind = (C14 + C13)[np.ix_(idx, idx)] / S[lid]
+        r = dict(ladder_id=lid, dof=int(a.dof.dropna().iloc[0]), n_terms=len(lab))
+        for name, Cm in (("paired", Cpair), ("indep", Cind)):
+            Ci = np.linalg.inv(Cm)
+            g = gls(dm, dp, Ci)
+            r.update({f"{q}_{name}": v for q, v in g.items()})
+            r[f"chi2_zero_{name}"] = dm @ Ci @ dm / len(dm)
+        out.append(r)
+        norm = float(a.norm.dropna().iloc[0])
+        terms.append(pd.DataFrame(dict(ladder_id=lid, k=[l[0] for l in lab], j=[l[1] for l in lab],
+                                       dm=dm * norm, dp=dp * norm,
+                                       e_pair=np.sqrt(np.diag(Cpair)) * norm,
+                                       e_ind=np.sqrt(np.diag(Cind)) * norm)))
+    return dict(table=pd.DataFrame(out), terms=pd.concat(terms, ignore_index=True), labs=labs,
+                ratio=ratio, rho=rho, n_rows=len(rows))
+
+
 def main():
-    run = study_run("smatrix/ladder_slopes", "slopes")
-    ladders = sl.load("ladders", VARIANT, BUILD)
-    tri = sl.load("triplets", VARIANT, BUILD)
-    slopes = sl.load("slopes", VARIANT, BUILD)
-    fdz = sl.load("fam_dz", VARIANT, BUILD)
-    cz = sl.load("cwfs_z", VARIANT, BUILD)
+    run = study_run("smatrix/ladder_slopes", "slopes_d14s_d13")
     r, f, v13 = range_and_fwhm()
     rf = r * f
-    S, noll = fitted_smatrix.load("sparse_with22")
-    Sd, nolld = fitted_smatrix.load("dense21")
-    preds = {"sparse_with22": (S, list(noll)), "dense21": (Sd, list(nolld)),
-             "v13": (v13, list(range(4, 29)))}
+    preds = {n: (m, list(nl)) for n in ("sparse_with22", "dense21")
+             for m, nl in [fitted_smatrix.load(n)]}
+    preds["v13"] = (v13, list(range(4, 29)))
+    P = {proc: run_proc(proc, preds, rf) for proc in PROCS}
+    D = difference(P["d14s"], P["d13"], rf)
+    for proc, o in P.items():
+        o["cmp_o"].merge(o["gls"], on="ladder_id", suffixes=("", "_gls")).to_parquet(
+            run.path / f"ladder_compare_{proc}.parquet", index=False)
+        o["terms"].to_parquet(run.path / f"term_compare_{proc}.parquet", index=False)
+    D["table"].to_parquet(run.path / "difference_d14s_d13.parquet", index=False)
 
-    cmp_o, terms = fam_table(slopes, ladders, tri, preds, rf, "OCS", "direct")
-    cmp_c, _ = fam_table(slopes, ladders, tri, preds, rf, "CCS", "direct")
-    cmp_n, _ = fam_table(slopes, ladders, tri, preds, rf, "OCS", "centered")
-    cw = cwfs_table(slopes, cz, ladders, tri, S, rf)
-    cmp_o.to_parquet(run.path / "ladder_compare.parquet", index=False)
-    terms.to_parquet(run.path / "term_compare.parquet", index=False)
-    pairs, cen = baseline_chain(ladders, tri, fdz)
-
-    G = "sparse_with22"
     with PdfPages(run.path / "ladder_slopes.pdf") as pdf:
-        summary_page(pdf, ladders, tri, cmp_o, cmp_c, cmp_n, cw, pairs, G)
-        summary_scatter(pdf, terms)
-        dof_table_page(pdf, cmp_o, G).to_parquet(run.path / "dof_gain.parquet", index=False)
-        gain_page(pdf, cmp_o, G)
-        example_ladders(pdf, ladders, tri, fdz, terms)
-        repeat_page(pdf, cmp_o, terms, G)
-        linearity_page(pdf, slopes)
-        frames_page(pdf, cmp_o, cmp_c, cmp_n, G)
-        secondary_page(pdf, cmp_o)
-        cwfs_page(pdf, cw)
-        drift_page(pdf, pairs, cen, ladders, slopes, terms, rf)
+        overview_page(pdf, P, D)
+        difference_page(pdf, D)
+        for proc, o in P.items():
+            CUR.update(proc=proc, matrix=PROCS[proc]["matrix"])
+            G = CUR["matrix"]
+            d = o["d"]
+            summary_page(pdf, d["ladders"], d["triplets"], o["cmp_o"], o["cmp_c"], o["cmp_n"],
+                         o["cw"], o["pairs"], G)
+            summary_scatter(pdf, o["terms"])
+            dof_table_page(pdf, o["cmp_o"], G).to_parquet(run.path / f"dof_gain_{proc}.parquet",
+                                                          index=False)
+            gls_page(pdf, o, G)
+            gain_page(pdf, o["cmp_o"], G)
+            example_ladders(pdf, d["ladders"], d["triplets"], d["fam_dz"], o["terms"])
+            repeat_page(pdf, o["cmp_o"], o["terms"], G)
+            linearity_page(pdf, d["slopes"])
+            frames_page(pdf, o["cmp_o"], o["cmp_c"], o["cmp_n"], G)
+            secondary_page(pdf, o["cmp_o"])
+            cwfs_page(pdf, o["cw"])
+            drift_page(pdf, o["pairs"], o["cen"], d["ladders"], d["slopes"], o["terms"], rf)
     print(f"wrote {run.path / 'ladder_slopes.pdf'}")
+
+
+def overview_page(pdf, P, D):
+    lines = ["S-matrix ladder slopes: each processing against the matrix of its own Zernike fit set",
+             f"smatrix_ladders d14s and d13 @{BUILD}; prediction = -S . dTrim/dx (a Trim step d "
+             "changes the wavefront by -S d)", ""]
+    for proc, o in P.items():
+        G = PROCS[proc]["matrix"]
+        c, g, nz = o["cmp_o"], o["gls"], o["noise"]
+        lines += [f"{proc} vs -{G}: {len(c)} ladders, {nz['m']} DZ terms (k <= 6), FAM OCS direct",
+                  f"    noise: pooled line-fit residuals vs psd_covariance {PROCS[proc]['psd']} OGK d2: "
+                  f"amplitude scale {nz['scale']:.2f} (dimensionless; {nz['dof']} residual dof)",
+                  f"    rotator sweeps (span > {ROT_SWEEP_DEG:.0f} deg), left out of the noise estimate: "
+                  f"{sorted(o['sweep'])}",
+                  f"    median gain, diagonal d2 errors: {np.median(c[f'gain_{G}']):.3f}; "
+                  f"full covariance (GLS): {np.median(g.gain):.3f} (dimensionless)",
+                  f"    median chi2/dof of measured - gain x predicted, GLS: {np.median(g.chi2_gain):.2f} "
+                  f"(dof = n_terms - 1)",
+                  "    rotator-sweep ladders, gain OCS / CCS: " + "; ".join(
+                      f"{l} {c.set_index('ladder_id').loc[l, f'gain_{G}']:.3f} / "
+                      f"{o['cmp_c'].set_index('ladder_id').loc[l, f'gain_{G}']:.3f}"
+                      for l in sorted(o["sweep"]) if l in set(c.ladder_id)),
+                  "    median GLS gain by DOF group, no sweeps: " + ", ".join(
+                      f"{k} {np.median(g.merge(c, on='ladder_id').query('dof_group == @k and not rot_sweep').gain):.3f}"
+                      for k in GROUPS), ""]
+    t = D["table"]
+    lines += [f"d14s - d13 on {len(D['labs'])} shared (k, j) terms, {len(t)} ladders, "
+              f"{D['n_rows']} triplets used in both:",
+              f"    noise of the difference: var(r14 - r13) / (var r14 + var r13), median over terms "
+              f"{np.median(D['ratio']):.3f} (dimensionless);",
+              f"    implied d14s-d13 residual correlation, median {np.median(D['rho']):.3f} "
+              "(dimensionless)",
+              f"    leakage gain (measured diff . predicted diff / |predicted diff|^2), paired "
+              f"covariance: median {np.median(t.gain_paired):.3f}",
+              f"    chi2/dof of diff vs predicted diff, paired: median {np.median(t.chi2_pred_paired):.2f}; "
+              f"vs zero: {np.median(t.chi2_zero_paired):.2f}",
+              f"    same, independent-noise covariance: {np.median(t.chi2_pred_indep):.2f} and "
+              f"{np.median(t.chi2_zero_indep):.2f} (dof = n_terms)"]
+    fig = plt.figure(figsize=(11, 8.5))
+    fig.text(0.04, 0.96, "\n".join(lines), va="top", family="monospace", fontsize=8.5)
+    pdf.savefig(fig)
+    plt.close(fig)
+
+
+def gls_page(pdf, o, G):
+    nz, g, c = o["noise"], o["gls"], o["cmp_o"]
+    fig, axs = plt.subplots(1, 2, figsize=(13, 5.5))
+    k = np.arange(1, len(nz["eig"]) + 1)
+    axs[0].plot(k, nz["eig"], "o", ms=3, label="pooled ladder residuals, whitened by OGK d2")
+    axs[0].plot(k, nz["null"] * nz["scale"] ** 2, "-", color="gray",
+                label=f"white noise x scale^2 ({nz['dof']} dof)")
+    axs[0].set_yscale("log")
+    axs[0].set_xlabel("eigenvalue rank")
+    axs[0].set_ylabel("eigenvalue (dimensionless; 1 = OGK d2 noise)")
+    axs[0].set_title(f"amplitude scale {nz['scale']:.2f}", fontsize=9)
+    axs[0].legend(fontsize=8)
+    m = c.merge(g.rename(columns=lambda q: q if q == "ladder_id" else q + "_gls"), on="ladder_id")
+    for grp, col in GROUPS.items():
+        h = m[m.dof_group == grp]
+        axs[1].errorbar(h[f"gain_{G}"], h.gain_gls, yerr=h.gain_err_gls, fmt="o", ms=3,
+                        color=col, label=grp)
+    lo, hi = np.nanpercentile(np.r_[m[f"gain_{G}"], m.gain_gls], [1, 99])
+    axs[1].plot([lo, hi], [lo, hi], "k-", lw=0.8)
+    axs[1].set_xlim(lo, hi)
+    axs[1].set_ylim(lo, hi)
+    axs[1].set_aspect("equal")
+    axs[1].set_xlabel("weighted gain, diagonal d2 errors (dimensionless)")
+    axs[1].set_ylabel("weighted gain, full OGK covariance x scale^2 (dimensionless)")
+    axs[1].legend(fontsize=8)
+    for ax in axs:
+        ax.grid(alpha=0.3)
+    fig.suptitle(f"{CUR['proc']}: noise model check and full-covariance gain against -{G}")
+    fig.tight_layout()
+    pdf.savefig(fig)
+    plt.close(fig)
+
+
+def difference_page(pdf, D):
+    t, tt = D["table"], D["terms"]
+    fig, axs = plt.subplots(1, 3, figsize=(15, 5.2))
+    sel = np.abs(tt.dp) > 2 * tt.e_pair
+    axs[0].plot(tt.dp[~sel], tt.dm[~sel], "o", ms=2, color="0.7", alpha=0.5,
+                label="|predicted| <= 2 err")
+    axs[0].plot(tt.dp[sel], tt.dm[sel], "o", ms=3, color="C3", label="|predicted| > 2 err")
+    lim = np.nanpercentile(np.abs(np.r_[tt.dm, tt.dp]), 99.5)
+    axs[0].plot([-lim, lim], [-lim, lim], "k-", lw=0.8)
+    for f in (axs[0].set_xscale, axs[0].set_yscale):
+        f("symlog", linthresh=1e-3)
+    axs[0].set_xlim(-lim, lim)
+    axs[0].set_ylim(-lim, lim)
+    axs[0].set_aspect("equal")
+    axs[0].set_xlabel("predicted d14s - d13: -(sparse_with22 - dense21) [arcsec per full range]")
+    axs[0].set_ylabel("measured d14s - d13 [arcsec per full range]")
+    axs[0].legend(fontsize=7)
+    axs[1].hist(D["ratio"], bins=30)
+    axs[1].set_xlabel("var(r14 - r13) / (var r14 + var r13), per term (dimensionless)")
+    axs[1].set_title(f"{len(D['ratio'])} shared terms; 1 = independent noise", fontsize=9)
+    for name, mk in (("paired", "o"), ("indep", "s")):
+        axs[2].plot(t[f"chi2_zero_{name}"],
+                    t[f"chi2_pred_{name}"], mk, ms=4, mfc="none" if name == "indep" else None,
+                    label=f"{name} covariance")
+    hi = np.nanpercentile(np.r_[t.chi2_zero_indep, t.chi2_zero_paired], 99)
+    axs[2].plot([0.1, hi], [0.1, hi], "k-", lw=0.8)
+    axs[2].set_xscale("log")
+    axs[2].set_yscale("log")
+    axs[2].set_xlabel("chi2/dof of measured diff vs zero (dof = n_terms)")
+    axs[2].set_ylabel("chi2/dof of measured diff vs predicted diff (dof = n_terms)")
+    axs[2].legend(fontsize=8)
+    for ax in axs:
+        ax.grid(alpha=0.3)
+    fig.suptitle("d14s - d13 ladder slopes on the shared (k, j) terms against the fit-set "
+                 "difference -(sparse_with22 - dense21)")
+    fig.tight_layout()
+    pdf.savefig(fig)
+    plt.close(fig)
 
 
 def summary_page(pdf, ladders, tri, cmp_o, cmp_c, cmp_n, cw, pairs, G):
     fig = plt.figure(figsize=(11, 8.5))
     q = lambda c, col: np.nanpercentile(c[col], [16, 50, 84])
     lines = [
-        "S-matrix test-block ladders, d14s FAM and in-focus CWFS, against fitted_smatrix sparse_with22",
+        f"S-matrix test-block ladders, {CUR['proc']} FAM and in-focus CWFS, against -{CUR['matrix']}",
         "",
-        f"smatrix_ladders {VARIANT}@{BUILD}: {len(ladders)} ladders, {len(tri)} triplets, "
+        f"smatrix_ladders {CUR['proc']}@{BUILD}: {len(ladders)} ladders, {len(tri)} triplets, "
         f"{int(tri.use.sum())} used (in fam_tables, visit_quality_pass)",
         f"slope fit per term: DZ_kj = a_kj + s_kj x over a ladder, x = Trim of the stepped DOF "
         f"minus the ladder median; k <= {K_MAX}, 15 pupil Noll j",
@@ -239,8 +499,8 @@ def summary_page(pdf, ladders, tri, cmp_o, cmp_c, cmp_n, cw, pairs, G):
     lines += ["", "Median weighted gain, other predictions and fits (dimensionless):"]
     for lab, c, col in [("OCS direct, dense21", cmp_o, "gain_dense21"),
                         ("OCS direct, v13", cmp_o, "gain_v13"),
-                        ("CCS direct, sparse_with22 rotated to CCS", cmp_c, f"gain_{G}"),
-                        ("OCS centered, sparse_with22", cmp_n, f"gain_{G}")]:
+                        (f"CCS direct, {G} rotated to CCS", cmp_c, f"gain_{G}"),
+                        (f"OCS centered, {G}", cmp_n, f"gain_{G}")]:
         lines.append(f"    {lab}: {np.median(c[col]):.3f}")
     gc = cw.groupby("ladder_id").apply(
         lambda t: np.sum(t.slope * t.pred / t.slope_err ** 2) / np.sum(t.pred ** 2 / t.slope_err ** 2),
@@ -273,7 +533,7 @@ def summary_scatter(pdf, terms):
         ax.set_xlim(-lim, lim)
         ax.set_ylim(-lim, lim)
         ax.set_aspect("equal")
-        ax.set_xlabel("predicted S̃_kj,i, -sparse_with22 [arcsec FWHM per full range]")
+        ax.set_xlabel(f"predicted S̃_kj,i, -{CUR['matrix']} [arcsec FWHM per full range]")
         ax.set_ylabel("measured S̃_kj,i [arcsec FWHM per full range]")
         ax.grid(alpha=0.3)
         ax.set_title(f"symlog (linear within ±1e-3 arcsec), the {int(sel.sum())} terms with "
@@ -288,7 +548,8 @@ def summary_scatter(pdf, terms):
 
 
 def dof_table_page(pdf, c, G):
-    """Per-DOF median weighted gain and cosine over the ladders that step it."""
+    """Per-DOF median weighted gain and cosine over the ladders that step it, no sweeps."""
+    c = c[~c.rot_sweep]
     g = (c.groupby("dof").agg(n=("ladder_id", "size"), gain=(f"gain_{G}", "median"),
                               gmin=(f"gain_{G}", "min"), gmax=(f"gain_{G}", "max"),
                               gerr=(f"gain_err_{G}", "median"), cos=(f"cosine_{G}", "median"),
@@ -297,9 +558,10 @@ def dof_table_page(pdf, c, G):
          .reset_index())
     head = (f"{'DOF':>3} {'name':<10} {'n':>2} {'gain':>6} {'min':>6} {'max':>6} {'err':>6} "
             f"{'cosine':>6} {'S/N':>6} {'dense21':>7} {'v13':>6}")
-    lines = ["Per DOF, over the ladders stepping it: weighted gain vs -sparse_with22 (median, "
+    lines = [f"{CUR['proc']}. Per DOF, over the ladders stepping it: weighted gain vs -{G} (median, "
              "min, max, median error),",
-             "median cosine, median predicted S/N, and median gain vs dense21 and v13; all "
+             "median cosine, median predicted S/N, and median gain vs dense21 and v13 (rotator "
+             "sweeps left out); all "
              "dimensionless. FAM DZ OCS direct.", "", head]
     for r in g.itertuples():
         lines.append(f"{r.dof:>3} {DOF_NAMES[r.dof]:<10} {r.n:>2} {r.gain:6.3f} {r.gmin:6.3f} "
@@ -330,7 +592,7 @@ def gain_page(pdf, c, G):
     axs[0].legend(fontsize=8)
     for ax in axs:
         ax.grid(alpha=0.3)
-    fig.suptitle("Weighted gain and cosine of measured vs sparse_with22 slopes, per ladder, "
+    fig.suptitle(f"Weighted gain and cosine of measured {CUR['proc']} vs -{G} slopes, per ladder, "
                  "FAM DZ OCS direct")
     fig.tight_layout()
     pdf.savefig(fig)
@@ -360,7 +622,7 @@ def example_ladders(pdf, ladders, tri, fdz, terms):
             ax.plot(xx, np.mean(y.dz_um) + tt.slope * (xx - x.mean()), "k-", lw=1,
                     label=f"measured {tt.slope:.3g}")
             ax.plot(xx, np.mean(y.dz_um) + tt.pred * (xx - x.mean()), "r--", lw=1,
-                    label=f"sparse_with22 {tt.pred:.3g}")
+                    label=f"-{CUR['matrix']} {tt.pred:.3g}")
             ax.set_title(f"{lid} {DOF_NAMES[L.dof]}: DZ(k={tt.k}, j={tt.j})", fontsize=8)
             ax.set_xlabel(f"x = Trim - median [{DOF_UNIT[L.dof]}]", fontsize=8)
             ax.set_ylabel("DZ [µm]", fontsize=8)
@@ -450,30 +712,32 @@ def frames_page(pdf, co, cc, cn, G):
         ax.set_ylabel(f"weighted gain, {lab}\n(dimensionless)")
         ax.grid(alpha=0.3)
     axs[0].legend(fontsize=8)
-    fig.suptitle("Frame and per-donut centering: weighted gain per ladder against sparse_with22")
+    fig.suptitle(f"{CUR['proc']} frame and per-donut centering: weighted gain per ladder against -{G}")
     fig.tight_layout()
     pdf.savefig(fig)
     plt.close(fig)
 
 
 def secondary_page(pdf, c):
+    G = CUR["matrix"]
+    others = [n for n in ("sparse_with22", "dense21", "v13") if n != G]
     fig, axs = plt.subplots(1, 2, figsize=(13, 5.5))
-    for ax, name in zip(axs, ["dense21", "v13"]):
+    for ax, name in zip(axs, others):
         for grp, col in GROUPS.items():
             h = c[c.dof_group == grp]
-            ax.plot(h["gain_sparse_with22"], h[f"gain_{name}"], "o", ms=3, color=col, label=grp)
-        lo, hi = np.nanpercentile(np.r_[c.gain_sparse_with22, c[f"gain_{name}"]], [1, 99])
+            ax.plot(h[f"gain_{G}"], h[f"gain_{name}"], "o", ms=3, color=col, label=grp)
+        lo, hi = np.nanpercentile(np.r_[c[f"gain_{G}"], c[f"gain_{name}"]], [1, 99])
         ax.plot([lo, hi], [lo, hi], "k-", lw=0.8)
         ax.set_xlim(lo, hi)
         ax.set_ylim(lo, hi)
         ax.set_aspect("equal")
-        ax.set_xlabel("weighted gain vs sparse_with22 (dimensionless)")
-        ax.set_ylabel(f"weighted gain vs {name} (dimensionless)")
-        ax.set_title(f"median cosine: sparse_with22 {np.median(c.cosine_sparse_with22):.3f}, "
+        ax.set_xlabel(f"weighted gain vs -{G} (dimensionless)")
+        ax.set_ylabel(f"weighted gain vs -{name} (dimensionless)")
+        ax.set_title(f"median cosine: {G} {np.median(c[f'cosine_{G}']):.3f}, "
                      f"{name} {np.median(c[f'cosine_{name}']):.3f}", fontsize=9)
         ax.grid(alpha=0.3)
     axs[0].legend(fontsize=8)
-    fig.suptitle("Weighted gain per ladder against three predictions, FAM DZ OCS direct")
+    fig.suptitle(f"{CUR['proc']} weighted gain per ladder against three predictions, FAM DZ OCS direct")
     fig.tight_layout()
     pdf.savefig(fig)
     plt.close(fig)
@@ -492,11 +756,11 @@ def cwfs_page(pdf, cw):
     ax.set_xlim(-lim, lim)
     ax.set_ylim(-lim, lim)
     ax.set_aspect("equal")
-    ax.set_xlabel("predicted (-sparse_with22) corner Z_j slope x r_i f_i / ||pred_i|| [arcsec per full range]")
+    ax.set_xlabel(f"predicted (-{CUR['matrix']}) corner Z_j slope x r_i f_i / ||pred_i|| [arcsec per full range]")
     ax.set_ylabel("measured corner Z_j slope x r_i f_i / ||pred_i|| [arcsec per full range]")
     ax.grid(alpha=0.3)
     ax.legend(fontsize=8)
-    ax.set_title("In-focus CWFS per-corner Z_j slopes vs sparse_with22 at the corner, OCS")
+    ax.set_title(f"{CUR['proc']} in-focus CWFS per-corner Z_j slopes vs -{CUR['matrix']} at the corner, OCS")
     fig.tight_layout()
     pdf.savefig(fig)
     plt.close(fig)
