@@ -289,7 +289,23 @@ Hexapod LUT minus the nominal LUT (schema: `dlut`). Test build on 20251110, 2025
 20260713 in a scratch database: on 20260713 `dlut` is 0.000 µm and 0.000 deg on all 10
 DOF for 958 of 961 exposures; the other 3 follow a filter change (camera dz +690.6 µm,
 the i-band offset not yet applied). On 20251216 the median is M2 dz +1195 µm, camera dz
-+1455 µm, camera dx +1080 µm, camera dy −1564 µm. **Backfill over all nights pending.**
++1455 µm, camera dx +1080 µm, camera dy −1564 µm.
+
+Validation, 14-column version:
+- Current LUT, 20261205: `dlut` is 0.000 µm and 0.000 deg on all 10 DOF for 611 of 614
+  exposures; the other 3 follow a filter change (camera dz +690.6 µm).
+- Old LUT, 20251021 (ts_config_mttcs v0.18.1 `MTHexapod/v6/_init.yaml` with the
+  `laser_rotation_elevation_v19.yaml` overlay, from `configurationApplied`): that
+  configuration reproduces all 5,748 `compensationOffset` events of the night to
+  0.0000 µm and deg in x, y, u, v; z differs only by its own filter offset
+  (−547.9 µm, z_20). So the event record matches the configuration log, and `dlut` on
+  that night is the v19 − v23 difference: median M2 dz +647.6 µm, camera dz +2043 µm,
+  camera dx +705 µm, camera dy −890 µm, with camera dx and dy varying by up to 5,240 µm
+  and 4,230 µm with elevation and rotation.
+- Coverage follows `lut`: 86 of 100 exposures on 20251021 have the M2 event and 69 the
+  camera event.
+
+**Backfill over all nights submitted 2026-12-06** (17 shards, `--groups dlut`).
 
 ## Mirror LUT zero-fill on a dropped actuator
 

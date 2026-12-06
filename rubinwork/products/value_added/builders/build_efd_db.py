@@ -259,7 +259,7 @@ def fetch_lut(spine, ctx):
 def fetch_dlut(spine, ctx):
     """Hexapod LUT minus the nominal LUT, ``dlut_dof0..9`` [µm, deg], and its inputs.
 
-    Re-reads the same ``compensationOffset`` event as `fetch_lut` with its inputs
+    Re-reads the same ``compensationOffset`` events as `fetch_lut` with their inputs
     (elevation, azimuth, rotation, temperature) and evaluates the nominal LUT of
     `rubinwork.common.hexapod_lut` there, with the visit's ConsDB ``physical_filter`` for
     the filter z offset. ΔLUT is zero wherever the nominal configuration was running.
@@ -276,11 +276,11 @@ def fetch_dlut(spine, ctx):
     filt = spine['physical_filter'].fillna('').astype(str).to_numpy()
     dlut = hexapod_lut.delta_lut_dof(lut, inp, filt)
     out = spine[['visit_id', 'day_obs', 'seq_num', 'obs_start']].copy()
-    for h, name in (('m2', 'm2'), ('cam', 'camera')):
-        out[f'lut_{h}_elevation_deg'] = inp[f'{name}_elevation']
-        out[f'lut_{h}_azimuth_deg'] = inp[f'{name}_azimuth']
-        out[f'lut_{h}_rotation_deg'] = inp[f'{name}_rotation']
-        out[f'lut_{h}_temperature_c'] = inp[f'{name}_temperature']
+    # One input set: the two events read the same mount and rotator and differ only by
+    # the compensation update granularity. Temperature is not stored: the term is off.
+    for k in ('elevation', 'azimuth', 'rotation'):
+        cam, m2 = inp[f'camera_{k}'], inp[f'm2_{k}']
+        out[f'lut_{k}_deg'] = np.where(np.isfinite(cam), cam, m2)
     out['lut_physical_filter'] = filt
     for i in range(efd_db.N_HEX_LUT):
         out[f'dlut_dof{i}'] = dlut[:, i]

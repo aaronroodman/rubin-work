@@ -391,12 +391,11 @@ GROUPS = {
     ],
     'm1m3_support': _m1m3_support_columns(),
     # Hexapod LUT against the nominal LUT (rubinwork.common.hexapod_lut). The inputs are
-    # those of the same compensationOffset event as lut_dof0..9.
+    # those of the camera hexapod's compensationOffset event (the M2 event's if the camera
+    # has none); each hexapod's dlut is evaluated at its own event's inputs.
     'dlut': (
-        [(f'lut_{h}_{k}', 'DOUBLE', u, 'efd_MTHexapod_compensationOffset')
-         for h in ('m2', 'cam')
-         for k, u in (('elevation_deg', 'deg'), ('azimuth_deg', 'deg'),
-                      ('rotation_deg', 'deg'), ('temperature_c', 'deg C'))]
+        [(f'lut_{k}_deg', 'DOUBLE', 'deg', 'efd_MTHexapod_compensationOffset')
+         for k in ('elevation', 'azimuth', 'rotation')]
         + [('lut_physical_filter', 'VARCHAR', 'dimensionless (filter name)',
             'consdb_exposure')]
         + [(f'dlut_dof{i}', 'DOUBLE', 'um (z/x/y) or deg (u/v)',
