@@ -47,6 +47,21 @@ is **wrong** (below); do not wrap it. Its `note_figures/` were made with the
   does not show in the wavefront (a ≈ −0.07 for M2_dz): the constant part of ΔLUT tracks
   hardware zero-point changes, not misalignment.
 
+**Aaron's formula, tested (2026-12-06).** state = (Trim + ΔLUT) − P(dev) is what the
+`dlut_all` run computed. By month (202505 to 202511), Cam_dy state change over a 40 deg
+elevation increase, v23 target +208 µm: (Trim + ΔLUT) − P(dev) gives −5921 to +2055 µm;
+(Trim + P(ΔLUT)) − P(dev) −4083 to +2746 µm; (Trim − P(ΔLUT)) − P(dev) −150 to +256 µm in
+every month. Same pattern in Cam_dx, M2_dy, Cam_rx. The recorded LUT inputs are not
+stale (median 0.05–0.08 deg from the visit's own pointing), and the pair order is
+consistent.
+
+Reconciliation: `smatrix/ladder_slopes` (memory `trim-response-is-minus-s`, 84 ladders)
+finds a Trim step d changes OPD − intrinsic by −S d. So the recovered P(dev) moves by
+−P(d) for a Trim or LUT step d, and the combination in which ΔLUT acts like the Trim is
+P(dev) + P(Trim + ΔLUT). That is Aaron's formula with the sign of P(dev) reversed, and it
+is the form that works (old and v23 agree in 9 of 10 DOF). Unresolved: how this squares
+with the earlier verification of Deviation − Trim.
+
 **Open question for Aaron.** Is the recovered deviation's sign (opposite to hexapod
 moves) known? If so, `open_loop.optical_state_dofs` (Trim − Deviation), the value_added
 `_olr` columns and thermal_focus may carry the reversed Trim sign.
