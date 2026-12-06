@@ -1,6 +1,6 @@
 # Build progress
 
-> **Status:** current · **Last updated:** 2026-12-04 · **Kind:** working state (build log)
+> **Status:** current · **Last updated:** 2026-12-06 · **Kind:** working state (build log)
 
 What has been built into the value-added database, what is known sparse, and what failed.
 Row counts and spans read from the live database's `fetch_log` and `column_coverage` on
@@ -15,6 +15,7 @@ Row counts and spans read from the live database's `fetch_log` and `column_cover
 - [`sonic` and `psf_shape`, added 2026-11-04](#sonic-and-psf_shape-added-2026-11-04)
 - [`louvers`, added 2026-11-05](#louvers-added-2026-11-05)
 - [`m1m3_support`, added 2026-12-04](#m1m3_support-added-2026-12-04)
+- [`dlut`, added 2026-12-06](#dlut-added-2026-12-06)
 - [Mirror LUT zero-fill on a dropped actuator](#mirror-lut-zero-fill-on-a-dropped-actuator)
 - [`m1m3_thermal_r2` coverage](#m1m3_thermal_r2-coverage)
 - [Corrupt `vt_day_obs` index — fixed in `v1/live`](#corrupt-vt_day_obs-index--fixed-in-v1live-2026-11-04)
@@ -281,6 +282,14 @@ full rebuild needs about 2 h of wall time whatever the sharding; use 2 h shards.
 
 Snapshot `snapshots/20261204` (md5 `7f61f77a61b1f629ad4f481f0b31d892`, 5,642,137,600 B) is
 `current`.
+
+## `dlut`, added 2026-12-06
+
+Hexapod LUT minus the nominal LUT (schema: `dlut`). Test build on 20251110, 20251216 and
+20260713 in a scratch database: on 20260713 `dlut` is 0.000 µm and 0.000 deg on all 10
+DOF for 958 of 961 exposures; the other 3 follow a filter change (camera dz +690.6 µm,
+the i-band offset not yet applied). On 20251216 the median is M2 dz +1195 µm, camera dz
++1455 µm, camera dx +1080 µm, camera dy −1564 µm. **Backfill over all nights pending.**
 
 ## Mirror LUT zero-fill on a dropped actuator
 

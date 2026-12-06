@@ -177,7 +177,7 @@ def visit_spine(cdb, day_obs):
     lookups regardless, so the spine is re-read per night rather than stored.
     """
     q = (f'SELECT exposure_id AS visit_id, day_obs, seq_num, obs_start, obs_start_mjd, '
-         f'obs_end_mjd, azimuth, wind_dir, wind_speed '
+         f'obs_end_mjd, azimuth, wind_dir, wind_speed, physical_filter '
          f'FROM cdb_{INSTRUMENT}.exposure WHERE day_obs = {int(day_obs)} '
          f'ORDER BY seq_num')
     df = cdb.query(q).to_pandas()
@@ -253,6 +253,37 @@ def fetch_lut(spine, ctx):
     for i in range(efd_db.N_HEX_LUT):
         out[f'lut_dof{i}'] = lut[:, i]
     ctx['lut'] = lut
+    return out
+
+
+def fetch_dlut(spine, ctx):
+    """Hexapod LUT minus the nominal LUT, ``dlut_dof0..9`` [µm, deg], and its inputs.
+
+    Re-reads the same ``compensationOffset`` event as `fetch_lut` with its inputs
+    (elevation, azimuth, rotation, temperature) and evaluates the nominal LUT of
+    `rubinwork.common.hexapod_lut` there, with the visit's ConsDB ``physical_filter`` for
+    the filter z offset. ΔLUT is zero wherever the nominal configuration was running.
+    """
+    from rubinwork.common import hexapod_lut
+    from rubinwork.common.dof_telemetry import fetch_hexapod_lut_for_visits
+    lut, info = fetch_hexapod_lut_for_visits(
+        _FitTable(spine), efd_client=ctx['efd'], consdb_client=ctx['cdb'],
+        with_inputs=True)
+    lut = np.asarray(lut, float)
+    if 'lut' in ctx and not np.allclose(lut, ctx['lut'], equal_nan=True):
+        raise RuntimeError('dlut: compensationOffset rows differ from the lut group')
+    inp = info['inputs']
+    filt = spine['physical_filter'].fillna('').astype(str).to_numpy()
+    dlut = hexapod_lut.delta_lut_dof(lut, inp, filt)
+    out = spine[['visit_id', 'day_obs', 'seq_num', 'obs_start']].copy()
+    for h, name in (('m2', 'm2'), ('cam', 'camera')):
+        out[f'lut_{h}_elevation_deg'] = inp[f'{name}_elevation']
+        out[f'lut_{h}_azimuth_deg'] = inp[f'{name}_azimuth']
+        out[f'lut_{h}_rotation_deg'] = inp[f'{name}_rotation']
+        out[f'lut_{h}_temperature_c'] = inp[f'{name}_temperature']
+    out['lut_physical_filter'] = filt
+    for i in range(efd_db.N_HEX_LUT):
+        out[f'dlut_dof{i}'] = dlut[:, i]
     return out
 
 
@@ -958,6 +989,7 @@ FETCHERS = {
     'psf_shape': (fetch_psf_shape, False),
     'louvers': (fetch_louvers, False),
     'm1m3_support': (fetch_m1m3_support, False),
+    'dlut': (fetch_dlut, True),
 }
 
 

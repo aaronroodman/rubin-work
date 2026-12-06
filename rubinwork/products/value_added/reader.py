@@ -390,13 +390,25 @@ GROUPS = {
          'efd_MTDome_louvers'),
     ],
     'm1m3_support': _m1m3_support_columns(),
+    # Hexapod LUT against the nominal LUT (rubinwork.common.hexapod_lut). The inputs are
+    # those of the same compensationOffset event as lut_dof0..9.
+    'dlut': (
+        [(f'lut_{h}_{k}', 'DOUBLE', u, 'efd_MTHexapod_compensationOffset')
+         for h in ('m2', 'cam')
+         for k, u in (('elevation_deg', 'deg'), ('azimuth_deg', 'deg'),
+                      ('rotation_deg', 'deg'), ('temperature_c', 'deg C'))]
+        + [('lut_physical_filter', 'VARCHAR', 'dimensionless (filter name)',
+            'consdb_exposure')]
+        + [(f'dlut_dof{i}', 'DOUBLE', 'um (z/x/y) or deg (u/v)',
+            'value_added_hexapod_lut')
+           for i in range(N_HEX_LUT)]),
 }
 
 #: Groups whose columns live in ``visit_telemetry``, in build order. ``hexhist``
 #: depends on ``lut``/``trim`` already being present, so it is last.
 GROUP_ORDER = ('trim', 'lut', 'camera', 'turbulence', 'gradients', 'tweak',
                'wind_derived', 'hexhist', 'twilight', 'sonic', 'psf_shape', 'louvers',
-               'm1m3_support')
+               'm1m3_support', 'dlut')
 
 
 def group_columns(group):

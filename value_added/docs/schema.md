@@ -78,6 +78,7 @@ from the same per-night fetch, and none has variants.
 | `psf_shape` | 28 | value-added | PSF ellipticity over CCDs from ConsDB, Az/El frame: \|e\|, e1, e2 mean and percentiles, raw two-point functions [dimensionless] |
 | `louvers` | 4 | EFD | dome louver opening over the exposure, `MTDome.louvers`: count > 50 % open, equivalent fully open, open names, samples [dimensionless] |
 | `m1m3_support` | 56 | EFD | M1M3 support over the exposure: mean and RMS of the IMS mirror position [µm, arcsec], balance and hardpoint forces and moments [N, N m]; largest hardpoint force; `detailedState`; the raise the visit is in |
+| `dlut` | 19 | EFD + value-added | hexapod LUT minus the nominal LUT, `dlut_dof0..9` [µm, deg], with the compensation inputs and the filter it was evaluated at |
 
 ### `sonic`: wind during the exposure
 
@@ -125,6 +126,22 @@ the raw samples, about 50 Hz, so a 30 s exposure has about 1520. Topics and unit
 Balance moments sit in discrete states that hold through a raise session and often
 for runs of nights (`scratch/m1m3_cell/README.md`). At elevations below about 20 deg the
 balance is far from its on-sky values (fy about -3800 N at the horizon) for every session.
+
+### `dlut`: hexapod LUT against the nominal LUT
+
+`dlut_dof0..9` = `lut_dof0..9` − the nominal LUT, same DOF order (M2 then camera hexapod;
+z, x, y, u, v; µm and deg). The nominal LUT is `MTHexapod/v7/_init.yaml` of
+ts_config_mttcs at tag `v0.24.2`: elevation–rotation LUT v23 and the filter z offsets
+in use since 2026-01-28. `rubinwork.common.hexapod_lut` evaluates it with the hexapod
+CSC formula at the inputs of the same `compensationOffset` event, stored as
+`lut_{m2,cam}_{elevation_deg,azimuth_deg,rotation_deg,temperature_c}`, and with
+`lut_physical_filter` from ConsDB.
+
+- `dlut` is 0 wherever the nominal configuration ran, so Trim + `dlut` is the hexapod
+  position against the nominal LUT, comparable across LUT epochs.
+- On the 1–3 visits after a filter change the last event can still carry the old
+  filter offset. That is what the hexapod applied, so `dlut` camera dz shows it.
+- A filter missing from the nominal `filter_offsets` gives NaN camera and M2 dz.
 
 ### `louvers`: dome louver opening
 

@@ -392,7 +392,8 @@ def _asof_rows_by_night(efd_client, topic, columns, times, day_obs,
 def fetch_hexapod_lut_for_visits(fit_table, efd_client=None, consdb_client=None,
                                  consdb_url=DEFAULT_CONSDB_URL,
                                  exposure_table=DEFAULT_EXPOSURE_TABLE,
-                                 mjd_fallback_col='mjd', mjd_scale='tai'):
+                                 mjd_fallback_col='mjd', mjd_scale='tai',
+                                 with_inputs=False):
     """Per-visit hexapod LUT (``MTHexapod.logevent_compensationOffset``).
 
     The compensation the hexapod applied from its LUT model (elevation / rotator
@@ -405,18 +406,24 @@ def fetch_hexapod_lut_for_visits(fit_table, efd_client=None, consdb_client=None,
     so ``lut[:, 5]`` is the camera-hexapod dz LUT (filter-dependent focus).
     z/x/y in micron; u/v in deg, the same units as the Trim, so every axis
     compares directly with the Trim.
+
+    With ``with_inputs=True``, ``info['inputs']`` holds the compensation inputs of the
+    same event rows, keys ``{m2,camera}_{elevation,azimuth,rotation,temperature}``
+    (deg, deg C), each shape (n_visits,), NaN where no event was found.
     """
     if efd_client is None:
         efd_client = make_efd_client()
     day_obs, times = _resolve_obs_times(fit_table, consdb_client, consdb_url,
                                         exposure_table, mjd_fallback_col, mjd_scale)
     fields = ['z', 'x', 'y', 'u', 'v']
+    in_fields = ['elevation', 'azimuth', 'rotation', 'temperature']
+    query = fields + in_fields if with_inputs else fields
     # One bulk select_time_series per night per hexapod (salIndex) + as-of match,
     # i.e. ~2 EFD queries per night instead of 2 per visit.  compensationOffset
     # is a sparse logevent, so keep a generous lookback buffer.
-    m2_rows = _asof_rows_by_night(efd_client, HEX_LUT_TOPIC, fields, times,
+    m2_rows = _asof_rows_by_night(efd_client, HEX_LUT_TOPIC, query, times,
                                   day_obs, index=2, buffer_hours=6.0)
-    cam_rows = _asof_rows_by_night(efd_client, HEX_LUT_TOPIC, fields, times,
+    cam_rows = _asof_rows_by_night(efd_client, HEX_LUT_TOPIC, query, times,
                                    day_obs, index=1, buffer_hours=6.0)
     lut = np.full((len(times), 10), np.nan)
     for i in range(len(times)):
@@ -424,7 +431,12 @@ def fetch_hexapod_lut_for_visits(fit_table, efd_client=None, consdb_client=None,
             lut[i, 0:5] = [m2_rows[i][k] for k in fields]
         if cam_rows[i] is not None:
             lut[i, 5:10] = [cam_rows[i][k] for k in fields]
-    return lut, {'n_lut': int(np.isfinite(lut).all(axis=1).sum())}
+    info = {'n_lut': int(np.isfinite(lut).all(axis=1).sum())}
+    if with_inputs:
+        info['inputs'] = {
+            f'{name}_{k}': np.array([np.nan if r is None else float(r[k]) for r in rows])
+            for name, rows in (('m2', m2_rows), ('camera', cam_rows)) for k in in_fields}
+    return lut, info
 
 
 def fetch_mirror_lut_for_visits(fit_table, config_dir=None, efd_client=None,
