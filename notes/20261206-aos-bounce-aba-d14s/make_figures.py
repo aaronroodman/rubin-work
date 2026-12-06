@@ -333,6 +333,26 @@ def compare_dof(st, st13, legs, labels):
     return out
 
 
+def elevation_slopes(st):
+    """Error-weighted Huber slope of each 22/12 ΔDOF on (elevation - 70 deg), through zero.
+
+    All 7 legs, the three 40 deg nights included. chi2 uses the MC errors (dof = n - 1).
+    Pearson r and Spearman rho are of ΔDOF against elevation.
+    """
+    d = st[st.kind == 'dof']
+    out = {}
+    for (i, name, unit), g in d.groupby(['index', 'name', 'unit'], sort=True):
+        x = g.b_elev_deg.to_numpy() - 70.0
+        y, e = g.delta.to_numpy(), g.err.to_numpy()
+        fit = sm.RLM(y / e, (x / e)[:, None], M=sm.robust.norms.HuberT()).fit()
+        s, se = float(fit.params[0]), float(fit.bse[0])
+        out[name] = {'unit': unit, 'slope_per_10deg': 10 * s, 'slope_err_per_10deg': 10 * se,
+                     'chi2': float(np.sum(((y - s * x) / e) ** 2)), 'dof': len(y) - 1,
+                     'r': float(stats.pearsonr(g.b_elev_deg, y)[0]),
+                     'rho': float(stats.spearmanr(g.b_elev_deg, y)[0]), 'n': int(len(y))}
+    return out
+
+
 def chi2_40(st, kind):
     """chi2 of the three 40 deg nights about their weighted mean, per quantity (dof 2)."""
     g = st[(st.kind == kind) & (st.leg == 'Elev=40')]
@@ -522,6 +542,7 @@ def main():
 
     c = {'dof': chi2_40(st22, 'dof'), 'vmode': chi2_40(st22, 'vmode'), 'dz': chi2_40_dz(dz22)}
     NUM['chi2_40deg'] = summarize_chi2(c)
+    NUM['elevation_slopes'] = elevation_slopes(st22)
     NUM['dof22'] = st22.to_dict(orient='records')
     NUM['rbr_resid_chi2'] = bounce_aba.load_table('aba_legs', VRBR)[
         ['night', 'leg', 'resid_chi2', 'resid_chi2_dof', 'frac_power_left']].to_dict(

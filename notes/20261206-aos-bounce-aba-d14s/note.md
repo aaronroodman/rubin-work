@@ -24,6 +24,8 @@ by A–B–A, with the camera hexapod 5-DOF, 5-mode scheme (5/5).
   86 in d13. RBR 50/50 has 1 and 22/12 has 0.
 - The three 40 deg nights still disagree beyond their errors: median chi2/dof = 4.5/2
   over the 22 DOF.
+- Even with the 40 deg nights, 7 of the 22 DOF are linear in elevation and 9 more
+  follow a trend; 6 show none.
 - BLOCK-T724, 60 deg against 0 deg of camera rotator, both nights pooled:
   Cam_dx +1050 ± 22 µm, Cam_dy +541 ± 24 µm, Cam_dz −10.1 ± 1.0 µm and
   Cam_ry −0.00345 ± 0.00007 deg. These agree with the Danish 1.2 rotator result to
@@ -202,6 +204,46 @@ fit would not show here.
   the basis changed.
 
 The d13 values were 5.1/2 over the 22 DOF, 3.9/2 over 126 DZ terms and 13.3/2 for DZ(1,4).
+
+**Linear in elevation.** Each 22/12 ΔDOF is fit as slope × (elevation − 70 deg), through
+zero at the 70 deg A visits, over all 7 legs with the three 40 deg nights included. The
+fit is error-weighted Huber, and chi2 uses the MC errors (dof = 6). r (Pearson) and rho
+(Spearman) are of ΔDOF against elevation (n = 7). "Linear" means |r| ≥ 0.7, |rho| ≥ 0.7
+and slope ≥ 5 times its error. "Trend" means slope ≥ 3 times its error but one
+correlation is weaker. Bending modes are mode amplitudes in µm. A positive slope means
+the DOF grows with elevation.
+
+| DOF | slope per 10 deg elevation | chi2/dof | r | rho | verdict |
+|---|---|---|---|---|---|
+| M2_dx | +19.2 ± 3.1 µm | 39.9/6 | +0.85 | +0.74 | linear |
+| Cam_dx | +103 ± 11 µm | 20.0/6 | +0.89 | +0.82 | linear |
+| Cam_rx | +0.00057 ± 0.00005 deg | 34.1/6 | +0.93 | +0.89 | linear |
+| Cam_ry | −0.00036 ± 0.00006 deg | 137/6 | −0.76 | −0.93 | linear |
+| B1_4 | +0.0094 ± 0.0012 µm | 13.5/6 | +0.84 | +0.70 | linear |
+| B1_6 | −0.000061 ± 0.000007 µm | 20.4/6 | −0.90 | −0.89 | linear |
+| B2_4 | −0.0161 ± 0.0021 µm | 14.1/6 | −0.84 | −0.70 | linear |
+| Cam_dy | −100 ± 16 µm | 26.3/6 | −0.80 | −0.52 | trend |
+| M2_dy | −43.7 ± 1.3 µm | 146/6 | −0.81 | −0.59 | trend |
+| M2_dz | −13.2 ± 2.6 µm | 47.1/6 | −0.58 | −0.74 | trend |
+| Cam_dz | +14.0 ± 2.0 µm | 36.5/6 | +0.67 | +0.82 | trend |
+| M2_rx | +0.00030 ± 0.00006 deg | 118/6 | +0.69 | +0.52 | trend |
+| B1_3 | +0.0016 ± 0.0002 µm | 43.5/6 | +0.62 | +0.74 | trend |
+| B2_5 | +0.0013 ± 0.0002 µm | 44.8/6 | +0.63 | +0.74 | trend |
+| B2_3 | +0.0035 ± 0.0007 µm | 2.5/6 | +0.70 | +0.48 | trend |
+| B1_7 | −0.000025 ± 0.000008 µm | 12.8/6 | −0.64 | −0.70 | trend |
+| M2_ry | −0.00012 ± 0.00005 deg | 131/6 | −0.25 | −0.22 | none |
+| B1_5 | +0.0009 ± 0.0004 µm | 3.3/6 | +0.44 | +0.07 | none |
+| B1_1 | −0.0013 ± 0.0046 µm | 38.1/6 | +0.04 | −0.11 | none |
+| B1_2 | −0.0002 ± 0.0026 µm | 29.7/6 | −0.04 | +0.26 | none |
+| B2_1 | −0.0007 ± 0.0057 µm | 27.9/6 | +0.03 | −0.11 | none |
+| B2_2 | +0.0032 ± 0.0086 µm | 39.2/6 | −0.04 | +0.22 | none |
+
+So 7 of 22 DOF are linear, 9 follow a trend and 6 show none. Only B2_3 and B1_5 have
+chi2/dof below 1 (dof = 6), so the MC errors are too small or the response is not
+purely linear. In M2_dy the 40 deg legs (+132 to +161 µm) sit above the 30 deg leg
+(+80 µm). In M2_dz and Cam_dz the 50 deg leg has the opposite sign from the others
+(−50 and +38 µm); their sum, −12 µm, follows the other legs, so this is the M2 dz /
+camera dz degeneracy.
 
 ## 6. BLOCK-T724 rotator bounce
 
