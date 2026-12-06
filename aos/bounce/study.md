@@ -1,19 +1,20 @@
 ---
 study: bounce
 topic: aos
-status: parked
+status: active
 question: "Do the elevation and rotator bounce tests show repeatable, gravity-driven changes in the optical state, for the look-up table?"
-answer: 'Yes in trend: under 22/12 the A–B–A ΔDOF follow elevation (Cam_dy −900 ± 99 µm at 30 deg against 70 deg), but the three 40 deg nights disagree beyond their errors (median chi2/dof = 5.1/2 over 22 DOF), and 50/34 puts 86 of 350 DOF values out of range against 0 for 22/12.'
+answer: 'In trend: on the Danish 1.4 sparse fit (22/12, sparse_with22 matrix) camera dx, rx and ry keep their Danish 1.3 signs (Cam_dx −379 ± 42 µm at 30 deg against 70 deg), but camera dy flips (+268 ± 46 against −900 ± 99 µm) with the uniform coma ΔDZ(1,7), so it is not yet measured. The rotator bounce at 60 deg gives Cam_dx +1050 ± 22 µm, Cam_dy +541 ± 24 µm and Cam_ry −0.00345 ± 0.00007 deg, repeatable over two nights.'
 uses:
-  bounce_aba: d13-A_50_50_i_rbr_5rot-rbr_50_50@20261121, d13-batoid-22_12@20261121
-  fam_tables: danish_1_3@20261028b
-  miw: d13-A_50_50_i_rbr_5rot@20261028b
+  bounce_aba: d13-A_50_50_i_rbr_5rot-rbr_50_50@20261121, d13-batoid-22_12@20261121, d14s-A_50_50_i_rbr_fsm_with22-rbr_50_50@20261206, d14s-batoid-22_12@20261206, d14s-batoid-T724-cam_5_5@20261206
+  fam_tables: d14-sparse@20261203, danish_1_3@20261028b
+  fitted_smatrix: sparse_with22@20261114
+  miw: d13-A_50_50_i_rbr_5rot@20261028b, d14s-A_50_50_i_rbr_fsm_with22@20261203
 started: 2026-09-06
 ---
 
 # `bounce`
 
-> **Code:** `code/` (`run_bounce.py`, `bounce_lib.py`; the `bounce` rule); the reduction is `rubinwork.bounce`, the tables the `bounce_tables` and `bounce_aba` products · **Write-up:** [`bounce.md`](bounce.md) · **Output:** `output/<P>_<M>/` (the study `output@`) · **Notes:** [`notes/20261122-aos-bounce-aba/`](../../notes/20261122-aos-bounce-aba/note.md) (A–B–A, 22/12), `notes/aos-bounce-test-summary/` (Danish 1.2, 50/34)
+> **Code:** `code/` (`run_bounce.py`, `bounce_lib.py`; the `bounce` rule); the reduction is `rubinwork.bounce`, the tables the `bounce_tables` and `bounce_aba` products · **Write-up:** [`bounce.md`](bounce.md) · **Output:** `output/<P>_<M>/` (the study `output@`) · **Notes:** [`notes/20261206-aos-bounce-aba-d14s/`](../../notes/20261206-aos-bounce-aba-d14s/note.md) (Danish 1.4 sparse, BLOCK-T720 and BLOCK-T724), [`notes/20261122-aos-bounce-aba/`](../../notes/20261122-aos-bounce-aba/note.md) (A–B–A, 22/12), `notes/aos-bounce-test-summary/` (Danish 1.2, 50/34)
 
 ## Question
 
@@ -21,15 +22,59 @@ Do the elevation and rotator bounce tests show repeatable, gravity-driven change
 
 ## Current answer
 
-Yes in trend, not yet as a look-up table (LUT). The summary is [`notes/20261122-aos-bounce-aba/`](../../notes/20261122-aos-bounce-aba/note.md).
+Yes in trend for camera dx, rx and ry and for the M2 dz + camera dz sum. Camera dy is not yet measured. Not yet a look-up table (LUT). Summaries: [`notes/20261206-aos-bounce-aba-d14s/`](../../notes/20261206-aos-bounce-aba-d14s/note.md) (Danish 1.4 sparse, both bounces) and [`notes/20261122-aos-bounce-aba/`](../../notes/20261122-aos-bounce-aba/note.md) (Danish 1.3, method).
 
-- A–B–A differencing (each B visit minus the neighbouring A visits interpolated in time) removes the drift within a night. At 40 deg, DZ(1,4) chi2/dof between nights falls from 262/2 (paired difference) to 13.3/2.
-- Under the 22/12 recovery, the ΔDOF follow elevation. At 30 deg against the 70 deg reference: Cam_dy −900 ± 99 µm, Cam_dx −525 ± 107 µm and Cam_rx −0.0044 ± 0.0002 deg. Most terms have the opposite sign, or are about zero, at 75 deg.
-- The default 50/34 recovery puts 86 of 350 (leg, DOF) values beyond their range, against 6 under RBR 50/50 and 0 of 154 under 22/12.
-- M2_dz against Cam_dz is not measured in any scheme (MC r ≈ −0.99). A focus LUT must use the combined mode.
-- The three 40 deg nights disagree beyond their errors: median chi2/dof = 5.1/2 over the 22 DOF. An LUT from these data therefore carries about 0.06 µm of night-to-night spread in DZ(1,4).
+- A–B–A differencing (each B visit minus the neighbouring A visits interpolated in time) removes the drift within a night.
+- Under 22/12 on the Danish 1.4 sparse fit (d14s) and the fitted `sparse_with22` matrix, at 30 deg against 70 deg:
+  - Cam_dx −379 ± 42 µm, Cam_rx −0.0020 ± 0.0001 deg and Cam_ry +0.0019 ± 0.0001 deg;
+  - these keep their Danish 1.3 (d13) sign at 50–100% of the d13 size.
+- Camera dy changes sign with the fit: +268 ± 46 µm on d14s against −900 ± 99 µm on d13.
+  - The cause is uniform coma: ΔDZ(1,7) is −0.006 ± 0.014 µm against +0.258 ± 0.020 µm.
+  - The Danish 1.3 sparse fit agrees with d14s, so the sparse Zernike set is the cause, not Danish 1.4.
+  - Which fit is right is open.
+- The fitted matrix moves M2 dx, dy and ry by up to 67 µm and 0.0006 deg.
+- M2 dz against camera dz is not measured in any scheme (MC r ≈ −0.99). A focus LUT must use their sum.
+- Out of range: 50/34 puts 126 of 350 (leg, DOF) values beyond range on d14s, against 1 under RBR 50/50 and 0 of 154 under 22/12.
+- The three 40 deg nights disagree beyond their errors: median chi2/dof = 4.5/2 over the 22 DOF.
+- BLOCK-T724 rotator bounce, 60 deg against 0 deg, camera hexapod 5/5, two nights pooled:
+  - Cam_dx +1050 ± 22 µm, Cam_dy +541 ± 24 µm and Cam_ry −0.00345 ± 0.00007 deg, each with chi2/dof ≤ 2.0/1 between nights;
+  - Cam_dz −10.1 ± 1.0 µm (chi2/dof 7.2/1).
 
 ## Log
+
+### 2026-12-06 — Danish 1.4 sparse rerun and the BLOCK-T724 rotator bounce
+
+Reran the A–B–A analysis on the Danish 1.4 sparse FAM fit (`fam_tables d14-sparse@20261203`, 15 pupil j), with the fitted `sparse_with22@20261114` sensitivity matrix in every recovery. Added the BLOCK-T724 rotator bounce, recovered with the 5 camera hexapod DOF and 5 modes. Write-up: `notes/20261206-aos-bounce-aba-d14s/` (`b491dbd`).
+
+- Code `62fb590`:
+  - `rubinwork.bounce.aba.make_recovery` takes an OFC config dir, used for both the SVD and the StateEstimator v-modes, and has a new `cam_5_5` scheme;
+  - `bounce_aba` variants can name a `fitted_smatrix` (an MIW variant takes its MIW's) and their own `bounce` and `day_obs`;
+  - `aos/analysis_config.yaml` has a `danish_1_4_sparse` bounce entry: the d12 sweep on the d14s pupil j.
+  - The d13 variants rebuild bit for bit against 20261121 (largest relative difference 0.0, dimensionless).
+- New builds, all 20261206 and current: `bounce_aba d14s-batoid-22_12`, `d14s-A_50_50_i_rbr_fsm_with22-rbr_50_50` (reads `miw d14s-A_50_50_i_rbr_fsm_with22@20261203`) and `d14s-batoid-T724-cam_5_5`. `fam_tables d14-sparse` current moved to 20261203, the build the d14s MIW read; the same bounce visits pass the cut in both builds.
+- BLOCK-T720 inputs are unchanged: 95 of 104 visits pass the cut, with the same 7 legs and the same A–B–A counts.
+- White σ per DZ term, d14s/d13 over 66 common terms (dimensionless): median 0.69. DZ(1,4) red noise is unchanged: σ_R = 0.088 ± 0.007 µm, α = 1.94 ± 0.15, chi2/dof = 0.59/3.
+- Camera dy at 30 deg changes sign: +268 ± 46 µm against −900 ± 99 µm on d13.
+  - The cause is ΔDZ(1,7): −0.006 ± 0.014 µm against +0.258 ± 0.020 µm. The d13 value comes with ΔDZ(1,17) = −0.051 ± 0.004 µm, a sign of Z7–Z17 crosstalk.
+  - On the 40 deg legs of 20260418 and 20260419, the Danish 1.3 sparse fit gives ΔCam_dy +574 ± 73 and +691 ± 59 µm, against d14s +455 ± 71 and +651 ± 58 µm and Danish 1.3 dense −340 ± 104 and −236 ± 84 µm. All three are on the 10 common pupil j, with the batoid matrix. So the sparse Zernike set is the cause, not Danish 1.4.
+- The fitted matrix, not the fit, moves M2 dx: on d14s data, −47 ± 8 µm with `sparse_with22` against +20 ± 3 µm with the batoid matrix, and +24 ± 5 µm on d13.
+- Cam_dx, Cam_rx and Cam_ry keep their d13 sign. Huber slopes of d14s on d13 over 7 legs (dimensionless): 0.68, 0.51 and 0.84, with Pearson r 0.94, 0.97 and 0.99.
+- Out of range: 50/34 has 126 of 350, largest 29.5 times (B1_16); RBR 50/50 has 1 of 350 (1.03 times, B1_4); 22/12 has 0 of 154 (0.58 times).
+- ΔDZ power left over all legs (dimensionless): 0.009 for 50/34, 0.031 for RBR 50/50, 0.047 for 22/12.
+- 40 deg nights, chi2/dof about their weighted mean (dof 2): median 4.5/2 over the 22 DOF and 3.4/2 over the 90 DZ terms; DZ(1,4) 12.5/2.
+- BLOCK-T724, 60 deg against 0 deg (camera rotator), nights 20260420 and 20260513:
+  - Cam_dx +1018 ± 37 and +1068 ± 27 µm; Cam_dy +497 ± 40 and +568 ± 31 µm; Cam_ry −0.00347 ± 0.00011 and −0.00344 ± 0.00009 deg; Cam_dz −13.7 ± 1.7 and −8.0 ± 1.3 µm.
+  - These agree with Danish 1.2 to within 2.6σ.
+  - The DZ(1,4) red-noise fit is poor on these nights: chi2/dof = 32.5/3.
+
+Next:
+- dense against sparse coma: fit simulated donuts with a known ΔZ7 (`sim_donut_fits` v4_speed sparse);
+- the 40 deg disagreement between nights;
+- BLOCK-T724 with a rotator-binned MIW;
+- the LUT in v-mode or wavefront space.
+
+![d14s and d13 22/12 hexapod ΔDOF](figures/fig06_dof22_hexapods.png)
+![BLOCK-T724 camera hexapod ΔDOF](figures/fig10_rotator.png)
 
 ### 2026-11-22 — summary note and wrap
 
