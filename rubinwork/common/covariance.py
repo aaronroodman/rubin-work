@@ -7,7 +7,7 @@ import numpy as np
 
 from rubinwork.common.utils import nmad
 
-__all__ = ["covm86", "robust_cov", "trio_index"]
+__all__ = ["covm86", "nearest_psd_cov", "ogk_cov", "robust_cov", "trio_index"]
 
 
 def robust_cov(Z):
@@ -34,6 +34,80 @@ def robust_cov(Z):
             C[a, b] = C[b, a] = (nmad(Z[:, a] + Z[:, b]) ** 2
                                  - nmad(Z[:, a] - Z[:, b]) ** 2) / 4
     return C
+
+
+def ogk_cov(Z):
+    """Orthogonalized Gnanadesikan-Kettenring (OGK) robust covariance, positive definite.
+
+    Maronna & Zamar (2002): standardize each column by its nMAD, take the pairwise robust
+    correlation `robust_cov` of the standardized columns, rotate the data into that
+    matrix's eigenvectors, and use the nMAD^2 of each rotated column as its variance. The
+    result is positive definite by construction, and its scale is nMAD-based like
+    `robust_cov`.
+
+    Parameters
+    ----------
+    Z : `numpy.ndarray`, shape (n, p)
+        Samples in rows, any unit; centre them first.
+
+    Returns
+    -------
+    C : `numpy.ndarray`, shape (p, p)
+        In the unit of `Z`, squared.
+    """
+    s = np.array([nmad(Z[:, a]) for a in range(Z.shape[1])])
+    Y = Z / s
+    U = robust_cov(Y)
+    np.fill_diagonal(U, 1.0)
+    _, E = np.linalg.eigh(U)
+    lam = np.array([nmad(c) for c in (Y @ E).T]) ** 2
+    return (E * lam) @ E.T * np.outer(s, s)
+
+
+def nearest_psd_cov(C, eig_floor=1e-3, n_iter=500, tol=1e-10):
+    """Nearest positive-definite covariance with the same diagonal.
+
+    Higham's alternating projections (2002) on the correlation matrix, then eigenvalues
+    clipped at `eig_floor` and the unit diagonal restored. The variances of `C` are kept
+    exactly; only the correlations move.
+
+    Parameters
+    ----------
+    C : `numpy.ndarray`, shape (n, n)
+        Symmetric covariance with a positive diagonal; may be indefinite (a robust
+        pairwise estimate usually is).
+    eig_floor : `float`, optional
+        Smallest eigenvalue of the repaired correlation matrix (dimensionless).
+    n_iter : `int`, optional
+    tol : `float`, optional
+        Frobenius-norm convergence of the correlation matrix.
+
+    Returns
+    -------
+    C_psd : `numpy.ndarray`, shape (n, n)
+        Same unit as `C`.
+    n_done : `int`
+        Iterations used.
+    """
+    s = np.sqrt(np.diag(C))
+    R = (C + C.T) / 2 / np.outer(s, s)
+    Y, dS = R.copy(), np.zeros_like(R)
+    for n_done in range(1, n_iter + 1):
+        Rk = Y - dS
+        w, V = np.linalg.eigh(Rk)
+        X = (V * np.maximum(w, eig_floor)) @ V.T
+        dS = X - Rk
+        Y_new = X.copy()
+        np.fill_diagonal(Y_new, 1.0)
+        done = np.linalg.norm(Y_new - Y) < tol
+        Y = Y_new
+        if done:
+            break
+    w, V = np.linalg.eigh((Y + Y.T) / 2)
+    X = (V * np.maximum(w, eig_floor)) @ V.T
+    d = np.sqrt(np.diag(X))
+    X = X / np.outer(d, d)
+    return X * np.outer(s, s), n_done
 
 
 def trio_index(day_obs, mjd, trim, max_gap_min):
