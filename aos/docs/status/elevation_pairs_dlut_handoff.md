@@ -25,15 +25,35 @@ is **wrong** (below); do not wrap it. Its `note_figures/` were made with the
    (Cam_dy +1586 → −93 against −208 µm; Cam_dx −156 → +582 against +392 µm); Cam_dz is
    the exception.
 
-**Open question for Aaron.** The sign in (2) is opposite to "hexapod position = LUT +
-Trim in the same frame". Either the compensationOffset axes are opposite in sign to the
-MTAOS DOF, or the Deviation − Trim convention is. The nightly jump test (Trim jumps
-anti-correlate with ΔLUT jumps, r = −0.76 to −1.00 in dz and tilts) looks like the
-same-frame sign but is confounded: LUT updates were built from on-sky Trim, which was
-then reset.
+**Sign tests (2026-12-06, after Aaron's review).**
+- Hexapod frame: on 20260713, for all 10 axes and 958 visits, `uncompensatedPosition`
+  equals the Trim exactly and `compensatedPosition` = Trim + LUT exactly. So LUT and Trim
+  add in one frame and Trim + ΔLUT is the physical sign (Aaron's statement holds).
+- Wavefront response to the LUT: 1,501 mid-night ΔLUT jumps on 71 nights with no Trim
+  change (`optical_state` v22_12 batoid). Deviation jump / ΔLUT jump, Huber: M2_dz
+  −0.51 ± 0.02, M2_rx −0.42 ± 0.03, Cam_dx −0.54 ± 0.02, Cam_dy −0.42 ± 0.02, Cam_rx
+  −0.93 ± 0.02. The recovered deviation moves *opposite* to a hexapod move.
+- So the Trim-free open-loop quantity is Deviation + P(Trim + ΔLUT), P = the 22/12
+  projection; the repo's Deviation − Trim has the Trim sign reversed. In 5 min pairs the
+  Trim term is small (≤ about 50 µm in Cam_dy over 70→30 deg), so the pairs barely see it;
+  the ΔLUT term is large and decisive. With Deviation + P(Trim + ΔLUT) the old and v23
+  epochs agree in 9 of 10 DOF (Cam_dy +90 / +114 µm, Cam_dx −585 / −494 µm, M2_dy
+  +97 / +84 µm over 70→30 deg; bounce +268, −379, +80 µm).
+- Closed-loop Trim steps also give negative responses (−0.04 to −0.74), but that test is
+  confounded by the feedback (the step is set from the earlier deviation), so it is not
+  evidence either way.
+- Zero-Trim visits (868, 217 nights) cannot decide: per-visit deviation scatter (nMAD
+  about 1,000 µm in Cam_dx, dy) exceeds the within-night ΔLUT spread. Their total ΔLUT
+  does not show in the wavefront (a ≈ −0.07 for M2_dz): the constant part of ΔLUT tracks
+  hardware zero-point changes, not misalignment.
 
-**Next concrete action.** Once the sign is settled: put P(ΔLUT) with that sign in the
-notebook (`USE_DLUT`), rerun, compare old/v23 epochs and the bounce chain, then wrap.
+**Open question for Aaron.** Is the recovered deviation's sign (opposite to hexapod
+moves) known? If so, `open_loop.optical_state_dofs` (Trim − Deviation), the value_added
+`_olr` columns and thermal_focus may carry the reversed Trim sign.
+
+**Next concrete action.** Change the notebook's `USE_DLUT` path to Deviation −
+Trim + P(ΔLUT) (or Deviation + P(Trim + ΔLUT) if Aaron agrees on the Trim sign), rerun,
+compare old/v23 epochs and the bounce chain, then wrap.
 
 **Tried and rejected.** Trim + raw ΔLUT (above); Trim − raw ΔLUT (over-corrects by
 1.5–4×, wrong sign in M2_dy and M2_rx); "Trim only" over all nights (old-epoch slopes
