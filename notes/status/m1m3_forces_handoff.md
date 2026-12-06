@@ -1,6 +1,6 @@
 # M1M3 forces: handoff for the new study
 
-> **Status:** current · **Last updated:** 2026-12-04 · **Kind:** handoff
+> **Status:** superseded by `aos/m1m3_forces/study.md` · **Last updated:** 2026-12-06 · **Kind:** handoff
 
 State of the M1M3 cell work done in `scratch/m1m3_cell/`, for the session that starts the
 M1M3 forces study. Findings and figures: `scratch/m1m3_cell/README.md`. The per-visit data:

@@ -3,7 +3,7 @@ study: m1m3_forces
 topic: aos
 status: active
 question: Do the per-visit M1M3 support states (balance forces and moments, hardpoint forces, IMS position) change the wavefront, as seen in the coadd-minus-MIW residual and the open-loop DOF?
-answer: ''
+answer: 'No robust effect found. With per-visit balance moments, high sessions differ from gradient-matched normal neighbours in 0 of 52 open-loop quantities at p < 0.01 (16 pairs) and are not worse in coadd-minus-MIW residual (4 of 5 lower). Only M1M3 B1 shows a consistent hint, about +0.1 um of bending-mode amplitude per 1000 N m of balance mx.'
 uses:
   coadds: d14s-A_50_34_i_fsm_with22_5rot@20261203
   fam_tables: d14-sparse@20261203
@@ -20,9 +20,35 @@ Do the per-visit M1M3 support states (balance forces and moments, hardpoint forc
 
 ## Current answer
 
-None yet.
+No robust effect found. With per-visit balance moments, high sessions differ from gradient-matched normal neighbours in 0 of 52 open-loop quantities at p < 0.01 (16 pairs) and are not worse in coadd-minus-MIW residual (4 of 5 lower). Only M1M3 B1 shows a consistent hint, about +0.1 um of bending-mode amplitude per 1000 N m of balance mx.
 
 ## Log
+
+### 2026-12-06 — open-loop DOF test
+
+`code/olr_test.py` (run `20261206_olr_test_v50_34`, `optical_state`
+`v50_34__batoid__consdb_v1`): 103,836 on-sky visits in 159 sessions with >= 20 visits, 21
+high. Two tests.
+
+- Paired sessions (high against normal sessions within 10 d and 0.1 C/m of vertical
+  gradient; 16 of 21 high sessions pair): 0 of 52 quantities at Wilcoxon p < 0.01 (0.5
+  expected by chance). The scratch result of 7 of 52 came from session medians and does
+  not survive. CWFS FWHM is 0.033 arcsec lower in high sessions, p = 0.044, not
+  significant.
+- Within session (per visit, demeaned per session; Huber on balance mx, my, mz with
+  elevation, elevation^2, sin and cos rotator and gradient; 10-group jackknife over
+  sessions): 10 of 52 quantities have a slope with |slope / SE| > 3, against about 2.3
+  by chance (t with 9 dof). But the within-session spread is small (median std 64, 17,
+  26 N m in mx, my, mz) against the high offset (+1229, +127, -183 N m), and scaling the
+  slopes to that offset mostly misses the paired difference: M1M3 B3 (dof12)
+  predicts +0.204 um, paired -0.029 um; M2 B5 (dof34) +0.134 against -0.014 um. Only
+  M1M3 B1 (dof10) agrees: +0.145 um predicted, +0.111 um paired (per 1000 N m of mx,
+  +0.094 +- 0.017 um).
+
+So per-visit open-loop DOF show no robust high-state shift. The within-session slopes
+are real but small, and except for M1M3 B1 they do not extrapolate to the high state, so
+they more likely track something that moves with the balance inside a session
+(time since raise, thermal state) than the moment itself.
 
 ### 2026-12-06 — sessions and coadd test
 
