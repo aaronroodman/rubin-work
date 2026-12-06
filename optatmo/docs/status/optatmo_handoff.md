@@ -27,14 +27,12 @@ All batch jobs finished 2026-12-03; nothing uncommitted for optatmo.
 
 ## Next concrete action
 
-1. Running (2026-12-06): Slurm 48990185, `optatmo_fits` `d14s-se50_34-ftf` (`88a1acb`)
-   on 926 FAM in-focus + 200 science visits,
-   `optatmo/science_fit/output/20261206_d14s_visit_lists/all_visits.txt`, 4 GPUs on
-   `kipac:kipac@hopper`, resumable. Smoke test (48989706) passed: 2026031500200 cost
-   719 (chi2 sum, 715 bins) against 1599 (742 bins) in `se50_34-ftf`; atmosphere FWHM
-   0.44 against 0.56 arcsec.
-2. Then: corner comparison against the d14s CWFS (FAM `cwfs_tables` `d14s-fam_infocus`,
-   science `cwfs_science` `d14-sparse_rso1224`), and the Z16/Z17 sign check.
+1. Done 2026-12-06: `optatmo_fits` `d14s-se50_34-ftf` on 926 FAM in-focus + 200 science
+   visits (1,127 partitions); corner comparison in the `science_fit` Log (`0e8a8dd`):
+   FAM Z4 slope 0.81, r 0.71 (n 3704). Next with Aaron: the Z4 (+0.24 µm) and Z7
+   (-0.40 µm) offsets, and whether to constrain Z14, Z15, Z20, Z21, Z27, Z28.
+2. Z16/Z17 negative correlation (Danish 1.2, `refit_focal`): check the sign; d14s does
+   not fit those terms.
 3. Later, not urgent (Aaron): fix `cwfs_tables` `d14s-fam_infocus` to use the in-focus
    visit's exact rotator angle; it uses the FAM key visit's (median +0.20 deg, max
    0.87 deg against ConsDB over 898 visits). Noted in its `variants.yaml`.
