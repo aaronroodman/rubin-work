@@ -1,6 +1,6 @@
 # optatmo handoff: reorganization, rerun and science campaign
 
-> **Status:** current · **Last updated:** 2026-12-04 · **Kind:** handoff
+> **Status:** current · **Last updated:** 2026-12-06 · **Kind:** handoff
 
 ## Done and committed
 
@@ -27,19 +27,22 @@ All batch jobs finished 2026-12-03; nothing uncommitted for optatmo.
 
 ## Next concrete action
 
-1. New `optatmo_fits` variant starting from Danish 1.2 corner Zernikes, not ConsDB
-   (`psf_vs_cwfs` Log 2026-12-04: the ConsDB start, not the basis, made the rerun worse;
-   the `StateEstimator` basis is fine). For FAM in-focus visits the old corner tables
-   `optatmo/data/cwfs_<visit>.parquet` are Danish 1.2; a product source for them, and for
-   science visits (`cwfs_science`), is to be decided with Aaron.
-2. GPU: `rubinwork/products/optatmo_fits/run_build_gpu.sbatch`, about 20 s per visit.
-   GPU scripts default to `kipac:kipac@hopper` (normal QoS, not preemptable; Aaron added
-   2026-12-04). Others: `rubin:developers@hopper` (waits on the Rubin 4-GPU limit),
-   `rubin:developers@hopper^preemptable` (cancelled, not requeued, on preemption).
-3. Science comparison against `cwfs_science` `d14-sparse_rso1224`: later (Aaron).
+1. Running (2026-12-06): Slurm 48990185, `optatmo_fits` `d14s-se50_34-ftf` (`88a1acb`)
+   on 926 FAM in-focus + 200 science visits,
+   `optatmo/science_fit/output/20261206_d14s_visit_lists/all_visits.txt`, 4 GPUs on
+   `kipac:kipac@hopper`, resumable. Smoke test (48989706) passed: 2026031500200 cost
+   719 (chi2 sum, 715 bins) against 1599 (742 bins) in `se50_34-ftf`; atmosphere FWHM
+   0.44 against 0.56 arcsec.
+2. Then: corner comparison against the d14s CWFS (FAM `cwfs_tables` `d14s-fam_infocus`,
+   science `cwfs_science` `d14-sparse_rso1224`), and the Z16/Z17 sign check.
+3. Open with Aaron: `cwfs_tables` `d14s-fam_infocus` gives the in-focus visit the FAM key
+   visit's rotator angle (2026031500200: -59.70 deg against -60.11 deg ConsDB).
 
 ## Tried and rejected, and constraints found
 
+- **d14s MIW grid ends at 1.75 deg.** Bins beyond it (4-9%) are dropped
+  (`miw_outside: drop`), not given a zero intrinsic. Its Z4 differs from the product's
+  per-donut sidecar by 0.03 µm median (CCD height between grid points).
 - **ConsDB corner Zernikes as the start.** Online Danish, old and changing over time; the
   fits settle in a different minimum. Use Danish 1.2 corner tables.
 
