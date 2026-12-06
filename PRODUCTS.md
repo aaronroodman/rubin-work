@@ -16,6 +16,9 @@ Size is the total of the current build's files, or of the latest build when none
 | batoid_intrinsic | `v4_speed_cwfs8` | 20261123 | 20261123 | 2026-11-23 | 1 | 1.2 |
 | bounce_aba | `d13-A_50_50_i_rbr_5rot-rbr_50_50` | 20261121 | 20261121 | 2026-11-21 | 1 | 0.1 |
 | bounce_aba | `d13-batoid-22_12` | 20261121 | 20261121 | 2026-11-21 | 1 | 0.1 |
+| bounce_aba | `d14s-A_50_50_i_rbr_fsm_with22-rbr_50_50` | 20261206 | 20261206 | 2026-12-06 | 1 | 0.1 |
+| bounce_aba | `d14s-batoid-22_12` | 20261206 | 20261206 | 2026-12-06 | 1 | 0.1 |
+| bounce_aba | `d14s-batoid-T724-cam_5_5` | 20261206 | 20261206 | 2026-12-06 | 1 | 0.0 |
 | bounce_tables | `d12-A_50_34_i` | 20261025 | 20261025 | 2026-10-25 | 2 | 0.2 |
 | bounce_tables | `d12-A_50_34_i_5rot` | 20261025 | 20261025 | 2026-10-25 | 2 | 0.2 |
 | bounce_tables | `d12-A_50_34_i_5rot_july` |  | old-tree-20261001 | 2026-10-24 | 1 | 8.6 |
@@ -41,7 +44,7 @@ Size is the total of the current build's files, or of the latest build when none
 | fam_covariance | `d13-T614` | 20261204 | 20261204 | 2026-12-03 | 1 | 7.8 |
 | fam_covariance | `d14s-T614` | 20261204 | 20261204 | 2026-12-03 | 1 | 7.0 |
 | fam_tables | `d13-sparse` | 20261106 | 20261116 | 2026-11-16 | 2 | 10,811.1 |
-| fam_tables | `d14-sparse` | 20261202 | 20261203 | 2026-12-03 | 2 | 35,291.2 |
+| fam_tables | `d14-sparse` | 20261203 | 20261203 | 2026-12-03 | 2 | 34,948.3 |
 | fam_tables | `danish_1_2` | 20261025b | 20261025b | 2026-10-25 | 4 | 12,388.5 |
 | fam_tables | `danish_1_3` | 20261028b | 20261116 | 2026-11-16 | 5 | 27,702.4 |
 | fam_tables | `danish_1_3_test` | 20261025b | 20261025b | 2026-10-25 | 3 | 13,299.9 |
