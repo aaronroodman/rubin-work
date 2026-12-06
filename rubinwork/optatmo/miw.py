@@ -20,16 +20,12 @@ and total = O + C for a scalar (m=0) mode.  OCS-frame output -- consistent with
 the OCS-rotated PSF moments, the v-mode (DZ) deviation, and the CWFS zk_OCS.
 """
 
+import galsim
 import numpy as np
 
-# Noll -> (radial n, signed azimuthal m); from ts_intrinsic_wavefront.
-NOLL_NM = {
-    4: (2, 0), 5: (2, -2), 6: (2, 2), 7: (3, -1), 8: (3, 1),
-    9: (3, -3), 10: (3, 3), 11: (4, 0), 12: (4, 2), 13: (4, -2),
-    14: (4, 4), 15: (4, -4), 16: (5, 1), 17: (5, -1), 18: (5, 3),
-    19: (5, -3), 20: (5, 5), 21: (5, -5), 22: (6, 0), 23: (6, -2),
-    24: (6, 2), 25: (6, -4), 26: (6, 4),
-}
+# Noll -> (radial n, signed azimuthal m), m > 0 cosine; galsim's convention, which is
+# that of ts_intrinsic_wavefront.
+NOLL_NM = {j: tuple(int(x) for x in galsim.zernike.noll_to_zern(j)) for j in range(1, 121)}
 
 
 def _group(noll_list):
@@ -117,7 +113,10 @@ class MIWCalib:
         cy = -s * thx + c * thy
 
         # OCS: shared interpolator, returns (N, n_noll); NaN outside the hull
-        voc = np.asarray(self._ocs(np.column_stack([thx, thy])), float)
+        # A calib with no telescope-fixed part (the batoid-only intrinsicsGen ones) has
+        # interpolator_ocs None: its OCS component is zero.
+        voc = (np.asarray(self._ocs(np.column_stack([thx, thy])), float)
+               if self._ocs is not None else np.zeros((thx.size, len(self.noll))))
         O = {j: voc[:, self.k[j]] for j in self.noll}
         # CCS: each star's own detector interpolator, strictly within that CCD
         C = {j: np.full(thx.size, np.nan) for j in self.noll}
@@ -144,3 +143,58 @@ class MIWCalib:
                 if js <= jmax:
                     z[:, js] = tot.imag
         return z
+
+
+class MIWMaps(MIWCalib):
+    """MIW from a ``miw`` product build's ``intrinsic_split_maps`` table.
+
+    The table samples the telescope-fixed (OCS) and camera-fixed (CCS) parts of each
+    Zernike term on one field grid; both are linearly interpolated (NaN outside the
+    grid hull) and combined at the rotator angle exactly as `MIWCalib` does. The CCS
+    part is the same grid for every detector, so the CCD height enters only as sampled
+    on the grid.
+
+    :param maps: ``intrinsic_split_maps`` parquet path, or the DataFrame. A library does
+        not read products, so resolve it with ``rubinwork.products.catalog.path``.
+    :param rotation_sign: as in `MIWCalib`.
+    """
+
+    def __init__(self, maps, rotation_sign=1):
+        import pandas as pd
+        from scipy.interpolate import LinearNDInterpolator
+        m = maps if isinstance(maps, pd.DataFrame) else pd.read_parquet(maps)
+        self.noll = sorted(int(c[1:-4]) for c in m.columns if c.endswith('_OCS')
+                           and c.startswith('Z'))
+        self.k = {j: i for i, j in enumerate(self.noll)}
+        self.groups = _group(self.noll)
+        self.rotation_sign = rotation_sign
+        xy = m[['thx_deg', 'thy_deg']].to_numpy(float)
+        self._ocs = LinearNDInterpolator(xy, m[[f'Z{j}_OCS' for j in self.noll]]
+                                         .to_numpy(float))
+        self._ccs = LinearNDInterpolator(xy, m[[f'Z{j}_CCS' for j in self.noll]]
+                                         .to_numpy(float))
+
+    def _ccs_interp(self, det):
+        return self._ccs
+
+
+class MIWCombined:
+    """Per-term combination of two MIWs: `primary` where it has the term, else `fallback`.
+
+    For a sparse MIW (a subset of Noll terms) whose other terms are held at another
+    intrinsic, as the Danish 1.4 sparse fits hold their unfit terms.
+    """
+
+    def __init__(self, primary, fallback):
+        self.primary, self.fallback = primary, fallback
+        self.noll = sorted(set(primary.noll) | set(fallback.noll))
+
+    def zernikes(self, thx_deg, thy_deg, rotator_rad, jmax, detector):
+        """Total intrinsic Zernike vector (microns, index 0 unused), OCS frame."""
+        z = self.fallback.zernikes(thx_deg, thy_deg, rotator_rad, jmax, detector)
+        zp = self.primary.zernikes(thx_deg, thy_deg, rotator_rad, jmax, detector)
+        for j in self.primary.noll:
+            if j <= jmax:
+                z[:, j] = zp[:, j]
+        return z
+

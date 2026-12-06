@@ -39,24 +39,43 @@ def setup(variant):
         ``model``, ``miw``, ``basis``, ``unit`` (unit-norm basis), ``layout``,
         ``miw_collection``.
     """
-    from rubinwork.optatmo.miw import MIWCalib
+    from rubinwork.optatmo.miw import MIWCombined
 
     vcfg = reader.variant_config(variant)
     cfg = staged_fit.apply_model_overrides(load_config(), vcfg.get('config_overrides'))
-    miw_man = catalog.manifest('miw', vcfg['miw'], build='external')
-    miw = MIWCalib(miw_man['location'], physical_filter=vcfg['miw_filter'],
-                   repo=miw_man.get('config', {}).get('butler_repo', '/repo/main'))
+    miw, miw_source = _miw(vcfg['miw'], vcfg['miw_filter'])
+    if vcfg.get('miw_fallback'):
+        fb, fb_source = _miw(vcfg['miw_fallback'], vcfg['miw_filter'])
+        miw = MIWCombined(miw, fb)
+        miw_source = f'{miw_source}; other terms {fb_source}'
     basis = vmode_basis.vmode_basis(**vcfg['basis'])
     unit = vmode_basis.unit_basis(basis)
     names = [f'v{i + 1}' for i in range(basis['U_eff'].shape[1])]
     layout = ParamLayout({**cfg, 'moment_offsets': {'moments': [], 'init': 0.0}}, names)
     return dict(vcfg=vcfg, cfg=cfg, model=fitmod.build_model(cfg), miw=miw,
-                basis=basis, unit=unit, layout=layout,
-                miw_collection=miw_man['location'])
+                basis=basis, unit=unit, layout=layout, miw_source=miw_source)
+
+
+def _miw(variant, physical_filter):
+    """An MIW evaluator for a ``miw`` variant: an external Butler calibration, or a
+    build's ``intrinsic_split_maps``; returns it and a source string."""
+    from rubinwork.optatmo.miw import MIWCalib, MIWMaps
+    from rubinwork.products.miw import reader as miw_reader
+    if variant in miw_reader.external_variants():
+        man = catalog.manifest('miw', variant, build='external')
+        return (MIWCalib(man['location'], physical_filter=physical_filter,
+                         repo=man.get('config', {}).get('butler_repo', '/repo/main')),
+                f'{variant}@external')
+    path = catalog.path('miw', variant)
+    return MIWMaps(path / 'intrinsic_split_maps.parquet'), f'{variant}@{path.name}'
 
 
 def fit_one(visit, ctx, meta, zk, variant):
-    """Fit one visit and write its partition; returns the manifest path."""
+    """Fit one visit and write its partition; returns the manifest path.
+
+    `zk` is the ConsDB corner table (``init: cwfs_consdb``) or a `cwfs_start.CwfsStart`
+    (``init: cwfs_danish``).
+    """
     from rubinwork.optatmo.cwfs_corners import corner_table
     from rubinwork.optatmo.vmode_fit import cwfs_vmode_amps
     from rubinwork.products import psf_star_moments
@@ -65,11 +84,31 @@ def fit_one(visit, ctx, meta, zk, variant):
     jmax, sign = cfg['geometry']['jmax'], int(vcfg.get('sign', 1))
     norm = unit['col_norm']
     rot = float(meta['rot_deg'])
+    start = None
+    if vcfg['init'] == 'cwfs_danish':
+        start, noll, rot_cwfs, src = zk.table(visit)
+        if start is None:
+            return None
+        if vcfg.get('rotator') == 'cwfs':
+            rot = rot_cwfs                 # the frame the corner OCS positions are in
     stars = psf_star_moments.load_stars(visit, vcfg['psf_star_moments'])
     prep, cat = staged_fit.prepare_visit(stars, rot, cfg, sign=sign)
+    n_bins_all = len(cat['thx_deg'])
+    if vcfg.get('miw_outside') == 'drop':
+        # Bins where the MIW is undefined (outside a grid MIW's field) are dropped rather
+        # than given a zero intrinsic.
+        z = ctx['miw'].zernikes(cat['thx_deg'], cat['thy_deg'], cat['rotator_rad'], jmax,
+                                cat['detector'])
+        keep = np.isfinite(z[:, 4:]).all(axis=1)
+        cat = {k: np.asarray(val)[keep] for k, val in cat.items()}
 
     A_init_unit = np.zeros(layout.n_dz)
     init_used = 'zero'
+    if start is not None:
+        A_init_unit = cwfs_vmode_amps(start, ctx['miw'], unit, np.deg2rad(rot), jmax,
+                                      fp_radius=1.75, noll=noll,
+                                      offsets=cfg.get('cwfs', {}).get('offsets', {}))
+        init_used = f'cwfs_danish: {src}, Noll {noll}'
     if vcfg['init'] == 'cwfs_consdb' and visit in zk.index:
         corners = corner_table(zk.loc[visit], rot, sign=sign)
         if len(corners):
@@ -112,7 +151,8 @@ def fit_one(visit, ctx, meta, zk, variant):
 
     row = dict(visit=int(visit), day_obs=int(meta['day_obs']), seq_num=int(meta['seq_num']),
                band=str(meta['band']), rot_deg=rot, n_stars=len(prep['thx']),
-               n_cells=len(cat['thx_deg']), fit_time_s=fit_time, init=init_used)
+               n_cells=len(cat['thx_deg']), n_cells_dropped=n_bins_all - len(cat['thx_deg']),
+               fit_time_s=fit_time, init=init_used)
     for s, name in enumerate(res['stage_names']):
         row.update({f'{name}_cost': float(res['cost'][s]),
                     f'{name}_chi2': float(res['chi2'][s]),
@@ -124,12 +164,14 @@ def fit_one(visit, ctx, meta, zk, variant):
     pd.DataFrame([row]).to_parquet(out / 'summary.parquet', index=False)
 
     config = dict(variant_entry=vcfg, fit_config=cfg, visit=int(visit),
-                  miw_collection=ctx['miw_collection'], init_used=init_used)
+                  miw_source=ctx['miw_source'], init_used=init_used)
+    inputs = {'psf_star_moments': f'{vcfg["psf_star_moments"]}@visits/{int(visit)}',
+              'miw': ctx['miw_source']}
+    if start is not None:
+        inputs.update(zk.sources)
     return manifest.write(
         out, product=reader.PRODUCT, variant=variant,
-        build=f'{reader.VISITS_DIR}/{int(visit)}', config=config,
-        inputs={'psf_star_moments': f'{vcfg["psf_star_moments"]}@visits/{int(visit)}',
-                'miw': f'{vcfg["miw"]}@external'})
+        build=f'{reader.VISITS_DIR}/{int(visit)}', config=config, inputs=inputs)
 
 
 def main(argv=None):
@@ -161,8 +203,13 @@ def main(argv=None):
         return
     ctx = setup(args.variant)
     vt = psf_star_moments.visit_table(ctx['vcfg']['psf_star_moments']).set_index('visit')
-    zk = (fetch_consdb_corners(visits) if ctx['vcfg']['init'] == 'cwfs_consdb'
-          else pd.DataFrame())
+    if ctx['vcfg']['init'] == 'cwfs_consdb':
+        zk = fetch_consdb_corners(visits)
+    elif ctx['vcfg']['init'] == 'cwfs_danish':
+        from .cwfs_start import CwfsStart
+        zk = CwfsStart(ctx['vcfg'].get('cwfs_tables'), ctx['vcfg'].get('cwfs_science'))
+    else:
+        zk = pd.DataFrame()
     for v in visits:
         if v not in vt.index:
             print(f'  {v}: no psf_star_moments partition, skipped', flush=True)
@@ -172,7 +219,8 @@ def main(argv=None):
                   f'under {args.min_detectors}, skipped', flush=True)
             continue
         path = fit_one(v, ctx, vt.loc[v], zk, args.variant)
-        print(f'  {v}: wrote {path}', flush=True)
+        print(f'  {v}: ' + (f'wrote {path}' if path else 'no CWFS corners, skipped'),
+              flush=True)
 
 
 if __name__ == '__main__':

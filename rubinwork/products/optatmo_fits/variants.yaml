@@ -15,11 +15,19 @@
 # Per-entry fields:
 #   description          one paragraph
 #   psf_star_moments     input variant
-#   miw                  miw product variant (an external Butler calibration)
+#   miw                  miw product variant: an external Butler calibration, or a build
+#                        (read from its intrinsic_split_maps)
+#   miw_fallback         optional miw variant for the Noll terms `miw` does not carry
 #   miw_filter           physical_filter of the MIW calibration read
-#   basis                {dof_set, n_modes}: rubinwork.optatmo.vmode_basis arguments
+#   basis                rubinwork.optatmo.vmode_basis arguments (dof_set, n_modes, noll)
 #   plan                 rubinwork.optatmo.staged_fit.PLANS key
-#   init                 zero | cwfs_consdb: starting v-mode amplitudes
+#   init                 zero | cwfs_consdb | cwfs_danish: starting v-mode amplitudes;
+#                        cwfs_danish reads `cwfs_tables` (FAM in-focus visits) or
+#                        `cwfs_science` (others), on the Noll terms the Danish fit solved
+#   rotator              cwfs: the rotator angle of the CWFS product's OCS frame; else
+#                        the psf_star_moments (ConsDB) angle
+#   miw_outside          drop: leave out bins where the MIW is undefined (a grid MIW ends
+#                        at 1.75 deg); else they get a zero intrinsic
 #   minimizer            lbfgsb | migrad
 #   sign                 CCS to OCS rotation sign
 #   config_overrides     two-level overrides onto rubinwork/optatmo/config.yaml
@@ -45,3 +53,33 @@ variants:
     config_overrides:
       geometry: {stamp: 24, oversample: 12}
       atmosphere: {kernel: VonKarman, fit: [fwhm, g1, g2]}
+
+  # Danish 1.4 sparse with Z22 throughout: d14s MIW, d14s corner start, Z4 to Z28.
+  d14s-se50_34-ftf:
+    description: >-
+      All 50 DOF, 34 v-modes from the OFC StateEstimator (v13), pupil Z4 to Z28; plan
+      focus_then_full, L-BFGS-B to convergence; MIW d14s-A_50_34_i_fsm_sparse_with22 on its
+      15 Noll terms and the batoid intrinsic official-20260528a on the others, as the
+      Danish 1.4 sparse fits hold their unfit terms; start from the Danish 1.4 sparse
+      corner wavefront (cwfs_tables d14s-fam_infocus, else cwfs_science
+      d14-sparse_rso1224); ConsDB rotator angle; bins outside the MIW field (1.75 deg)
+      dropped; no CWFS offsets.
+    psf_star_moments: nv-s80-c45
+    miw: d14s-A_50_34_i_fsm_sparse_with22
+    miw_fallback: official-20260528a
+    miw_filter: i_39
+    basis: {dof_set: all_50, n_modes: 34,
+            noll: [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22,
+                   23, 24, 25, 26, 27, 28]}
+    plan: focus_then_full
+    init: cwfs_danish
+    cwfs_tables: d14s-fam_infocus
+    cwfs_science: d14-sparse_rso1224
+    miw_outside: drop
+    minimizer: lbfgsb
+    sign: 1
+    config_overrides:
+      geometry: {stamp: 24, oversample: 12, jmax: 28}
+      atmosphere: {kernel: VonKarman, fit: [fwhm, g1, g2]}
+      optimizer: {maxiter: 5000}
+      cwfs: {offsets: {}}

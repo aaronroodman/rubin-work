@@ -78,7 +78,7 @@ NOLL_CWFS = [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19,
 
 
 def cwfs_vmode_amps(cwfs_parquet, miw, npz_path, rot_rad, jmax=22,
-                    fp_radius=1.75, ridge=1e-3, offsets=None):
+                    fp_radius=1.75, ridge=1e-3, offsets=None, noll=None):
     """Least-squares v-mode amplitudes that reproduce the CWFS corner-wavefront
     deviation (zk_OCS - MIW) at the four corners -- for initialising the fit at
     the CWFS-expected optical state.
@@ -90,7 +90,9 @@ def cwfs_vmode_amps(cwfs_parquet, miw, npz_path, rot_rad, jmax=22,
 
     :param cwfs_parquet: corner table (path or DataFrame): one row per donut or
         corner, ``detector`` (name, e.g. ``R00_SW0``), ``thx_OCS``, ``thy_OCS``
-        (rad), ``ztot_<i>`` (µm, total OPD for Noll ``NOLL_CWFS[i]``).
+        (rad), ``ztot_<i>`` (µm, total OPD for Noll ``noll[i]``).
+    :param noll: Noll index of each ``ztot_<i>`` column; default `NOLL_CWFS`. Only
+        these terms enter the solve, so a sparse CWFS fit gives a sparse table.
     :param offsets: {Noll j: micron} systematic (CWFS - FAM) offsets subtracted
         from the CWFS deviation so it is in the FAM / PSF-star system.
     """
@@ -110,15 +112,17 @@ def cwfs_vmode_amps(cwfs_parquet, miw, npz_path, rot_rad, jmax=22,
         cx = float(np.median(sub.thx_OCS)) * rad2deg
         cy = float(np.median(sub.thy_OCS)) * rad2deg
         det_id = name2id.get(sub.detector.iloc[0], -1)
-        miwc = np.nan_to_num(miw.zernikes(cx, cy, rot_rad, jmax, [det_id])[0])
+        miwc = miw.zernikes(cx, cy, rot_rad, jmax, [det_id])[0]     # NaN: term skipped
         ci = len(cxs)
         cxs.append(cx); cys.append(cy)
-        for i, jn in enumerate(NOLL_CWFS):
+        for i, jn in enumerate(NOLL_CWFS if noll is None else noll):
             if jn > jmax or f'ztot_{i}' not in sub.columns:
                 continue
+            val = float(np.nanmedian(sub[f'ztot_{i}'])) - miwc[jn] - float(offsets.get(jn, 0.0))
+            if not np.isfinite(val):
+                continue
             rows.append((ci, jn))
-            target.append(float(np.median(sub[f'ztot_{i}'])) - miwc[jn]
-                          - float(offsets.get(jn, 0.0)))
+            target.append(val)
     if not rows:
         raise RuntimeError('no usable CWFS corners in the corner table')
 
