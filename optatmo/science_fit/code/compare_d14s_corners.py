@@ -1,0 +1,159 @@
+"""Corner wavefront of the d14s optatmo fits against the Danish 1.4 sparse CWFS.
+
+For each visit of ``optatmo_fits`` ``d14s-se50_34-ftf``, the fitted deviation wavefront
+(v-modes times the basis) is evaluated at the four corner positions of its CWFS table
+(``cwfs_tables`` ``d14s-fam_infocus`` for FAM in-focus visits, else ``cwfs_science``
+``d14-sparse_rso1224``) and compared with the CWFS total wavefront minus the fit's MIW
+(d14s MIW on its 15 terms), on the Noll terms the Danish fit solved for. Per term and
+visit set: Huber fit (free intercept), Pearson r, Spearman rho, nmad of the difference.
+Writes ``corners.parquet``, ``terms.csv`` and ``compare.pdf`` to a ``compare_d14s_corners``
+study run.
+
+    python optatmo/science_fit/code/compare_d14s_corners.py \\
+        --fam-list optatmo/science_fit/output/20261206_d14s_visit_lists/fam_infocus_visits.txt
+"""
+import argparse
+import functools
+
+import matplotlib
+matplotlib.use('Agg')
+import matplotlib.pyplot as plt  # noqa: E402
+import numpy as np  # noqa: E402
+import pandas as pd  # noqa: E402
+import statsmodels.api as sm  # noqa: E402
+from matplotlib.backends.backend_pdf import PdfPages  # noqa: E402
+from scipy import stats  # noqa: E402
+
+from rubinwork.common import study_run  # noqa: E402
+from rubinwork.common.utils import nmad  # noqa: E402
+from rubinwork.optatmo.miw import MIWCombined  # noqa: E402
+from rubinwork.optatmo.vmode_fit import wavefront_at  # noqa: E402
+from rubinwork.products import optatmo_fits  # noqa: E402
+from rubinwork.products.optatmo_fits.builders.build import _miw  # noqa: E402
+from rubinwork.products.optatmo_fits.builders.cwfs_start import CwfsStart  # noqa: E402
+
+VARIANT = 'd14s-se50_34-ftf'
+
+
+def huber(x, y):
+    m = np.isfinite(x) & np.isfinite(y)
+    x, y = x[m], y[m]
+    if len(x) < 10:
+        return dict(slope=np.nan, intercept=np.nan, pearson=np.nan, spearman=np.nan,
+                    n=len(x))
+    f = sm.RLM(y, sm.add_constant(x), M=sm.robust.norms.HuberT()).fit()
+    return dict(slope=float(f.params[1]), intercept=float(f.params[0]),
+                pearson=float(stats.pearsonr(x, y)[0]),
+                spearman=float(stats.spearmanr(x, y)[0]), n=int(len(x)))
+
+
+@functools.lru_cache(maxsize=1)
+def _camera():
+    from lsst.obs.lsst import LsstCam
+    return LsstCam.getCamera()
+
+
+def corner_rows(v, cs, miw, basis, vset):
+    t, noll, _, _ = cs.table(v)
+    if t is None:
+        return []
+    f = optatmo_fits.load_fit(v, VARIANT)
+    rot = np.deg2rad(float(f['rot']))
+    t = t.assign(corner=t.detector.str[:3])
+    g = t.groupby('corner')
+    cx = np.degrees(g.thx_OCS.median().to_numpy())
+    cy = np.degrees(g.thy_OCS.median().to_numpy())
+    w = wavefront_at(f['A'][-1], basis, cx, cy, jmax=28)
+    ids = [_camera()[f'{c}_SW0'].getId() for c in g.groups]
+    mz = miw.zernikes(cx, cy, rot, 28, ids)
+    rows = []
+    for k, c in enumerate(g.groups):
+        sub = g.get_group(c)
+        for i, j in enumerate(noll):
+            rows.append(dict(visit=v, set=vset, corner=c, noll=j, psf=w[k, j],
+                             cwfs=float(np.nanmedian(sub[f'ztot_{i}'])) - mz[k, j]))
+    return rows
+
+
+def pages(pdf, c, t):
+    sets = list(t.set.unique())
+    fig, axes = plt.subplots(4, 1, figsize=(11, 10), sharex=True)
+    js = sorted(t.noll.unique())
+    for ax, key, lab in zip(axes, ['slope', 'pearson', 'spearman', 'nmad_diff_um'],
+                            ['Huber slope (dimensionless, fit per CWFS)', 'Pearson r',
+                             'Spearman rho', 'nmad(fit - CWFS) (µm)']):
+        for k, s in enumerate(sets):
+            u = t[t.set == s].set_index('noll').reindex(js)
+            ax.plot(np.arange(len(js)) + (k - 0.5) * 0.2, u[key], 'os'[k], ms=4,
+                    label=f'{s} ({c[c.set == s].visit.nunique()} visits, count)')
+        ax.axhline(0, color='k', lw=0.5)
+        if key == 'slope':
+            ax.axhline(1, color='k', lw=0.5, ls=':')
+        ax.set_ylabel(lab, fontsize=8)
+    axes[-1].set_xticks(range(len(js)), [f'Z{j}' for j in js], fontsize=7)
+    axes[0].legend(fontsize=8)
+    fig.suptitle(f'Corner wavefront, optatmo_fits {VARIANT} against Danish 1.4 sparse CWFS '
+                 'minus d14s MIW, 4 corners per visit', fontsize=10)
+    fig.tight_layout()
+    pdf.savefig(fig)
+    plt.close(fig)
+    for s in sets:
+        cs = c[c.set == s]
+        fig, axes = plt.subplots(4, 4, figsize=(11, 11))
+        for ax, j in zip(axes.flat, js):
+            g = cs[cs.noll == j]
+            v = np.r_[g.cwfs, g.psf]
+            v = v[np.isfinite(v)]
+            lo, hi = np.percentile(v, [0.5, 99.5])
+            ax.hexbin(g.cwfs, g.psf, gridsize=40, extent=(lo, hi, lo, hi), mincnt=1,
+                      cmap='viridis', bins='log')
+            h = t[(t.set == s) & (t.noll == j)].iloc[0]
+            ax.plot([lo, hi], [lo, hi], 'w:', lw=0.8)
+            ax.plot([lo, hi], h.intercept + h.slope * np.array([lo, hi]), 'r-', lw=0.8)
+            ax.set_xlim(lo, hi); ax.set_ylim(lo, hi); ax.set_aspect('equal')
+            ax.set_title(f'Z{j}: slope {h.slope:.2f}, r {h.pearson:.2f}, rho {h.spearman:.2f}, '
+                         f'n {h.n}', fontsize=7)
+            ax.tick_params(labelsize=5)
+        for ax in axes.flat[len(js):]:
+            ax.axis('off')
+        fig.supxlabel('Danish 1.4 sparse CWFS minus d14s MIW (µm)', fontsize=9)
+        fig.supylabel('PSF-moment fit at the corner (µm)', fontsize=9)
+        fig.suptitle(f'{s} visits: corner Zernikes, fit against CWFS (log counts); red Huber '
+                     'fit, dotted y = x', fontsize=10)
+        fig.tight_layout()
+        pdf.savefig(fig)
+        plt.close(fig)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--fam-list', required=True, help='FAM in-focus visit ids, one per line')
+    args = ap.parse_args()
+    fam = {int(x) for x in open(args.fam_list).read().split()}
+    vcfg = optatmo_fits.variant_config(VARIANT)
+    miw = MIWCombined(_miw(vcfg['miw'], vcfg['miw_filter'])[0],
+                      _miw(vcfg['miw_fallback'], vcfg['miw_filter'])[0])
+    cs = CwfsStart(vcfg['cwfs_tables'], vcfg['cwfs_science'])
+    visits = optatmo_fits.visits(VARIANT)
+    basis = optatmo_fits.load_basis(visits[0], VARIANT)
+    rows = []
+    for k, v in enumerate(visits):
+        rows += corner_rows(v, cs, miw, basis, 'FAM in-focus' if v in fam else 'science')
+        if k % 200 == 0:
+            print(f'{k} of {len(visits)}', flush=True)
+    c = pd.DataFrame(rows)
+    t = pd.DataFrame([dict(set=s, noll=j, nmad_diff_um=float(nmad((g.psf - g.cwfs).dropna()
+                                                                  .to_numpy())),
+                           **huber(g.cwfs.to_numpy(), g.psf.to_numpy()))
+                      for (s, j), g in c.groupby(['set', 'noll'])])
+    run = study_run('optatmo/science_fit', 'compare_d14s_corners')
+    c.to_parquet(run.path / 'corners.parquet', index=False)
+    t.to_csv(run.path / 'terms.csv', index=False)
+    with PdfPages(run.path / 'compare.pdf') as pdf:
+        pages(pdf, c, t)
+    print(t.round(3).to_string(index=False))
+    print(f'wrote {run.path}')
+
+
+if __name__ == '__main__':
+    main()

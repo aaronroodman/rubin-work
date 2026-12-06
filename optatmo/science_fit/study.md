@@ -21,6 +21,37 @@ None yet.
 
 ## Log
 
+### 2026-12-06 — d14s fits of 926 FAM in-focus and 200 science visits; corners against the CWFS
+
+`optatmo_fits` `d14s-se50_34-ftf` (`88a1acb`; Slurm 48990185, 4 H200 on
+`kipac:kipac@hopper`, 7.6 GPU-hours): d14s MIW (`d14s-A_50_34_i_fsm_sparse_with22`) on
+its 15 terms, batoid `official-20260528a` on the rest, pupil Z4 to Z28, start from the
+Danish 1.4 sparse corners, ConsDB rotator angle, bins beyond the 1.75 deg MIW grid
+dropped (median 52 FAM, 61 science, of about 760). Visit lists in
+`output/20261206_d14s_visit_lists` (science: 200 at random, seed 0, from the 520 with
+stars on 180 or more detectors). 1,127 fits, median 20 s each; 3 FAM fits hit the
+5,000-iteration limit.
+
+`compare_d14s_corners.py`, run `output/20261206_compare_d14s_corners`: fit at the corners
+against Danish 1.4 sparse CWFS minus the d14s MIW (Huber slope, dimensionless, fit over
+CWFS; intercept µm; Pearson r; Spearman rho; n corner values):
+
+| term | FAM in-focus (n 3704) | science (n 804) |
+|---|---|---|
+| Z4 | 0.81, +0.24, 0.71, 0.70 | 0.76, +0.21, 0.58, 0.58 |
+| Z5 | 0.44, +0.03, 0.39, 0.36 | 0.39, +0.00, 0.35, 0.33 |
+| Z6 | 0.37, -0.19, 0.31, 0.31 | 0.38, -0.18, 0.35, 0.28 |
+| Z7 | 0.53, -0.40, 0.36, 0.39 | 0.34, -0.23, 0.26, 0.31 |
+| Z8 | 0.60, +0.09, 0.44, 0.44 | 0.52, +0.05, 0.38, 0.42 |
+| Z11 | 0.54, +0.03, 0.31, 0.33 | 0.57, +0.04, 0.39, 0.37 |
+
+- Z4 matches the old Danish 1.2 result (slope 0.81 over the same 926 visits).
+- Offsets: Z4 +0.24 µm and Z7 -0.40 µm (intercepts); the CWFS Z7 deviation is about
+  +0.5 µm on average, as noted for sparse against dense Danish.
+- Z14, Z15, Z20, Z21, Z27, Z28: the CWFS deviation spreads about 0.05 µm, the fit about
+  0.5 µm at the corners, r under 0.13: the PSF moments do not pin these terms at the
+  corners. Z22: the fit barely moves (slope 0.04).
+
 ### 2026-12-02 — which visits have PSF star catalogs
 
 `code/survey_star_catalogs.py`, run `output/20261202_survey/` (`visits.parquet`,
