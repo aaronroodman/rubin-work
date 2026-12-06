@@ -9,6 +9,8 @@ stats, `rubinwork.corner_compare`) and writes ``wfs_corner_compare.pdf``:
   - per corner: time history (FAM interpolation and CWFS median against image ordinal);
   - summary: Pearson r, Spearman rho, Huber slope, offset and robust RMS against Zj,
     all corners;
+  - offsets: median CWFS - FAM per corner (mean of its sensors) and per sensor against
+    Zj, all programs and the T614 triplets; the Z4 offset by night and against elevation;
   - validation: every val_stride-th triplet, Z5-Z8 against focal-plane azimuth, showing
     the FAM annulus donuts and CWFS donuts with the FAM ring fit, the interpolation and
     the CWFS median (reads those triplets' donuts from the product's two upstreams).
@@ -21,11 +23,14 @@ import argparse
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 import pyarrow.dataset as pads
 import pyarrow.parquet as pq
+from scipy.stats import pearsonr, spearmanr
 
 from rubinwork import corner_compare as cc
 from rubinwork.common import study_run
+from rubinwork.common.utils import nmad
 from rubinwork.products import catalog, wfs_corner_compare as wcc
 
 
@@ -50,6 +55,83 @@ def validation_donuts(variant, build_dir, keys, coord, r_min, r_max):
         out[k] = (np.degrees(np.arctan2(f[tyc], f[txc])) % 360, np.stack(f[zc].values),
                   np.degrees(np.arctan2(c[tyc], c[txc])) % 360, np.stack(c[zc].values))
     return out
+
+
+def median_offsets(d, by):
+    """Median and its error (1.2533 nMAD / sqrt(n)) of ``d`` per group, µm."""
+    g = d.groupby(by).d
+    return pd.DataFrame(dict(med=g.median(), err=1.2533 * g.agg(nmad) / np.sqrt(g.size()),
+                             n=g.size()))
+
+
+def offset_pages(pdf, plt, table, coord, label):
+    """Median CWFS - FAM per corner and Zj, and the Z4 offset by night and elevation.
+
+    The corner value is the mean over its sensors (SW0 extra and SW1 intra when
+    unpaired), per triplet.
+    """
+    t = table.dropna(subset=['fam_interp', 'cwfs_median']).copy()
+    t['d'] = t.cwfs_median - t.fam_interp
+    t['raft'] = t.corner.str[:3]
+    key = ['day_obs', 'seq_num', 'raft', 'j']
+    corner = (t.groupby(key).agg(d=('d', 'mean'), alt=('alt_deg', 'first'),
+                                 prog=('science_program', 'first')).reset_index())
+    t614 = corner.prog.str.startswith('BLOCK-T614')
+    sets = [('all programs', corner, t), ('BLOCK-T614 triplets', corner[t614],
+                                          t[t.science_program.str.startswith('BLOCK-T614')])]
+    fig, axes = plt.subplots(2, 1, figsize=(15, 9), constrained_layout=True)
+    for ax, (name, c, s) in zip(axes, sets):
+        js = sorted(c.j.unique())
+        x = {j: i for i, j in enumerate(js)}
+        for n, (r, g) in enumerate(median_offsets(c, ['raft', 'j']).reset_index().groupby('raft')):
+            ax.errorbar([x[j] + 0.12 * (n - 1.5) for j in g.j], g.med, g.err, fmt='o-', ms=4,
+                        lw=1.0, capsize=2, color=f'C{n}', label=f'{r}: mean of its sensors')
+            per = median_offsets(s[s.raft == r], ['corner', 'j']).reset_index()
+            if per.corner.nunique() > 1:
+                for sen, ls in zip(sorted(per.corner.unique()), (':', '--')):
+                    q = per[per.corner == sen]
+                    ax.plot([x[j] + 0.12 * (n - 1.5) for j in q.j], q.med, ls, lw=0.8,
+                            color=f'C{n}', label=sen)
+        ax.axhline(0, color='k', lw=0.6)
+        ax.set_xticks(range(len(js)), [f'Z{j}' for j in js])
+        ax.set_ylabel('median(CWFS − FAM) [µm]')
+        ax.grid(alpha=0.3)
+        ax.set_title(f'{name}: {c.groupby(["day_obs", "seq_num"]).ngroups} triplets', fontsize=10)
+        ax.legend(fontsize=6, ncol=4)
+    fig.suptitle(f'Median (CWFS − FAM interpolated) of Z_j per corner and per sensor, '
+                 f'error bars 1.2533 nMAD / sqrt(n) [{coord}, µm] — {label}', fontsize=11)
+    pdf.savefig(fig); plt.close(fig)
+
+    z4 = corner[corner.j == 4].groupby(['day_obs', 'seq_num']).agg(
+        d=('d', 'mean'), alt=('alt', 'first')).reset_index()
+    night = median_offsets(z4, 'day_obs').reset_index()
+    night = night[night.n >= 10]
+    fig, axes = plt.subplots(1, 2, figsize=(17, 6), constrained_layout=True,
+                             gridspec_kw=dict(width_ratios=[2, 1]))
+    ax = axes[0]
+    ax.errorbar(range(len(night)), night.med, night.err, fmt='o', ms=4, capsize=2)
+    ax.axhline(np.median(night.med), color='C1', lw=1.0,
+               label=f'median of nightly medians {np.median(night.med):+.3f} µm; '
+                     f'nMAD across nights {nmad(night.med):.3f} µm')
+    ax.axhline(0, color='k', lw=0.6)
+    step = max(1, len(night) // 25)
+    ax.set_xticks(range(0, len(night), step), night.day_obs.astype(str).values[::step],
+                  rotation=90, fontsize=7)
+    ax.set_ylabel('median(CWFS − FAM) of Z4, mean of 4 corners [µm]')
+    ax.set_xlabel('night (day_obs), nights with at least 10 triplets')
+    ax.legend(fontsize=8); ax.grid(alpha=0.3)
+    ax = axes[1]
+    lo, hi = np.percentile(z4.d, [1, 99])
+    hb = ax.hexbin(z4.alt, np.clip(z4.d, lo, hi), gridsize=35, mincnt=1, cmap='viridis')
+    fig.colorbar(hb, ax=ax, label='triplets (count)')
+    r, rho = pearsonr(z4.alt, z4.d)[0], spearmanr(z4.alt, z4.d)[0]
+    ax.set_xlabel('elevation [deg]')
+    ax.set_ylabel('Z4 CWFS − FAM, mean of 4 corners [µm]')
+    ax.set_title(f'Pearson r {r:.2f}, Spearman rho {rho:.2f} (dimensionless), n {len(z4)}',
+                 fontsize=9)
+    fig.suptitle(f'Z4 (CWFS − FAM interpolated), mean of 4 corners, by night and against '
+                 f'elevation [{coord}, µm] — {label}', fontsize=11)
+    pdf.savefig(fig); plt.close(fig)
 
 
 def main():
@@ -175,6 +257,8 @@ def main():
         axes.ravel()[0].legend(fontsize=8)
         fig.suptitle(f'CWFS vs FAM-interp summary — {label} ({coord})', fontsize=12)
         pdf.savefig(fig); plt.close(fig)
+
+        offset_pages(pdf, plt, table, coord, label)
 
         # ---- validation: Z5-Z8 vs azimuth, every val_stride-th triplet ----
         for key in val_keys:

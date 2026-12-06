@@ -174,3 +174,27 @@ scatter of CWFS about the Huber line, median over Zj).
 ### 2026-10-08 — backfilled from docs and history
 
 Moved from `aos/code/cwfs/` (less `run_wfs_mimic.py`, now its own study, and the `run_wfs_mktable.py` shim, which stays) and `aos/notebooks/cwfs/`. `robust_fit` moved to `rubinwork.common.utils`. Parked in the triage. Converted 2026-10-23 in phase 5.
+
+### 2026-12-06 — d14s offsets between CWFS and FAM
+
+Run `20261206_wfs_corner_compare` (d14s-fam_infocus @ 20261202). New pages after the
+summary: median(CWFS − FAM) per corner (mean of SW0 and SW1, per triplet) and per
+sensor, all programs and T614; and the Z4 offset by night and against elevation. The
+summary page's "offset" is the Huber intercept, which is not the mean offset when the
+slope is not 1.
+
+- Z4 has an offset in every corner. CWFS − FAM, OCS, T614 (1282 triplets): R00 −0.075,
+  R04 −0.066, R40 −0.112, R44 −0.101 µm of wavefront (errors 0.004–0.005 µm); mean of
+  the four −0.088 µm. All programs (3502 triplets): −0.048 to −0.087 µm, mean −0.071 µm.
+- It moves from night to night. The median of the nightly medians is −0.072 µm, with
+  nMAD 0.058 µm across 86 nights (at least 10 triplets each) and a range of −0.195 to
+  +0.068 µm. Per-night errors are mostly 0.01–0.03 µm, so the spread is real. Against
+  elevation: Pearson r −0.10, Spearman rho −0.15 (dimensionless, n 3502); against the
+  rotator angle, Spearman rho −0.06. This is the slow term that makes the
+  cwfs_covariance Z4 cf sigma 1.8 times the d2 estimate.
+- No other corner-mean offset reaches Z4's size. Z5–Z10 corner means are within
+  ±0.037 µm and change sign from corner to corner (field structure, not a common
+  offset; mean of four corners within ±0.007 µm). Z11 and higher are within ±0.007 µm.
+- Per sensor the offsets are larger and opposite between SW0 and SW1: Z11 −0.09 µm on
+  SW0 and +0.085 µm on SW1 in every corner, and Z5–Z8 up to ±0.13 µm. They cancel in
+  the corner mean; the intra/extra split is aos/intra_extra's question.
