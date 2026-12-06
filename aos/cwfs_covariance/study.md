@@ -43,5 +43,6 @@ rebuild, `aos/run_d13_corner.sbatch`).
   the interpolated FAM is less noisy than one CWFS corner.
 - Most of it is common to the four corners: for d14s d2 the part common to all 4
   corners carries 0.40–0.70 of each Z_j's variance (power), 0.6–0.7 for Z4–Z6.
-- d12 dense sigma is about 1.4–1.9 times d14s sparse for Z5–Z8 (dimensionless, d2,
-  median over corners).
+- d12 dense over d14s sparse sigma (dimensionless, d2, median over corners, CCS): Z4
+  1.15, Z5 1.39, Z6 1.58, Z7 1.93, Z8 2.02, Z9 1.55, Z10 1.52, Z11 3.92, Z14 2.32,
+  Z15 1.86, Z22 1.41.
