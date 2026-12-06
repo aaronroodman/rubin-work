@@ -14,15 +14,18 @@ Wavefront sources:
         Closed loop, so slow effects are corrected away; the within-session test is the
         one that can see them.
   fam   value_added fam_dz fam__danish_1_3__batoid__z1toz6__50_34: DZ(k, j) [um].
+  ol    the open-loop table of `build_open_loop.py` (deviation - Trim): corner Zernikes
+        [um], the 22 DOF [um, deg] and 12 v-modes [dimensionless]. Pass its parquet.
 
 Modes:
   base  the nuisance terms above.
-  ctrl  adds minutes since raise, M1M3, camera and outside air temperature and inside and
-        outside wind speed (ConsDB; missing values take the session median).
+  ctrl  adds minutes since raise, M1M3, camera and outside air temperature, inside and
+        outside wind speed and mean TMA truss temperature (ConsDB; missing values take
+        the session median).
   diff  first differences between consecutive visits of a session less than 10 min
         apart, which removes drifts the two series share within a session.
 
-    python aos/m1m3_forces/code/scan.py SESSIONS_RUN_DIR {cwfs,fam} [base|ctrl|diff]
+    python aos/m1m3_forces/code/scan.py SESSIONS_RUN_DIR {cwfs,fam,ol} [base|ctrl|diff] [OPEN_LOOP_PARQUET]
 """
 import sys
 import pathlib
@@ -44,7 +47,7 @@ warnings.simplefilter("ignore", pd.errors.PerformanceWarning)
 sess_dir, source = pathlib.Path(sys.argv[1]), sys.argv[2]
 mode = sys.argv[3] if len(sys.argv) > 3 else "base"
 N_GROUP, T_CUT = 10, 3.0
-MIN_VISITS = {"cwfs": 20, "fam": 10}
+MIN_VISITS = {"cwfs": 20, "fam": 10, "ol": 20}
 CWFS = ("d14-sparse_rso1224", "20261202")
 FAM = "fam__danish_1_3__batoid__z1toz6__50_34"
 
@@ -57,7 +60,7 @@ TEL = (IMS + [c + "_rms" for c in IMS] + BAL + [c + "_rms" for c in BAL] + HP
        + [c + "_rms" for c in HP] + ["m1m3_hp_absmax_force", "m1m3_min_since_raise"])
 NUIS = ["el", "el2", "srot", "crot", "zgrad"]
 CTRL = ["m1m3_min_since_raise", "m1m3_air_temp", "cam_air_temp", "outside_temp",
-        "wind_speed_inside", "wind_speed_outside"]
+        "wind_speed_inside", "wind_speed_outside", "truss_temp_mean_c"]
 if mode == "ctrl":
     TEL = [c for c in TEL if c != "m1m3_min_since_raise"]
     NUIS = NUIS + CTRL
@@ -82,6 +85,13 @@ if source == "cwfs":
     UNIT = {c: "arcsec" if c.endswith("blur") else "um" for c in WF}
     d = v.merge(w.reset_index(), on=["day_obs", "seq_num"])
     label = f"cwfs_science {CWFS[0]}@{CWFS[1]}, mode {mode}"
+elif source == "ol":
+    ol = pd.read_parquet(sys.argv[4])
+    WF = [c for c in ol.columns if c.startswith(("olz_", "oldof", "olv"))]
+    UNIT = {c: "deg" if c in ("oldof3", "oldof4", "oldof8", "oldof9") else
+            "dimensionless" if c.startswith("olv") else "um" for c in WF}
+    d = v.merge(ol[["visit_id"] + WF], on="visit_id")
+    label = f"open loop (deviation - Trim) {sys.argv[4].split('/')[-2]}, mode {mode}"
 else:
     f = va.fam_dz(FAM)
     WF = [c for c in f.columns if c.startswith("dz_k") and not c.endswith("_err")]

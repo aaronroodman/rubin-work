@@ -3,7 +3,7 @@ study: m1m3_forces
 topic: aos
 status: active
 question: Do the per-visit M1M3 support states (balance forces and moments, hardpoint forces, IMS position) change the wavefront, as seen in the coadd-minus-MIW residual and the open-loop DOF?
-answer: 'No robust effect of the high-moment state: high sessions differ from gradient-matched normal neighbours in 0 of 52 open-loop quantities at p < 0.01 (16 pairs), and are not worse in coadd-minus-MIW residual (4 of 5 lower). A scan of all support telemetry finds nothing in FAM DZ; in closed-loop CWFS, balance fx and IMS rz carry a field-constant Z7 of about 0.02 um per typical in-session swing.'
+answer: 'No robust effect of the high-moment state: high sessions differ from gradient-matched normal neighbours in 0 of 52 open-loop quantities at p < 0.01 (16 pairs), and are not worse in coadd-minus-MIW residual (4 of 5 lower). Within a session, lateral balance force fx and IMS rz move field-constant coma: open loop (deviation - Trim) Z7 changes 0.024-0.037 um per typical swing, about 15 % of its in-session spread, through M2 rx, camera ry and v5. FAM DZ shows nothing; a balance fz focus term does not survive the truss-temperature control.'
 uses:
   coadds: d14s-A_50_34_i_fsm_with22_5rot@20261203
   fam_tables: d14-sparse@20261203
@@ -20,9 +20,64 @@ Do the per-visit M1M3 support states (balance forces and moments, hardpoint forc
 
 ## Current answer
 
-No robust effect of the high-moment state: high sessions differ from gradient-matched normal neighbours in 0 of 52 open-loop quantities at p < 0.01 (16 pairs), and are not worse in coadd-minus-MIW residual (4 of 5 lower). A scan of all support telemetry finds nothing in FAM DZ; in closed-loop CWFS, balance fx and IMS rz carry a field-constant Z7 of about 0.02 um per typical in-session swing.
+No robust effect of the high-moment state: high sessions differ from gradient-matched normal neighbours in 0 of 52 open-loop quantities at p < 0.01 (16 pairs), and are not worse in coadd-minus-MIW residual (4 of 5 lower). Within a session, lateral balance force fx and IMS rz move field-constant coma: open loop (deviation - Trim) Z7 changes 0.024-0.037 um per typical swing, about 15 % of its in-session spread, through M2 rx, camera ry and v5. FAM DZ shows nothing; a balance fz focus term does not survive the truss-temperature control.
 
 ## Log
+
+### 2026-12-06 — open loop (deviation - Trim) against support telemetry
+
+`code/build_open_loop.py` (run `20261206_open_loop`): science visits 20251209-20261114.
+Nights dropped for the hexapod LUT: the `thermal_focus` offset nights, 20251214, 20251216,
+and 20251209. The night-median check (LUT minus a reference model fit on 20251209-20260713)
+flags all the offset nights in the sample by itself, and 20251209, where camera dx and dy
+sit +702 and -1192 um off. No LUT change after July: the 14 nights to 20261114 sit
+within the reference scatter. 71,280 visits on 136 nights. Deviation from
+`cwfs_science d14-sparse_rso1224` corners, 22/12 recovery on fitted `sparse_with22@20261114`,
+Trim from `value_added`, as in `aos/elevation_pairs`. Open-loop corner Zernikes are
+deviation - S x Trim, with S the corner matrix the recovery inverts; DOF and v-modes are
+deviation - Trim. Median |S x Trim| 0.024 um against median |deviation| 0.063 um.
+
+`scan.py ol` (60 corner Zernikes, 22 DOF, 12 v-modes against 38 telemetry quantities):
+
+| mode | visits | pairs with \|t\| > 3 | null median (range) | past Bonferroni |
+|---|---|---|---|---|
+| base | 71,134 | 366 | 96 | 3 |
+| ctrl, with truss temperature | 61,756 | 256 | 48 (15-71) | 1 |
+| diff | 70,758 | 474 | 54 | 27 |
+
+`code/robustness.py` (run `20261206_robustness`) tests the leading pairs, corner-mean
+Zernikes, against the control set and five session groupings:
+
+| pair | partial rho, ctrl + truss | t over 5 groupings |
+|---|---|---|
+| balance fx, M2 rx (dof3) | +0.182 | +6.9 to +9.4 |
+| balance fx, v5 | +0.195 | +4.4 to +10.2 |
+| balance fx, camera ry (dof9) | -0.102 | -5.5 to -3.9 |
+| balance fx, Z7 | -0.115 | -5.1 to -4.5 |
+| IMS rz, Z7 | +0.284 | +3.7 to +7.4 |
+| IMS rx, v5 | +0.157 | +3.5 to +6.8 |
+| IMS z, Z22 | -0.159 | -3.5 to -2.0 |
+| balance fz, Z4 | -0.105 | -3.3 to -1.5 |
+
+Coma holds up: balance fx and IMS rz move Z7 and the coma-making tilts (M2 rx, camera ry,
+v5) with every control set and grouping. The focus pair does not. Balance fz against v1 is
+t = -0.6 in the scan base and only grows with the air-temperature controls. The truss
+temperature (partial rho -0.57 with v1) halves it, and its t spans -3.3 to -1.5 over
+groupings.
+
+Sizes (`key_pairs.py` open loop, run `20261206_key_pairs_open_loop`, Huber with ctrl +
+truss), times the in-session spread of the telemetry after the controls:
+
+| pair | slope | spread | implied change |
+|---|---|---|---|
+| Z7 on IMS rz | +2.18 +- 0.61 um per arcsec | 0.0172 arcsec | +0.037 um |
+| Z7 on balance fx | -5.0e-3 +- 2.1e-3 um per N | 4.85 N | -0.024 um |
+| v5 on balance fx | +1.08e-3 +- 0.30e-3 per N | 4.85 N | +0.0052 (v5 in-session std 0.031) |
+| M2 rx on balance fx | +5.9e-5 +- 1.7e-5 deg per N | 4.85 N | +0.0003 deg (std 0.0012 deg) |
+| Z4 on balance fz | -3.2e-3 +- 0.7e-3 um per N | 22.2 N | -0.071 um (Z4 std 1.07 um) |
+
+Open-loop Z7 per typical swing is 0.024-0.037 um, against 0.018-0.020 um closed loop, and
+13-20 % of Z7's in-session spread of 0.18 um.
 
 ### 2026-12-06 — telemetry scan against FAM and CWFS wavefront
 
