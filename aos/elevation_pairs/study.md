@@ -3,11 +3,12 @@ study: elevation_pairs
 topic: aos
 status: answered
 question: How many same-night science visit pairs change elevation by at least 10 deg with azimuth and camera rotator angle each within 5 deg and the band unchanged, and do they give an elevation LUT sample to compare with the bounce tests?
-answer: 'After the last LUT change (66,306 pairs within 5 min with |dEl| >= 2.5 deg, 107 nights, Danish 1.3, 22/12), deviation - Trim has a DZ(1,4) slope of -0.0100 +- 0.0032 um of wavefront per deg at midpoint elevations 25-40 deg, +0.0033 +- 0.0011 at 40-55 deg and -0.0002 +- 0.0007 at 55-75 deg (night-clustered errors). The 22/12 bounce points (bounce_aba d13-batoid-22_12) between 30, 40 and 50 deg imply -0.043 and +0.024 um per deg: same signs, 4 and 7 times larger. Over the 12 v-modes and 22 DOF, 31 of the 38 bounce secants above 3 sigma have the pair slope''s sign; the median pair/bounce slope ratio is 0.14 (dimensionless). Camera dx agrees with the bounce (-421 +- 54 against -525 +- 107 um from 70 to 30 deg); camera rx, camera ry and M2 dy have the bounce sign at 50-70% of its size; camera dy and v1 disagree.'
+answer: 'On the Danish 1.4 sparse fit (66,335 pairs, 107 nights, 22/12 on sparse_with22), the pairs and the BLOCK-T720 bounce agree in the camera hexapod from 70 to 30 deg: Cam_dx −395 ± 38 against −379 ± 41 µm, Cam_dy +239 ± 37 against +268 ± 50 µm and Cam_rx −0.00210 ± 0.00018 against −0.00204 ± 0.00015 deg (Danish 1.3 Cam_dy: −194 ± 64 against −900 ± 99 µm). Cam_ry and M2_dy have the bounce sign at 50–70% of its size; v1 disagrees. 32 of 38 bounce secants above 3 sigma share the pair slope''s sign.'
 uses:
-  value_added: v1@20261118
-  cwfs_science: d13-blitz_rso1071@20261026
-  bounce_aba: d13-batoid-22_12@20261121
+  bounce_aba: d13-batoid-22_12@20261121, d14s-batoid-22_12@20261206
+  cwfs_science: d13-blitz_rso1071@20261026, d14-sparse_rso1224@20261202
+  fitted_smatrix: sparse_with22@20261114
+  value_added: v1@20261118, v1@20261204
 started: 2026-10-29
 ---
 
@@ -19,9 +20,45 @@ How many same-night science visit pairs change elevation by at least 10 deg with
 
 ## Current answer
 
-After the last LUT change (66,306 pairs within 5 min with |dEl| >= 2.5 deg, 107 nights, Danish 1.3, 22/12), deviation - Trim has a DZ(1,4) slope of -0.0100 +- 0.0032 um of wavefront per deg at midpoint elevations 25-40 deg, +0.0033 +- 0.0011 at 40-55 deg and -0.0002 +- 0.0007 at 55-75 deg (night-clustered errors). The 22/12 bounce points (bounce_aba d13-batoid-22_12) between 30, 40 and 50 deg imply -0.043 and +0.024 um per deg: same signs, 4 and 7 times larger. Over the 12 v-modes and 22 DOF, 31 of the 38 bounce secants above 3 sigma have the pair slope's sign; the median pair/bounce slope ratio is 0.14 (dimensionless). Camera dx agrees with the bounce (-421 +- 54 against -525 +- 107 um from 70 to 30 deg); camera rx, camera ry and M2 dy have the bounce sign at 50-70% of its size; camera dy and v1 disagree. v1 per deg (dimensionless): -3.4e-4 +- 2.0e-4, +2.9e-4 +- 0.7e-4 and +0.4e-4 +- 0.5e-4 in the same bins. Write-up: `notes/20261122-aos-elevation-pairs/note.md`.
+On the Danish 1.4 sparse fit (d14s), the elevation pairs and the BLOCK-T720 bounce agree in the camera hexapod. Write-ups: `notes/20261122-aos-elevation-pairs/note.md` (Danish 1.3) and `notes/20261206-aos-bounce-aba-d14s/note.md` (the d14s bounce).
+
+The sample: 66,335 pairs within 5 min with |dEl| >= 2.5 deg, 107 nights from 20251209 to 20260713. Deviation − Trim is recovered in 22/12 from the `cwfs_science d14-sparse_rso1224` corners on the fitted `sparse_with22` matrix, and compared with `bounce_aba d14s-batoid-22_12`.
+
+- Pair slopes summed from 70 to 30 deg, against the 30 deg bounce leg:
+  - Cam_dx −395 ± 38 against −379 ± 41 µm;
+  - Cam_dy +239 ± 37 against +268 ± 50 µm;
+  - Cam_rx −0.00210 ± 0.00018 against −0.00204 ± 0.00015 deg;
+  - Cam_dz −72 ± 12 against −67 ± 12 µm;
+  - M2_dz +70 ± 13 against +45 ± 12 µm.
+- Cam_ry (+0.00097 ± 0.00015 against +0.00192 ± 0.00010 deg) and M2_dy (+56 ± 7 against +80 ± 9 µm) have the bounce sign at 50–70% of its size. v1 disagrees: +0.003 ± 0.002 against +0.021 ± 0.002 (dimensionless).
+- On Danish 1.3, camera dy disagreed: −194 ± 64 against −900 ± 99 µm. The sparse fit changes both measurements the same way. They use different visits and different sensors (corner sensors against full-focal-plane FAM), but they share the fit, so a common fit bias is not ruled out.
+- Over the 12 v-modes and 22 DOF, 32 of the 38 bounce secants above 3 sigma have the pair slope's sign. The median pair/bounce slope ratio is 0.18 (dimensionless).
+- DZ(1,4) slope of deviation − Trim, in µm of wavefront per deg, unchanged from Danish 1.3: −0.0100 ± 0.0031 at midpoint elevations 25–40 deg, +0.0033 ± 0.0011 at 40–55 deg and −0.0002 ± 0.0007 at 55–75 deg (night-clustered errors).
 
 ## Log
+
+### 2026-12-06 — Danish 1.4 sparse: pairs against the d14s bounce
+
+Moved to Danish 1.4 sparse: `notebooks/elevation_pairs_bins_v2.ipynb` (`af18e3a`), run `20261206_bins_d14s_22_12_dt5min_del2p5_lut20251209`.
+
+- Corners from `cwfs_science d14-sparse_rso1224` on the 15 sparse Noll j, 22/12 on the fitted `sparse_with22@20261114` matrix, bounce points from `bounce_aba d14s-batoid-22_12@20261206`. Trim from `value_added` snapshot 20261204.
+- Nights are capped at 20260713, the last night of the Danish 1.3 run, so the comparison isolates the processing. The d14s corners reach 20261114, and extending the sample needs a check for hexapod LUT changes after July.
+- Sample: 66,335 pairs with a state, 107 nights, 42,349 visits; Danish 1.3 had 66,306, 107 and 42,321. Median subspace residual 0.086 µm of wavefront.
+- 70 to 30 deg, pairs against bounce:
+  - Cam_dx −395 ± 38 against −379 ± 41 µm; Cam_dy +239 ± 37 against +268 ± 50 µm;
+  - Cam_rx −0.00210 ± 0.00018 against −0.00204 ± 0.00015 deg; Cam_dz −72 ± 12 against −67 ± 12 µm;
+  - M2_dz +70 ± 13 against +45 ± 12 µm; M2_dy +56 ± 7 against +80 ± 9 µm;
+  - Cam_ry +0.00097 ± 0.00015 against +0.00192 ± 0.00010 deg; v1 +0.003 ± 0.002 against +0.021 ± 0.002 (dimensionless).
+- Danish 1.3 had Cam_dy −194 ± 64 against −900 ± 99 µm and Cam_rx −0.00306 against −0.00437 deg. With the sparse fit, camera dy now agrees between the two measurements.
+- 32 of 38 bounce secants above 3 sigma have the pair slope's sign (Danish 1.3: 31 of 38). Median pair/bounce slope ratio 0.18, against 0.14 (dimensionless).
+- DZ(1,4) bin slopes are unchanged to 0.0001 µm per deg.
+- The pairs note's `make_figures.py` was run on this run, with its output in the run's `note_figures/`. The note itself is not updated.
+
+Next:
+- extend past 20260713 once the LUT history after July is checked;
+- the v1 disagreement.
+
+![Hexapod DOF, pairs against the d14s bounce](figures/fig05_hexapods_bounce_d14s.png)
 
 ### 2026-11-22 — note: elevation pairs against the 22/12 bounce
 
