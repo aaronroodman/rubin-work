@@ -35,9 +35,8 @@ from rubinwork.products.smatrix_ladders.builders import find_ladders as fl
 
 FRAMES = ("OCS", "CCS")
 METHODS = ("direct", "centered")
-RAFT = {191: "R00", 192: "R00", 195: "R04", 196: "R04",
-        199: "R40", 200: "R40", 203: "R44", 204: "R44"}
 FP_RADIUS_DEG = 1.75
+MIN_DONUTS = 60
 
 
 def ladder_triplets(cfg):
@@ -100,9 +99,14 @@ def huber_dz(thx, thy, Z, noll, k_max):
     A, _ = focal_plane_zernike_basis(np.degrees(thx), np.degrees(thy), k_max, FP_RADIUS_DEG)
     coef = np.full((k_max, len(noll)), np.nan)
     err = np.full_like(coef, np.nan)
+    if len(A) < MIN_DONUTS:
+        return coef, err
     for jj in range(len(noll)):
-        r = sm.RLM(Z[:, jj], A, M=sm.robust.norms.HuberT()).fit()
-        coef[:, jj], err[:, jj] = r.params, r.bse
+        try:
+            r = sm.RLM(Z[:, jj], A, M=sm.robust.norms.HuberT()).fit()
+            coef[:, jj], err[:, jj] = r.params, r.bse
+        except (ZeroDivisionError, np.linalg.LinAlgError):
+            coef[:, jj] = np.linalg.lstsq(A, Z[:, jj], rcond=None)[0]
     return coef, err
 
 
@@ -177,7 +181,7 @@ def cwfs_z(tri, cfg):
                                   "thx_CCS", "thy_CCS"])
     dn = dn.rename(columns={"fam_seq_num": "seq_num"}).merge(tri.loc[tri.in_fam, key], on=key)
     pos = (dn.groupby(key + ["detector"]).median().reset_index()
-           .assign(corner=lambda d: d.detector.map(RAFT))
+           .assign(corner=lambda d: d.detector.str[:3])
            .groupby(key + ["corner"])[["thx_OCS", "thy_OCS", "thx_CCS", "thy_CCS"]]
            .mean().reset_index())
     g = g.merge(pos, on=key + ["corner"], how="left")

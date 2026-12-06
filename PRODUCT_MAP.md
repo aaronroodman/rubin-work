@@ -17,7 +17,12 @@ flowchart LR
     batoid_intrinsic -->|6| sim_donut_visit_fits
     batoid_intrinsic -->|3| sim_donut_visits
     batoid_intrinsic -->|3| sim_donuts
+    cwfs_covariance -->|1| smatrix_ladders
+    cwfs_science -->|1| optatmo_fits
+    cwfs_tables -->|1| optatmo_fits
+    cwfs_tables -->|1| smatrix_ladders
     cwfs_tables -->|5| wfs_corner_compare
+    fam_covariance -->|1| smatrix_ladders
     fam_tables -->|3| bounce_aba
     fam_tables -->|4| coadds
     fam_tables -->|3| cwfs_covariance
@@ -26,6 +31,7 @@ flowchart LR
     fam_tables -->|3| fam_covariance
     fam_tables -->|4| fam_tables
     fam_tables -->|15| miw
+    fam_tables -->|1| smatrix_ladders
     fam_tables -->|5| wfs_corner_compare
     fitted_smatrix -->|3| bounce_aba
     fitted_smatrix -->|7| miw
@@ -35,15 +41,16 @@ flowchart LR
     miw -->|4| coadds
     miw -->|2| dof_lut
     miw -->|5| miw
-    miw -->|1| optatmo_fits
-    psf_star_moments -->|1| optatmo_fits
+    miw -->|2| optatmo_fits
+    psf_star_moments -->|2| optatmo_fits
     sim_donut_visits -->|6| sim_donut_visit_fits
     sim_donuts -->|7| sim_donut_fits
     value_added -->|3| cwfs_covariance
     value_added -->|3| fam_covariance
     value_added -->|1| giant_donuts
+    value_added -->|1| smatrix_ladders
     wfs_corner_compare -->|3| cwfs_covariance
-    cwfs_science
+    wfs_corner_compare -->|1| smatrix_ladders
 ```
 
 ## Variants and their inputs (manifest)
@@ -114,6 +121,7 @@ flowchart LR
 | miw | `official-20260528a` | external | no |  |
 | miw | `official-gmegias-v3` | external | no |  |
 | miw | `staged-v1` | external | no |  |
+| optatmo_fits | `d14s-se50_34-ftf` | visits/2026071300342 | no | cwfs_science: d14-sparse_rso1224@20261202; cwfs_tables: d14s-fam_infocus@20261202; miw: d14s-A_50_34_i_fsm_sparse_with22@20261203; other terms official-20260528a@external; psf_star_moments: nv-s80-c45@visits/2026071300342 |
 | optatmo_fits | `se50_34-ftf` | visits/2026071300514 | no | miw: official-gmegias-v3@external; psf_star_moments: nv-s80-c45@visits/2026071300514 |
 | psf_star_moments | `nv-s80-c45` | visits/2026070500810 | no |  |
 | sim_donut_fits | `v4_speed_dense` | 20261121 | yes | batoid_intrinsic: v4_speed@20261121b; sim_donuts: v4_speed_mono@20261120, v4_speed_mono_edge@20261121 |
@@ -135,6 +143,7 @@ flowchart LR
 | sim_donuts | `v4_speed_mono` | 20261120 | yes | batoid_intrinsic: v4_speed@20261120 |
 | sim_donuts | `v4_speed_mono_dof_p2` | 20261122 | yes | batoid_intrinsic: v4_speed@20261121b |
 | sim_donuts | `v4_speed_mono_edge` | 20261121 | yes | batoid_intrinsic: v4_speed@20261121b |
+| smatrix_ladders | `d14s` | 20261206 | no | cwfs_covariance: d14s-T614@20261206; cwfs_tables: d14s-fam_infocus@20261202; fam_covariance: d14s-T614@20261204; fam_tables: d14-sparse@20261203; value_added: v1; wfs_corner_compare: d14s-fam_infocus@20261202 |
 | value_added | `v1` | snapshots/20261204 | yes |  |
 | wfs_corner_compare | `d12-ai_donut` | 20261024 | no | cwfs_tables: d12-ai_donut@20261013; fam_tables: danish_1_2@20261013 |
 | wfs_corner_compare | `d12-paired_3mm` | 20260707 | no |  |
@@ -211,13 +220,18 @@ Declared by studies (`uses:`): [aos/m1m3_forces](aos/m1m3_forces/study.md) d14s-
 
 ### cwfs_covariance
 
+Built into (manifest): `smatrix_ladders`.
+
 Declared by studies (`uses:`): [aos/cwfs_covariance](aos/cwfs_covariance/study.md) d12-T614@20261206; [aos/cwfs_covariance](aos/cwfs_covariance/study.md) d13-T614@20261206; [aos/cwfs_covariance](aos/cwfs_covariance/study.md) d14s-T614@20261206.
 
 | reader | kind | files (scanned) | literal variants |
 |---|---|---|---|
 | [aos/cwfs_covariance](aos/cwfs_covariance/study.md) | study | 2: `aos/cwfs_covariance/code/compare_variants.py`, `aos/cwfs_covariance/code/evaluate.py` |  |
+| `smatrix_ladders` | product | 1: `rubinwork/products/smatrix_ladders/builders/build_smatrix_ladders.py` |  |
 
 ### cwfs_science
+
+Built into (manifest): `optatmo_fits`.
 
 Declared by studies (`uses:`): [aos/cwfs](aos/cwfs/study.md) d13-blitz_rso1071@20261026; [aos/cwfs](aos/cwfs/study.md) d14-sparse_rso1224@20261202; [aos/cwfs_blur_intra_extra](aos/cwfs_blur_intra_extra/study.md) d13-blitz_rso1071@20261026; [aos/elevation_pairs](aos/elevation_pairs/study.md) d13-blitz_rso1071@20261026; [aos/elevation_pairs](aos/elevation_pairs/study.md) d14-sparse_rso1224@20261202; [nightlyiq/iq_environment](nightlyiq/iq_environment/study.md) d13-blitz_rso1071@20261026; [optatmo/science_fit](optatmo/science_fit/study.md) d14-sparse_rso1224@20261202.
 
@@ -226,12 +240,14 @@ Declared by studies (`uses:`): [aos/cwfs](aos/cwfs/study.md) d13-blitz_rso1071@2
 | [aos/cwfs](aos/cwfs/study.md) | study | 1: `aos/cwfs/code/run_cwfs_science_compare.py` |  |
 | [aos/cwfs_blur_intra_extra](aos/cwfs_blur_intra_extra/study.md) | study | 5: `aos/cwfs_blur_intra_extra/code/blur_gbt.py`, `aos/cwfs_blur_intra_extra/code/blur_thermal.py`, `aos/cwfs_blur_intra_extra/code/fetch_history.py`, `aos/cwfs_blur_intra_extra/code/fetch_thermal.py`, `aos/cwfs_blur_intra_extra/code/fetch_wind.py` |  |
 | [aos/elevation_pairs](aos/elevation_pairs/study.md) | study | 3: `aos/elevation_pairs/notebooks/elevation_pairs_bins_v1.ipynb`, `aos/elevation_pairs/notebooks/elevation_pairs_bins_v2.ipynb`, `aos/elevation_pairs/notebooks/elevation_pairs_state_v2.ipynb` |  |
+| [aos/m1m3_forces](aos/m1m3_forces/study.md) | study | 3: `aos/m1m3_forces/code/build_open_loop.py`, `aos/m1m3_forces/code/key_pairs.py`, `aos/m1m3_forces/code/scan.py` |  |
 | [nightlyiq/iq_environment](nightlyiq/iq_environment/study.md) | study | 2: `nightlyiq/iq_environment/code/ellipticity_drivers.py`, `nightlyiq/iq_environment/code/iq_correlations.py` |  |
 | [optatmo/science_fit](optatmo/science_fit/study.md) | study | 1: `optatmo/science_fit/code/survey_star_catalogs.py` |  |
+| `optatmo_fits` | product | 1: `rubinwork/products/optatmo_fits/builders/cwfs_start.py` |  |
 
 ### cwfs_tables
 
-Built into (manifest): `wfs_corner_compare`.
+Built into (manifest): `optatmo_fits`, `smatrix_ladders`, `wfs_corner_compare`.
 
 Declared by studies (`uses:`): [aos/cwfs](aos/cwfs/study.md) d12-refitWcs@20261013; [aos/cwfs](aos/cwfs/study.md) d13-blitz_unpaired@20261024; [aos/cwfs](aos/cwfs/study.md) d14s-fam_infocus@20261202.
 
@@ -241,6 +257,8 @@ Declared by studies (`uses:`): [aos/cwfs](aos/cwfs/study.md) d12-refitWcs@202610
 | [aos/processing_compare](aos/processing_compare/study.md) | study | 1: `aos/processing_compare/notebooks/aos_danish_tarts_compare_20260713.ipynb` |  |
 | `fam_tables` | product | 1: `rubinwork/products/fam_tables/gen_param_sets.py` |  |
 | `miw` | product | 1: `rubinwork/products/miw/Snakefile` |  |
+| `optatmo_fits` | product | 1: `rubinwork/products/optatmo_fits/builders/cwfs_start.py` |  |
+| `smatrix_ladders` | product | 1: `rubinwork/products/smatrix_ladders/builders/build_smatrix_ladders.py` |  |
 | `wfs_corner_compare` | product | 1: `rubinwork/products/wfs_corner_compare/builders/build_wfs_corner_compare.py` |  |
 | `rubinwork.products` | library | 1: `rubinwork/products/stage_scratch_product.py` |  |
 
@@ -252,16 +270,19 @@ Declared by studies (`uses:`): [aos/cwfs](aos/cwfs/study.md) d12-refitWcs@202610
 
 ### fam_covariance
 
+Built into (manifest): `smatrix_ladders`.
+
 Declared by studies (`uses:`): [aos/cwfs_covariance](aos/cwfs_covariance/study.md) d12-T614@20261204; [aos/cwfs_covariance](aos/cwfs_covariance/study.md) d13-T614@20261204; [aos/cwfs_covariance](aos/cwfs_covariance/study.md) d14s-T614@20261204; [aos/fam_covariance](aos/fam_covariance/study.md) d12-T614@20261204; [aos/fam_covariance](aos/fam_covariance/study.md) d13-T614@20261204; [aos/fam_covariance](aos/fam_covariance/study.md) d14s-T614@20261204.
 
 | reader | kind | files (scanned) | literal variants |
 |---|---|---|---|
 | [aos/cwfs_covariance](aos/cwfs_covariance/study.md) | study | 1: `aos/cwfs_covariance/code/evaluate.py` |  |
 | [aos/fam_covariance](aos/fam_covariance/study.md) | study | 2: `aos/fam_covariance/code/compare_variants.py`, `aos/fam_covariance/code/evaluate.py` |  |
+| `smatrix_ladders` | product | 1: `rubinwork/products/smatrix_ladders/builders/build_smatrix_ladders.py` |  |
 
 ### fam_tables
 
-Built into (manifest): `bounce_aba`, `coadds`, `cwfs_covariance`, `cwfs_tables`, `dof_lut`, `fam_covariance`, `fam_tables`, `miw`, `wfs_corner_compare`.
+Built into (manifest): `bounce_aba`, `coadds`, `cwfs_covariance`, `cwfs_tables`, `dof_lut`, `fam_covariance`, `fam_tables`, `miw`, `smatrix_ladders`, `wfs_corner_compare`.
 
 Declared by studies (`uses:`): [aos/bounce](aos/bounce/study.md) d14-sparse@20261203; [aos/bounce](aos/bounce/study.md) danish_1_3@20261028b; [aos/cwfs](aos/cwfs/study.md) d14-sparse@20261202; [aos/cwfs](aos/cwfs/study.md) danish_1_2@20261013; [aos/cwfs](aos/cwfs/study.md) danish_1_3@20261024; [aos/fam_covariance](aos/fam_covariance/study.md) d14-sparse@20261203; [aos/fam_covariance](aos/fam_covariance/study.md) danish_1_2@20261025b; [aos/fam_covariance](aos/fam_covariance/study.md) danish_1_3@20261028b; [aos/fam_dz_sparse_vs_dense](aos/fam_dz_sparse_vs_dense/study.md) d13-sparse@20261106; [aos/fam_dz_sparse_vs_dense](aos/fam_dz_sparse_vs_dense/study.md) danish_1_3@20261028b; [aos/m1m3_forces](aos/m1m3_forces/study.md) d14-sparse@20261203; [aos/miw_hull](aos/miw_hull/study.md) danish_1_2@20261014; [aos/miw_smatrix_consistency](aos/miw_smatrix_consistency/study.md) d13-sparse@20261106; [aos/miw_smatrix_consistency](aos/miw_smatrix_consistency/study.md) d13-sparse@20261116; [aos/miw_smatrix_consistency](aos/miw_smatrix_consistency/study.md) d14-sparse@20261203; [aos/miw_smatrix_consistency](aos/miw_smatrix_consistency/study.md) danish_1_3@20261028b; [aos/miw_smatrix_consistency](aos/miw_smatrix_consistency/study.md) danish_1_3@20261116; [aos/rbr_dof_bimodality](aos/rbr_dof_bimodality/study.md) d14-sparse@20261203; [aos/unpaired_intra_vs_extra](aos/unpaired_intra_vs_extra/study.md) danish_1_3_test@20261013; [aos/unpaired_intra_vs_extra](aos/unpaired_intra_vs_extra/study.md) danish_1_3_v1000@20261013.
 
@@ -287,6 +308,7 @@ Declared by studies (`uses:`): [aos/bounce](aos/bounce/study.md) d14-sparse@2026
 | `fam_covariance` | product | 1: `rubinwork/products/fam_covariance/builders/build_fam_covariance.py` |  |
 | `miw` | product | 1: `rubinwork/products/miw/Snakefile` |  |
 | `psf_star_moments` | product | 1: `rubinwork/products/psf_star_moments/builders/build.py` |  |
+| `smatrix_ladders` | product | 1: `rubinwork/products/smatrix_ladders/builders/build_smatrix_ladders.py` |  |
 | `value_added` | product | 1: `rubinwork/products/value_added/builders/build_fam_dz.py` |  |
 | `wfs_corner_compare` | product | 1: `rubinwork/products/wfs_corner_compare/builders/build_wfs_corner_compare.py` |  |
 | `rubinwork.products` | library | 1: `rubinwork/products/stage_scratch_product.py` |  |
@@ -296,11 +318,12 @@ Declared by studies (`uses:`): [aos/bounce](aos/bounce/study.md) d14-sparse@2026
 
 Built into (manifest): `bounce_aba`, `miw`.
 
-Declared by studies (`uses:`): [aos/bounce](aos/bounce/study.md) sparse_with22@20261114; [aos/elevation_pairs](aos/elevation_pairs/study.md) sparse_with22@20261114; [aos/miw_smatrix_consistency](aos/miw_smatrix_consistency/study.md) dense21@20261114; [aos/miw_smatrix_consistency](aos/miw_smatrix_consistency/study.md) sparse_no22@20261114; [aos/miw_smatrix_consistency](aos/miw_smatrix_consistency/study.md) sparse_with22@20261114; [aos/rbr_dof_bimodality](aos/rbr_dof_bimodality/study.md) sparse_with22@20261114.
+Declared by studies (`uses:`): [aos/bounce](aos/bounce/study.md) sparse_with22@20261114; [aos/elevation_pairs](aos/elevation_pairs/study.md) sparse_with22@20261114; [aos/miw_smatrix_consistency](aos/miw_smatrix_consistency/study.md) dense21@20261114; [aos/miw_smatrix_consistency](aos/miw_smatrix_consistency/study.md) sparse_no22@20261114; [aos/miw_smatrix_consistency](aos/miw_smatrix_consistency/study.md) sparse_with22@20261114; [aos/rbr_dof_bimodality](aos/rbr_dof_bimodality/study.md) sparse_with22@20261114; [smatrix/ladder_slopes](smatrix/ladder_slopes/study.md) 'sparse_with22@20261114']; [smatrix/ladder_slopes](smatrix/ladder_slopes/study.md) ['dense21@20261114'.
 
 | reader | kind | files (scanned) | literal variants |
 |---|---|---|---|
 | [aos/elevation_pairs](aos/elevation_pairs/study.md) | study | 1: `aos/elevation_pairs/notebooks/elevation_pairs_bins_v2.ipynb` |  |
+| [aos/m1m3_forces](aos/m1m3_forces/study.md) | study | 1: `aos/m1m3_forces/code/build_open_loop.py` |  |
 | `coadds` | product | 1: `rubinwork/products/coadds/Snakefile` |  |
 | `miw` | product | 1: `rubinwork/products/miw/Snakefile` |  |
 | `notes` | topic code, no study | 1: `notes/20261206-aos-bounce-aba-d14s/make_figures.py` |  |
@@ -408,9 +431,13 @@ Declared by studies (`uses:`): [aos/v4speed_danish_closure](aos/v4speed_danish_c
 | [aos/v4speed_mask_vs_batoid](aos/v4speed_mask_vs_batoid/study.md) | study | 2: `aos/v4speed_mask_vs_batoid/code/blur_check.py`, `aos/v4speed_mask_vs_batoid/code/mask_vs_batoid.py` |  |
 | `sim_donut_fits` | product | 1: `rubinwork/products/sim_donut_fits/builders/build.py` |  |
 
+### smatrix_ladders
+
+Declared by studies (`uses:`): [smatrix/ladder_slopes](smatrix/ladder_slopes/study.md) d14s@20261206.
+
 ### value_added
 
-Built into (manifest): `cwfs_covariance`, `fam_covariance`, `giant_donuts`.
+Built into (manifest): `cwfs_covariance`, `fam_covariance`, `giant_donuts`, `smatrix_ladders`.
 
 Declared by studies (`uses:`): [airflow/airflow_correlations](airflow/airflow_correlations/study.md) v1@20261105; [aos/cwfs_blur_intra_extra](aos/cwfs_blur_intra_extra/study.md) v1@snapshots/20261025b; [aos/cwfs_lut](aos/cwfs_lut/study.md) v1@current; [aos/elevation_pairs](aos/elevation_pairs/study.md) v1@20261118; [aos/elevation_pairs](aos/elevation_pairs/study.md) v1@20261204; [aos/intra_extra](aos/intra_extra/study.md) v1@current; [aos/m1m3_forces](aos/m1m3_forces/study.md) v1@snapshots/20261204; [nightlyiq/iq_environment](nightlyiq/iq_environment/study.md) v1@snapshots/20261105; [nightlyiq/iq_stochastic](nightlyiq/iq_stochastic/study.md) v1@snapshots/20261105; [thermal_focus/thermal_focus](thermal_focus/thermal_focus/study.md) v1@current; [thermal_focus/trim_calculator](thermal_focus/trim_calculator/study.md) v1@current; [value_added/compare_trim_consdb](value_added/compare_trim_consdb/study.md) v1@snapshots/20261104b; [value_added/psf_shape_frame](value_added/psf_shape_frame/study.md) v1@20261025b.
 
@@ -424,7 +451,7 @@ Declared by studies (`uses:`): [airflow/airflow_correlations](airflow/airflow_co
 | [aos/fam_covariance](aos/fam_covariance/study.md) | study | 1: `aos/fam_covariance/code/evaluate.py` |  |
 | [aos/giant_donut_pupil](aos/giant_donut_pupil/study.md) | study | 5: `aos/giant_donut_pupil/code/find_giant_nights.py`, `aos/giant_donut_pupil/code/giant_state.py`, `aos/giant_donut_pupil/code/night2_pipeline.py`, `aos/giant_donut_pupil/code/night2_review.py`, `aos/giant_donut_pupil/code/pairs_review.py` |  |
 | [aos/intra_extra](aos/intra_extra/study.md) | study | 1: `aos/intra_extra/notebooks/blur_intra_extra_offset.ipynb` |  |
-| [aos/m1m3_forces](aos/m1m3_forces/study.md) | study | 2: `aos/m1m3_forces/code/olr_test.py`, `aos/m1m3_forces/code/sessions.py` |  |
+| [aos/m1m3_forces](aos/m1m3_forces/study.md) | study | 6: `aos/m1m3_forces/code/build_open_loop.py`, `aos/m1m3_forces/code/key_pairs.py`, `aos/m1m3_forces/code/olr_test.py`, `aos/m1m3_forces/code/robustness.py`, `aos/m1m3_forces/code/scan.py`, `aos/m1m3_forces/code/sessions.py` |  |
 | [aos/rbr_dof_bimodality](aos/rbr_dof_bimodality/study.md) | study | 2: `aos/rbr_dof_bimodality/code/locate_split.py`, `aos/rbr_dof_bimodality/code/populations.py` |  |
 | [nightlyiq/iq_environment](nightlyiq/iq_environment/study.md) | study | 4: `nightlyiq/iq_environment/code/ellipticity_drivers.py`, `nightlyiq/iq_environment/code/ellipticity_validation.py`, `nightlyiq/iq_environment/code/fetch_consdb.py`, `nightlyiq/iq_environment/code/iq_correlations.py` |  |
 | [nightlyiq/iq_stochastic](nightlyiq/iq_stochastic/study.md) | study | 1: `nightlyiq/iq_stochastic/code/iq_vs_aos.py` |  |
@@ -436,11 +463,12 @@ Declared by studies (`uses:`): [airflow/airflow_correlations](airflow/airflow_co
 | `fam_covariance` | product | 1: `rubinwork/products/fam_covariance/builders/build_fam_covariance.py` |  |
 | `fam_tables` | product | 1: `rubinwork/products/fam_tables/builders/run_attach_telemetry.py` |  |
 | `giant_donuts` | product | 1: `rubinwork/products/giant_donuts/builders/import_study_runs.py` | `v1` |
+| `smatrix_ladders` | product | 1: `rubinwork/products/smatrix_ladders/builders/build_smatrix_ladders.py` |  |
 | `scratch` | topic code, no study | 4: `scratch/m1m3_cell/join_blocks.py`, `scratch/m1m3_cell/moment_history_visits.py`, `scratch/m1m3_cell/olr_vs_state.py`, `scratch/m1m3_cell/x_pervisit_test.py` |  |
 
 ### wfs_corner_compare
 
-Built into (manifest): `cwfs_covariance`.
+Built into (manifest): `cwfs_covariance`, `smatrix_ladders`.
 
 Declared by studies (`uses:`): [aos/cwfs](aos/cwfs/study.md) d12-refitWcs@20261024; [aos/cwfs](aos/cwfs/study.md) d13-blitz_unpaired@20261024; [aos/cwfs](aos/cwfs/study.md) d14s-fam_infocus@20261202.
 
@@ -450,6 +478,7 @@ Declared by studies (`uses:`): [aos/cwfs](aos/cwfs/study.md) d12-refitWcs@202610
 | [aos/cwfs](aos/cwfs/study.md) | study | 3: `aos/cwfs/code/run_wfs_corner_compare.py`, `aos/cwfs/notebooks/wfs_corner_compare_correlations-aidonut.ipynb`, `aos/cwfs/notebooks/wfs_corner_compare_correlations.ipynb` |  |
 | [optatmo/psf_vs_cwfs](optatmo/psf_vs_cwfs/study.md) | study | 1: `optatmo/psf_vs_cwfs/code/extract_cwfs_sigma.py` |  |
 | `cwfs_covariance` | product | 1: `rubinwork/products/cwfs_covariance/builders/build_cwfs_covariance.py` |  |
+| `smatrix_ladders` | product | 1: `rubinwork/products/smatrix_ladders/builders/build_smatrix_ladders.py` |  |
 
 ## Studies and the products they use
 
@@ -472,7 +501,7 @@ A study listed here reads at least one product. **undeclared** marks a product i
 | [aos/fam_dz_sparse_vs_dense](aos/fam_dz_sparse_vs_dense/study.md) | active | fam_tables, miw | fam_tables, miw |  |
 | [aos/giant_donut_pupil](aos/giant_donut_pupil/study.md) | active | batoid_intrinsic | batoid_intrinsic, value_added | value_added |
 | [aos/intra_extra](aos/intra_extra/study.md) | active | value_added | value_added |  |
-| [aos/m1m3_forces](aos/m1m3_forces/study.md) | active | coadds, fam_tables, miw, value_added | coadds, value_added |  |
+| [aos/m1m3_forces](aos/m1m3_forces/study.md) | active | coadds, fam_tables, miw, value_added | coadds, cwfs_science, fitted_smatrix, value_added | cwfs_science, fitted_smatrix |
 | [aos/mirror_edge_rolloff](aos/mirror_edge_rolloff/study.md) | active |  | giant_donuts | giant_donuts |
 | [aos/miw_compare_rbr](aos/miw_compare_rbr/study.md) | active | miw | miw |  |
 | [aos/miw_hull](aos/miw_hull/study.md) | answered | fam_tables, miw | miw |  |
@@ -498,6 +527,7 @@ A study listed here reads at least one product. **undeclared** marks a product i
 | [optatmo/psf_vs_cwfs](optatmo/psf_vs_cwfs/study.md) | parked |  | fam_tables, miw, optatmo_fits, psf_star_moments, wfs_corner_compare | fam_tables, miw, optatmo_fits, psf_star_moments, wfs_corner_compare |
 | [optatmo/science_fit](optatmo/science_fit/study.md) | active | cwfs_science | cwfs_science |  |
 | [psf/wavefront_to_psf](psf/wavefront_to_psf/study.md) | dropped |  | fam_tables | fam_tables |
+| [smatrix/ladder_slopes](smatrix/ladder_slopes/study.md) | active | fitted_smatrix, smatrix_ladders |  |  |
 | [smatrix/regularized_inversion](smatrix/regularized_inversion/study.md) | active | bounce_tables | bounce_tables |  |
 | [thermal_focus/thermal_focus](thermal_focus/thermal_focus/study.md) | active | value_added | value_added |  |
 | [thermal_focus/thermal_vmodes](thermal_focus/thermal_vmodes/study.md) | done |  | value_added | value_added |

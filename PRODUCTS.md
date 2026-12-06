@@ -72,6 +72,7 @@ Size is the total of the current build's files, or of the latest build when none
 | miw | `official-20260528a` |  | external | 2026-10-10 | 1 |  |
 | miw | `official-gmegias-v3` |  | external | 2026-10-10 | 1 |  |
 | miw | `staged-v1` |  | external | 2026-10-10 | 1 |  |
+| optatmo_fits | `d14s-se50_34-ftf` |  | visits/2026071300342 | 2026-12-06 | 565 | 0.9 |
 | optatmo_fits | `se50_34-ftf` |  | visits/2026071300514 | 2026-12-03 | 1446 | 0.9 |
 | psf_star_moments | `nv-s80-c45` |  | visits/2026070500810 | 2026-12-02 | 1570 | 2.3 |
 | sim_donut_fits | `v4_speed_dense` | 20261121 | 20261121 | 2026-11-21 | 1 | 1,077.6 |
@@ -93,6 +94,7 @@ Size is the total of the current build's files, or of the latest build when none
 | sim_donuts | `v4_speed_mono` | 20261120 | 20261120 | 2026-11-21 | 1 | 339.9 |
 | sim_donuts | `v4_speed_mono_dof_p2` | 20261122 | 20261122 | 2026-11-22 | 1 | 7,486.3 |
 | sim_donuts | `v4_speed_mono_edge` | 20261121 | 20261121 | 2026-11-21 | 1 | 1,819.3 |
+| smatrix_ladders | `d14s` |  | 20261206 | 2026-12-06 | 1 | 5.8 |
 | value_added | `v1` | snapshots/20261204 | snapshots/20261204 | 2026-12-04 | 9 | 5,642.1 |
 | wfs_corner_compare | `d12-ai_donut` |  | 20261024 | 2026-10-24 | 2 | 2.0 |
 | wfs_corner_compare | `d12-paired_3mm` |  | 20260707 | 2026-10-24 | 2 | 0.2 |

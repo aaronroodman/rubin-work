@@ -1,6 +1,6 @@
 # S-matrix ladder slopes: method
 
-> **Status:** agreed 2026-12-06; product `smatrix_ladders` d14s@20261206 built · **Kind:** reference (method)
+> **Status:** in use 2026-12-06; product `smatrix_ladders` d14s@20261206 · **Kind:** reference (method)
 
 ## Data
 
@@ -58,7 +58,7 @@ with the slope. In general it cannot be separated, so the slopes are reported as
 response plus drift. The elevation changes by a median of 1.27 deg (max 2.52 deg) over
 a ladder lasting a median of 7.1 min.
 
-- **Direct measurement:** consecutive ladders on one night usually return to the same
+- **Direct measurement:** consecutive ladders on one night usually (49 of 64 pairs) return to the same
   baseline Trim (every DOF except `dof5`) at their centres. Each ladder's intercept a_kj
   is its DZ at x = 0, the baseline state, at the ladder's mean time. For two such
   ladders, (a_B − a_A)/(t_B − t_A) is a drift rate that does not involve S. Divided by
@@ -70,6 +70,13 @@ a ladder lasting a median of 7.1 min.
   measured-minus-predicted residual shared by the ladders of a block points to drift.
 
 ## Comparison and figures
+
+- **Sign and prediction.** A Trim step δ changes the wavefront by −S·δ (the optical
+  state is Trim − Deviation, `value_added/docs/schema.md`). The predicted slope of a
+  ladder is −Σ_i S_i · dTrim_i/dx, with each dTrim_i/dx regressed over the ladder; it is 1
+  for the stepped DOF and 0 elsewhere, except `z11_sensitivity` (M2 dz +1, camera dz −1).
+- **Weights.** The weighted gain and the chi2 use the d2 slope error. The line fits show
+  that error is 1.47× too small (dimensionless; median sqrt(chi2/dof)).
 
 - Per ladder:
   - gain = s_meas·s_pred / |s_pred|² (dimensionless);
