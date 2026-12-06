@@ -3,7 +3,7 @@ study: m1m3_forces
 topic: aos
 status: active
 question: Do the per-visit M1M3 support states (balance forces and moments, hardpoint forces, IMS position) change the wavefront, as seen in the coadd-minus-MIW residual and the open-loop DOF?
-answer: 'No robust effect found. With per-visit balance moments, high sessions differ from gradient-matched normal neighbours in 0 of 52 open-loop quantities at p < 0.01 (16 pairs) and are not worse in coadd-minus-MIW residual (4 of 5 lower). Only M1M3 B1 shows a consistent hint, about +0.1 um of bending-mode amplitude per 1000 N m of balance mx.'
+answer: 'No robust effect of the high-moment state: high sessions differ from gradient-matched normal neighbours in 0 of 52 open-loop quantities at p < 0.01 (16 pairs), and are not worse in coadd-minus-MIW residual (4 of 5 lower). A scan of all support telemetry finds nothing in FAM DZ; in closed-loop CWFS, balance fx and IMS rz carry a field-constant Z7 of about 0.02 um per typical in-session swing.'
 uses:
   coadds: d14s-A_50_34_i_fsm_with22_5rot@20261203
   fam_tables: d14-sparse@20261203
@@ -20,9 +20,56 @@ Do the per-visit M1M3 support states (balance forces and moments, hardpoint forc
 
 ## Current answer
 
-No robust effect found. With per-visit balance moments, high sessions differ from gradient-matched normal neighbours in 0 of 52 open-loop quantities at p < 0.01 (16 pairs) and are not worse in coadd-minus-MIW residual (4 of 5 lower). Only M1M3 B1 shows a consistent hint, about +0.1 um of bending-mode amplitude per 1000 N m of balance mx.
+No robust effect of the high-moment state: high sessions differ from gradient-matched normal neighbours in 0 of 52 open-loop quantities at p < 0.01 (16 pairs), and are not worse in coadd-minus-MIW residual (4 of 5 lower). A scan of all support telemetry finds nothing in FAM DZ; in closed-loop CWFS, balance fx and IMS rz carry a field-constant Z7 of about 0.02 um per typical in-session swing.
 
 ## Log
+
+### 2026-12-06 — telemetry scan against FAM and CWFS wavefront
+
+`code/scan.py` (runs `20261206_scan_{fam,cwfs}_{base,ctrl,diff}`): 38 `m1m3_support`
+quantities (IMS position, balance and hardpoint net force and moment, each mean and
+in-exposure RMS; largest hardpoint force; minutes since raise) against every wavefront
+quantity, as the within-session partial rank correlation (elevation, elevation^2,
+rotator sin and cos, vertical gradient partialled out). t over session groups. The null
+rotates each session's telemetry in time, which keeps autocorrelation. `ctrl` adds
+minutes since raise, M1M3, camera and outside air temperature and inside and outside
+wind; `diff` uses consecutive-visit differences under 10 min apart.
+
+| source | mode | visits | pairs | pairs with \|t\| > 3 | null median (range) | past Bonferroni |
+|---|---|---|---|---|---|---|
+| FAM DZ (Danish 1.3 batoid) | base | 1,034 | 4,788 | 54 | 38 (26-63) | 0 |
+| FAM DZ | ctrl | 1,034 | 4,662 | 61 | 33 (21-47) | 0 |
+| FAM DZ | diff | 963 | 4,788 | 41 | 35 (18-54) | 0 |
+| CWFS science (d14-sparse_rso1224, 4 corners x 15 Zernikes + blur) | base | 123,999 | 2,432 | 368 | 74 (39-98) | 10 |
+| CWFS science | ctrl | 114,458 | 2,368 | 390 | 50 (31-75) | 3 |
+| CWFS science | diff | 122,803 | 2,432 | 249 | 30 (23-42) | 16 |
+
+- FAM: nothing beyond chance; ctrl is a marginal excess with no strong pair.
+- CWFS base: led by IMS x and y against donut blur on all four corners (rho +0.22 to
+  +0.25, dimensionless). This goes with the controls: a shared thermal, wind or seeing
+  drift, not a support effect.
+- CWFS ctrl, surviving and field-constant (3 or 4 corners alike): IMS z against Z22
+  (rho -0.27 to -0.31), IMS rz against Z7 (+0.13 to +0.21), balance fx against Z7
+  (-0.10 to -0.11).
+- CWFS diff: visit-to-visit changes in IMS position follow changes in Z4, Z7, Z8 and Z10,
+  but every |rho| <= 0.06.
+
+`code/key_pairs.py` (run `20261206_key_pairs`): sizes on the corner-mean deviation,
+Huber with the ctrl terms, jackknife errors, times the within-session spread of the
+telemetry left after the controls:
+
+| pair | slope | in-session spread | implied change [um] |
+|---|---|---|---|
+| Z7 on balance fx | -3.97e-3 +- 0.60e-3 um per N | 5.0 N | -0.0198 |
+| Z7 on IMS rz | +0.865 +- 0.22 um per arcsec | 0.0206 arcsec | +0.0178 |
+| Z20 on IMS x | +2.40e-3 +- 0.73e-3 um per um | 1.16 um | +0.0028 |
+| Z22 on IMS z | -3.75e-4 +- 0.73e-4 um per um | 4.53 um | -0.0017 |
+
+Z7's within-session std is 0.183 um, Z22's 0.026 um. So the support telemetry carries a
+real but small field-constant coma signal in the closed-loop CWFS, about 0.02 um per
+typical swing. The Z22 rank correlation (rho about -0.3) is much stronger than its
+linear slope implies (0.0017 um), so that relation is nonlinear or set by the tails;
+not followed up.
 
 ### 2026-12-06 — open-loop DOF test
 
