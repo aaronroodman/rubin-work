@@ -31,7 +31,7 @@ Yes in trend for camera dx, rx and ry and for the M2 dz + camera dz sum. Camera 
 - Camera dy changes sign with the fit: +268 ± 46 µm on d14s against −900 ± 99 µm on d13.
   - The cause is uniform coma: ΔDZ(1,7) is −0.006 ± 0.014 µm against +0.258 ± 0.020 µm.
   - The Danish 1.3 sparse fit agrees with d14s, so the sparse Zernike set is the cause, not Danish 1.4.
-  - Which fit is right is open.
+  - Science-visit elevation pairs on the d14s corner sensors give +239 ± 37 µm from 70 to 30 deg, agreeing with the d14s bounce; on d13 they disagreed (−194 ± 64 against −900 ± 99 µm). That favours the sparse fit; a simulation is still needed.
 - The fitted matrix moves M2 dx, dy and ry by up to 67 µm and 0.0006 deg.
 - M2 dz against camera dz is not measured in any scheme (MC r ≈ −0.99). A focus LUT must use their sum.
 - Out of range: 50/34 puts 126 of 350 (leg, DOF) values beyond range on d14s, against 1 under RBR 50/50 and 0 of 154 under 22/12.

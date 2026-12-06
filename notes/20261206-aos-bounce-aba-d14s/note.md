@@ -15,6 +15,9 @@ by A–B–A, with the camera hexapod 5-DOF, 5-mode scheme (5/5).
 - So the 22/12 camera dy changes sign: +268 ± 46 µm at 30 deg against −900 ± 99 µm.
   The Danish 1.3 sparse fit gives the same sign as d14s, so the cause is the sparse
   Zernike set, not Danish 1.4.
+- Science-visit elevation pairs on the d14s corner sensors now agree with the bounce in
+  camera dy (+239 ± 37 against +268 ± 50 µm, 70 to 30 deg), camera dx and camera rx. On
+  d13 they disagreed in camera dy.
 - The fitted sensitivity matrix changes M2 dx and M2 ry. Camera dx, rx and ry keep
   their d13 sign at 50–100% of the d13 size.
 - The 50/34 problem is worse: 126 of 350 (leg, DOF) values are over range, against
@@ -173,6 +176,23 @@ Over the 7 legs, a Huber fit of the d14s ΔDOF against the d13 ΔDOF has slope 0
 exceptions are camera dy (slope −0.22 ± 0.13, r = −0.58, Spearman rho = −0.36) and M2 dx
 (slope +1.14 ± 0.74, r = +0.57, rho = +0.68).
 
+**Elevation pairs.** The `aos/elevation_pairs` study fits the elevation slope of
+Deviation − Trim over 66,335 science-visit pairs on 107 nights. It uses the corner sensors
+(`cwfs_science d14-sparse_rso1224`), 22/12 on the same `sparse_with22` matrix. Its slopes,
+summed from 70 to 30 deg, against the 30 deg bounce leg (pairs against bounce):
+
+| DOF | d14s | d13 |
+|---|---|---|
+| Cam_dx (µm) | −395 ± 38 against −379 ± 41 | −421 ± 54 against −525 ± 107 |
+| Cam_dy (µm) | +239 ± 37 against +268 ± 50 | −194 ± 64 against −900 ± 99 |
+| Cam_rx (deg) | −0.00210 ± 0.00018 against −0.00204 ± 0.00015 | −0.00306 ± 0.00019 against −0.00437 ± 0.00023 |
+| Cam_ry (deg) | +0.00097 ± 0.00015 against +0.00192 ± 0.00010 | +0.00099 ± 0.00015 against +0.00227 ± 0.00024 |
+| Cam_dz (µm) | −72 ± 12 against −67 ± 12 | −75 ± 16 against −44 ± 17 |
+
+The pairs and the bounce use different visits and different sensors, and on d14s they
+agree in camera dx, dy, rx and dz. Both use the sparse fit, so a bias common to the sparse
+fit would not show here.
+
 **40 deg nights.** chi2/dof of the three nights about their weighted mean (dof = 2):
 - over the 22 DOF, median 4.5/2, with 41% above 9.21/2. The largest are Cam_ry 55.2/2,
   M2_ry 34.7/2 and Cam_rx 20.2/2;
@@ -233,8 +253,9 @@ part is not checked here.
 
 - The Danish 1.4 sparse fit reproduces the d13 bounce ΔDZ except in coma, where the
   dense and sparse fits disagree by up to 0.26 µm in ΔDZ(1,7). That sets the sign of the
-  camera dy elevation term. The elevation LUT for camera dy cannot be set from these data
-  until the dense-against-sparse coma question is settled.
+  camera dy elevation term. On the sparse fit, the bounce and the science-visit pairs
+  agree in camera dy; on the dense fit they did not. That favours the sparse fit, but a
+  simulation is needed before setting the camera dy LUT.
 - Camera dx, rx and ry and the M2_dz + Cam_dz sum keep their d13 signs, at 50–100% of
   the d13 size. They are the robust part of the elevation result.
 - The fitted sensitivity matrix moves M2 dx, dy and ry at 30 deg by up to 67 µm and
