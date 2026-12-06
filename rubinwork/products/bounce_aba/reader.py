@@ -74,6 +74,29 @@ def fits_input(variant):
     raise ValueError(f"variant {variant!r}: unknown intrinsic {cfg['intrinsic']!r}")
 
 
+def fitted_smatrix(variant):
+    """The ``fitted_smatrix`` ``(variant, build)`` a variant's recovery uses, or `None`.
+
+    A variant names it as ``fitted_smatrix: <variant>@<build>``. An MIW variant takes
+    its MIW's by default; naming a different one is an error, since the bounce recovery
+    and the intrinsic it subtracts must share one sensitivity matrix.
+    """
+    cfg = variant_config(variant)
+    spec = cfg.get("fitted_smatrix")
+    own = None
+    if spec:
+        name, _, build = spec.partition("@")
+        own = (name, build or catalog.CURRENT)
+    if cfg["intrinsic"] == "miw":
+        theirs = _miw.fitted_smatrix(cfg["miw_variant"])
+        theirs = tuple(theirs) if theirs else None
+        if own and own != theirs:
+            raise ValueError(f"variant {variant!r}: fitted_smatrix {spec!r} differs from "
+                             f"that of miw {cfg['miw_variant']!r}, {theirs!r}")
+        return theirs
+    return own
+
+
 def build_dir(variant, build):
     """Where a build of `variant` is written, whether or not it exists yet."""
     return catalog.products_root() / PRODUCT / variant / build

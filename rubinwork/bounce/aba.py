@@ -13,6 +13,13 @@ two schemes:
 ``rbr_50_50``
     all 50 DOF and 50 modes by Range-Bounded Recovery (RBR), which is nonlinear; v-modes
     are the 50 of the ``all_50`` StateEstimator.
+``cam_5_5``
+    the five camera hexapod DOF with all 5 modes kept, by the same linear truncated
+    solve, for a rotator bounce where only the camera hexapod look-up table applies;
+    v-modes are the 5 of that decomposition.
+
+The sensitivity matrix is the ts_config_mttcs one unless an OFC config directory is
+passed, e.g. that of a `fitted_smatrix` build.
 
 Errors are the standard deviation over Monte Carlo (MC) draws pushed through the same
 A–B–A median and recovery. The noise model, fitted from the same visits:
@@ -35,7 +42,7 @@ from . import legs as bl
 __all__ = ["SCHEMES", "leg_tables", "leg_visits", "aba_matrix", "white_noise", "red_noise",
            "Recovery", "make_recovery", "run"]
 
-SCHEMES = ("22_12", "rbr_50_50")
+SCHEMES = ("22_12", "rbr_50_50", "cam_5_5")
 """Recovery schemes `make_recovery` knows."""
 
 
@@ -270,7 +277,7 @@ class Recovery:
         return np.array([self._solve(x) for x in dz])
 
 
-def make_recovery(scheme, cfg):
+def make_recovery(scheme, cfg, ofc_config_dir=None):
     """Build the `Recovery` of one scheme from a resolved bounce configuration.
 
     Parameters
@@ -282,6 +289,9 @@ def make_recovery(scheme, cfg):
         ``focal_k_range``, ``ofc_normalization_yaml``, and per scheme
         ``n_keep_reduced`` (22/12) or ``rbr_n_keep``, ``n_dof`` and the ``rbr_*`` knobs
         (RBR 50/50).
+    ofc_config_dir : `str` or `pathlib.Path`, optional
+        OFC config directory supplying the sensitivity matrix, for both the SVD and
+        the StateEstimator v-modes; `None` uses the ts_config_mttcs default.
     """
     from lsst.ts.intrinsic.wavefront.ofc_svd import build_ofc_svd
 
@@ -289,21 +299,36 @@ def make_recovery(scheme, cfg):
 
     iZs = list(cfg['pupil_j_range'])
     kr = cfg['focal_k_range']
+    cdir = None if ofc_config_dir is None else str(ofc_config_dir)
+
+    def svd_of(n_keep, n_dof):
+        return build_ofc_svd(iZs, int(min(kr)), int(max(kr)), n_keep, n_dof=n_dof,
+                             ofc_normalization_yaml=cfg['ofc_normalization_yaml'],
+                             ofc_config_dir=cdir)
+
+    def truncated(svd):
+        inv_t = bl.rbr_module().invert_truncated
+        return np.array([inv_t(e, svd) for e in np.eye(len(svd.kj_grid))]).T
+
     if scheme == '22_12':
         dof = list(aos_state.DOF22)
         nk = int(cfg['n_keep_reduced'])
-        svd = build_ofc_svd(iZs, int(min(kr)), int(max(kr)), nk, n_dof=dof,
-                            ofc_normalization_yaml=cfg['ofc_normalization_yaml'])
-        inv_t = bl.rbr_module().invert_truncated
-        P = np.array([inv_t(e, svd) for e in np.eye(len(svd.kj_grid))]).T
-        se = aos_state.make_state_estimator(dof_set='standard_22', n_modes=nk)
+        svd = svd_of(nk, dof)
+        se = aos_state.make_state_estimator(config_dir=cdir, dof_set='standard_22',
+                                            n_modes=nk)
         T_V = aos_state.vmodes_from_dofs(np.eye(50), se, n_modes=nk)[dof]
-        return Recovery(scheme, svd, None, P, T_V, dof)
+        return Recovery(scheme, svd, None, truncated(svd), T_V, dof)
+    if scheme == 'cam_5_5':
+        dof = list(bl.CAM_HEX_DOF)
+        svd = svd_of(len(dof), dof)
+        # All 5 modes kept, so V is square: dof = N V c inverts to c = V^T (dof / N).
+        N = np.asarray(svd.normalization_weights, float)
+        N = N[dof] if len(N) == 50 else N
+        T_V = svd.V[:, :len(dof)] / N[:, None]
+        return Recovery(scheme, svd, None, truncated(svd), T_V, dof)
     if scheme == 'rbr_50_50':
-        svd = build_ofc_svd(iZs, int(min(kr)), int(max(kr)), int(cfg['rbr_n_keep']),
-                            n_dof=cfg['n_dof'],
-                            ofc_normalization_yaml=cfg['ofc_normalization_yaml'])
-        se = aos_state.make_state_estimator(dof_set='all_50', n_modes=50)
+        svd = svd_of(int(cfg['rbr_n_keep']), cfg['n_dof'])
+        se = aos_state.make_state_estimator(config_dir=cdir, dof_set='all_50', n_modes=50)
         T_V = aos_state.vmodes_from_dofs(np.eye(50), se, n_modes=50)
 
         def solve(w):

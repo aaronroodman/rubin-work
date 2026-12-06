@@ -53,7 +53,12 @@ def compute(variant, fits_build=catalog.CURRENT):
     ft = ba.load_fit_table(src / 'fits.parquet', cfg, min_detectors=int(vc['min_detectors']))
     bounce = next(x for x in cfg['bounces'] if x['name'] == vc['bounce'])
     visits, pairs, legs = aba.leg_tables(ft, bounce, cfg['fit_prefix'], list(vc['day_obs']))
-    rec = aba.make_recovery(vc['scheme'], cfg)
+    fsm = reader.fitted_smatrix(variant)
+    ofc_dir = None
+    if fsm:
+        from ...fitted_smatrix import reader as fsm_reader
+        ofc_dir = fsm_reader.ofc_config_dir(*fsm)
+    rec = aba.make_recovery(vc['scheme'], cfg, ofc_config_dir=ofc_dir)
     W = project_dz_table(ft, cfg['fit_prefix'], rec.svd)[3]
     i_red = rec.kj.index(tuple(vc['red_term']))
     wn = aba.white_noise(W, pairs)
@@ -63,9 +68,10 @@ def compute(variant, fits_build=catalog.CURRENT):
                   seed=int(vc['seed']), t0_min=float(vc['t0_min']))
 
     nt, nm = len(rec.kj), rec.to_vmode.shape[1]
+    b_col = 'b_rot_deg' if bounce.get('camera_hexapod_only') else 'b_elev_deg'
     leg_rows, dz_rows, st_rows = [], [], []
     for L, r in zip(legs.itertuples(), res):
-        base = {'night': int(L.night), 'leg': L.leg, 'b_elev_deg': float(L.b_value_deg)}
+        base = {'night': int(L.night), 'leg': L.leg, b_col: float(L.b_value_deg)}
         p = float((r['dz'] ** 2).sum())
         leg_rows.append({**base, 'n_A': r['n_A'], 'n_B': r['n_B'], 'n_aba': r['n_aba'],
                          'dz_power_um2': p,
@@ -98,7 +104,10 @@ def compute(variant, fits_build=catalog.CURRENT):
                               'red_sigma_r_err_um': rn['sigma_r_err'],
                               'red_alpha': rn['alpha'], 'red_alpha_err': rn['alpha_err'],
                               'red_chi2': rn['chi2'], 'red_dof': rn['dof']}}
-    return tables, config, {prod: f'{pvar}@{src.name}'}
+    inputs = {prod: f'{pvar}@{src.name}'}
+    if fsm:
+        inputs['fitted_smatrix'] = f'{fsm[0]}@{ofc_dir.parent.name}'
+    return tables, config, inputs
 
 
 def build(variant, build=None, fits_build=catalog.CURRENT, overwrite=False):

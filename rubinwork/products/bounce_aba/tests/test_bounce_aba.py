@@ -26,6 +26,22 @@ def test_defaults_under_entry():
     assert cfg['n_mc'] == 1000 and cfg['bounce'] == 'T720_elevation'
 
 
+def test_fitted_smatrix():
+    assert bounce_aba.fitted_smatrix('d13-batoid-22_12') is None
+    assert bounce_aba.fitted_smatrix('d14s-batoid-22_12') == ('sparse_with22', '20261114')
+    # an MIW variant takes its MIW's matrix
+    assert (bounce_aba.fitted_smatrix('d14s-A_50_50_i_rbr_fsm_with22-rbr_50_50')
+            == ('sparse_with22', '20261114'))
+
+
+def test_fitted_smatrix_must_match_miw(monkeypatch):
+    cfg = {'intrinsic': 'miw', 'miw_variant': 'd14s-A_50_50_i_rbr_fsm_with22',
+           'fitted_smatrix': 'sparse_no22@20261114'}
+    monkeypatch.setattr(reader, 'variant_config', lambda v: cfg)
+    with pytest.raises(ValueError):
+        reader.fitted_smatrix('x')
+
+
 def test_unknown_variant():
     with pytest.raises(KeyError):
         bounce_aba.variant_config('nope')

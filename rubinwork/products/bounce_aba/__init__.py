@@ -1,7 +1,8 @@
 """The ``bounce_aba`` product: the A–B–A optical-state change across a telescope bounce.
 
-Per (night, leg) of the BLOCK-T720 elevation sweep, each B visit is differenced against
-the A (70 deg reference) visits on either side of it, with A interpolated in time to the
+Per (night, leg) of a bounce (the BLOCK-T720 elevation sweep against 70 deg, or the
+BLOCK-T724 rotator bounce against 0 deg), each B visit is differenced against the A
+(reference) visits on either side of it, with A interpolated in time to the
 B time; the leg's ΔDZ is the median over its B visits. ΔDZ is recovered into degrees of
 freedom (DOF) and v-modes under the variant's scheme, and every quantity carries a
 Monte Carlo (MC) error from a noise model fitted to the same visits. The method is
@@ -17,13 +18,18 @@ A variant is one (scheme, intrinsic) pair (``variants.yaml``):
   ``standard_22`` StateEstimator;
 - scheme ``rbr_50_50``: 50 DOF, 50 modes, Range-Bounded Recovery (RBR); v-modes of the
   ``all_50`` StateEstimator;
+- scheme ``cam_5_5``: the 5 camera hexapod DOF, 5 modes, linear solve; for the rotator
+  bounce;
 - intrinsic ``batoid``: the ``fam_tables`` DZ fit, batoid intrinsic subtracted;
-  intrinsic ``miw``: the DZ refit of a ``miw`` build.
+  intrinsic ``miw``: the DZ refit of a ``miw`` build;
+- ``fitted_smatrix``: the sensitivity matrix, a ``fitted_smatrix`` build; an MIW
+  variant takes its MIW's. Without one, the ts_config_mttcs matrix.
 
 A build writes four tables:
 
 ``aba_legs.parquet``
-    one row per (night, leg): ``b_elev_deg`` (nominal B elevation, deg), visit counts
+    one row per (night, leg): ``b_elev_deg`` (nominal B elevation, deg) or, for a
+    rotator bounce, ``b_rot_deg`` (nominal B camera rotator angle, deg), visit counts
     ``n_A``, ``n_B``, ``n_aba``, the ΔDZ power (µm², sum over terms), the fraction of it
     the fit leaves (dimensionless, power) and the residual chi2 with its dof.
 ``aba_dz.parquet``
@@ -49,8 +55,8 @@ Build one, from the repository root (about a minute; RSP stack needed for ts_ofc
     python -m rubinwork.products.bounce_aba.builders.build --variant d13-batoid-22_12
 """
 
-from .reader import (PRODUCT, TABLE_KEYS, TABLES, build_dir, fits_input, load, load_table,
-                     mi_keys, variant_config, variants)
+from .reader import (PRODUCT, TABLE_KEYS, TABLES, build_dir, fits_input, fitted_smatrix,
+                     load, load_table, mi_keys, variant_config, variants)
 
-__all__ = ["PRODUCT", "TABLE_KEYS", "TABLES", "build_dir", "fits_input", "load",
-           "load_table", "mi_keys", "variant_config", "variants"]
+__all__ = ["PRODUCT", "TABLE_KEYS", "TABLES", "build_dir", "fits_input", "fitted_smatrix",
+           "load", "load_table", "mi_keys", "variant_config", "variants"]
