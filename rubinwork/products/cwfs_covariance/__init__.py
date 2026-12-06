@@ -20,14 +20,15 @@ All robust (`rubinwork.common.covariance.robust_cov`). Zernikes in µm of wavefr
 in OCS and in CCS (rotated by the rotator angle). Files of a build:
 
 ``corner_zk.parquet``
-    one row per (triplet, frame, corner, j): ``cwfs_um``, ``fam_um``.
+    one row per (triplet, frame, corner, j): ``cwfs_um``, ``fam_um``; ``order``, the
+    triplet's position in time; ``trio_mid``, true for the middle triplet of a d2 trio.
 ``terms.parquet``
     one row per (method, frame, corner, j): ``offset_um`` (the median removed; cf
     only), ``sigma_um`` (square root of the covariance diagonal), ``n``.
 ``covariance.parquet``
     one row per (method, frame, term pair): ``cov_um2`` and ``corr`` (dimensionless).
 
-Read through `load` and `matrix`; build with
+Read through `load`, `matrix` and `samples`; build with
 ``python -m rubinwork.products.cwfs_covariance.builders.build_cwfs_covariance``.
 """
 
@@ -44,8 +45,8 @@ METHODS = ("cf", "d2", "d2_fam")
 CORNERS = ("R00", "R04", "R40", "R44")
 _VARIANTS = pathlib.Path(__file__).with_name("variants.yaml")
 
-__all__ = ["CORNERS", "METHODS", "PRODUCT", "TABLES", "load", "matrix", "variant_config",
-           "variants"]
+__all__ = ["CORNERS", "METHODS", "PRODUCT", "TABLES", "load", "matrix", "samples",
+           "variant_config", "variants"]
 
 
 def variants():
@@ -99,3 +100,41 @@ def matrix(variant, method, frame, kind="cov", build=catalog.CURRENT):
     for ca, ja, cb, jb, v in zip(c.corner_a, c.j_a, c.corner_b, c.j_b, c[col]):
         m[idx[(ca, ja)], idx[(cb, jb)]] = m[idx[(cb, jb)], idx[(ca, ja)]] = v
     return labels, m
+
+
+def samples(variant, method, frame, build=catalog.CURRENT):
+    """The samples each covariance is the robust covariance of, before scaling.
+
+    Parameters
+    ----------
+    variant : `str`
+        Variant name.
+    method : {'cf', 'd2', 'd2_fam'}
+        CWFS minus FAM (median removed), or the second differences of the CWFS or FAM
+        (median removed, not divided by sqrt(6)).
+    frame : {'OCS', 'CCS'}
+        Frame of the Zernikes.
+    build : `str`, optional
+        Build name; ``current`` by default.
+
+    Returns
+    -------
+    labels : `list` [`tuple`]
+        ``(corner, j)`` of each column, corner then j.
+    x : `numpy.ndarray`, shape (n, n_labels)
+        µm of wavefront; one row per triplet (cf) or per trio (d2, d2_fam).
+    """
+    z = load("corner_zk", variant, build)
+    z = z[z.frame == frame]
+    col = "fam_um" if method == "d2_fam" else "cwfs_um"
+    w = z.pivot_table(index="order", columns=["corner", "j"], values=col).sort_index()
+    labels = [(a, int(j)) for a, j in w.columns]
+    if method == "cf":
+        f = z.pivot_table(index="order", columns=["corner", "j"], values="fam_um").sort_index()
+        x = w.to_numpy() - f[w.columns].to_numpy()
+    else:
+        mid = z.groupby("order").trio_mid.first().sort_index().to_numpy()
+        i = np.flatnonzero(mid)
+        a = w.to_numpy()
+        x = a[i + 1] - 2 * a[i] + a[i - 1]
+    return labels, x - np.median(x, axis=0)

@@ -131,8 +131,11 @@ def main():
                 (to_ccs(cw, labels, x.rotator_angle.values),
                  to_ccs(fm, labels, x.rotator_angle.values)))
         n_t, n_l = c.shape
+        mid = np.zeros(n_t, bool)
+        mid[i] = True
         rows.append(pd.DataFrame(dict(
             day_obs=np.repeat(x.day_obs.values, n_l), seq_num=np.repeat(x.seq_num.values, n_l),
+            order=np.repeat(np.arange(n_t), n_l), trio_mid=np.repeat(mid, n_l),
             frame=frame, corner=[a for a, _ in labels] * n_t, j=[j for _, j in labels] * n_t,
             cwfs_um=c.ravel(), fam_um=f.ravel())))
         r = c - f

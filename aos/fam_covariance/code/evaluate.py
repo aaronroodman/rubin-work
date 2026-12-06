@@ -27,7 +27,7 @@ from matplotlib.colors import LogNorm  # noqa: E402
 from rubinwork.common import study_run  # noqa: E402
 from rubinwork.common.utils import nmad  # noqa: E402
 import pandas as pd  # noqa: E402
-import scipy.io  # noqa: E402
+from rubinwork.common import covariance  # noqa: E402
 
 from rubinwork.products import catalog, value_added  # noqa: E402
 from rubinwork.products import fam_covariance as fc  # noqa: E402
@@ -61,12 +61,12 @@ def covm86_k1(path):
     sigma : `dict` [`int`, `float`]
         Noll j -> sigma, µm of wavefront.
     """
-    c = scipy.io.loadmat(path)["covM"]
-    nz = 19
+    labels, c = covariance.covm86(path)
+    idx = {q: n for n, q in enumerate(labels)}
     out = {}
-    for i, j in enumerate(range(4, 23)):
-        v = np.mean([c[a * nz + i, b * nz + i] for a in range(4) for b in range(4) if a != b])
-        out[j] = float(np.sqrt(max(v, 0.0))) / 1000.0
+    for j in range(4, 23):
+        v = np.mean([c[idx[(a, j)], idx[(b, j)]] for a in range(4) for b in range(4) if a != b])
+        out[j] = float(np.sqrt(max(v, 0.0)))
     return out
 
 

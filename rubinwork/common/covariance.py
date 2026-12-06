@@ -7,7 +7,7 @@ import numpy as np
 
 from rubinwork.common.utils import nmad
 
-__all__ = ["robust_cov", "trio_index"]
+__all__ = ["covm86", "robust_cov", "trio_index"]
 
 
 def robust_cov(Z):
@@ -64,3 +64,25 @@ def trio_index(day_obs, mjd, trim, max_gap_min):
           & ((mjd[i + 1] - mjd[i - 1]) * 1440 <= max_gap_min)
           & np.all(trim[i - 1] == trim[i], axis=1) & np.all(trim[i + 1] == trim[i], axis=1))
     return i[ok]
+
+
+def covm86(path):
+    """The old LSST simulation's corner wavefront sensor (CWFS) covariance, ``covM86.mat``.
+
+    Parameters
+    ----------
+    path : `str` or `pathlib.Path`
+        The ``.mat`` file; ``covM`` in it is 76 x 76, nm^2, 4 CWFS x Noll 4-22,
+        sensor-major.
+
+    Returns
+    -------
+    labels : `list` [`tuple`]
+        ``(sensor, j)`` of each row and column; sensor 0-3, in the file's order.
+    cov : `numpy.ndarray`, shape (76, 76)
+        µm^2 of wavefront.
+    """
+    import scipy.io
+    c = scipy.io.loadmat(path)["covM"]
+    labels = [(a, j) for a in range(4) for j in range(4, 23)]
+    return labels, np.asarray(c, float) / 1e6
