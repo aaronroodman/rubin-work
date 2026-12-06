@@ -305,7 +305,16 @@ Validation, 14-column version:
 - Coverage follows `lut`: 86 of 100 exposures on 20251021 have the M2 event and 69 the
   camera event.
 
-**Backfill over all nights submitted 2026-12-06** (17 shards, `--groups dlut`).
+**Backfilled 2026-12-06**: 17 batch shards, `--groups dlut`, 394 nights 20250415 to
+20261205, all `ok`; merged into `v1/live`. Of the 228,536 exposures on fully built
+nights, 209,024 have camera `dlut` and 205,705 M2 `dlut` (z is NaN for a filter not in
+the nominal `filter_offsets`). By month: from 202601 on, every exposure has `dlut` = 0
+on all DOF except camera dz after a filter change; before, monthly medians reach camera
+dy −5911 µm (202505) and camera dx spans up to 7318 µm (1st to 99th percentile, 202509).
+
+The merge also wrote `dlut`-only rows for the 8 nights 20261126 to 20261205, which have
+no other group yet. `update_nightly` picks new nights by `trim`, so it will fill them; it
+needs `--max-new 8`.
 
 ## Mirror LUT zero-fill on a dropped actuator
 
@@ -476,7 +485,12 @@ Still open: rebuild `turbulence` and `camera` with the fixed anchor.
 
 ## Nightly update
 
-### State on 2026-12-04: `current` is `snapshots/20261204`, through 20261114
+### State on 2026-12-06: `current` is `snapshots/20261206`, through 20261114
+
+`snapshots/20261206` (md5 `31e3cfb2acb74023f14aecd0a4d2433f`, 6,018,314,240 B) is
+`20261204` plus the `dlut` group; the nights 20261126 to 20261205 carry `dlut` only.
+
+### State on 2026-12-04: `current` was `snapshots/20261204`, through 20261114
 
 `snapshots/20261204` is `20261118` plus the `m1m3_support` group; no new nights.
 
