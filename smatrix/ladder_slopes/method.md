@@ -1,6 +1,6 @@
 # S-matrix ladder slopes: method
 
-> **Status:** plan, agreed 2026-12-06; nothing built yet · **Kind:** reference (method)
+> **Status:** agreed 2026-12-06; product `smatrix_ladders` d14s@20261206 built · **Kind:** reference (method)
 
 ## Data
 
@@ -32,15 +32,24 @@ fit, Noll 4-11, 14, 15, 20, 21, 22, 27, 28) and the in-focus corner wavefront se
 - **x** is the Trim of the stepped DOF minus the ladder median. The hexapod look-up table
   (LUT) is **not** subtracted, because it compensates gravity flexure and is not a
   wavefront change.
-- **Per triplet:** fit DZ(k,j) for k ≤ 6 to `zk_deviation_OCS` (Zernike minus the
-  v3.14 intrinsic), with a Huber fit per Noll j. CWFS gives per-corner Z_j.
-- **Per ladder:** fit DZ_kj(i) = a_kj + s_kj·x_i by weighted least squares. The weights
-  are the per-triplet covariances from `fam_covariance` and `cwfs_covariance`
-  d14s-T614. The free intercept a_kj absorbs the measured intrinsic wavefront (MIW) and
-  every other static term, so s_kj does not depend on the MIW. The output is s_kj ± error
-  and chi2/dof; a quadratic term tests linearity.
-- **Cross-check:** the pointing is fixed within a ladder, so donuts can be matched by
-  star to the 0-step triplet. The DZ fit is then done on the per-donut ΔZ.
+- **Per triplet:** fit DZ(k,j) for k ≤ 6 to the Zernike minus the v3.14 intrinsic, with
+  a Huber fit per Noll j (the fam_tables fitter; the OCS fit reproduces its
+  `fits.parquet` exactly). CWFS gives per-corner Z_j: the mean of the raft's two
+  sensors' in-focus medians from `wfs_corner_compare`.
+- **Per ladder:** fit DZ_kj(i) = a_kj + s_kj·x_i. The per-triplet error of each term is
+  the d2 sigma of `fam_covariance` or `cwfs_covariance` d14s-T614. That error is the
+  same for every triplet, so weighted least squares reduces to ordinary least squares
+  per term; the covariance sets the slope error, sigma / sqrt(Σ(x − x̄)²). The free
+  intercept a_kj absorbs the measured intrinsic wavefront (MIW) and every other static
+  term. The output is s_kj ± error, chi2/dof, and a quadratic term to test linearity.
+- **Frames:** the rotator moves by up to 5.2 deg within a ladder (20250417 seq 639-650).
+  The MIW is fixed to the camera, so a free intercept cancels it exactly only in CCS.
+  The fits are done in OCS and in CCS; the CCS prediction is
+  D_CCS = R_k(θ)ᵀ · D_OCS · R_j(θ), with R the galsim Zernike rotation matrix and θ the
+  ladder-median rotator angle (checked on data to 0.8 nm of wavefront).
+- **Cross-check (`centered`):** the pointing is fixed within a ladder, so donuts match
+  by reference-catalogue position. Each star's mean Zernike over the ladder's used
+  triplets is subtracted before the DZ fit; only stars in all used triplets count.
 
 ## Drift
 
@@ -49,10 +58,11 @@ with the slope. In general it cannot be separated, so the slopes are reported as
 response plus drift. The elevation changes by a median of 1.27 deg (max 2.52 deg) over
 a ladder lasting a median of 7.1 min.
 
-- **Direct measurement:** 6 ladders are followed within 6 exposures by a baseline-state
-  FAM exposure (every DOF except `dof5` at the ladder-centre Trim). A further 13
-  baseline `acq` frames follow a ladder and 10 precede one; they give CWFS only, if a
-  d14s product processed them.
+- **Direct measurement:** consecutive ladders on one night usually return to the same
+  baseline Trim (every DOF except `dof5`) at their centres. Each ladder's intercept a_kj
+  is its DZ at x = 0, the baseline state, at the ladder's mean time. For two such
+  ladders, (a_B − a_A)/(t_B − t_A) is a drift rate that does not involve S. Divided by
+  the ladder's dx/dt it is the slope bias drift would cause.
 - **Bound from repeats:** drift differs from ladder to ladder but S does not. The
   slope scatter across ladders that measure the same DOF (T598, the 2025 repeats, the
   2026 9-triplet ladders) bounds drift plus noise.
