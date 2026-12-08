@@ -151,15 +151,18 @@ def recover_states(z_dev, trim, state_estimator, n_modes, dof_set='standard_22')
     -------
     out : `pandas.DataFrame`
         Indexed by ``visit_id``. For each DOF ``k`` in the estimator's DOF set:
-        ``dev_dof{k}`` (recovered from the deviation alone), ``trim_dof{k}`` and
-        ``state_dof{k}`` = Trim minus deviation [µm, deg]; and ``dev_v{m}``,
-        ``trim_v{m}``, ``state_v{m}`` for the v-modes [dimensionless]. ``resid_rms_um`` is
-        the subspace residual [µm of wavefront].
+        ``dev_dof{k}`` (recovered from the deviation alone, R(Dev)), ``trim_dof{k}``,
+        ``need_dof{k}`` = R(Dev) + Trim, and ``state_dof{k}`` = Trim − R(Dev) [µm, deg]; and
+        the same four for the v-modes, ``*_v{m}`` [dimensionless]. ``resid_rms_um`` is the
+        subspace residual [µm of wavefront].
 
     Notes
     -----
-    The optical state is ``Trim - Deviation`` (`open_loop.optical_state_dofs`); the hexapod
-    look-up table (LUT) is not in it. A visit without a finite Trim is dropped.
+    ``need`` is the DOF the telescope needed beyond the LUT. It adds the Trim because the
+    stored sensitivity matrix is the negative of the true one
+    (``smatrix/docs/smatrix_ofc_sign.md``). ``state`` (`open_loop.optical_state_dofs`) has the
+    Trim sign reversed; it is kept only for the older notebooks. A visit without a finite
+    Trim is dropped.
     """
     from rubinwork import open_loop
     idx = aos_state.DOF_SETS[dof_set]
@@ -176,10 +179,12 @@ def recover_states(z_dev, trim, state_estimator, n_modes, dof_set='standard_22')
         dev[i] = d
         resid[i] = np.sqrt(np.mean((z - zc) ** 2))
     state = open_loop.optical_state_dofs(dev, tr)
+    need = dev + tr
+    arms = (('dev', dev), ('trim', tr), ('need', need), ('state', state))
     vm = {name: aos_state.vmodes_from_dofs(x, state_estimator, n_modes=n_modes)
-          for name, x in (('dev', dev), ('trim', tr), ('state', state))}
+          for name, x in arms}
     cols = {}
-    for name, x in (('dev', dev), ('trim', tr), ('state', state)):
+    for name, x in arms:
         for k in idx:
             cols[f'{name}_dof{k}'] = x[:, k]
         for m in range(n_modes):
@@ -187,6 +192,35 @@ def recover_states(z_dev, trim, state_estimator, n_modes, dof_set='standard_22')
     cols['resid_rms_um'] = resid
     return pd.DataFrame(cols, index=pd.Index(vids, name='visit_id'))
 
+
+
+def project_dofs(dof, state_estimator, n_modes):
+    """Part of a DOF vector the corner-wavefront recovery can see.
+
+    ``Π x = R(S x)``: the DOF that `aos_state.recover_optical_state` would return for the
+    wavefront a DOF offset ``x`` makes. It is a projection in DOF space, ``w V_k V_kᵀ (x / w)``
+    in the `aos_state.corner_recovery_basis` SVD, with ``w`` the normalization weights.
+
+    Parameters
+    ----------
+    dof : `numpy.ndarray`
+        Shape ``(n, 50)`` or ``(50,)``, µm and deg.
+    state_estimator : `lsst.ts.ofc.state_estimator.StateEstimator`
+        From `aos_state.make_state_estimator`.
+    n_modes : `int`
+        Modes kept (12 for the 22/12 scheme).
+
+    Returns
+    -------
+    projected : `numpy.ndarray`
+        Same shape as ``dof``, µm and deg; zero outside the estimator's DOF set.
+    """
+    basis = aos_state.corner_recovery_basis(state_estimator)
+    V, idx, w = basis["V"][:, :n_modes], basis["dof_indices"], basis["norm_vector"]
+    x = np.atleast_2d(np.asarray(dof, dtype=float))
+    out = np.zeros_like(x)
+    out[:, idx] = w * ((x[:, idx] / w) @ V @ V.T)
+    return out.reshape(np.shape(dof))
 
 def huber_lines_fixed_scale(x, y, freq, scale, start, t=1.345, max_iter=50, tol=1e-6):
     """Huber robust lines ``y = a + b x`` for many columns at once, with the scale held fixed.
