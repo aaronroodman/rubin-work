@@ -53,11 +53,11 @@ def _camera():
     return LsstCam.getCamera()
 
 
-def corner_rows(v, cs, miw, basis, vset):
+def corner_rows(v, cs, miw, basis, vset, variant=VARIANT):
     t, noll, _, _ = cs.table(v)
     if t is None:
         return []
-    f = optatmo_fits.load_fit(v, VARIANT)
+    f = optatmo_fits.load_fit(v, variant)
     rot = np.deg2rad(float(f['rot']))
     t = t.assign(corner=t.detector.str[:3])
     g = t.groupby('corner')
@@ -75,7 +75,8 @@ def corner_rows(v, cs, miw, basis, vset):
     return rows
 
 
-def pages(pdf, c, t):
+def pages(pdf, c, t, variant=VARIANT,
+          cwfs_label='Danish 1.4 sparse CWFS minus d14s MIW'):
     sets = list(t.set.unique())
     fig, axes = plt.subplots(4, 1, figsize=(11, 10), sharex=True)
     js = sorted(t.noll.unique())
@@ -92,14 +93,15 @@ def pages(pdf, c, t):
         ax.set_ylabel(lab, fontsize=8)
     axes[-1].set_xticks(range(len(js)), [f'Z{j}' for j in js], fontsize=7)
     axes[0].legend(fontsize=8)
-    fig.suptitle(f'Corner wavefront, optatmo_fits {VARIANT} against Danish 1.4 sparse CWFS '
-                 'minus d14s MIW, 4 corners per visit', fontsize=10)
+    fig.suptitle(f'Corner wavefront, optatmo_fits {variant} against {cwfs_label}, '
+                 '4 corners per visit', fontsize=10)
     fig.tight_layout()
     pdf.savefig(fig)
     plt.close(fig)
     for s in sets:
         cs = c[c.set == s]
-        fig, axes = plt.subplots(4, 4, figsize=(11, 11))
+        nc = int(np.ceil(np.sqrt(len(js))))
+        fig, axes = plt.subplots(nc, nc, figsize=(11, 11))
         for ax, j in zip(axes.flat, js):
             g = cs[cs.noll == j]
             v = np.r_[g.cwfs, g.psf]
@@ -116,7 +118,7 @@ def pages(pdf, c, t):
             ax.tick_params(labelsize=5)
         for ax in axes.flat[len(js):]:
             ax.axis('off')
-        fig.supxlabel('Danish 1.4 sparse CWFS minus d14s MIW (µm)', fontsize=9)
+        fig.supxlabel(f'{cwfs_label} (µm)', fontsize=9)
         fig.supylabel('PSF-moment fit at the corner (µm)', fontsize=9)
         fig.suptitle(f'{s} visits: corner Zernikes, fit against CWFS (log counts); red Huber '
                      'fit, dotted y = x', fontsize=10)
