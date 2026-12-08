@@ -21,6 +21,25 @@ None yet.
 
 ## Log
 
+### 2026-12-08 — d13 dense fits of the FAM in-focus visits
+
+Job 49299521: 845 fits, 99.6% converged, median 19 s per fit. `fit_vs_cwfs.py --variant
+d13-se50_34-ftf`, run `20261208_fit_vs_cwfs_d13` (23 pages; same cut, 799 visits, and the
+d14s FAM gallery visits).
+
+- Dense does not agree better with the CWFS. Corner Z4 against Danish 1.3 minus MIW (3,196
+  corner values): Huber slope 0.63, Pearson r 0.57 (d14s 0.81, 0.73). Z5 to Z11 r 0.20 to
+  0.38 (d14s 0.22 to 0.44). v1: slope 0.21, r 0.20 (d14s 0.81, 0.69).
+- Same 799 visits, d13 over d14s cost (dimensionless): focus stage median 0.54, full stage
+  median 1.18 (10th to 90th pct 0.96 to 1.49); d13 is lower on 16% of visits. The final v1
+  of the two runs agrees only to r 0.25, while their starts agree to r 0.95 and the focus
+  stage v1 to r 0.70.
+- So the full-stage v1 is not set by the PSF moments alone: it depends on the start and the
+  MIW. Not yet separated: a cross run (d13 start with the d14s MIW, and the reverse) on a
+  few dozen visits would tell local minima from the MIW.
+- The d13 and d14s tables put the corner donuts at the same OCS positions and rotator angle;
+  their zk_intrinsic_OCS columns differ by up to 0.2 µm (Z7, R40).
+
 ### 2026-12-08 — d14s v-modes, DOFs and data-model gallery; d13 dense run started
 
 `code/fit_vs_cwfs.py --variant d14s-se50_34-ftf`, run `20261208_fit_vs_cwfs_d14s`
