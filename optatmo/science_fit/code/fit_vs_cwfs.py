@@ -3,18 +3,18 @@
 For each fitted visit of ``--variant``, split into FAM in-focus (``--fam-list``) and
 science visits:
 
+- visits with stars on fewer than ``--min-detectors`` detectors (default 150 of 189) are
+  dropped;
 - corner Zernikes: the fitted wavefront at the CWFS corner positions against the CWFS
   total wavefront minus the fit's MIW, on the Noll terms the Danish fit solved for;
-- v-modes and DOFs: the full-stage amplitudes against the fit's CWFS start (the corner
-  wavefront minus the MIW, least-squares projected on the 34 v-modes), in StateEstimator
-  units; DOFs are amplitudes times the basis DOF vectors (µm; hexapod tilts deg);
-- the same DOFs from v1 to v12 only, as the higher modes are not constrained;
+- v-modes: the full-stage amplitudes against the fit's CWFS start (the corner wavefront
+  minus the MIW, least-squares projected on the 34 v-modes), in StateEstimator units;
 - for ``--n-gallery`` visits per set (seed 0, or ``--gallery-visits``): one page each,
   data, model, model minus data and model against data, per fitted bin, for FWHM and the
   ellipticity, coma and trefoil whiskers.
 
-Per term, mode and DOF: Huber fit (free intercept), Pearson r, Spearman rho. Writes
-``fit_vs_cwfs.pdf``, ``corner_terms.csv``, ``vmode_dof_stats.csv`` and ``gallery.txt``
+Per term and mode: Huber fit (free intercept), Pearson r, Spearman rho. Writes
+``fit_vs_cwfs.pdf``, ``corner_terms.csv``, ``vmode_stats.csv`` and ``gallery.txt``
 to a ``fit_vs_cwfs_<short code>`` study run (``d14s``, ``d13``).
 
     python optatmo/science_fit/code/fit_vs_cwfs.py --variant d14s-se50_34-ftf \\
@@ -34,20 +34,13 @@ from rubinwork.common import study_run  # noqa: E402
 from rubinwork.common.utils import nmad  # noqa: E402
 from rubinwork.optatmo.jax_optatmo import MOMENT_LABELS  # noqa: E402
 from rubinwork.optatmo.miw import MIWCombined  # noqa: E402
-from rubinwork.products import optatmo_fits  # noqa: E402
+from rubinwork.products import optatmo_fits, psf_star_moments  # noqa: E402
 from rubinwork.products.optatmo_fits.builders.build import _miw  # noqa: E402
 from rubinwork.products.optatmo_fits.builders.cwfs_start import CwfsStart  # noqa: E402
 
 CWFS_LABEL = {'d14s-se50_34-ftf': 'Danish 1.4 sparse CWFS minus d14s MIW',
               'd13-se50_34-ftf': 'Danish 1.3 dense CWFS minus d13 dense21 MIW'}
 FP_R = 1.75
-N_LOW = 12          # DOFs also from v1 to v12 only; the higher modes are not constrained
-
-
-def dof_labels():
-    from lsst.ts.intrinsic.wavefront.ofc_svd import LABELS_50DOF
-    units = ['µm'] * 3 + ['deg'] * 2 + ['µm'] * 3 + ['deg'] * 2 + ['µm'] * 40
-    return [f'{lab} ({u})' for lab, u in zip(LABELS_50DOF, units)]
 
 
 def lims(*arrs, pct=(0.5, 99.5)):
@@ -172,6 +165,7 @@ def gallery_page(pdf, v, vset, variant):
     chi2 = float(f['chi2'][-1])
     dof = nb * len(f['fit_moments']) - len(f['A'][-1]) - len(f['atm_names'])
     fig, axes = plt.subplots(4, 4, figsize=(11, 11.5), layout='constrained')
+    fig.get_layout_engine().set(w_pad=0.02, h_pad=0.02, wspace=0.01, hspace=0.01)
     # FWHM row
     fd, fm = _fwhm(d), _fwhm(m)
     lo, hi = lims(fd, fm, pct=(1, 99))
@@ -184,8 +178,9 @@ def gallery_page(pdf, v, vset, variant):
     _frame(axes[0, 1], 'model FWHM')
     sr = axes[0, 2].scatter(x, y, c=r, cmap='RdBu_r', vmin=-rl, vmax=rl, **kw)
     _frame(axes[0, 2], f'model - data, rms {np.sqrt(np.nanmean(r ** 2)):.3g} arcsec')
-    fig.colorbar(sc, ax=axes[0, :2], shrink=0.8, label='FWHM (arcsec)')
-    fig.colorbar(sr, ax=axes[0, 2], shrink=0.8, label='model - data (arcsec)')
+    for m_, a_ in ((sc, axes[0, 1]), (sr, axes[0, 2])):
+        cb = fig.colorbar(m_, ax=a_, shrink=0.75, fraction=0.04, pad=0.01)
+        cb.ax.tick_params(labelsize=5)
     _scatter(axes[0, 3], [fd], [fm], 'FWHM (arcsec)')
     for row, (a, b, spin, lab, unit) in enumerate(WHISKERS, start=1):
         dc, mc = _comp(d, a, b, spin), _comp(m, a, b, spin)
@@ -209,9 +204,10 @@ def gallery_page(pdf, v, vset, variant):
     plt.close(fig)
 
 
-def summary_page(pdf, variant, ct, st, nsets, gal):
+def summary_page(pdf, variant, ct, st, nsets, gal, cut_line):
     lines = [f'optatmo_fits {variant}: fit against its CWFS start ({CWFS_LABEL[variant]})',
-             '', 'Visits fitted (count): ' + ', '.join(f'{s} {n}' for s, n in nsets.items()),
+             '', 'Visits used (count): ' + ', '.join(f'{s} {n}' for s, n in nsets.items()),
+             cut_line,
              '', 'Corner Zernikes (fit at corner against CWFS minus MIW):',
              f'  {"set":14s} {"Noll":5s} {"Huber slope":>11s} {"intercept (µm)":>15s} '
              f'{"Pearson r":>10s} {"Spearman rho":>13s} {"n (count)":>10s}']
@@ -237,6 +233,8 @@ def main():
     ap.add_argument('--variant', required=True)
     ap.add_argument('--fam-list', required=True, help='FAM in-focus visit ids, one per line')
     ap.add_argument('--n-gallery', type=int, default=20, help='gallery visits per set')
+    ap.add_argument('--min-detectors', type=int, default=150,
+                    help='keep visits with stars on at least this many detectors')
     ap.add_argument('--gallery-visits', type=int, nargs='+',
                     help='gallery visits instead of a seed-0 draw')
     args = ap.parse_args()
@@ -248,6 +246,11 @@ def main():
                       _miw(vcfg['miw_fallback'], vcfg['miw_filter'])[0])
     cs = CwfsStart(vcfg.get('cwfs_tables'), vcfg.get('cwfs_science'))
     visits = optatmo_fits.visits(V)
+    ndet = psf_star_moments.visit_table(vcfg['psf_star_moments']).set_index('visit').n_detectors
+    cut = [v for v in visits if ndet.get(v, 0) < args.min_detectors]
+    visits = [v for v in visits if v not in set(cut)]
+    cut_line = (f'Cut: stars on at least {args.min_detectors} detectors (count); '
+                f'{len(cut)} visits dropped ({sum(v in fam for v in cut)} FAM in-focus)')
     basis = optatmo_fits.load_basis(visits[0], V)
     vset = {v: 'FAM in-focus' if v in fam else 'science' for v in visits}
     rows, A, A0 = [], {}, {}
@@ -264,16 +267,12 @@ def main():
                        for (s, j), g in c.groupby(['set', 'noll'])])
     sets = sorted(set(vset.values()))
     vlab = [f'v{i + 1}' for i in range(len(basis['dofs']))]
-    dlab = dof_labels()
     st, mats = [], {}
     for s in sets:
         vs = [v for v in visits if vset[v] == s]
         X = np.array([A0[v] for v in vs]); Y = np.array([A[v] for v in vs])
-        d12 = basis['dofs'][:N_LOW]
-        mats[s] = (X, Y, X @ basis['dofs'], Y @ basis['dofs'],
-                   X[:, :N_LOW] @ d12, Y[:, :N_LOW] @ d12)
-        st += (stats_rows(X, Y, vlab, 'v-mode', s) + stats_rows(*mats[s][2:4], dlab, 'DOF', s)
-               + stats_rows(*mats[s][4:], dlab, f'DOF v1-{N_LOW}', s))
+        mats[s] = (X, Y)
+        st += stats_rows(X, Y, vlab, 'v-mode', s)
     st = pd.DataFrame(st)
     rng = np.random.default_rng(0)
     gal = {}
@@ -288,38 +287,21 @@ def main():
 
     c.to_parquet(run.path / 'corners.parquet', index=False)
     ct.to_csv(run.path / 'corner_terms.csv', index=False)
-    st.to_csv(run.path / 'vmode_dof_stats.csv', index=False)
+    st.to_csv(run.path / 'vmode_stats.csv', index=False)
     (run.path / 'gallery.txt').write_text(
         ''.join(f'{s}\t{v}\n' for s in sets for v in gal[s]))
     xl = 'CWFS start: corners minus MIW projected on the v-modes'
     with PdfPages(run.path / 'fit_vs_cwfs.pdf') as pdf:
-        summary_page(pdf, V, ct, st, nsets, gal)
+        summary_page(pdf, V, ct, st, nsets, gal, cut_line)
         pages(pdf, c, ct, variant=V, cwfs_label=CWFS_LABEL[V])
         stats_page(pdf, st, 'v-mode', f'{V}: full-stage v-modes against the CWFS start, '
                    'per visit set')
         for s in sets:
-            X, Y = mats[s][:2]
+            X, Y = mats[s]
             heat_page(pdf, X, Y, vlab, 6,
                       f'{s} visits ({nsets[s]}, count), {V}: v-mode amplitudes '
                       '(StateEstimator units), log counts; red Huber fit, dotted y = x',
                       xl, 'PSF-moment fit, full stage', (11, 11))
-        stats_page(pdf, st, 'DOF', f'{V}: DOFs (v-mode amplitudes times the basis DOF '
-                   'vectors) against the CWFS start, per visit set')
-        for s in sets:
-            DX, DY = mats[s][2:4]
-            heat_page(pdf, DX, DY, dlab, 8,
-                      f'{s} visits ({nsets[s]}, count), {V}: DOFs from all 34 v-modes (µm; '
-                      'hexapod tilts deg), log counts; red Huber fit, dotted y = x',
-                      xl + ', times the DOF vectors', 'PSF-moment fit, full stage', (14, 13))
-        stats_page(pdf, st, f'DOF v1-{N_LOW}', f'{V}: DOFs from v1 to v{N_LOW} only '
-                   'against the CWFS start, per visit set')
-        for s in sets:
-            DX, DY = mats[s][4:]
-            heat_page(pdf, DX, DY, dlab, 8,
-                      f'{s} visits ({nsets[s]}, count), {V}: DOFs from v1 to v{N_LOW} only '
-                      '(µm; hexapod tilts deg), log counts; red Huber fit, dotted y = x',
-                      xl + f', v1 to v{N_LOW} times their DOF vectors',
-                      'PSF-moment fit, full stage', (14, 13))
         for s in sets:
             for v in gal[s]:
                 gallery_page(pdf, v, s, V)
