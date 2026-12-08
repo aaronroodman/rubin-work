@@ -159,7 +159,20 @@ hexapod (x, y, z, u, v) = (TRIM dx, dy, dz, rx, ry)   # rot_mat_hexapod: a permu
   and uk"). In the same commit `rot_mat_hexapod` lost its signs: before it, hexapod z, x
   were −TRIM and u, v were −3600·TRIM; y and the bending modes had no sign. So the change
   kept the commanded z, x, rx, ry and reversed y and the bending modes.
-- Not checked: that the deployed ts_ofc is this code, and whether ts_mtaos adds a sign.
+- **Deployed versions** (EFD `MTAOS.logevent_softwareVersions` and
+  `logevent_configurationApplied`). At T539 on 20260513 the summit ran ts_mtaos v0.29.1,
+  ts_ofc v4.8.1 and ts_config_mttcs v0.22.5-alpha.3, MTAOS/v13. Its `_init.yaml` has
+  `zernike_column_pattern: deviation_columns` and `subtract_intrinsics: False`.
+  - Every ts_ofc deployed from 2025-04 (v4.0.0-alpha.10) to 2026-11 (v4.10.0) has
+    `uk = -control_step(...)`, `error = setpoint - state` and the all-+1 `rot_mat_hexapod`.
+  - The v13 matrix is byte-identical (md5) to ts_ofc's packaged
+    `policy/sensitivity_matrix/lsst_sensitivity_dz_31_29_50.yaml`, unchanged from v4.8.1
+    through v4.10.0.
+- **No sign is added in ts_mtaos v0.29.1.** `wavefront_collection.pop` reads the table's
+  `deviation_columns` with `.to(u.um)`, and `model._calculate_corrections` passes them to
+  `calculate_corrections` as they are. ts_wep's `calcZernikesTask` defines deviation = zk −
+  intrinsics; this was read in the local v17.15.1, not the deployed version.
+- Not checked: the deployed ts_wep version (the EFD records `ts_wep=?`).
   `uncompensatedPosition` = TRIM exactly on 20260713 shows that no sign is added between
   TRIM and the hexapod.
 
