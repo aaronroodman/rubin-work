@@ -8,6 +8,7 @@ science visits:
 - v-modes and DOFs: the full-stage amplitudes against the fit's CWFS start (the corner
   wavefront minus the MIW, least-squares projected on the 34 v-modes), in StateEstimator
   units; DOFs are amplitudes times the basis DOF vectors (µm; hexapod tilts deg);
+- the same DOFs from v1 to v12 only, as the higher modes are not constrained;
 - for ``--n-gallery`` visits per set (seed 0, or ``--gallery-visits``): one page each,
   data, model, model minus data and model against data, per fitted bin, for FWHM and the
   ellipticity, coma and trefoil whiskers.
@@ -40,6 +41,7 @@ from rubinwork.products.optatmo_fits.builders.cwfs_start import CwfsStart  # noq
 CWFS_LABEL = {'d14s-se50_34-ftf': 'Danish 1.4 sparse CWFS minus d14s MIW',
               'd13-se50_34-ftf': 'Danish 1.3 dense CWFS minus d13 dense21 MIW'}
 FP_R = 1.75
+N_LOW = 12          # DOFs also from v1 to v12 only; the higher modes are not constrained
 
 
 def dof_labels():
@@ -216,7 +218,7 @@ def summary_page(pdf, variant, ct, st, nsets, gal):
     for (s, j), u in ct.set_index(['set', 'noll']).iterrows():
         if j <= 11:
             lines.append(f'  {s:14s} Z{j:<4d} {u.slope:11.2f} {u.intercept:15.3f} '
-                         f'{u.pearson:10.2f} {u.spearman:13.2f} {u.n:10d}')
+                         f'{u.pearson:10.2f} {u.spearman:13.2f} {int(u.n):10d}')
     lines += ['', 'v-modes 1 to 8 (StateEstimator units):',
               f'  {"set":14s} {"mode":5s} {"Huber slope":>11s} {"Pearson r":>10s} '
               f'{"Spearman rho":>13s} {"nmad CWFS":>10s} {"nmad fit":>9s}']
@@ -267,8 +269,11 @@ def main():
     for s in sets:
         vs = [v for v in visits if vset[v] == s]
         X = np.array([A0[v] for v in vs]); Y = np.array([A[v] for v in vs])
-        mats[s] = (X, Y, X @ basis['dofs'], Y @ basis['dofs'])
-        st += stats_rows(X, Y, vlab, 'v-mode', s) + stats_rows(*mats[s][2:], dlab, 'DOF', s)
+        d12 = basis['dofs'][:N_LOW]
+        mats[s] = (X, Y, X @ basis['dofs'], Y @ basis['dofs'],
+                   X[:, :N_LOW] @ d12, Y[:, :N_LOW] @ d12)
+        st += (stats_rows(X, Y, vlab, 'v-mode', s) + stats_rows(*mats[s][2:4], dlab, 'DOF', s)
+               + stats_rows(*mats[s][4:], dlab, f'DOF v1-{N_LOW}', s))
     st = pd.DataFrame(st)
     rng = np.random.default_rng(0)
     gal = {}
@@ -293,7 +298,7 @@ def main():
         stats_page(pdf, st, 'v-mode', f'{V}: full-stage v-modes against the CWFS start, '
                    'per visit set')
         for s in sets:
-            X, Y, _, _ = mats[s]
+            X, Y = mats[s][:2]
             heat_page(pdf, X, Y, vlab, 6,
                       f'{s} visits ({nsets[s]}, count), {V}: v-mode amplitudes '
                       '(StateEstimator units), log counts; red Huber fit, dotted y = x',
@@ -301,11 +306,20 @@ def main():
         stats_page(pdf, st, 'DOF', f'{V}: DOFs (v-mode amplitudes times the basis DOF '
                    'vectors) against the CWFS start, per visit set')
         for s in sets:
-            _, _, DX, DY = mats[s]
+            DX, DY = mats[s][2:4]
             heat_page(pdf, DX, DY, dlab, 8,
-                      f'{s} visits ({nsets[s]}, count), {V}: DOFs (µm; hexapod tilts deg), '
-                      'log counts; red Huber fit, dotted y = x',
+                      f'{s} visits ({nsets[s]}, count), {V}: DOFs from all 34 v-modes (µm; '
+                      'hexapod tilts deg), log counts; red Huber fit, dotted y = x',
                       xl + ', times the DOF vectors', 'PSF-moment fit, full stage', (14, 13))
+        stats_page(pdf, st, f'DOF v1-{N_LOW}', f'{V}: DOFs from v1 to v{N_LOW} only '
+                   'against the CWFS start, per visit set')
+        for s in sets:
+            DX, DY = mats[s][4:]
+            heat_page(pdf, DX, DY, dlab, 8,
+                      f'{s} visits ({nsets[s]}, count), {V}: DOFs from v1 to v{N_LOW} only '
+                      '(µm; hexapod tilts deg), log counts; red Huber fit, dotted y = x',
+                      xl + f', v1 to v{N_LOW} times their DOF vectors',
+                      'PSF-moment fit, full stage', (14, 13))
         for s in sets:
             for v in gal[s]:
                 gallery_page(pdf, v, s, V)
