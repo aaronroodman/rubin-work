@@ -14,7 +14,7 @@ science visits:
 
 Per term, mode and DOF: Huber fit (free intercept), Pearson r, Spearman rho. Writes
 ``fit_vs_cwfs.pdf``, ``corner_terms.csv``, ``vmode_dof_stats.csv`` and ``gallery.txt``
-to a ``fit_vs_cwfs_<variant>`` study run.
+to a ``fit_vs_cwfs_<short code>`` study run (``d14s``, ``d13``).
 
     python optatmo/science_fit/code/fit_vs_cwfs.py --variant d14s-se50_34-ftf \\
         --fam-list optatmo/science_fit/output/20261206_d14s_visit_lists/fam_infocus_visits.txt
@@ -239,6 +239,7 @@ def main():
                     help='gallery visits instead of a seed-0 draw')
     args = ap.parse_args()
     V = args.variant
+    run = study_run('optatmo/science_fit', f'fit_vs_cwfs_{V.split("-")[0]}')
     fam = {int(x) for x in open(args.fam_list).read().split()}
     vcfg = optatmo_fits.variant_config(V)
     miw = MIWCombined(_miw(vcfg['miw'], vcfg['miw_filter'])[0],
@@ -280,7 +281,6 @@ def main():
                             .tolist())
     nsets = {s: sum(1 for v in visits if vset[v] == s) for s in sets}
 
-    run = study_run('optatmo/science_fit', f'fit_vs_cwfs_{V}')
     c.to_parquet(run.path / 'corners.parquet', index=False)
     ct.to_csv(run.path / 'corner_terms.csv', index=False)
     st.to_csv(run.path / 'vmode_dof_stats.csv', index=False)
