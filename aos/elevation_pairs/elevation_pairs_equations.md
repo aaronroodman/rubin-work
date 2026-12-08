@@ -129,6 +129,40 @@ The three pieces share only S_stored: the summit's code, the summit's Zernikes a
 opposes the measured Z4". That compares the sign of Z4 with the sign of dz directly, not
 through S.
 
+### 2.2a ts_ofc in page-1 notation (2026-12-08)
+
+The ts_ofc code is read at `fb2bb26` (branch `tickets/RSO-1007`). The configuration is
+ts_config_mttcs MTAOS v13, whose matrix is `lsst_sensitivity_dz_31_29_50.yaml`.
+
+```
+# StateEstimator.dof_state
+Deviation_j   = derotate(wfe_j) − Intrinsic_j(filter)
+DOF_state_i   = SVD_stored(Deviation_j)     # least squares of S_stored·DOF_state = Deviation:
+                                            # normalized, truncated to v-modes, noise-weighted
+# BaseController.calculate_pid_step (PID controller)
+error_i       = setpoint_i − DOF_state_i    # setpoint_i = 0 for all 50 DOF, every config
+              = SVD_stored(−Deviation_j)    # = page-1 δDOF_i if S_stored = S
+u_i           = kp·error_i + ki·integral_i + kd·derivative_i      # = PID(δDOF_i)
+# OFC.calculate_corrections
+Tweak_i       = −u_i                        # ofc.py: uk = -self.controller.control_step(...)
+TRIM_i^(m+1)  = TRIM_i^m + Tweak_i          # controller.aggregate_state
+# OFC.get_correction
+hexapod (x, y, z, u, v) = (TRIM dx, dy, dz, rx, ry)   # rot_mat_hexapod: a permutation, all +1
+```
+
+- **Two variables named `dof_state`.** `controller.dof_state` is the accumulated TRIM. The
+  `dof_state` argument of `control_step` is DOF_state = SVD_stored(Deviation). A setpoint of
+  0 on the second means a Deviation of 0.
+- **The extra minus sign.** Page 1 has Tweak = PID(δDOF). ts_ofc has Tweak = −PID(δDOF)
+  with δDOF formed from S_stored. Both loops converge only if S_stored = −S.
+- **History.** The minus in `uk` came in `6d228f7` (2024-12-11, "signs in rot_mat_hexapod
+  and uk"). In the same commit `rot_mat_hexapod` lost its signs: before it, hexapod z, x
+  were −TRIM and u, v were −3600·TRIM; y and the bending modes had no sign. So the change
+  kept the commanded z, x, rx, ry and reversed y and the bending modes.
+- Not checked: that the deployed ts_ofc is this code, and whether ts_mtaos adds a sign.
+  `uncompensatedPosition` = TRIM exactly on 20260713 shows that no sign is added between
+  TRIM and the hexapod.
+
 ### 2.3 What the 12 modes can see (on hold until 2.2 is agreed)
 
 `R(Dev)` has no component outside the 12-mode subspace. The ideal-DOF formula fills the rest
