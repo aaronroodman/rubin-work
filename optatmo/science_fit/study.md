@@ -21,6 +21,25 @@ None yet.
 
 ## Log
 
+### 2026-12-08 — d14s v-modes, DOFs and data-model gallery; d13 dense run started
+
+`code/fit_vs_cwfs.py --variant d14s-se50_34-ftf`, run `20261208_fit_vs_cwfs_d14s`
+(`fit_vs_cwfs.pdf`, 50 pages): corner Zernikes, v-mode and DOF heat maps against the CWFS
+start (corners minus MIW projected on the 34 v-modes), DOFs again from v1 to v12 only, and
+a 20 + 20 visit gallery (FWHM, ellipticity, coma, trefoil; data, model, model minus data,
+model against data). Coma and trefoil whiskers are drawn as arrows at atan2 / spin.
+
+- v1, FAM in-focus (926 visits, count): Huber slope 0.82, Pearson r 0.68, Spearman rho
+  0.66; science (201 visits): 0.66, 0.51, 0.54. v2 to v8 r 0.28 to 0.45 (FAM).
+- v13 to v34: r below 0.15 for most; neither fit constrains them, and they dominate the
+  DOFs from all 34 modes (M2 and camera dz spread about 1000 µm). From v1 to v12 only,
+  FAM nmad: M2 dz 112 µm CWFS, 224 µm fit (r 0.13); camera dx 774 µm and 1515 µm (r 0.33).
+
+d13 dense comparison: new variant `d13-se50_34-ftf` (MIW
+d13-A_50_34_i_fsm_dense21@20261116b, start from cwfs_tables d13-blitz_unpaired, else as
+d14s), 845 of the 926 FAM in-focus visits (the ones with d13 corner tables;
+`20261208_d13_visit_lists`). GPU job 49299521, 4 tasks, kipac:kipac@hopper.
+
 ### 2026-12-06 — d14s fits of 926 FAM in-focus and 200 science visits; corners against the CWFS
 
 `optatmo_fits` `d14s-se50_34-ftf` (`88a1acb`; Slurm 48990185, 4 H200 on
