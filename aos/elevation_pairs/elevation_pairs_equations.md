@@ -176,6 +176,27 @@ hexapod (x, y, z, u, v) = (TRIM dx, dy, dz, rx, ry)   # rot_mat_hexapod: a permu
   `uncompensatedPosition` = TRIM exactly on 20260713 shows that no sign is added between
   TRIM and the hexapod.
 
+**The ts_ofc matrix against ours (2026-12-08).** The ts_ofc `develop` file
+`policy/sensitivity_matrix/lsst_sensitivity_dz_31_29_50.yaml` is git blob `53028c3`. The same
+blob sits in `deploy-summit`, in ts_ofc v4.8.1 through v4.10.0, and in ts_config_mttcs
+`MTAOS/ofc`, which MTAOS/v13 links to. So it is the matrix used at T539.
+
+- **Against our batoid reproduction** (`smatrix/ofc_reproduction` 20261109, `ofc_zcs`): every
+  one of the 50 DOF columns has cosine ≥ +0.9998 and magnitude ratio 0.998–1.002
+  (dimensionless). That build uses ZCS, `flip_m2_bending_modes=True`,
+  `flip_m1m3_bending_modes=True` (the batoid_rubin default is False), deg, and negates M2/Cam
+  dy and Ry (`OFC_Y_SIGN_FLIP`).
+- **Against `sparse_with22`**, on its 15 pupil j: the rigid-body columns and M1M3/M2 bending
+  1–5 have cosine +0.97 to +1.00. Several higher bending modes differ, down to −0.85 for
+  M1M3 B10. I read that as leakage from the unfitted j, not a sign convention; I have not
+  checked it.
+- **The hand flips.** In ts_config_mttcs, `3f021d8` (2025-04-23, "Fix signs in LSSTCam
+  sensitivity matrix") negated M2 dy, M2 Ry, Cam dx, Cam dy, Cam Ry and all 20 M1M3 bending
+  columns. MTAOS v4 (2024-08) differs from today in the same set except Cam dx. The ts_ofc
+  package default followed in `5281827` (2025-10-03).
+- **Never flipped:** M2 and camera dz, M2 dx, M2 and camera Rx, and the M2 bending modes.
+  DZ(1,4) per µm of Cam dz is −0.015914 µm in every version.
+
 ### 2.3 What the 12 modes can see (on hold until 2.2 is agreed)
 
 `R(Dev)` has no component outside the 12-mode subspace. The ideal-DOF formula fills the rest
