@@ -24,16 +24,21 @@ None yet.
 ### 2026-12-08 — d14s v-modes, DOFs and data-model gallery; d13 dense run started
 
 `code/fit_vs_cwfs.py --variant d14s-se50_34-ftf`, run `20261208_fit_vs_cwfs_d14s`
-(`fit_vs_cwfs.pdf`, 50 pages): corner Zernikes, v-mode and DOF heat maps against the CWFS
-start (corners minus MIW projected on the 34 v-modes), DOFs again from v1 to v12 only, and
-a 20 + 20 visit gallery (FWHM, ellipticity, coma, trefoil; data, model, model minus data,
-model against data). Coma and trefoil whiskers are drawn as arrows at atan2 / spin.
+(`fit_vs_cwfs.pdf`, 47 pages, overwritten in place): corner Zernikes, v-mode heat maps
+against the CWFS start (corners minus MIW projected on the 34 v-modes), and a 20 + 20 visit
+gallery (FWHM, ellipticity, coma, trefoil; data, model, model minus data, model against
+data). Coma and trefoil whiskers are arrows at atan2 / spin. DOF pages were dropped (Aaron:
+not useful; v13 to v34 are unconstrained and dominate them).
 
-- v1, FAM in-focus (926 visits, count): Huber slope 0.82, Pearson r 0.68, Spearman rho
-  0.66; science (201 visits): 0.66, 0.51, 0.54. v2 to v8 r 0.28 to 0.45 (FAM).
-- v13 to v34: r below 0.15 for most; neither fit constrains them, and they dominate the
-  DOFs from all 34 modes (M2 and camera dz spread about 1000 µm). From v1 to v12 only,
-  FAM nmad: M2 dz 112 µm CWFS, 224 µm fit (r 0.13); camera dx 774 µm and 1515 µm (r 0.33).
+Visit cut (Aaron, 2026-12-08): stars on at least 150 of the 189 detectors. It drops 47 FAM
+in-focus visits (24 under 50 detectors, such as 2026031600741 with 7) and no science
+visits; the rest have at least 4,569 stars and 451 bins (count).
+
+- v1, FAM in-focus (879 visits, count): Huber slope 0.81, Pearson r 0.69, Spearman rho
+  0.68; science (201 visits): 0.66, 0.51, 0.54. v2 to v8 r 0.28 to 0.47 (FAM).
+- v13 to v34: r below 0.15 for most.
+- Corner Z4, FAM (3,516 corner values): slope 0.81, r 0.73; the cut changes the Z4 to Z11
+  numbers by at most 0.02.
 
 d13 dense comparison: new variant `d13-se50_34-ftf` (MIW
 d13-A_50_34_i_fsm_dense21@20261116b, start from cwfs_tables d13-blitz_unpaired, else as
