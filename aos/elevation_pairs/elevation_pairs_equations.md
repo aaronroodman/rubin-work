@@ -1,6 +1,6 @@
 # Elevation pairs: the DOF equations
 
-> **Status:** draft for Aaron's review · **Last updated:** 2026-12-08 · **Kind:** derivation:
+> **Status:** sign settled 2026-12-08 (`smatrix/docs/smatrix_ofc_sign.md`); Π open · **Last updated:** 2026-12-08 · **Kind:** derivation:
 > Aaron's handwritten page 1 (`elevation_pairs_equations.jpg`), transcribed, with Claude's review
 
 DOF = degree of freedom; LUT = look-up table; OPD = optical path difference; SVD = the
@@ -60,7 +60,7 @@ this is `ΔTRIM + ΔδDOF`. I agree with this step. Two remarks:
 - `dLUT` is non-zero only in the 10 hexapod DOF. The mirror LUT has not changed since
   LSSTCam began, so its `dLUT` is zero.
 
-### 2.2 The sign of the stored S (under discussion)
+### 2.2 The sign of the stored S (settled 2026-12-08: S_stored = −S)
 
 Agreed, in Aaron's notation: S = ΔZ_j / ΔDOF_i; δDOF_i = DOF ideal_i − DOF applied_i;
 Deviation_j = S (DOF applied_i − DOF ideal_i); δDOF_i = SVD(−Deviation_j) with SVD = S⁻¹.
@@ -197,7 +197,7 @@ blob sits in `deploy-summit`, in ts_ofc v4.8.1 through v4.10.0, and in ts_config
 - **Never flipped:** M2 and camera dz, M2 dx, M2 and camera Rx, and the M2 bending modes.
   DZ(1,4) per µm of Cam dz is −0.015914 µm in every version.
 
-### 2.3 What the 12 modes can see (on hold until 2.2 is agreed)
+### 2.3 What the 12 modes can see (the `proj` LUT term; Aaron's view pending)
 
 `R(Dev)` has no component outside the 12-mode subspace. The ideal-DOF formula fills the rest
 from the applied DOF, with nothing measured. So the invisible part of `ΔDOF` is the invisible
@@ -228,28 +228,24 @@ report for a hexapod offset `x`. For example, Π of a pure 1 µm Cam_dy is 0.857
   and filter. `dLUT` uses each visit's own inputs, so this is handled, but the slope in
   elevation absorbs any rotator change within a pair.
 
-## 3. Against what was run (on hold; written in the earlier `A` notation)
+## 3. What is computed now (2026-12-08)
 
-| form computed | in page-1 terms | verdict |
-|---|---|---|
-| `R(Dev) − Trim` (bounce; pairs, v23 nights only) | −(Trim + δDOF) with `A = +S` | the Trim sign is reversed; the effect is small (2.2) |
-| `Trim + dLUT − R(Dev)` (run `dlut_all`) | page 1 with `A = +S`, no Π | wrong sign of `R(Dev)` (2.2), unmeasured part kept (2.3) |
-| `Trim − Π dLUT − R(Dev)` (handoff fix 2) | no derivation; picked because it matched the data | drop |
-| `R(Dev) + Π (Trim + dLUT)` | page 1 with `A = −S`, plus Π | what 2.2 and 2.3 derive |
+With `S_stored = −S`, page 1 in our code reads `δDOF = SVD_stored(+Deviation) = R(Dev)` and
+`DOF ideal = LUT + TRIM + R(Dev)`. The pair quantity is the DOF needed beyond the nominal LUT:
 
-The third form is minus the fourth, apart from the sign of the small Trim term. That is why
-both matched the data. The fourth stands on the ladders and on T539, not on the pairs.
+```
+need   = R(Dev) + TRIM + dLUT          (LUT term 'raw': page 1 as written)
+need_Π = R(Dev) + Π(TRIM + dLUT)       (LUT term 'proj': only the part the recovery sees, 2.3)
+```
 
-## 4. Questions for Aaron (first draft; superseded by the discussion of 2.2)
+`aos/elevation_pairs/code/elevation_pairs_bins.py` computes either one, for three epochs:
+`old` (20250415–20251208), `v23` (20251209–20261114, less the LUT-offset nights) and `all`.
+Superseded forms:
 
-1. Does the SVD on page 1 invert the true response, so that its sign is fixed by measurement?
-   Or did you mean ts_ofc's matrix as it is?
-2. Do the ladders and T539, read through S, settle `A = −S` for you? If so, the repo's
-   Trim − Deviation has the Trim sign reversed. That reaches `rubinwork/open_loop.py`, the
-   value_added `_olr` columns and thermal_focus `MEASURED_SIGN`. I would not change those
-   without your OK.
-3. On T539: was the +3.87 µm focus error Z4 of OPD − intrinsic in our sign convention, and
-   did the next visits show less defocus? The argument in 2.2 assumes both.
-4. Should we compare only the measured part, `Π ΔDOF`? Or keep the full `ΔDOF` and accept that
-   old-LUT nights carry an unmeasured term?
-5. Should I check the Trim timing (2.4) before the next run?
+| form | why dropped |
+|---|---|
+| `R(Dev) − Trim` (earlier pairs) | Trim sign reversed; the effect is small because ΔTRIM over a pair is small |
+| `Trim + dLUT − R(Dev)` (run `20261206 dlut_all`) | sign of R(Dev) reversed relative to Trim + dLUT |
+| `Trim − Π dLUT − R(Dev)` (handoff fix 2) | chosen because it matched the data, not derived |
+
+The bounce, at fixed Trim, measures `ΔR(Dev)` and is unaffected.
