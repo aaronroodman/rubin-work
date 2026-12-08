@@ -60,52 +60,76 @@ this is `ΔTRIM + ΔδDOF`. I agree with this step. Two remarks:
 - `dLUT` is non-zero only in the 10 hexapod DOF. The mirror LUT has not changed since
   LSSTCam began, so its `dLUT` is zero.
 
-### 2.2 The sign inside SVD
+### 2.2 The sign of the stored S (under discussion)
 
-`SVD(−Deviation)` is right if SVD inverts the *true* response of the deviation to a DOF
-change. Write that response as `Deviation = A · (DOF_applied − DOF_ideal)`. Then
-`δDOF = DOF_ideal − DOF_applied = A⁺ · (−Deviation)`, which is page 1 with `SVD = A⁺`.
+Agreed, in Aaron's notation: S = ΔZ_j / ΔDOF_i; δDOF_i = DOF ideal_i − DOF applied_i;
+Deviation_j = S (DOF applied_i − DOF ideal_i); δDOF_i = SVD(−Deviation_j) with SVD = S⁻¹.
 
-Our code computes `R(Dev) = S⁺ · Dev` with the sensitivity matrix `S` (`fitted_smatrix
-sparse_with22`, 12 modes; the ts_ofc matrix has the same sign). So everything rests on
-whether `A = +S` or `A = −S`:
+The open point is whether the matrix actually in use, here called **S_stored** (ts_ofc v13;
+`fitted_smatrix sparse_with22` matches its signs, rigid-body cosine 0.9998–0.9999,
+dimensionless), equals S by that definition for DOF = Trim and the Zernikes as measured. If
+S_stored = −S, the same physics written with S_stored is δDOF_i = SVD_stored(+Deviation_j).
+The evidence for S_stored = −S:
 
-- If `A = +S`, then `δDOF = −R(Dev)` and the ideal DOF is `LUT + Trim − R(Dev)`. This is the
-  repo convention: optical state = Trim − Deviation (`rubinwork/open_loop.py`). The bounce
-  and pairs plot its negative, `dmt = Deviation − Trim`.
-- If `A = −S`, then `δDOF = +R(Dev)` and the ideal DOF is `LUT + Trim + R(Dev)`.
+**ts_ofc code** (checkout `fb2bb26`; the sign dates from `6d228f7`, 2024-12-11):
 
-Two direct measurements of `A`:
+- state = SVD_stored(Deviation): `StateEstimator.dof_state` solves S_stored · state =
+  wfe − intrinsic.
+- `calculate_pid_step` uses error = setpoint − state = −state, so it returns −PID(state).
+- `ofc.py`: `uk = -self.controller.control_step(...)`, so Tweak = +PID(SVD_stored(Deviation)).
+- TRIM^(m+1) = TRIM^m + Tweak.
 
-- **Trim ladders.** In `smatrix/ladder_slopes` the Trim was stepped on purpose on 84
-  ladders. In every DOF group, measured slope / S slope = −1 (dimensionless). Camera dz:
-  measured DZ(1,4) = +0.0158 µm of wavefront per µm of Trim dof5; S gives −0.0159.
-- **BLOCK-T539, 20260513.** This is the check behind `MEASURED_SIGN = −1` in thermal_focus.
-  The AOS answered a +3.87 µm focus error (Z4, µm of wavefront) with a −119.7 µm camera dz
-  move. S says +dz gives −Z4, so `R(+Z4)` is a negative dz: the move had the *same* sign as
-  `R(Dev)`. A −119.7 µm dz move lowers Z4 only if `A = −S` (by about 1.9 µm of
-  wavefront). The repo read this as "the command opposes the measured Z4". That is true in
-  wavefront sign, but once Z4 is taken through S into DOF, the command has the sign of
-  `R(Dev)`.
+So the summit applies δDOF = SVD_stored(+Deviation). With S_stored = S that would grow the
+deviation every visit; the loop converges, so S_stored = −S. Not yet confirmed: that the
+deployed ts_ofc has this sign. T539 below shows the summit acting this way.
 
-Both give `A = −S`. With page 1 as written, our code then needs `δDOF = +R(Dev)`:
+**BLOCK-T539, 20260513 seq_num 10–19** (commit `22fea45`). Z4 is the ConsDB four-corner
+mean, from the summit's own processing. The Tweak is from the EFD. The correction from image
+n is applied at n+2.
 
-```
-ΔDOF_i = ΔdLUT_i + ΔTRIM_i + ΔR(Dev)_i
-```
+| seq_num | four-corner mean Z4 [µm of wavefront] | Tweak, camera dz [µm] | Tweak, M2 dz [µm] |
+|---|---|---|---|
+| 10 | +3.870 | −119.75 | −86.04 |
+| 12 | +2.346 | −74.59 | −53.59 |
+| 14 | +0.327 | | |
 
-Whether the cause is the sign of our wavefronts relative to the S convention or the DOF sign
-does not matter for the formula: it is what our code must compute.
+- S_stored per µm of dz: Z4 −0.0159 µm (camera), −0.0153 µm (M2), field-mean DZ(1,4). So
+  SVD_stored(+Z4) is a negative dz, and the Tweak is negative, as the code says.
+- Z4 change predicted by S_stored for the seq 12 Tweak: (−0.0159)(−74.59) +
+  (−0.0153)(−53.59) = +2.01 µm. Measured, seq 12 → 14: −2.02 µm. For seq 10: predicted
+  +3.22 µm, measured −1.52 µm.
+- Conditions: DZ(1,4) is the field mean, not the four-corner mean, and other DOF moved too.
+  Hexapod tilts give Z4 linear in field, which cancels in a four-corner mean; the bending
+  terms are not checked. The seq 10 step got half the predicted size. Both steps have the
+  sign of −S_stored.
 
-Effect on past results:
+**Trim ladders** (`smatrix/ladder_slopes`, product `smatrix_ladders` d14s@20261206):
 
-- **Bounce.** The Trim is fixed, so the measured change is `ΔR(Dev)` under either sign.
-  Unchanged.
-- **Pairs on v23 nights.** These use `R(Dev) − Trim`. The Trim sign is reversed, but over a
-  5 min pair `ΔTRIM` is small, at most about 50 µm in Cam_dy over 70→30 deg. Little change.
-- **With dLUT.** `dLUT` is mm-level before 2026-01, so here the sign is decisive.
+- The Trim was stepped on purpose, one DOF per ladder, over 86 ladders (three rotator-sweep
+  ladders dropped). The blocks are BLOCK-T377–T380, T598 and the 2026 single-mode blocks.
+  The nights run from 2025-04 to 2026-05.
+- x is the stepped DOF's Trim from value_added (aggregatedDoF as of exposure start). On
+  20260713, `uncompensatedPosition` = Trim exactly, so the Trim is the hexapod position less
+  the LUT, with no sign change.
+- The Zernikes are fam_tables `d14-sparse`, OCS, minus intrinsic, DZ k ≤ 6. The intrinsic is
+  fixed over a ladder and drops out of the slope. S_stored here is `sparse_with22`, made by
+  the same Danish fitter on batoid donuts.
+- Median measured slope / S_stored slope (dimensionless): M2 hexapod −1.01, camera hexapod
+  −0.99, M2 bending −1.08, M1M3 bending −1.22. Camera dz: DZ(1,4) = +0.0158 µm per µm of
+  Trim dof5 against S_stored −0.0159.
+- The same sign holds for the in-focus CWFS corners (−1.09) and for the d13 processing
+  against `dense21`.
+- Conditions: a lag between Trim and exposure would shrink the slopes, not flip them. A sign
+  error in the stored Trim would flip them, but the `uncompensatedPosition` check rules that
+  out for the hexapods. For the bending modes it is not checked against actuator positions.
 
-### 2.3 What the 12 modes can see
+The three pieces share only S_stored: the summit's code, the summit's Zernikes and ours.
+
+**Where Trim − Deviation came from.** Commit `22fea45` (2026-09) read T539 as "the command
+opposes the measured Z4". That compares the sign of Z4 with the sign of dz directly, not
+through S.
+
+### 2.3 What the 12 modes can see (on hold until 2.2 is agreed)
 
 `R(Dev)` has no component outside the 12-mode subspace. The ideal-DOF formula fills the rest
 from the applied DOF, with nothing measured. So the invisible part of `ΔDOF` is the invisible
@@ -136,7 +160,7 @@ report for a hexapod offset `x`. For example, Π of a pure 1 µm Cam_dy is 0.857
   and filter. `dLUT` uses each visit's own inputs, so this is handled, but the slope in
   elevation absorbs any rotator change within a pair.
 
-## 3. Against what was run
+## 3. Against what was run (on hold; written in the earlier `A` notation)
 
 | form computed | in page-1 terms | verdict |
 |---|---|---|
@@ -148,7 +172,7 @@ report for a hexapod offset `x`. For example, Π of a pure 1 µm Cam_dy is 0.857
 The third form is minus the fourth, apart from the sign of the small Trim term. That is why
 both matched the data. The fourth stands on the ladders and on T539, not on the pairs.
 
-## 4. Questions for Aaron
+## 4. Questions for Aaron (first draft; superseded by the discussion of 2.2)
 
 1. Does the SVD on page 1 invert the true response, so that its sign is fixed by measurement?
    Or did you mean ts_ofc's matrix as it is?
