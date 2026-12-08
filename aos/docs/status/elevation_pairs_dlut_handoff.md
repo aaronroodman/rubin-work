@@ -1,6 +1,11 @@
 # Handoff: elevation pairs with the hexapod ΔLUT
 
-> **Status:** current · **Last updated:** 2026-12-06 · **Kind:** working state (handoff)
+> **Status:** current · **Last updated:** 2026-12-08 · **Kind:** working state (handoff)
+
+**2026-12-08.** Aaron wrote the equations by hand; transcription and review in
+`aos/elevation_pairs/elevation_pairs_equations.md` (`b336dbc`). The review derives
+`R(Dev) + Π(Trim + dLUT)` from his page plus the ladders and T539, not from the pair
+results. Waiting on his answers to its section 4 before any rerun.
 
 **Done and committed.**
 - `value_added` group `dlut` (14 columns), library `rubinwork/common/hexapod_lut.py`,
