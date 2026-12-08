@@ -57,8 +57,9 @@ def setup(variant):
 
 
 def _miw(variant, physical_filter):
-    """An MIW evaluator for a ``miw`` variant: an external Butler calibration, or a
-    build's ``intrinsic_split_maps``; returns it and a source string."""
+    """An MIW evaluator for a ``miw`` variant (``variant`` or ``variant@build``): an
+    external Butler calibration, or a build's ``intrinsic_split_maps``; returns it and a
+    source string."""
     from rubinwork.optatmo.miw import MIWCalib, MIWMaps
     from rubinwork.products.miw import reader as miw_reader
     if variant in miw_reader.external_variants():
@@ -66,7 +67,8 @@ def _miw(variant, physical_filter):
         return (MIWCalib(man['location'], physical_filter=physical_filter,
                          repo=man.get('config', {}).get('butler_repo', '/repo/main')),
                 f'{variant}@external')
-    path = catalog.path('miw', variant)
+    variant, _, build = variant.partition('@')
+    path = catalog.path('miw', variant, build or catalog.CURRENT)
     return MIWMaps(path / 'intrinsic_split_maps.parquet'), f'{variant}@{path.name}'
 
 
