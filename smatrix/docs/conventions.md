@@ -4,6 +4,10 @@
 
 Prepared for input from Josh Meyers and Guillem Megias-Homar.
 
+**Overall sign:** the matrix these conventions reproduce is the *negative* of the true
+ΔZ/ΔDOF of the hardware; the OFC control law compensates. See
+[`smatrix_ofc_sign.md`](smatrix_ofc_sign.md) before combining Trim with a recovered deviation.
+
 ## What we are computing
 The double-Zernike (DZ) sensitivity matrix **∂Z(pupil) / ∂(DOF)**, sampled as a
 function of field angle, exactly as in `ts_ofc`'s

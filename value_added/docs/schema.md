@@ -249,6 +249,10 @@ The visit's **optical state is `Trim − Deviation`**, which is the *negative* o
 v1`, `MEASURED_SIGN = -1.0`). Read `dof_olr` when you want the open-loop reconstruction;
 negate it when you want the optical state. `aos/code/open_loop.py` owns both.
 
+> **Warning (2026-12-08):** the relative sign of Trim and Deviation in both forms is under
+> review: the stored sensitivity matrix is −(true S), so the DOF the telescope needed is
+> `Trim + R(Dev)`. See `smatrix/docs/smatrix_ofc_sign.md`. These columns are not yet changed.
+
 ### DOF units: the four hexapod tilts are deg, not arcsec
 
 `dof` and `dof_olr` are both **µm and deg**: µm for the six hexapod translations and the 40

@@ -80,6 +80,7 @@ duplicate them into new files:
 | `miw_origin/camera_gravity.md` | camera-gravity model and validation |
 | `docs/double_zernike_convention_validation.md` | DZ index and normalization conventions used throughout |
 | `../smatrix/docs/conventions.md` | sign and unit conventions for the DZ sensitivity matrix |
+| `../smatrix/docs/smatrix_ofc_sign.md` | the stored S is −(true S); ideal DOF = LUT + Trim + R(Dev), not Trim − Dev |
 
 If an analysis appears to contradict one of these, say so explicitly rather than
 quietly picking a different convention — sign and frame errors here are the recurring
