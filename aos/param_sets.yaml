@@ -51,6 +51,26 @@ danish_1_4_sparse:
   day_obs_min: 20250415
   day_obs_max: 20260713
 
+danish_1_4_sparse_rotstab:
+  dir_name: d14-sparse_rotstab
+  description: Dec 2026, /repo/embargo, Danish 1.4.0 blitz bin x2 UNPAIRED, sparse Zernike fit with Z22
+    as d14-sparse, stack w_2026_49; BLOCK-T724 multi-angle rotator bounce and BLOCK-T767 thermal initial
+    alignment
+  butler_repo: /repo/embargo
+  fam_programs:
+  - T724
+  - T767
+  fam_collections:
+  - LSSTCam/runs/aos/fam/w_2026_49/danish_1_4_0_31efff2/wep_blitz_866b49cd/dv_blitz_9793073c/bin_x2/unpaired/sparse/donutBlitz/rotator_stability
+  wfs_collections:
+    fam_infocus_rotstab:
+      collection: LSSTCam/runs/aos/cwfs/w_2026_49/danish_1_4_0_31efff2/wep_blitz_866b49cd/dv_blitz_9793073c/bin_x2/unpaired/sparse/donutBlitz/fam_infocus/rotator_stability
+      reader: blitz_corner
+      dataset_type: donutBlitzCornerResults
+  collection_phrase: aos_fam_danish_1_4_blitz_unpaired_sparse_rotstab
+  day_obs_min: 20261205
+  day_obs_max: 20261206
+
 fam_danish_1_0_wep17_3_0_bin2x:
   dir_name: danish_1_0
   description: Mar-May 2026, /repo/main, Danish 1.0 wep 17.3.0 dv 4.2.0 bin x2 paired

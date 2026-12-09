@@ -51,3 +51,31 @@ variants:
     fitted_smatrix: sparse_with22@20261114
     bounce: T724_rotator
     day_obs: [20260420, 20260513]
+
+  # The same two nights on 22/12, the check on the camera-only recovery.
+  d14s-batoid-T724-22_12:
+    scheme: "22_12"
+    intrinsic: batoid
+    fam_variant: d14-sparse
+    fitted_smatrix: sparse_with22@20261114
+    bounce: T724_rotator
+    day_obs: [20260420, 20260513]
+
+  # BLOCK-T724 multi-angle rotator bounce, 20261205-20261206: -60, -30, +30 and +60 deg
+  # against 0 deg at elevation 70 deg, on the d14-sparse_rotstab FAM (/repo/embargo). The
+  # camera hexapod 5/5 scheme is the one the rotator LUT covers; 22/12 is the check.
+  d14sr-batoid-T724multi-cam_5_5:
+    scheme: cam_5_5
+    intrinsic: batoid
+    fam_variant: d14-sparse_rotstab
+    fitted_smatrix: sparse_with22@20261114
+    bounce: T724_rotator_multi
+    day_obs: [20261205, 20261206]
+
+  d14sr-batoid-T724multi-22_12:
+    scheme: "22_12"
+    intrinsic: batoid
+    fam_variant: d14-sparse_rotstab
+    fitted_smatrix: sparse_with22@20261114
+    bounce: T724_rotator_multi
+    day_obs: [20261205, 20261206]

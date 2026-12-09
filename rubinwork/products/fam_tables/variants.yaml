@@ -297,3 +297,30 @@ variants:
     noll_indices: [4, 5, 6, 7, 8, 9, 10, 11, 14, 15, 20, 21, 22, 27, 28]
     day_obs_min: 20250415
     day_obs_max: 20260713
+
+  # ---------------------------------------------------------------------------
+  # The d14-sparse processing (Danish 1.4.0 31efff2, wep_blitz 866b49cd, dv_blitz 9793073c,
+  # same fit, mask and Noll set) of the multi-angle camera rotator bounce, run with stack
+  # w_2026_49 on /repo/embargo. BLOCK-T724 on 20261205 throws the rotator from 0 deg to
+  # -60, -30, +30 and +60 deg, and on 20261206 to +60 deg, at 70 deg elevation. BLOCK-T767,
+  # the infocus_initial_alignment_thermal block, precedes it at 0 deg (not a bounce).
+  # Butler 2026-12-09: 57 FAM visits, 45 on 20261205 and 12 on 20261206. The paired corner
+  # member is cwfs_tables d14s-fam_infocus_rotstab.
+  # ---------------------------------------------------------------------------
+  d14-sparse_rotstab:
+    param_set: danish_1_4_sparse_rotstab
+    short_code: d14sr
+    builder: blitz
+    description: >-
+      Dec 2026, /repo/embargo, Danish 1.4.0 blitz bin x2 UNPAIRED, sparse Zernike fit with
+      Z22 as d14-sparse, stack w_2026_49; BLOCK-T724 multi-angle rotator bounce and
+      BLOCK-T767 thermal initial alignment
+    butler_repo: /repo/embargo
+    coord_sys: OCS
+    fam_programs: [T724, T767]
+    fam_collections:
+      - LSSTCam/runs/aos/fam/w_2026_49/danish_1_4_0_31efff2/wep_blitz_866b49cd/dv_blitz_9793073c/bin_x2/unpaired/sparse/donutBlitz/rotator_stability
+    collection_phrase: aos_fam_danish_1_4_blitz_unpaired_sparse_rotstab
+    noll_indices: [4, 5, 6, 7, 8, 9, 10, 11, 14, 15, 20, 21, 22, 27, 28]
+    day_obs_min: 20261205
+    day_obs_max: 20261206

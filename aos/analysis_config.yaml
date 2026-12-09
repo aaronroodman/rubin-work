@@ -242,3 +242,22 @@ overrides:
     bounce:
       <<: *bounce_sweep
       pupil_j_range: [4, 5, 6, 7, 8, 9, 10, 11, 14, 15, 20, 21, 22, 27, 28]
+
+  danish_1_4_sparse_rotstab:
+    # The multi-angle BLOCK-T724 rotator bounce of 20261205-20261206 at 70 deg elevation, on
+    # the d14s pupil terms. A = rotator 0 deg; B = -60, -30, +30 and +60 deg. BLOCK-T767 at
+    # 0 deg is the thermal initial alignment, converging, so it is not an A.
+    bounce:
+      <<: *bounce_sweep
+      pupil_j_range: [4, 5, 6, 7, 8, 9, 10, 11, 14, 15, 20, 21, 22, 27, 28]
+      bounces:
+        - name: T724_rotator_multi
+          description: Rotator -60, -30, +30, +60 against 0 deg, elevation ~ 70 deg
+          program: BLOCK-T724
+          camera_hexapod_only: true
+          reference: {label: 'Rot=0', rotator_range: [-3.0, 3.0], alt_range: [67.0, 73.0]}
+          comparisons:
+            - {label: 'Rot=-60', rotator_range: [-63.0, -57.0], alt_range: [67.0, 73.0]}
+            - {label: 'Rot=-30', rotator_range: [-33.0, -27.0], alt_range: [67.0, 73.0]}
+            - {label: 'Rot=30', rotator_range: [27.0, 33.0], alt_range: [67.0, 73.0]}
+            - {label: 'Rot=60', rotator_range: [57.0, 63.0], alt_range: [67.0, 73.0]}

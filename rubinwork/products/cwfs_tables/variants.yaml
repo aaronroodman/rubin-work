@@ -122,3 +122,13 @@ variants:
     collection: LSSTCam/runs/aos/cwfs/danish_1_4_0_31efff2/wep_blitz_866b49cd/dv_blitz_9793073c/bin_x2/unpaired/sparse/donutBlitz/fam_infocus
     reader: blitz_corner
     dataset_type: donutBlitzCornerResults
+
+  # The in-focus corner wavefront of the d14-sparse_rotstab FAM triplets: the
+  # d14s-fam_infocus processing on /repo/embargo, stack w_2026_49, 57 visits on
+  # 20261205-20261206 (Butler, 2026-12-09).
+  d14s-fam_infocus_rotstab:
+    fam_variant: d14-sparse_rotstab
+    upstream_name: fam_infocus_rotstab
+    collection: LSSTCam/runs/aos/cwfs/w_2026_49/danish_1_4_0_31efff2/wep_blitz_866b49cd/dv_blitz_9793073c/bin_x2/unpaired/sparse/donutBlitz/fam_infocus/rotator_stability
+    reader: blitz_corner
+    dataset_type: donutBlitzCornerResults
