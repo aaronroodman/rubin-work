@@ -23,6 +23,9 @@ the last of each month) are listed for Aaron to prune by hand.
 A builder that hits an EFD error on one group logs it in ``fetch_log`` and still exits 0,
 so the run ends by listing every ``error`` row for its nights.
 
+``--telemetry-done --from <first new night>`` skips step 2, for a catch-up whose
+telemetry was built in parallel shards (``run_build.sh --what telemetry``) and merged.
+
 More than ``--max-new`` new nights is refused: a gap that size is a sharded backfill with
 ``run_build.sh``, not a serial nightly run.
 
@@ -180,6 +183,9 @@ def main(argv=None):
                    help="nights before the first new night to rebuild (default 3)")
     p.add_argument("--max-new", type=int, default=7,
                    help="refuse more new nights than this (default 7)")
+    p.add_argument("--telemetry-done", action="store_true",
+                   help="skip the telemetry step: the new nights were built by a sharded "
+                        "run_build.sh pass and merged into live; use with --from")
     p.add_argument("--no-snapshot", action="store_true",
                    help="update live only; do not snapshot or move current")
     p.add_argument("--dry-run", action="store_true",
@@ -207,6 +213,8 @@ def main(argv=None):
     con.close()
 
     through = a.through or last_finished_night()
+    if a.telemetry_done and not a.from_day:
+        sys.exit("--telemetry-done needs --from: fetch_log already shows the new nights done")
     if a.from_day:
         last_done = _shift(a.from_day, -1)
     start = _shift(last_done, -30) if last_done else 20250415
@@ -226,7 +234,7 @@ def main(argv=None):
     db = ["--db", str(live_db)]
     csv = lambda ds: ",".join(map(str, ds))  # noqa: E731
     ok = {}
-    if new:
+    if new and not a.telemetry_done:
         ok["telemetry"] = _run("telemetry, new nights", ["build_efd_db", "--day-obs",
                                csv(new), "--groups", "all"] + db, a.dry_run)
     if redo:
