@@ -8,7 +8,8 @@ uses:
   fam_covariance: d14s-T614@20261204
   ogk_covariance: d14s-T614@20261209
   fitted_smatrix: sparse_with22@20261114
-  miw: d14s-A_50_34_i_fsm_sparse_with22@20261203, d14s-A_50_50_i_rbr_fsm_with22@20261203
+  fam_state: d14s-map_c05@20261209
+  miw: d14s-A_50_34_i_fsm_sparse_with22@20261203, d14s-A_50_50_i_rbr_fsm_with22@20261203, d14s-A_50_50_i_map_c05_fsm_with22@20261209
 started: 2026-12-09
 ---
 
@@ -30,6 +31,35 @@ depend strongly on which MIW w comes from, so MAP needs its own MIW before a fin
 comparison. A flat-bottom range penalty brings back the pile-up, at the range edge.
 
 ## Log
+
+### 2026-12-09 — MAP c = 0.5 MIW on the 9 bins, and the first fam_state build
+
+New `miw/d14s-A_50_50_i_map_c05_fsm_with22@20261209` (job 49389834, 37 min; ts_ofc
+`tickets/RSO-1007` 0de15e8, ts_intrinsic_wavefront `tickets/RSO-809` 82fffc4), against
+d14s 50/34 and RBR. Pages in `miw_smatrix_consistency`: runs `20261209_d14s_map`,
+`20261209_mean_miw_maps_d14s_map`, `20261209_state_vs_visit_d14s_map`,
+`20261209_d14s_9bin_5rot_vs_batoid`.
+
+- **States:** out of range 0.051 of (triplet, DoF) (RBR 0.012, 50/34 0.486), median 1.48
+  ranges when out (90th percentile 4.4); bimodal bending DoF 3 of 40 (RBR 35); residual
+  chi2 over expected 2.82 (median).
+- **The MIW is worse.** 9-bin scatter, µm, 50/34 / RBR / MAP: Z4 0.056 / 0.056 / 0.153,
+  Z5 0.044 / 0.065 / 0.095, Z6 0.040 / 0.067 / 0.099, Z9 0.024 / 0.029 / 0.109, Z11
+  0.006 / 0.018 / 0.040. OCS term minus Batoid RMS, µm: Z4 0.056 / 0.032 / 0.156, Z5
+  0.056 / 0.126 / 0.141, Z6 0.054 / 0.088 / 0.176.
+- **Convergence:** last change between iterations 4.1e-3 to 1.16e-2 µm RMS over the
+  bins (RBR about 5e-4); 7 of 9 above 5e-3.
+
+Reading: what the prior will not take as state goes into each bin's MIW. It changes by
+night, and each bin holds different nights, so the bins disagree. The slow signal has
+to be modeled as its own term, neither state nor MIW, before MAP can give a good MIW.
+
+`fam_state/d14s-map_c05@20261209` (local, 37 s): 3537 FAM triplets of every program
+against this MIW, 35 distinct posteriors. s^2 from consecutive pairs with the same Trim
+and pointing (elevation, azimuth, rotator within 0.2 deg): 34 of 149 nights have their own
+(median 1.22, dimensionless); 115 take the median. Same-Trim pairs at different pointings
+had given s^2 up to 36. Residual chi2 over expected, median: T614 9.37, other programs
+17.6.
 
 ### 2026-12-09 — FWHM, 22 DoF, a flat-bottom range penalty, and the MIW dependence
 
