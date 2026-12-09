@@ -20,7 +20,13 @@ Does a maximum a posteriori (MAP) state recovery, with the measured DZ noise cov
 
 ## Current answer
 
-None yet.
+The method, at a basic level: `method.md`.
+
+Not yet answered. On the d14s MIW triplets MAP removes the RBR bimodality (pure noise:
+0 of 40 bending DoF bimodal, RBR 35) and returns DoF errors, but no prior width brings
+most DoFs inside their ranges. The cause is a slow, night-level signal in the weak
+directions, 1.2-8 times the noise, that would need DoFs of up to 49 times their ranges.
+How to treat that signal comes before choosing c.
 
 ## Log
 
