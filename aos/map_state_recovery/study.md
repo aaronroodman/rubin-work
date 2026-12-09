@@ -22,13 +22,43 @@ Does a maximum a posteriori (MAP) state recovery, with the measured DZ noise cov
 
 The method, at a basic level: `method.md`.
 
-Not yet answered. On the d14s MIW triplets MAP removes the RBR bimodality (pure noise:
-0 of 40 bending DoF bimodal, RBR 35) and returns DoF errors, but no prior width brings
-most DoFs inside their ranges. The cause is a slow, night-level signal in the weak
-directions, 1.2-8 times the noise, that would need DoFs of up to 49 times their ranges.
-How to treat that signal comes before choosing c.
+Not yet answered. On the d14s MIW triplets, with w from the RBR MIW, MAP with a prior of
+half each range matches RBR's predictive AOS FWHM (0.124 against 0.119 arcsec), puts
+0.051 of DoF values out of range against RBR's 0.012, and has 4 of 40 bending DoF
+bimodal against 35 (pure noise: 0 against 35). It also returns DoF errors. Results
+depend strongly on which MIW w comes from, so MAP needs its own MIW before a final
+comparison. A flat-bottom range penalty brings back the pile-up, at the range edge.
 
 ## Log
+
+### 2026-12-09 — FWHM, 22 DoF, a flat-bottom range penalty, and the MIW dependence
+
+`code/offline_compare.py` extended (same run, 12 pages; `rubinwork.map_state.map_hinge`).
+Every method is now solved on the same w, twice: w from the 50/34 MIW and w from the RBR
+MIW (each `@20261203`). Added: 22/12 truncation, RBR, MAP and GLS on the 22-DoF set; MAP
+plus a flat-bottom penalty 1000 x max(0, |d|/r - 1)^2 ("+ edge"); the AOS full width at
+half maximum (FWHM) of the residual DZ (`aos/code/aos_fwhm.py`, median over the field);
+and a predictive FWHM, the next triplet in the night corrected with this triplet's state.
+
+Predictive FWHM (arcsec, median over triplets) / fraction of (triplet, DoF) out of range,
+w from the RBR MIW: 50/34 0.118 / 0.379; RBR 0.119 / 0.012; MAP c = 1 0.117 / 0.166;
+c = 0.5 0.124 / 0.051; c = 0.25 0.132 / 0.010; GLS 0.102 / 0.566; 22/12 0.128 / 0.009;
+22 RBR 0.123 / 0.003; MAP22 c = 1 0.123 / 0.116; GLS 22 0.109 / 0.365. References: no
+correction 0.682, next minus this triplet's w 0.090, pure noise 0.064.
+
+- **The MIW matters more than the method.** On the 50/34 MIW's w, RBR's residual chi2
+  over expected is 118.9 (6.6 on its own MIW) and MAP c = 0.5 is 30.5 (3.1 on the RBR
+  MIW). Each MIW has absorbed what its own scheme leaves; a final comparison needs each
+  scheme on its own MIW.
+- **On the RBR MIW, MAP c = 0.5** matches RBR's predictive FWHM within 0.005 arcsec, has
+  0.051 out of range (median 1.44 ranges when out, 90th percentile 3.9) and 4 of 40
+  bending DoF bimodal, against RBR's 35.
+- **22 DoF:** 22/12 is 0.010 arcsec worse than 50/34 (predictive, RBR MIW) and 0.041
+  worse on the 50/34 MIW. The noise weighting helps it: GLS 22 0.109 against 22/12 0.128.
+- **The flat-bottom penalty brings back the pile-up, at the range edge.** With it, 0.057
+  (MAP c = 0.5) to 0.485 (GLS) of all DoF values sit within 3 % of |d| = r, and pure-noise
+  input gives 25 of 40 bending DoF bimodal (GLS + edge). It also costs FWHM: MAP c = 0.5 +
+  edge 0.128 against 0.124.
 
 ### 2026-12-09 — offline comparison: the out-of-range DoFs are slow signal, not noise
 

@@ -1,9 +1,11 @@
-"""MAP state recovery against 50/34 truncation and 50/50 RBR on the d14s MIW triplets.
+"""MAP state recovery against truncation and RBR, 50 and 22 DoF, on the d14s MIW triplets.
 
-No MIW rebuild: the DZ fits w (donut Zernikes minus the bin's MIW) and the stored
-50/34 and RBR states come from the two MIW builds' ``dz_fits``. MAP uses the full
-50-DoF fitted S-matrix, the OGK second-difference noise covariance (OCS) scaled per
-night, and a zero-mean prior of width c x range. Writes ``offline_compare.pdf``,
+No MIW rebuild: the DZ fits w (donut Zernikes minus the bin's MIW) come from the 50/34
+MIW build's ``dz_fits``, and every method is solved on them: truncation (50/34, 22/12),
+RBR (50/50, 22/22), MAP and GLS without a prior (50 and 22 DoF). MAP uses the fitted
+S-matrix, the OGK second-difference noise covariance (OCS) scaled per night, and a
+zero-mean prior of width c x range. Each is scored by the AOS FWHM of its residual
+(``aos/code/aos_fwhm.py``), the DoF out of range and the residual chi2. Writes ``offline_compare.pdf``,
 ``states.parquet`` and ``scales.json`` into the run directory.
 
 Usage::
@@ -24,6 +26,12 @@ from lsst.ts.intrinsic.wavefront import ofc_svd  # noqa: E402
 from matplotlib.backends.backend_pdf import PdfPages  # noqa: E402
 from scipy.stats import chi2 as chi2_dist  # noqa: E402
 
+import sys  # noqa: E402
+import pathlib  # noqa: E402
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "code"))  # aos/code
+import aos_fwhm as afw  # noqa: E402
+
 from rubinwork import map_state as ms  # noqa: E402
 from rubinwork.common import study_run  # noqa: E402
 from rubinwork.common.utils import nmad  # noqa: E402
@@ -37,6 +45,15 @@ MIW_BUILD = "20261203"
 OGK = ("d14s-T614", "20261209")
 C_VALUES = (1.0, 0.5, 0.25)
 C_SHOW = 0.5
+DOF22 = list(range(0, 17)) + list(range(30, 35))
+C_HINGE = (1.0, 0.5)
+HINGE_WEIGHT = 1e3
+
+
+def n_eff_from_cov(S, N, s2v, cov):
+    """Median number of modes the data set, tr(C S^T (s^2 N)^-1 S), over visits."""
+    F = S.T @ np.linalg.solve(N, S)
+    return float(np.median([np.trace(c @ F) / s for c, s in zip(cov, s2v)]))
 BC_CUT = 5 / 9
 FOCUS_DOF = ["M2_dz", "Cam_dz", "Cam_dx", "B1_3", "B1_12", "B1_20", "B2_5", "B2_18", "B2_19"]
 
@@ -69,9 +86,7 @@ def main():
     run = study_run("aos/map_state_recovery", args.label)
 
     r34, _, _, svd34, _ = miw.visit_state(V34, MIW_BUILD)
-    rrb, _, _, svdrb, _ = miw.visit_state(VRBR, MIW_BUILD)
     key = ["day_obs", "seq_num"]
-    rrb = r34[key].merge(rrb, on=key, how="left")
     js = sorted({j for _, j in svd34.estimator.kj_grid})
     est = ofc_svd.build_ofc_svd(js, 1, 6, 50, n_dof=50,
                                 ofc_config_dir=fsm.ofc_config_dir(*miw.fitted_smatrix(V34))).estimator
@@ -101,47 +116,118 @@ def main():
     eb_free = ms.fit_scales(W, night, S, N, rng_)
     eb_fast = ms.fit_scales(W / np.sqrt(s2v)[:, None], night, S, N, rng_)
 
-    states = {"50/34": r34[[f"dof_{n}" for n in names]].to_numpy(float),
-              "RBR": rrb[[f"dof_{n}" for n in names]].to_numpy(float)}
-    resid = {"50/34": dz_matrix(r34, kj, "dz_resid"), "RBR": dz_matrix(rrb, kj, "dz_resid")}
-    nkeep = {"50/34": 34, "RBR": 50}
-    maps = {}
-    for c in C_VALUES + (100.0,):
-        res = est.dof_map(W, N, ms.prior_sigma(rng_, c), s2v)
-        lab = f"MAP c={c:g}" if c < 100 else "GLS (c=100)"
-        maps[lab] = res
-        states[lab] = res.dof
-        resid[lab] = W - res.dof @ S.T
+    cfg = dict(ofc_config_dir=fsm.ofc_config_dir(*miw.fitted_smatrix(V34)))
+    e22 = ofc_svd.build_ofc_svd(js, 1, 6, 22, n_dof=DOF22, **cfg).estimator
+    estimators = {"50/34": ofc_svd.build_ofc_svd(js, 1, 6, 34, n_dof=50, **cfg).estimator,
+                  "22/12": ofc_svd.build_ofc_svd(js, 1, 6, 12, n_dof=DOF22, **cfg).estimator}
     show = f"MAP c={C_SHOW:g}"
+
+    # Correctable AOS FWHM of a DZ residual: median over a field grid within 1.75 deg.
+    from lsst.ts.wep.utils import convertZernikesToPsfWidth as conv
+    grid = afw.fp_grid()
+    B = afw.focal_basis(est, js, grid)
+
+    def fwhm(X):
+        z = (X @ B.T).reshape(len(X) * len(grid), len(js))
+        return np.median(afw.zj_to_fwhm(z, js, conv).reshape(len(X), len(grid)), axis=1)
+
+    def solve_all(W, s2v):
+        """Every method on one w, each in its own DoF set."""
+        states, resid, ndf, n_eff, used, maps, cov = {}, {}, {}, {}, {}, {}, {}
+
+        def put(name, e, d, nd, ne, c=None):
+            full = np.zeros((len(W), 50))
+            full[:, e.dof_idx] = d
+            states[name] = full
+            resid[name] = W - d @ e.sensitivity().T
+            ndf[name], n_eff[name], used[name] = nd, ne, list(e.dof_idx)
+            if c is not None:
+                cov[name] = c
+
+        for tag, tr, base in (("50", "50/34", est), ("22", "22/12", e22)):
+            et = estimators[tr]
+            put(tr, et, et.dof(et.project_amplitudes(W)), 90 - et.n_keep_eff, et.n_keep_eff)
+            put("RBR" if tag == "50" else "22 RBR", base,
+                base.dof_range_bounded(W, full_dof=True), 90 - base.n_dof, base.n_dof)
+            pre = "MAP" if tag == "50" else "MAP22"
+            for c in C_VALUES + (100.0,):
+                res = base.dof_map(W, N, ms.prior_sigma(base.dof_ranges(), c, base.dof_idx), s2v)
+                name = f"{pre} c={c:g}" if c < 100 else f"GLS {tag} (no prior)"
+                put(name, base, res.dof, res.residual_dof(), np.median(res.n_eff), res.cov)
+                maps[name] = res
+            Sb, rb = base.sensitivity(), base.dof_ranges()
+            for c in (C_HINGE + (None,)):
+                sig = (np.full(base.n_dof, np.inf) if c is None
+                       else ms.prior_sigma(rb, c, base.dof_idx))
+                d, cv, _ = ms.map_hinge(Sb, W, N, sig, rb, s2v, weight=HINGE_WEIGHT)
+                name = (f"{pre} c={c:g} + edge" if c is not None else f"GLS {tag} + edge")
+                put(name, base, d, 90 - n_eff_from_cov(Sb, N, s2v, cv), np.nan, cv)
+        return states, resid, ndf, n_eff, used, maps, cov
+
+    def score(W, s2v, solved):
+        states, resid, ndf, n_eff, used, maps, cov = solved
+        # Predictive: correct triplet i+1 with the state of triplet i, same night.
+        o = np.lexsort((seq, night))
+        nxt = o[1:][night[o][1:] == night[o][:-1]]
+        prv = o[:-1][night[o][1:] == night[o][:-1]]
+        out = {}
+        for k in states:
+            rw = np.linalg.solve(L, resid[k].T).T
+            uu = np.abs(states[k][:, used[k]] / rng_[used[k]][None, :])
+            over = uu[uu > 1]
+            bu = [i for i in used[k] if i >= 10]
+            bc = ms.bimodality_coefficient(states[k][:, bu] / rng_[bu][None, :])
+            fa = fwhm(resid[k])
+            fp = fwhm(W[nxt] - states[k][prv] @ S.T)
+            out[k] = dict(
+                n_dof=len(used[k]), out_of_range=float(np.mean(uu > 1)),
+                over_median=float(np.median(over)) if len(over) else np.nan,
+                over_p90=float(np.percentile(over, 90)) if len(over) else np.nan,
+                frac_gt2=float(np.mean(uu > 2)), frac_gt5=float(np.mean(uu > 5)),
+                frac_gt10=float(np.mean(uu > 10)),
+                max_abs_u_med=float(np.median(np.max(uu, axis=1))),
+                n_bimodal_bend=int(np.sum(bc > BC_CUT)), n_bend=len(bu),
+                at_edge=float(np.mean((uu > 0.97) & (uu < 1.03))),
+                chi2_per_dof=float(np.median((rw**2).sum(1) / s2v / ndf[k])),
+                fwhm_after=float(np.median(fa)), fwhm_pred=float(np.median(fp)),
+                k4z4_mean=float(np.mean(resid[k][:, kj.index((4, 4))])))
+        out["_ref"] = dict(fwhm_before=float(np.median(fwhm(W))),
+                           fwhm_pred_none=float(np.median(fwhm(W[nxt]))),
+                           fwhm_pred_wprev=float(np.median(fwhm(W[nxt] - W[prv]))))
+        return out
+
+    sets = {"50/34 MIW": W}
+    rrb = r34[key].merge(miw.visit_state(VRBR, MIW_BUILD)[0], on=key, how="left")
+    sets["RBR MIW"] = dz_matrix(rrb, kj)
+    results, solved_sets = {}, {}
+    for name, Ws in sets.items():
+        Ys = np.linalg.solve(L, Ws.T).T
+        s2s = fast_noise_scale(Ys, night, seq)
+        sv_ = np.array([s2s[k] for k in night])
+        solved_sets[name] = solve_all(Ws, sv_)
+        results[name] = score(Ws, sv_, solved_sets[name])
+    states, resid, ndf, n_eff, used, maps, cov = solved_sets["50/34 MIW"]
+    summary = results["50/34 MIW"]
 
     # Pure noise: w ~ N(0, s^2 N) at the median night scale.
     s2_med = float(np.median(list(s2_fast.values())))
     E = np.random.default_rng(2).multivariate_normal(np.zeros(len(kj)), s2_med * N, size=len(W))
     noise_states = {"RBR": est.dof_range_bounded(E, full_dof=True),
-                    show: est.dof_map(E, N, ms.prior_sigma(rng_, C_SHOW), s2_med).dof}
+                    show: est.dof_map(E, N, ms.prior_sigma(rng_, C_SHOW), s2_med).dof,
+                    "GLS 50 + edge": ms.map_hinge(S, E, N, np.full(50, np.inf), rng_, s2_med,
+                                                  weight=HINGE_WEIGHT)[0]}
+    fwhm_noise = float(np.median(fwhm(E)))
 
-    methods = list(states)
+    methods = [k for k in states]
     u = {k: v / rng_[None, :] for k, v in states.items()}
     bend = np.arange(10, 50)
-    summary = {}
-    for k in methods:
-        rw = np.linalg.solve(L, resid[k].T).T
-        ndf = 90 - nkeep.get(k, 0) if k in nkeep else maps[k].residual_dof()
-        bc = ms.bimodality_coefficient(u[k])
-        summary[k] = dict(
-            out_of_range=float(np.mean(np.abs(u[k]) > 1)),
-            out_of_range_bend=float(np.mean(np.abs(u[k][:, bend]) > 1)),
-            max_abs_u_med=float(np.median(np.max(np.abs(u[k]), axis=1))),
-            n_bimodal_bend=int(np.sum(bc[bend] > BC_CUT)),
-            chi2_per_dof=float(np.median((rw**2).sum(1) / s2v / ndf)),
-            n_eff=float(np.median(maps[k].n_eff)) if k in maps else float(nkeep[k]),
-            k4z4_mean=float(np.mean(resid[k][:, kj.index((4, 4))])))
     nbc = {k: int(np.sum(ms.bimodality_coefficient(v / rng_[None, :])[bend] > BC_CUT))
            for k, v in noise_states.items()}
 
-    out = pd.concat([r34[key].assign(method=k, **{f"dof_{n}": states[k][:, i]
-                                                  for i, n in enumerate(names)})
-                     for k in methods], ignore_index=True)
+    out = pd.concat([r34[key].assign(miw=sname, method=k,
+                                     **{f"dof_{n}": solved_sets[sname][0][k][:, i]
+                                        for i, n in enumerate(names)})
+                     for sname in sets for k in methods], ignore_index=True)
     out.to_parquet(run.path / "states.parquet", index=False)
     (run.path / "scales.json").write_text(json.dumps(dict(
         s2_fast={int(k): v for k, v in s2_fast.items()},
@@ -150,38 +236,93 @@ def main():
                  for kk, vv in eb_free.items()},
         eb_fast={kk: (vv if not isinstance(vv, dict) else {str(a): float(b) for a, b in vv.items()})
                  for kk, vv in eb_fast.items()},
-        summary=summary, noise_bimodal_bend=nbc), indent=1, default=str))
+        fwhm_noise=fwhm_noise, results=results, noise_bimodal_bend=nbc), indent=1, default=str))
+    methods50 = [k for k in methods if summary[k]["n_dof"] == 50 and "edge" not in k]
 
-    colors = {k: f"C{i}" for i, k in enumerate(methods)}
+    colors = {k: f"C{i % 10}" for i, k in enumerate(methods)}
     with PdfPages(run.path / "offline_compare.pdf") as pdf:
-        fig, ax = plt.subplots(figsize=(11, 8.5))
-        ax.axis("off")
-        lines = [f"MAP state recovery against 50/34 and 50/50 RBR: d14s MIW triplets "
-                 f"({len(W)} FAM triplets, {len(np.unique(night))} nights)",
-                 f"w = DZ fit minus the bin's MIW ({V34}@{MIW_BUILD}); N = OGK d2 OCS "
-                 f"({OGK[0]}@{OGK[1]}); RBR states from {VRBR}@{MIW_BUILD} (its own MIW)", "",
-                 f"{'method':14s} {'out of range':>13s} {'bending':>8s} {'max|d|/r':>9s} "
-                 f"{'bimodal':>8s} {'chi2/dof':>9s} {'n_eff':>6s} {'mean DZ(4,Z4) left':>19s}",
-                 f"{'':14s} {'(fraction)':>13s} {'':>8s} {'(median)':>9s} {'of 40':>8s} "
-                 f"{'(median)':>9s} {'':>6s} {'(µm)':>19s}"]
-        for k in methods:
-            s = summary[k]
-            lines.append(f"{k:14s} {s['out_of_range']:13.3f} {s['out_of_range_bend']:8.3f} "
-                         f"{s['max_abs_u_med']:9.2f} {s['n_bimodal_bend']:8d} "
-                         f"{s['chi2_per_dof']:9.2f} {s['n_eff']:6.1f} {s['k4z4_mean']:19.4f}")
-        lines += ["", "Bimodal: Sarle's bimodality coefficient above 5/9 (dimensionless). chi2/dof:"
-                  " residual in the s^2 N metric over its expected value.",
-                  f"Pure-noise input (w ~ N(0, s^2 N), s^2 = {s2_med:.2f}): bimodal bending DoF, "
-                  + ", ".join(f"{k} {v}" for k, v in nbc.items()) + " of 40.", "",
-                  "Noise scale s^2 per night (dimensionless; first differences / out-of-model "
-                  "directions):"]
-        for k in np.unique(night):
-            lines.append(f"   {k}: {s2_fast[k]:.2f} / {s2_perp[k]:.2f}")
-        lines += ["", "Empirical-Bayes prior scales c (marginal likelihood; dimensionless):",
-                  "   group      free s^2   s^2 fixed (fast)"]
-        for g in ms.GROUP_NAMES:
-            lines.append(f"   {g:9s} {eb_free['c'][g]:9.4f} {eb_fast['c'][g]:12.4f}")
-        ax.text(0, 1, "\n".join(lines), va="top", family="monospace", fontsize=7.5)
+        for sname, res_ in results.items():
+            ref = res_["_ref"]
+            fig, ax = plt.subplots(figsize=(11, 8.5))
+            ax.axis("off")
+            lines = [f"State recovery by method, w from the {sname} "
+                     f"({len(W)} d14s MIW FAM triplets, {len(np.unique(night))} nights)",
+                     f"N = OGK d2 OCS ({OGK[0]}@{OGK[1]}). AOS FWHM in arcsec, median over "
+                     "triplets of the median over the field:",
+                     f"  before correction {ref['fwhm_before']:.3f}; next triplet uncorrected "
+                     f"{ref['fwhm_pred_none']:.3f}; next minus this triplet's w "
+                     f"{ref['fwhm_pred_wprev']:.3f}; pure noise {fwhm_noise:.3f}", "",
+                     f"{'method':20s} {'FWHM':>6s} {'FWHM':>6s} {'chi2/':>6s} {'out of':>7s} "
+                     f"{'|d|/r when out':>15s} {'>2r':>6s} {'>5r':>6s} {'>10r':>6s} "
+                     f"{'at edge':>7s} {'bimodal':>8s}",
+                     f"{'':20s} {'after':>6s} {'pred':>6s} {'expect':>6s} {'range':>7s} "
+                     f"{'median  p90':>15s} {'':>6s} {'':>6s} {'':>6s} {'+-3%':>7s} "
+                     f"{'bending':>8s}"]
+            for k in methods:
+                s_ = res_[k]
+                lines.append(f"{k:20s} {s_['fwhm_after']:6.3f} {s_['fwhm_pred']:6.3f} "
+                             f"{s_['chi2_per_dof']:6.1f} {s_['out_of_range']:7.3f} "
+                             f"{s_['over_median']:7.2f} {s_['over_p90']:7.1f} "
+                             f"{s_['frac_gt2']:6.3f} {s_['frac_gt5']:6.3f} {s_['frac_gt10']:6.3f} "
+                             f"{s_['at_edge']:7.3f} {s_['n_bimodal_bend']:4d}/{s_['n_bend']}")
+            lines += ["",
+                      "FWHM after: of this triplet's residual w - S d. FWHM pred: of the next "
+                      "triplet (same night) corrected with this triplet's d.",
+                      "chi2/expect: median over triplets of r^T (s^2 N)^-1 r, r = w - S d, over "
+                      "its value for pure noise (90 - modes fit).",
+                      "out of range: fraction of (triplet, used DoF) with |d| > range; >2r etc.: "
+                      "beyond 2, 5, 10 ranges; at edge: |d|/r within 0.97-1.03.",
+                      f"+ edge: MAP plus weight x max(0, |d|/r - 1)^2, weight {HINGE_WEIGHT:g} "
+                      "(chi2 units). Bimodal: Sarle coefficient > 5/9.",
+                      f"Pure-noise input (s^2 = {s2_med:.2f}): bimodal bending DoF, "
+                      + ", ".join(f"{k} {v}" for k, v in nbc.items()) + " of 40."]
+            if sname == "50/34 MIW":
+                lines += ["", "Noise scale s^2 per night (dimensionless; first differences / "
+                          "out-of-model directions):"]
+                lines += [f"   {k}: {s2_fast[k]:.2f} / {s2_perp[k]:.2f}" for k in np.unique(night)]
+                lines += ["", "Empirical-Bayes prior scales c (marginal likelihood; "
+                          "dimensionless):", "   group      free s^2   s^2 fixed (fast)"]
+                lines += [f"   {g:9s} {eb_free['c'][g]:9.4f} {eb_fast['c'][g]:12.4f}"
+                          for g in ms.GROUP_NAMES]
+            ax.text(0, 1, "\n".join(lines), va="top", family="monospace", fontsize=6.0)
+            pdf.savefig(fig)
+            plt.close(fig)
+
+        # FWHM after correction, both MIWs, and the distance out of range.
+        fig, axs = plt.subplots(1, 2, figsize=(17, 7), layout="constrained")
+        y = np.arange(len(methods))
+        for n, (sname, res_) in enumerate(results.items()):
+            axs[0].barh(y + (n - 0.5) * 0.38, [res_[k]["fwhm_pred"] for k in methods], 0.38,
+                        color=f"C{n}", label=f"predictive, w from the {sname}")
+            axs[0].plot([res_[k]["fwhm_after"] for k in methods], y + (n - 0.5) * 0.38, "k|",
+                        ms=6, label="same-triplet residual" if n == 0 else None)
+        ref = results["50/34 MIW"]["_ref"]
+        axs[0].axvline(ref["fwhm_pred_none"], color="C3", ls="--",
+                       label=f"no correction {ref['fwhm_pred_none']:.3f}")
+        axs[0].axvline(ref["fwhm_pred_wprev"], color="0.3", ls="-.",
+                       label=f"next minus this w {ref['fwhm_pred_wprev']:.3f}")
+        axs[0].axvline(fwhm_noise, color="0.4", ls=":", label=f"pure noise {fwhm_noise:.3f}")
+        axs[0].set_yticks(y, methods, fontsize=8)
+        axs[0].invert_yaxis()
+        axs[0].set_xlim(0, 0.3)
+        axs[0].set_xlabel("AOS FWHM of the residual DZ (arcsec), median over triplets")
+        axs[0].legend(fontsize=7, loc="lower right")
+        axs[0].set_title("AOS FWHM after state correction by method: predictive and "
+                         "same-triplet")
+        for n, k in enumerate(methods):
+            uu = np.sort(np.abs(u[k][:, used[k]]).ravel())
+            axs[1].plot(uu, 1 - np.arange(len(uu)) / len(uu), color=f"C{n % 10}",
+                        ls="-" if summary[k]["n_dof"] == 50 else "--", label=k)
+        axs[1].set_xscale("log")
+        axs[1].set_yscale("log")
+        axs[1].set_xlim(1e-2, None)
+        axs[1].set_ylim(1e-3, 1)
+        axs[1].axvline(1, color="k", lw=0.8)
+        axs[1].set_xlabel("|DoF| / range")
+        axs[1].set_ylabel("fraction of (triplet, DoF) above")
+        axs[1].legend(fontsize=6, ncol=2)
+        axs[1].set_title("Fraction of DoF values beyond |DoF| / range, w from the 50/34 MIW "
+                         "(dashed: 22 DoF)")
         pdf.savefig(fig)
         plt.close(fig)
 
@@ -272,11 +413,11 @@ def main():
 
         # Out-of-range fraction and bimodality per DoF.
         fig, axs = plt.subplots(2, 1, figsize=(16, 8), layout="constrained", sharex=True)
-        wbar = 0.8 / len(methods)
-        for n, k in enumerate(methods):
-            axs[0].bar(x + (n - len(methods) / 2) * wbar, np.mean(np.abs(u[k]) > 1, 0), wbar,
+        wbar = 0.8 / len(methods50)
+        for n, k in enumerate(methods50):
+            axs[0].bar(x + (n - len(methods50) / 2) * wbar, np.mean(np.abs(u[k]) > 1, 0), wbar,
                        color=colors[k], label=k)
-            axs[1].bar(x + (n - len(methods) / 2) * wbar, ms.bimodality_coefficient(u[k]), wbar,
+            axs[1].bar(x + (n - len(methods50) / 2) * wbar, ms.bimodality_coefficient(u[k]), wbar,
                        color=colors[k], label=k)
         axs[1].axhline(BC_CUT, color="k", lw=0.8, ls="--")
         axs[0].set_ylabel("fraction of triplets with |DoF| > range")
@@ -344,8 +485,16 @@ def main():
         pdf.savefig(fig)
         plt.close(fig)
     print(run.path / "offline_compare.pdf")
-    for k in methods:
-        print(k, {a: round(b, 4) if isinstance(b, float) else b for a, b in summary[k].items()})
+    for sname, res_ in results.items():
+        print(sname, res_["_ref"])
+        for k in methods:
+            r_ = res_[k]
+            print(f"  {k:20s} after {r_['fwhm_after']:.3f} pred {r_['fwhm_pred']:.3f} "
+                  f"chi2 {r_['chi2_per_dof']:.1f} out {r_['out_of_range']:.3f} "
+                  f"med {r_['over_median']:.2f} p90 {r_['over_p90']:.1f} >2 {r_['frac_gt2']:.3f} "
+                  f">5 {r_['frac_gt5']:.3f} >10 {r_['frac_gt10']:.3f} edge {r_['at_edge']:.3f} "
+                  f"bimod {r_['n_bimodal_bend']}/{r_['n_bend']}")
+    print("noise FWHM", fwhm_noise)
     print("noise bimodal", nbc)
 
 

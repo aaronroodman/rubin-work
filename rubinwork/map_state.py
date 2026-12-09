@@ -62,18 +62,21 @@ def group_index(n_dof=50):
     return g
 
 
-def prior_sigma(ranges, c):
+def prior_sigma(ranges, c, dof_idx=None):
     """Prior width per DoF, ``c[group] * range``, physical DoF units.
 
     Parameters
     ----------
-    ranges : `numpy.ndarray`, shape (50,)
-        Allowed range per DoF (µm, deg).
+    ranges : `numpy.ndarray`
+        Allowed range per used DoF (µm, deg).
     c : `numpy.ndarray` or `float`
         One scale per group of `PRIOR_GROUPS`, or one for all; dimensionless.
+    dof_idx : `list` [`int`], optional
+        ts_ofc 50-DoF index of each entry of `ranges`; all 50 by default.
     """
     c = np.broadcast_to(np.asarray(c, dtype=float), (len(PRIOR_GROUPS),))
-    return c[group_index(len(ranges))] * np.asarray(ranges, dtype=float)
+    g = group_index(50)[list(range(50)) if dof_idx is None else list(dof_idx)]
+    return c[g] * np.asarray(ranges, dtype=float)
 
 
 def _night_nll(W, SPS, N, s2):
@@ -223,3 +226,69 @@ def bimodality_coefficient(x):
     g = skew(x, axis=0, bias=False)
     k = kurtosis(x, axis=0, bias=False)
     return (g**2 + 1) / (k + 3 * (n - 1) ** 2 / ((n - 2) * (n - 3)))
+
+
+def map_hinge(sensitivity, wavefront, noise_covariance, sigma, ranges, noise_scale=1.0,
+              weight=1e3, max_iter=50):
+    """MAP with a flat-bottomed range penalty added, per visit.
+
+    Minimizes (w - S d)^T (s^2 N)^-1 (w - S d) + sum (d_j / sigma_j)^2
+    + weight * sum max(0, |d_j| / r_j - 1)^2. The added term is zero inside the range
+    and quadratic outside it, so the objective is convex and piecewise quadratic; it is
+    solved exactly by iterating on the set of DoFs outside their range.
+
+    Parameters
+    ----------
+    sensitivity : `numpy.ndarray`, shape (n_kj, n_dof)
+        µm of wavefront per DoF unit.
+    wavefront : `numpy.ndarray`, shape (n_visits, n_kj)
+        µm; rows must be finite.
+    noise_covariance : `numpy.ndarray`, shape (n_kj, n_kj)
+        µm^2.
+    sigma : `numpy.ndarray`, shape (n_dof,)
+        Gaussian prior widths, DoF units; `numpy.inf` for none.
+    ranges : `numpy.ndarray`, shape (n_dof,)
+        Allowed ranges, DoF units.
+    noise_scale : `float` or `numpy.ndarray`, optional
+        s^2, one value or one per visit; dimensionless.
+    weight : `float`, optional
+        Weight of the range term, in chi2 units; dimensionless.
+    max_iter : `int`, optional
+        Iterations on the out-of-range set.
+
+    Returns
+    -------
+    dof : `numpy.ndarray`, shape (n_visits, n_dof)
+    cov : `numpy.ndarray`, shape (n_visits, n_dof, n_dof)
+        Inverse Hessian at the solution (Laplace approximation), DoF units squared.
+    n_iter : `numpy.ndarray`, shape (n_visits,)
+        Iterations used; ``max_iter`` means the set did not settle.
+    """
+    W = np.atleast_2d(wavefront)
+    s2 = np.broadcast_to(np.asarray(noise_scale, float), (len(W),))
+    Ninv = np.linalg.inv(noise_covariance)
+    F = sensitivity.T @ Ninv @ sensitivity
+    b_all = W @ (Ninv @ sensitivity)
+    prior = 1.0 / np.asarray(sigma, float) ** 2
+    hinge = weight / np.asarray(ranges, float) ** 2
+    dof = np.empty((len(W), sensitivity.shape[1]))
+    cov = np.empty((len(W), sensitivity.shape[1], sensitivity.shape[1]))
+    n_it = np.empty(len(W), dtype=int)
+    for i in range(len(W)):
+        base = F / s2[i] + np.diag(prior)
+        b = b_all[i] / s2[i]
+        d = np.linalg.solve(base, b)
+        act = np.zeros(len(d), bool)
+        sgn = np.zeros(len(d))
+        for it in range(max_iter):
+            new_act = np.abs(d) > ranges
+            new_sgn = np.sign(d) * new_act
+            if it > 0 and np.array_equal(new_act, act) and np.array_equal(new_sgn, sgn):
+                break
+            act, sgn = new_act, new_sgn
+            H = base + np.diag(hinge * act)
+            d = np.linalg.solve(H, b + weight * sgn / ranges)
+        dof[i] = d
+        cov[i] = np.linalg.inv(base + np.diag(hinge * (np.abs(d) > ranges)))
+        n_it[i] = it + 1
+    return dof, cov, n_it
