@@ -29,12 +29,15 @@ from rubinwork.common import study_run
 
 p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
 p.add_argument('--scheme', choices=['cam_5_5', '22_12'], default='cam_5_5')
-p.add_argument('--epoch', choices=['old', 'v23', 'all'], default='v23',
+p.add_argument('--epoch', choices=['old', 'v23', 'v23pre', 'v23post', 'all'], default='v23',
                help='old: day_obs 20250415-20251208, before the v23 LUT; v23: 20251209-20261114 '
-                    'less the LUT-offset nights; all: 20250415-20261114')
+                    'less the LUT-offset nights; v23pre: 20251209-20260418 and v23post: '
+                    '20260420-20261114, v23 before and after the summit normalization switch; '
+                    'all: 20250415-20261114')
 args = p.parse_args()
 
 EPOCH_DAYS = {'old': (20250415, 20251208), 'v23': (20251209, 20261114),
+              'v23pre': (20251209, 20260418), 'v23post': (20260420, 20261114),
               'all': (20250415, 20261114)}  # 20261114: last night of cwfs_science d14-sparse_rso1224
 SCHEME, EPOCH = args.scheme, args.epoch
 DAY_OBS_MIN, DAY_OBS_MAX = EPOCH_DAYS[EPOCH]
@@ -248,7 +251,7 @@ print(chain_tab.to_string(index=False, float_format=lambda v: f'{v:.4g}'))
 
 NEED = 'R(Dev) + Pi(Trim + dLUT)'
 SCHEME_TXT = {'cam_5_5': 'camera hexapod 5/5', '22_12': '22/12'}[SCHEME]
-KNOTS = [-90.0, -30.0, -5.0, ROT_REF_DEG, 20.0, 90.0]
+PLOT_ROT_MAX_DEG = 70.0  # pairs reach -74 to +71 deg (1-99 pct); bounce legs +-60 deg
 
 with PdfPages(run.path / 'rotator_pairs.pdf') as pdf:
     lines = [f'Rotator pairs in midpoint-rotator bins: {SCHEME_TXT} recovery from {CWFS_VARIANT}',
@@ -301,18 +304,23 @@ with PdfPages(run.path / 'rotator_pairs.pdf') as pdf:
 
     # Hexapod DOF against rotator angle: bounce points and the chained pair curve.
     fig, axs = plt.subplots(2, 3, figsize=(18, 10), layout='constrained')
-    rr = np.array(KNOTS)
+    night_mark = {20260420: 's', 20260513: 'D', 20261205: 'o', 20261206: '^'}
     for ax, q in zip(axs.flat, HEX_Q):
         k = int(q[3:])
-        ys, es = np.array([chain(q, r_) for r_ in rr]).T
-        ax.plot(rr, ys, '-', color='C0', lw=2, label=f'rotator pairs, chained from 0 at 0 deg')
-        ax.fill_between(rr, ys - es, ys + es, color='C0', alpha=0.2)
-        for v, mk in zip(BOUNCES, ('s', 'o')):
-            b = bounce[(bounce['quantity'] == q) & (bounce['variant'] == v)]
-            for i, (night, g) in enumerate(b.groupby('night')):
-                ax.errorbar(g['b_rot_deg'] + 1.5 * (i - 0.5), g['delta'], yerr=g['err'],
-                            fmt=mk, ms=5, capsize=2, color=f'C{2 + i + 2 * BOUNCES.index(v)}',
-                            label=f'bounce {night}')
+        # One colour per bin: the chain from 0 at 0 deg, drawn bin by bin.
+        for i, (lo, hi) in enumerate(ROT_BINS):
+            f = fit_of(q, f'{lo:g}-{hi:g}')
+            xx = np.linspace(max(lo, -PLOT_ROT_MAX_DEG), min(hi, PLOT_ROT_MAX_DEG), 20)
+            ys, es = np.array([chain(q, r_) for r_ in xx]).T
+            ax.plot(xx, ys, '-', color=f'C{i}', lw=2,
+                    label=f'{lo:g} to {hi:g} deg: {f["slope"]:+.3g} +- {f["slope_err_cl"]:.2g} '
+                          f'{dof_unit(k)}/deg')
+            ax.fill_between(xx, ys - es, ys + es, color=f'C{i}', alpha=0.25)
+        b = bounce[bounce['quantity'] == q]
+        for night, g in b.groupby('night'):
+            ax.errorbar(g['b_rot_deg'], g['delta'], yerr=g['err'], fmt=night_mark.get(night, 'o'),
+                        color='k', mfc='k' if night >= 20261205 else 'w', ms=5, capsize=2,
+                        label=f'bounce B - A, {night}')
         ax.plot([ROT_REF_DEG], [0.0], 'o', mfc='none', mec='k', ms=7)
         for lo, _ in ROT_BINS[1:]:
             ax.axvline(lo, color='0.85', lw=0.5, zorder=0)
@@ -324,8 +332,9 @@ with PdfPages(run.path / 'rotator_pairs.pdf') as pdf:
     for ax in list(axs.flat)[len(HEX_Q):]:
         ax.axis('off')
     fig.suptitle(f'Hexapod DOF against camera rotator angle, {SCHEME_TXT}: bounce B - A per night '
-                 f'(points) and {NEED} rotator-pair bin slopes chained from 0 at 0 deg, band +-1 sigma '
-                 'night-clustered; grey lines = bin edges', fontsize=10)
+                 f'(black) and\n{NEED} rotator-pair bin slopes chained from 0 at 0 deg, one colour per '
+                 'midpoint-rotator bin, band +-1 sigma night-clustered; grey lines = bin edges',
+                 fontsize=10)
     pdf.savefig(fig)
     plt.close(fig)
 
