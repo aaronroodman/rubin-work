@@ -22,6 +22,7 @@ follow.
 | [5](#5-rebuild-the-miw-on-the-v1000-pupil-model-then-under-the-rbr-constraint) | Rebuild the MIW on the v1000 pupil model, then under the RBR constraint | in process, first build done |
 | [6](#6-guider-star-second-moments-image-and-centroid-motion-into-the-value-added-db) | Guider star second moments, image and centroid motion, into the value-added DB | not started |
 | [7](#7-giant-donuts-pupil-models-spiders-and-the-intraextra-z11-split) | Giant donuts: pupil models, spiders, and the intra/extra Z11 split | not started, supersedes the `wfs/` giant-donut work |
+| [8](#8-check-the-three-nonzero-dlut-visits-of-20261205-against-the-summit-efd) | Check the three nonzero ΔLUT visits of 20261205 against the summit EFD | not started |
 
 Recently closed and moved out: the Danish 1.3 blitz Full Array Mode (FAM) processing, the
 July bounce test and its note for Guillem, the `thermal_focus` study, the `visit_telemetry`
@@ -1468,5 +1469,31 @@ a different pupil — donut span 6.7 mm rather than 7.0 mm, because M2 is powere
 pupil model must carry both hexapod offsets. blitz v2 can: `cameraOffset` and `m2Offset` are
 separate config fields in meters, which also retires the note that ts_wep could not
 apportion the offset.
+
+</details>
+
+---
+
+## 8. Check the three nonzero ΔLUT visits of 20261205 against the summit EFD
+
+**Status:** not started · **Blocked on:** Aaron's time
+
+On 20261205, a night that ran the nominal hexapod LUT, the hexapod LUT minus the nominal LUT
+is zero for 611 of 614 visits but not for the other 3. Compare the compensation offsets and
+their inputs for those three visits in the USDF EFD with the summit EFD.
+
+**Goals:** decide whether the USDF EFD copy is wrong for those visits or the ΔLUT
+calculation misses a case.
+
+<details>
+<summary>Details</summary>
+
+- ΔLUT is `value_added` `dlut_dof0..9`, built by `fetch_dlut` in
+  `rubinwork/products/value_added/builders/build_efd_db.py` with `rubinwork/common/hexapod_lut.py`.
+- The applied LUT is `MTHexapod.logevent_compensationOffset` as of the visit's `obs_start`; the
+  nominal LUT re-evaluates the CSC formula on that event's own inputs with ts_config_mttcs
+  v0.24.2 `MTHexapod/v7/_init.yaml`.
+- Aaron's suspicion (2026-12-08): the USDF EFD copy has an issue for those visits.
+- Recorded in `value_added/docs/status/build_progress.md`, section `dlut`.
 
 </details>
