@@ -28,6 +28,15 @@ sparse, dimensionless) but moves the MIW away from Batoid (sparse Z5 0.045 → 0
 
 ## Log
 
+### 2026-12-09 — d14s 50/50 MAP c = 0.5 on the 9 bins
+
+`miw/d14s-A_50_50_i_map_c05_fsm_with22@20261209` against d14s 50/34 and RBR: runs
+`20261209_d14s_map`, `20261209_mean_miw_maps_d14s_map`, `20261209_state_vs_visit_d14s_map`
+(with v2.1), and `ocs_split_maps.pdf` remade with it (`20261209_d14s_9bin_5rot_vs_batoid`).
+9-bin scatter is 1.5 to 4 times RBR's (Z4 0.153 against 0.056 µm, Z9 0.109 against
+0.029 µm), and the OCS term is farther from Batoid (Z4 0.156 against 0.032 µm). Analysis:
+`aos/map_state_recovery`.
+
 ### 2026-12-03 — per-visit state: v2.1 era against d14s
 
 `state_vs_visit.py`, run `20261203_state_vs_visit_v21_vs_d14s`. The v2.1 case is
