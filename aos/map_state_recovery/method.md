@@ -134,7 +134,18 @@ On the 301 MIW triplets (study Log, 2026-12-09):
 
 The out-of-range DoFs of 50/34 and the barrier peaks of RBR both come from that slow
 signal, not from noise. With a prior of a fraction of each range, MAP leaves it in the
-residual, where 50/34 and RBR turn it into DoFs.
+residual, where 50/34 and RBR turn it into DoFs. How large the slow signal is depends on
+the MIW w is taken against: each MIW absorbs what its own scheme leaves, so on the RBR
+MIW's w the MAP residual is close to the noise (chi2 over expected 3.1 at c = 0.5).
+
+## A flat-bottom range penalty
+
+A penalty that is zero inside the range and grows outside it, such as
+max(0, |d_j|/r_j − 1)², keeps the DoFs in range but does not set their values inside it.
+Along a weakly measured direction the data push a DoF out until it reaches the edge, so
+values pile up at |d| = r: the RBR barrier peaks, moved from about half the range to the
+range. On pure noise it makes 25 of 40 bending DoFs bimodal. The Gaussian prior is what
+sets a weakly measured DoF; the flat-bottom penalty only clips.
 
 ## Code
 
