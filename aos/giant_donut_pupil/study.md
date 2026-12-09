@@ -147,6 +147,12 @@ vane widths against rotator angle).
 
 ![v4_speed donut sample, CCS](figures/v4speed_sample_ccs.png)
 
+Next: Aaron reviews the eight draft conclusions (K1-K8) in
+`output/20261122_pairs_review_v4speed/conclusions.pdf`; then drop the draft line
+(`pairs_review.conclusions_pdf`) and set `findings.md` K1-K8 final. All work is committed;
+no jobs running. Rejected: 120 fit workers on one node (a worker killed for memory hangs
+`imap_unordered`); use 64 workers at 6000M per CPU.
+
 ### 2026-11-20 — wrap on v4.02; parked for Josh's v4_speed model
 
 Wrap of the study on the v4.02 masks (v4.02g, v4.02s). The final pass is the pairs review
