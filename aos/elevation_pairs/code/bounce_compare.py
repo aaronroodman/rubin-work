@@ -4,8 +4,8 @@ For each run of ``elevation_pairs_bins.py`` (``proj``: R(Dev) + Pi(Trim + dLUT))
 slopes are chained from 0 at 70 deg, the bounce reference: the 65-75 deg bin passes through 0
 at 70 deg and each lower bin starts where the bin above ends. The chain is compared with the
 bounce B − A mean at each leg (75, 60, 50, 40 and 30 deg). The bounce plays no part in placing
-the chain. Writes ``bounce_compare.csv``, ``chain_hexapods.png``, ``elevation_hexapods.png``
-and ``summary.md`` into a dated run directory.
+the chain. Writes ``bounce_compare.csv``, ``chain_hexapods.png``, ``summary.md`` and
+``elevation_{hexapods,m1m3_modes,m2_modes}.png`` into a dated run directory.
 
     python aos/elevation_pairs/code/bounce_compare.py
 """
@@ -160,26 +160,37 @@ def main():
     st['quantity'] = np.where(st['kind'] == 'vmode', 'v' + st['index'].astype(str),
                               'dof' + st['index'].astype(str))
     epochs = [e for e in ('old', 'v23pre', 'v23post') if e in meta]
-    fig, axs = plt.subplots(2, 5, figsize=(22, 8), layout='constrained')
-    for ax, q in zip(axs.flat, qs):
-        for e in epochs:
-            ys, es = np.array([chain(slopes_of[e], q, k) for k in KNOTS_DEG]).T
-            ax.plot(KNOTS_DEG, ys, '-', color=COLOR[e], lw=2, label=e)
-            ax.fill_between(KNOTS_DEG, ys - es, ys + es, color=COLOR[e], alpha=0.15)
-        bq = st[st['quantity'] == q]
-        ax.errorbar(bq['b_elev_deg'], bq['delta'], yerr=bq['err'], fmt='o', color='k', ms=4,
-                    capsize=2, label='bounce B − A, per night')
-        ax.plot([BOUNCE_REF_EL_DEG], [0.0], 'o', mfc='none', mec='k', ms=6)
-        ax.axhline(0, color='0.6', lw=0.5)
-        for lo, _ in EL_BINS[1:]:
-            ax.axvline(lo, color='0.85', lw=0.5, zorder=0)
-        ax.set_title(f'{label(q)} [{unit(q)}]', fontsize=9)
-        ax.set_xlabel('elevation [deg]', fontsize=8)
-    axs.flat[0].legend(fontsize=7)
-    fig.suptitle('Hexapod DOF against elevation: bounce B − A per night (points; A = 70 deg, open '
-                 'circle) and R(Dev) + Pi(Trim + dLUT) elevation-pair bin slopes chained from 0 at '
-                 '70 deg, by epoch, band ±1σ night-clustered; grey lines = bin edges', fontsize=10)
-    fig.savefig(run.path / 'elevation_hexapods.png', dpi=130)
+    figs = (('elevation_hexapods.png', 'Hexapod DOF', qs, (2, 5)),
+            ('elevation_m1m3_modes.png', 'M1M3 bending modes',
+             [f'dof{k}' for k in range(10, 17)], (2, 4)),
+            ('elevation_m2_modes.png', 'M2 bending modes',
+             [f'dof{k}' for k in range(30, 35)], (1, 5)))
+    for fname, what, fq, (nr, nc) in figs:
+        fig, axs = plt.subplots(nr, nc, figsize=(4.4 * nc, 4 * nr), layout='constrained',
+                                squeeze=False)
+        for ax, q in zip(axs.flat, fq):
+            for e in epochs:
+                ys, es = np.array([chain(slopes_of[e], q, k) for k in KNOTS_DEG]).T
+                ax.plot(KNOTS_DEG, ys, '-', color=COLOR[e], lw=2, label=e)
+                ax.fill_between(KNOTS_DEG, ys - es, ys + es, color=COLOR[e], alpha=0.15)
+            bq = st[st['quantity'] == q]
+            ax.errorbar(bq['b_elev_deg'], bq['delta'], yerr=bq['err'], fmt='o', color='k',
+                        ms=4, capsize=2, label='bounce B − A, per night')
+            ax.plot([BOUNCE_REF_EL_DEG], [0.0], 'o', mfc='none', mec='k', ms=6)
+            ax.axhline(0, color='0.6', lw=0.5)
+            for lo, _ in EL_BINS[1:]:
+                ax.axvline(lo, color='0.85', lw=0.5, zorder=0)
+            ax.set_title(f'{label(q)} [{unit(q)}]', fontsize=9)
+            ax.set_xlabel('elevation [deg]', fontsize=8)
+        for ax in list(axs.flat)[len(fq):]:
+            ax.axis('off')
+        axs.flat[0].legend(fontsize=7)
+        fig.suptitle(f'{what} against elevation: bounce B − A per night (points; A = 70 deg, '
+                     'open circle) and R(Dev) + Pi(Trim + dLUT) elevation-pair bin slopes chained '
+                     'from 0 at 70 deg, by epoch, band ±1σ night-clustered; grey lines = bin edges',
+                     fontsize=10)
+        fig.savefig(run.path / fname, dpi=130)
+        plt.close(fig)
     print((run.path / 'summary.md').read_text())
     print(f'Wrote {run.path}')
 
