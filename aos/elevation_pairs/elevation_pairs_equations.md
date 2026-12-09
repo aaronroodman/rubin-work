@@ -1,6 +1,6 @@
 # Elevation pairs: the DOF equations
 
-> **Status:** sign settled 2026-12-08 (`smatrix/docs/smatrix_ofc_sign.md`); Π open · **Last updated:** 2026-12-08 · **Kind:** derivation:
+> **Status:** sign settled 2026-12-08 (`smatrix/docs/smatrix_ofc_sign.md`); `proj` chosen 2026-12-09 · **Last updated:** 2026-12-09 · **Kind:** derivation:
 > Aaron's handwritten page 1 (`elevation_pairs_equations.jpg`), transcribed, with Claude's review
 
 DOF = degree of freedom; LUT = look-up table; OPD = optical path difference; SVD = the
@@ -197,7 +197,7 @@ blob sits in `deploy-summit`, in ts_ofc v4.8.1 through v4.10.0, and in ts_config
 - **Never flipped:** M2 and camera dz, M2 dx, M2 and camera Rx, and the M2 bending modes.
   DZ(1,4) per µm of Cam dz is −0.015914 µm in every version.
 
-### 2.3 What the 12 modes can see (the `proj` LUT term; Aaron's view pending)
+### 2.3 What the 12 modes can see (the `proj` LUT term; chosen by Aaron 2026-12-09)
 
 `R(Dev)` has no component outside the 12-mode subspace. The ideal-DOF formula fills the rest
 from the applied DOF, with nothing measured. So the invisible part of `ΔDOF` is the invisible
@@ -219,6 +219,12 @@ report for a hexapod offset `x`. For example, Π of a pure 1 µm Cam_dy is 0.857
 Π ΔDOF_i = [Π (ΔdLUT + ΔTRIM)]_i + ΔR(Dev)_i
 ```
 
+**Decision (Aaron, 2026-12-09).** Use `proj`, the measured part, from now on; `raw` is no
+longer run. For a recovery on fewer DOF than the Trim (the camera hexapod 5/5 of
+`aos/rotator_pairs`), `Π = R · S` is taken over the 22 Trim DOF, so an M2 Trim lands partly
+on the camera DOF: 100 µm of M2 dz gives 96 µm of Cam dz, 100 µm of M2 dx gives 75 µm of
+Cam dx (`rubinwork.visit_pairs.project_dofs` with `source_estimator`).
+
 ### 2.4 Smaller points
 
 - **Trim timing.** `TRIM^m` must be the Trim in place during visit `m`'s exposure. The T539
@@ -228,7 +234,7 @@ report for a hexapod offset `x`. For example, Π of a pure 1 µm Cam_dy is 0.857
   and filter. `dLUT` uses each visit's own inputs, so this is handled, but the slope in
   elevation absorbs any rotator change within a pair.
 
-## 3. What is computed now (2026-12-08)
+## 3. What is computed now (2026-12-09)
 
 With `S_stored = −S`, page 1 in our code reads `δDOF = SVD_stored(+Deviation) = R(Dev)` and
 `DOF ideal = LUT + TRIM + R(Dev)`. The pair quantity is the DOF needed beyond the nominal LUT:
@@ -238,8 +244,11 @@ need   = R(Dev) + TRIM + dLUT          (LUT term 'raw': page 1 as written)
 need_Π = R(Dev) + Π(TRIM + dLUT)       (LUT term 'proj': only the part the recovery sees, 2.3)
 ```
 
-`aos/elevation_pairs/code/elevation_pairs_bins.py` computes either one, for three epochs:
-`old` (20250415–20251208), `v23` (20251209–20261114, less the LUT-offset nights) and `all`.
+`aos/elevation_pairs/code/elevation_pairs_bins.py` computes `need_Π` (default; `raw` is kept
+as an option only) for five epochs: `old` (20250415–20251208), `v23` (20251209–20261114, less
+the LUT-offset nights), `v23pre` and `v23post` (v23 before 20260419 and after it, the summit
+normalization switch) and `all`. Since 2026-12-09: no azimuth cut, five midpoint bins of
+10 deg from 25 to 75 deg, and the bounce overlay chained from 0 at 70 deg.
 Superseded forms:
 
 | form | why dropped |
