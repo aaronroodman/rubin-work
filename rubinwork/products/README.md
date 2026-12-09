@@ -48,6 +48,10 @@ flowchart LR
     value_added --> smatrix_ladders
     fam_covariance --> ogk_covariance
     cwfs_covariance --> ogk_covariance
+    ogk_covariance --> miw
+    miw --> fam_state
+    ogk_covariance --> fam_state
+    value_added --> fam_state
     efd[(EFD and ConsDB)] --> value_added
     fam_tables --> value_added
     miw --> value_added
@@ -81,6 +85,7 @@ the M1M3 gradients it attaches to `visits.parquet`.
 | `fitted_smatrix` | Double-Zernike sensitivity matrices (31 field x 29 pupil x 50 DOF) from Danish fits of ray-traced donuts, in the ts_ofc formats, with a v13 OFC config directory per variant | `python -m rubinwork.products.fitted_smatrix.builders.build`, from the `smatrix/sparse_fit` responses | one per fit set: `dense21`, `sparse_no22`, `sparse_with22` | `fitted_smatrix.load(variant)`, `fitted_smatrix.state_estimator(variant)` |
 | `smatrix_ladders` | S-matrix test-block ladders (FAM triplets stepping one DOF): triplets with Trim and LUT, per-triplet Huber DZ (k <= 6) and per-corner CWFS Zernikes in OCS and CCS, and the per-term slope against the stepped DOF | `python -m rubinwork.products.smatrix_ladders.builders.build_smatrix_ladders` | one per FAM and CWFS set: `d14s`, `d13` | `smatrix_ladders.load(table, variant)` |
 | `ogk_covariance` | Positive-definite fam_covariance and cwfs_covariance matrices: the orthogonalized Gnanadesikan-Kettenring (OGK) robust covariance of the same samples, with split-half validation (and the Higham repair, for comparison) | `python -m rubinwork.products.ogk_covariance.builders.build_ogk_covariance` | one per covariance pair: `d14s-T614`, `d13-T614` | `ogk_covariance.matrix(variant, source, method, frame)` |
+| `fam_state` | Optical state of every FAM triplet by maximum a posteriori (MAP) recovery against one MIW: 50 DoF and v-modes with posterior sigma, residual DZ, and the posterior covariance (DoF and v-mode) and resolution matrix | `python -m rubinwork.products.fam_state.builders.build_fam_state` | one per MIW and prior: `d14s-map_c05` | `fam_state.load(variant)`, `fam_state.posterior(variant)` |
 | `value_added` | DuckDB database of per-visit EFD telemetry, recovered optical state and FAM DZ projections (`visit_telemetry`, `optical_state`, `fam_dz`, `m1m3_thermal_r2`) | builders in `value_added/builders/` write `v1/live`; a snapshot is copied to `v1/snapshots/<date>` and set current | `v1` | `rubinwork.products.value_added.reader` (`load`, `visits`, `fam_dz`, `optical_state`) |
 | `guider_moments` | Per-night guider-sensor second and third moments, star tables and metrics | `guider_moments/Snakefile`, one night at a time | schema versions: `v6` (built), `v4` (copied, 20260512–20260712); nights are partitions, no `current` | `guider_moments.load_night(night)`, `guider_moments.nights()` |
 | `atmo_sim` | Simulated atmospheric-PSF pixels for real visits: 8 guide-sensor `guider_raw` files (also ingested into the Butler chain `u/roodman/atmo_sim/v1`) and one star per science CCD | `python -m rubinwork.products.atmo_sim.simulate`, then `.write_manifest`, one visit at a time | `v1`; visits are partitions, no `current` | `atmo_sim.load_truth(day_obs, seq_num)`, `atmo_sim.science_stars(...)`, `atmo_sim.collection()` |

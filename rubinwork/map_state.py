@@ -292,3 +292,74 @@ def map_hinge(sensitivity, wavefront, noise_covariance, sigma, ranges, noise_sca
         cov[i] = np.linalg.inv(base + np.diag(hinge * (np.abs(d) > ranges)))
         n_it[i] = it + 1
     return dof, cov, n_it
+
+
+def same_state_pairs(day_obs, mjd, trim, max_gap_min=6.0, pointing=None, max_move_deg=0.2):
+    """Consecutive visits of one night with identical Trim and pointing, as index pairs.
+
+    Parameters
+    ----------
+    day_obs, mjd : `numpy.ndarray`, shape (n,)
+        Night and time (MJD, days) of each visit.
+    trim : `numpy.ndarray`, shape (n, n_dof)
+        Commanded Trim per visit; NaN rows never pair.
+    max_gap_min : `float`, optional
+        Longest gap between the two visits, minutes.
+    pointing : `numpy.ndarray`, shape (n, m), optional
+        Angles that set the open-loop state (e.g. elevation, azimuth, rotator), deg.
+        A pair needs every one within `max_move_deg`; the look-up table moves the
+        state with elevation and the rotator, so the same Trim is not the same state.
+    max_move_deg : `float`, optional
+        Largest change in any `pointing` angle within a pair, deg.
+
+    Returns
+    -------
+    first, second : `numpy.ndarray` [`int`]
+        Indices into the inputs, ``second`` the later visit of each pair.
+    """
+    o = np.lexsort((mjd, day_obs))
+    a, b = o[:-1], o[1:]
+    t = np.asarray(trim, float)
+    ok = ((day_obs[a] == day_obs[b]) & ((mjd[b] - mjd[a]) * 1440.0 <= max_gap_min)
+          & np.all(np.isfinite(t[a]) & np.isfinite(t[b]), axis=1)
+          & np.all(np.isclose(t[a], t[b], rtol=0, atol=1e-9), axis=1))
+    if pointing is not None:
+        p = np.asarray(pointing, float)
+        dp = np.abs((p[b] - p[a] + 180.0) % 360.0 - 180.0)
+        ok &= np.all(dp <= max_move_deg, axis=1)
+    return a[ok], b[ok]
+
+
+def pair_noise_scale(wavefront, first, second, noise_covariance):
+    """``s^2`` from pairs of visits in the same state, whitened by ``N``.
+
+    The median of ``|L^-1 (w_b - w_a)|^2 / 2`` over pairs with every term finite, over
+    the median of chi2 with ``n_kj`` degrees of freedom.
+
+    Returns
+    -------
+    s2 : `float`
+        Dimensionless; `numpy.nan` with no usable pair.
+    n_pairs : `int`
+    """
+    from scipy.stats import chi2
+    D = wavefront[second] - wavefront[first]
+    D = D[np.all(np.isfinite(D), axis=1)]
+    if len(D) == 0:
+        return float("nan"), 0
+    L = np.linalg.cholesky(noise_covariance)
+    Z = np.linalg.solve(L, D.T)
+    return float(np.median((Z**2).sum(0) / 2.0) / chi2.median(D.shape[1])), len(D)
+
+
+def group_values(c):
+    """Prior scales per group of `PRIOR_GROUPS` from one value or a ``{group: c}`` dict.
+
+    A dict must name every group.
+    """
+    if isinstance(c, dict):
+        missing = [g for g in GROUP_NAMES if g not in c]
+        if missing:
+            raise KeyError(f"prior_c lacks groups {missing}")
+        return np.array([float(c[g]) for g in GROUP_NAMES])
+    return np.full(len(GROUP_NAMES), float(c))

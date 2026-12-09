@@ -1,0 +1,23 @@
+# fam_state variants: the optical state of every FAM triplet of one MIW build, by
+# maximum a posteriori (MAP) recovery (aos/map_state_recovery/method.md).
+#
+#   miw               MIW build whose all-triplet refit (fits.parquet) gives the DZ fits
+#   noise_covariance  ogk_covariance build; its fam d2 matrix, in the FAM tables' frame
+#   prior_c           prior width as a fraction of each DoF's range: one value, or one per
+#                     group of rubinwork.map_state.PRIOR_GROUPS (dimensionless)
+#   max_gap_min       longest gap between two same-state triplets used for the noise
+#                     scale, minutes
+#   max_move_deg      largest change in elevation, azimuth or rotator angle within such a
+#                     pair, deg (same Trim at a new pointing is not the same state)
+#   min_pairs         same-Trim pairs a night needs for its own noise scale; fewer takes
+#                     the median over nights
+variants:
+
+  # d14s 50/50 MAP MIW, prior 0.5 x range.
+  d14s-map_c05:
+    miw: d14s-A_50_50_i_map_c05_fsm_with22@20261209
+    noise_covariance: d14s-T614@20261209
+    prior_c: 0.5
+    max_gap_min: 6.0
+    max_move_deg: 0.2
+    min_pairs: 5
