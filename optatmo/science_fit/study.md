@@ -21,6 +21,21 @@ None yet.
 
 ## Log
 
+### 2026-12-08 — Theil-Sen lines replace Huber in both fit_vs_cwfs PDFs
+
+Huber protects only y, so the few corner values far out in x set much of the slope: d13
+Z5 Huber 0.67, Huber on the 2.5th to 97.5th pct of x 0.55, Theil-Sen 0.61, MCD robust
+covariance 0.51 (dimensionless, fit per CWFS). Aaron chose Theil-Sen. Both PDFs
+(`20261208_fit_vs_cwfs_d14s`, `_d13`) were remade in place: Theil-Sen line, decile medians,
+r, rho, nmad about the line, and for cwfs_tables corners the gain corrected for the CWFS
+noise of the corner median (from the donut scatter). That correction is small: the
+dilution factor is 0.84 to 1.00 (dimensionless) on Z4 to Z11.
+
+FAM in-focus, Theil-Sen slope and Pearson r: d14s Z4 0.79, 0.73; Z5 0.40, 0.39; Z7 0.58,
+0.37; Z8 0.61, 0.44; v1 0.80, 0.69. d13 Z4 0.62, 0.57; Z5 0.61, 0.38; Z7 0.37, 0.28; Z8
+0.31, 0.32; v1 0.16, 0.20. For a y-on-x line, the low r reflects the fit's extra corner
+scatter (Z5 nmad about the line 0.54 µm in both), not a small gain.
+
 ### 2026-12-08 — d13 dense fits of the FAM in-focus visits
 
 Job 49299521: 845 fits, 99.6% converged, median 19 s per fit. `fit_vs_cwfs.py --variant
