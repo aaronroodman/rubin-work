@@ -137,6 +137,7 @@ trim50[:, DOF22] = sci_i.loc[vids, [f'dof{k}' for k in DOF22]].to_numpy(float)
 need50 = dev50 + VP.project_dofs(trim50, se, N_MODES, source_estimator=se22)
 for k in DOF_IDX:
     per_visit[f'need_dof{k}'] = need50[:, k]
+    per_visit[f'lutterm_dof{k}'] = need50[:, k] - dev50[:, k]  # Pi(Trim + dLUT)
 if SCHEME == '22_12':
     need_v = aos_state.vmodes_from_dofs(need50, se, n_modes=N_MODES)
     for m in range(1, N_MODES + 1):
@@ -144,7 +145,11 @@ if SCHEME == '22_12':
 print(f'{len(per_visit)} visits with a state; median subspace residual '
       f'{per_visit["resid_rms_um"].median():.4f} um of wavefront')
 
-names = [col for _, col, _, _ in QUANT] + ['resid_rms_um']
+# Diagnostic split of the hexapod change: R(Dev) alone and Pi(Trim + dLUT) alone.
+PARTS = [(f'{part}_dof{k}', f'{col}_dof{k}', f'{DOF_LABEL[k]} {part}', dof_unit(k))
+         for k in DOF_IDX if k < 10 for part, col in (('dev', 'dev'), ('lut', 'lutterm'))]
+names = ([col for _, col, _, _ in QUANT] + [col for _, col, _, _ in PARTS]
+         + ['resid_rms_um'])
 pairs = VP.attach_deltas(pairs, per_visit, names)
 ps = pairs[pairs[f'd_{QUANT[0][1]}'].notna()].reset_index(drop=True)
 ps['rot_mid_deg'] = ps['rot_1_deg'] + 0.5 * ps['d_rot_deg']
@@ -178,7 +183,7 @@ def huber_fit2(m, y):
 
 rows = []
 for s, m in samples.items():
-    for q, col, lab, u in QUANT:
+    for q, col, lab, u in QUANT + PARTS:
         f = huber_fit2(m, ps[f'd_{col}'].to_numpy(float))
         rows.append(dict(quantity=q, label=lab, sample=s, unit=f'{u}/deg', **f))
 slopes = pd.DataFrame(rows)
@@ -276,6 +281,13 @@ with PdfPages(run.path / 'rotator_pairs.pdf') as pdf:
             f = fit_of(q, s)
             txt += f'{f["el_slope"]:+11.3e} +-{f["el_slope_err_cl"]:8.1e}        '
         lines.append(txt)
+    lines += ['', '  split of b: R(Dev) alone (dev) and Pi(Trim + dLUT) alone (lut):']
+    for q, _, lab, u in PARTS:
+        txt = f'  {lab:<14}'
+        for s_ in samples:
+            f = fit_of(q, s_)
+            txt += f'{f["slope"]:+11.3e} +-{f["slope_err_cl"]:8.1e}       '
+        lines.append(txt)
     lines += ['', 's = slope / clustered error (dimensionless)', '',
               'Chain from 0 at rotator 0 deg against the bounce B - A mean over nights:']
     for r_ in chain_tab.itertuples():
@@ -305,7 +317,7 @@ with PdfPages(run.path / 'rotator_pairs.pdf') as pdf:
         for lo, _ in ROT_BINS[1:]:
             ax.axvline(lo, color='0.85', lw=0.5, zorder=0)
         ax.axhline(0, color='0.6', lw=0.5)
-        ax.set_xlabel('camera rotator angle [deg] (bounce: B angle; A = 0 deg, open circle)')
+        ax.set_xlabel('camera rotator angle [deg]; bounce A = 0 deg (open circle)', fontsize=8)
         ax.set_ylabel(f'{DOF_LABEL[k]} [{dof_unit(k)}]')
         ax.set_title(f'{DOF_LABEL[k]}: bounce B - A and rotator-pair slopes', fontsize=9)
         ax.legend(fontsize=6)
