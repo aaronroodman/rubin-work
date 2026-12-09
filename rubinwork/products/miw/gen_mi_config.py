@@ -40,7 +40,7 @@ from .reader import groups, variants
 
 __all__ = ["CONFIG_MD5", "render", "default_path", "main"]
 
-CONFIG_MD5 = "bd6b9ffd5f7dec2da90148942f4db9bd"
+CONFIG_MD5 = "6c12f6933c61c5f46a2d4f2f998bdf28"
 """md5 of the generated ``aos/mi_config.yaml``.
 
 A change here means the generated file changed, which is only ever intentional.

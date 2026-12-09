@@ -101,6 +101,15 @@ BUILD_DIR = miw.build_dir(VARIANT, BUILD)
 WORK = BUILD_DIR / '_work'
 LOGS = WORK / 'logs'
 
+# A MAP variant's DZ noise covariance, exported from its ogk_covariance build into the
+# work directory, where the build reads it.
+MAP_FLAG = ''
+if miw.noise_covariance(VARIANT):
+    _noise = WORK / 'noise_covariance.npz'
+    if not _noise.exists():
+        miw.write_noise_covariance(VARIANT, _noise)
+    MAP_FLAG = f' --map-noise-covariance {_noise}'
+
 # ---- where the per-rotator-bin grids come from -----------------------------------
 # A build_from entry reads its PARENT's already-built grids and runs no build_intrinsic,
 # so SRC_DIR is a different build directory and the grids are inputs this Snakefile does
@@ -155,7 +164,7 @@ BUILD_CMD = (
     f'cd {RUN_CWD} && python {WF_BIN}/run_build_intrinsic.py'
     f' --param-set {PARAM_SET} --mi-name {MI_NAME}'
     ' --rot-min {wildcards.lo} --rot-max {wildcards.hi}'
-    f' --tables-dir {FAM_DIR}{OFC_FLAG}'
+    f' --tables-dir {FAM_DIR}{OFC_FLAG}{MAP_FLAG}'
     f' --out-dir {BUILD_DIR}/build/' + 'rot_{wildcards.lo}_{wildcards.hi}'
     ' > {log} 2>&1\n')
 SPLIT_CMD = (

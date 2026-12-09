@@ -120,6 +120,9 @@ def write(variant, build=None, build_dir=None, status="complete",
     smatrix = reader.fitted_smatrix(variant)
     if smatrix:
         all_inputs["fitted_smatrix"] = "@".join(smatrix)
+    noise = reader.noise_covariance(variant)
+    if noise:
+        all_inputs["ogk_covariance"] = "@".join(noise)
     if inputs:
         all_inputs.update(inputs)
 

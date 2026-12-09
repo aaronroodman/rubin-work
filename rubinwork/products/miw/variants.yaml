@@ -454,6 +454,24 @@ groups:
                   rbr_power: 3
                   rbr_penalty_weight: 1.0
                   n_iter: 3
+              # Maximum a posteriori (MAP) recovery over all 50 DOF: GLS weighted by the
+              # ogk_covariance d2 DZ noise covariance (scaled per night), zero-mean
+              # Gaussian prior of 0.5 x each DOF's range (aos/map_state_recovery).
+      - variant: d14s-A_50_50_i_map_c05_fsm_with22
+        mi_name: pathA_50_50_i_map_c05_fsm_with22
+        dir_name: A_50_50_i_map_c05_fsm_with22
+        fitted_smatrix: sparse_with22@20261114
+        noise_covariance: d14s-T614@20261209
+        text: |2
+              - name: pathA_50_50_i_map_c05_fsm_with22
+                dir_name: A_50_50_i_map_c05_fsm_with22
+                n_dof: 50
+                n_keep: 50
+                noll_list: [4, 5, 6, 7, 8, 9, 10, 11, 14, 15, 20, 21, 22, 27, 28]
+                build:
+                  state_recovery: map
+                  map_prior_c: 0.5
+                  n_iter: 3
 
 # ---------------------------------------------------------------------------
 # EXTERNAL variants: registered as manifests with a `location` and no files.  NOT emitted

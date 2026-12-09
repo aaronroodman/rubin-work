@@ -262,6 +262,40 @@ def fitted_smatrix(variant):
     return name, build or catalog.CURRENT
 
 
+def noise_covariance(variant):
+    """The ``ogk_covariance`` build a MAP variant weights its state recovery by.
+
+    Returns
+    -------
+    spec : `tuple` [`str`, `str`] or `None`
+        ``(variant, build)`` of the ``ogk_covariance`` product, or `None` for a variant
+        that does not use MAP recovery.
+    """
+    spec = variant_config(variant).get("noise_covariance")
+    if not spec:
+        return None
+    name, _, build = spec.partition("@")
+    return name, build or catalog.CURRENT
+
+
+def write_noise_covariance(variant, path):
+    """Write a MAP variant's DZ noise covariance as the ``.npz`` the build reads.
+
+    The ``fam`` second-difference (d2) matrix of its ``ogk_covariance`` build, in the
+    frame of its FAM tables: ``labels``, the ``(k, j)`` of each row, and ``cov``,
+    µm^2 of wavefront.
+    """
+    from .. import fam_tables
+    from .. import ogk_covariance as oc
+    name, build = noise_covariance(variant)
+    frame = fam_tables.variant_config(fam_variant(variant)).get("coord_sys", "OCS")
+    labels, m = oc.matrix(name, "fam", "d2", frame, build=build)
+    path = pathlib.Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    np.savez(path, labels=np.array(labels, dtype=int), cov=m)
+    return path
+
+
 def build_source(variant):
     """The variant whose per-rotator-bin grids `variant` is split from.
 

@@ -47,11 +47,12 @@ Build one with the product's Snakefile, from the repository root::
 from .reader import (DECOMP_KEY, FIT_KEY, JS_DEFAULT, MAP_KEY, PRODUCT, RMS_KEY, TABLES,
                      build_dir, build_source, dir_name, external_variants, fam_variant,
                      fitted_smatrix, groups, load, load_maps, load_miw, load_table,
-                     mi_keys, rotator_bins, split_rotator_bins, variant_config, variants,
-                     visit_state)
+                     mi_keys, noise_covariance, rotator_bins, split_rotator_bins,
+                     variant_config, variants, visit_state, write_noise_covariance)
 
 __all__ = ["DECOMP_KEY", "FIT_KEY", "JS_DEFAULT", "MAP_KEY", "PRODUCT", "RMS_KEY",
            "TABLES", "build_dir", "build_source", "dir_name", "external_variants",
            "fam_variant", "fitted_smatrix", "groups", "load", "load_maps", "load_miw",
-           "load_table", "mi_keys", "rotator_bins", "split_rotator_bins", "variant_config",
-           "variants", "visit_state"]
+           "load_table", "mi_keys", "noise_covariance", "rotator_bins",
+           "split_rotator_bins", "variant_config", "variants", "visit_state",
+           "write_noise_covariance"]
