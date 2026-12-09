@@ -82,8 +82,6 @@ Size is the total of the current build's files, or of the latest build when none
 | optatmo_fits | `d13-se50_34-ftf` |  | visits/2026071300079 | 2026-12-08 | 845 | 1.0 |
 | optatmo_fits | `d14s-se50_34-ftf` |  | visits/2026071200380 | 2026-12-06 | 1127 | 1.0 |
 | optatmo_fits | `se50_34-ftf` |  | visits/2026071300514 | 2026-12-03 | 1446 | 0.9 |
-| psd_covariance | `d13-T614` | 20261206 | 20261206 | 2026-12-06 | 1 | 2.2 |
-| psd_covariance | `d14s-T614` | 20261206 | 20261206 | 2026-12-06 | 1 | 1.1 |
 | psf_star_moments | `nv-s80-c45` |  | visits/2026070500810 | 2026-12-02 | 1570 | 2.3 |
 | sim_donut_fits | `v4_speed_dense` | 20261121 | 20261121 | 2026-11-21 | 1 | 1,077.6 |
 | sim_donut_fits | `v4_speed_dense_prod` | 20261122 | 20261122 | 2026-11-22 | 1 | 1,077.6 |
