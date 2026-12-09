@@ -75,10 +75,11 @@ OBSOLETE_NORM_YAML = "range-fwhm.yaml"
 # DOF subsets (indices into the 50-DOF OFC state) and their v-mode truncation
 DOF_SETS = {
     "hexapod_10": list(range(0, 10)),
+    "camera_hexapod_5": list(range(5, 10)),
     "standard_22": sorted(list(range(0, 17)) + list(range(30, 35))),
     "all_50": list(range(0, 50)),
 }
-N_MODES = {"hexapod_10": 10, "standard_22": 12, "all_50": 20}
+N_MODES = {"hexapod_10": 10, "camera_hexapod_5": 5, "standard_22": 12, "all_50": 20}
 
 # Canonical 22-DOF reduced set, as an explicit index list for
 # ``ofc_svd.build_ofc_svd(..., n_dof=DOF22)``. It is NOT the first 22 contiguous
@@ -167,7 +168,7 @@ def make_state_estimator(config_dir=None, dof_set="standard_22", version="v13",
     config_dir : `str`, optional
         OFC config directory. Default resolves `version` via `TS_CONFIG_MTTCS_DIR`.
     dof_set : `str`, optional
-        Key into `DOF_SETS`: ``'hexapod_10'``, ``'standard_22'`` or ``'all_50'``.
+        Key into `DOF_SETS`: ``'hexapod_10'``, ``'camera_hexapod_5'``, ``'standard_22'`` or ``'all_50'``.
     version : `str`, optional
         OFC config version used when `config_dir` is None. Must be one whose
         controller selects `REQUIRED_NORM_YAML`.

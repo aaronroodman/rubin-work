@@ -1,8 +1,8 @@
 """Elevation pairs in midpoint-elevation bins against the A-B-A bounce test.
 
-Science-visit pairs on one night, at most 5 min apart, with azimuth and camera rotator
-angle each changing by less than 5 deg, the band unchanged and an elevation change of at
-least 2.5 deg. Per visit, the plotted quantity is the DOF (degree of freedom) the telescope
+Science-visit pairs on one night, at most 5 min apart, with the camera rotator angle
+changing by less than 5 deg, the band unchanged and an elevation change of at least 2.5 deg.
+No azimuth cut: the optical state should not depend on the telescope mount (TMA) azimuth. Per visit, the plotted quantity is the DOF (degree of freedom) the telescope
 needed beyond the nominal v23 hexapod look-up table (LUT):
 
     need = R(Dev) + Trim + dLUT            (--lut-term raw)
@@ -11,20 +11,19 @@ needed beyond the nominal v23 hexapod look-up table (LUT):
 R(Dev) is the 22/12 recovery of the corner deviation on the stored ``sparse_with22`` matrix.
 The Trim enters with a plus sign because the stored sensitivity matrix is the negative of
 the true one (``smatrix/docs/smatrix_ofc_sign.md``). dLUT is ``value_added`` ``dlut_dof0..9``,
-the LUT in use minus the nominal one. Pi is `pairs_lib.project_dofs`. The derivation is in
+the LUT in use minus the nominal one. Pi is `rubinwork.visit_pairs.project_dofs`. The derivation is in
 ``../elevation_pairs_equations.md``.
 
 The pair changes are fit against the elevation change with Huber lines, with night-clustered
-errors, and drawn on the ``bounce_aba`` points. Writes ``pairs_bins.parquet``,
+errors, and drawn on the ``bounce_aba`` points: the 65-75 deg segment passes through 0 at the
+bounce reference, 70 deg, and each lower segment starts where the one above ends, so the
+bounce values do not place the segments. Writes ``pairs_bins.parquet``,
 ``slopes_bins.csv``, ``slopes_by_del.csv`` and ``elevation_pairs_bins.pdf`` into a dated run
 directory. Converted from ``notebooks/elevation_pairs_bins_v2.ipynb``.
 
-    python aos/elevation_pairs/code/elevation_pairs_bins.py --epoch all --lut-term raw
+    python aos/elevation_pairs/code/elevation_pairs_bins.py --epoch v23post
 """
 import argparse
-import pathlib
-import sys
-
 import matplotlib
 matplotlib.use('Agg')
 
@@ -36,7 +35,7 @@ p.add_argument('--epoch', choices=['old', 'v23', 'v23pre', 'v23post', 'all'], de
                     "20251209-20261114 less the LUT-offset nights; v23pre: 20251209-20260418 and "
                     "v23post: 20260420-20261114, the v23 nights before and after the summit "
                     "normalization switch (20260419 mixed, dropped); all: 20250415-20261114")
-p.add_argument('--lut-term', choices=['raw', 'proj'], default='raw',
+p.add_argument('--lut-term', choices=['raw', 'proj'], default='proj',
                help='raw: R(Dev) + Trim + dLUT; proj: R(Dev) + Pi(Trim + dLUT)')
 args = p.parse_args()
 
@@ -51,7 +50,7 @@ DROP_LUT_OFFSET_NIGHTS = EPOCH.startswith('v23')
 # range0.5_fwhm-0.15 at 19:20 UTC and reverted twice during the night. Dropped in the v23 epochs.
 EXTRA_LUT_NIGHTS = [20251214, 20251216, 20260419]
 MIN_DELTA_EL_DEG = 2.5        # minimum |elevation change| [deg]
-MAX_DELTA_AZ_DEG = 5.0        # maximum |azimuth change| [deg], wrapped to +-180
+MAX_DELTA_AZ_DEG = None       # no azimuth cut
 MAX_DELTA_ROT_DEG = 5.0       # maximum |camera rotator angle change| [deg]
 MAX_DT_MIN = 5.0              # maximum time between the two visit starts [min]
 CONSECUTIVE_ONLY = False
@@ -63,7 +62,7 @@ DZ_J = [4, 5, 6, 7, 8]        # DZ(1,j) terms in the summary and linearity table
 # Every DZ(k,j) fitted and plotted: k = 1 at all bounce j, k = 2 and 3 at j = 4..8.
 DZ_KJ = ([(1, j) for j in NOLL]
          + [(k, j) for k in (2, 3) for j in range(4, 9)])
-EL_BINS = [(25.0, 40.0), (40.0, 55.0), (55.0, 75.0)]  # pair midpoint elevation bins [deg]
+EL_BINS = [(25.0, 35.0), (35.0, 45.0), (45.0, 55.0), (55.0, 65.0), (65.0, 75.0)]  # midpoint bins [deg]
 BOUNCE_VARIANT = 'd14s-batoid-22_12'  # bounce_aba variant: 22/12, batoid intrinsic, sparse_with22
 BOUNCE_REF_EL_DEG = 70.0      # the bounce A elevation, where its delta is 0 by definition
 N_BOOT_CHECK = 200            # night resamples checking the clustered errors of v1 and DZ(1,4)
@@ -73,9 +72,9 @@ Y_QUANTILES = (0.001, 0.999)  # y range of each panel, quantiles of the plotted 
 MEDIAN_BIN_DEG = 2.0          # running-median bin width in elevation change [deg]
 MIN_PER_MEDIAN_BIN = 20       # fewest pairs for a median point
 
-# Pinned date: reruns overwrite the 2026-12-08 run of this epoch and LUT term.
-run = study_run('aos/elevation_pairs', f'bins_d14s_22_12_dt5min_del2p5_need_{EPOCH}_{LUT_TERM}',
-                date='20261208')
+# Pinned date: reruns overwrite the 2026-12-09 run of this epoch and LUT term.
+run = study_run('aos/elevation_pairs', f'bins5_d14s_22_12_dt5min_del2p5_noaz_{EPOCH}_{LUT_TERM}',
+                date='20261209')
 
 import time
 import warnings
@@ -95,8 +94,7 @@ from rubinwork.products.bounce_aba import reader as bounce_aba
 from rubinwork.products import value_added as efd_db
 from rubinwork.thermal_focus import lib as tf_lib
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-import pairs_lib as PL  # noqa: E402
+from rubinwork import visit_pairs as PL
 
 warnings.filterwarnings('ignore', category=pd.errors.PerformanceWarning)
 setup_plotting()
@@ -155,8 +153,9 @@ keep = ((sci_all['day_obs'] >= DAY_OBS_MIN) & (sci_all['day_obs'] <= DAY_OBS_MAX
 sci = sci_all[keep]
 print(f'{len(sci)} science visits on {sci["day_obs"].nunique()} nights, day_obs {DAY_OBS_MIN} to {DAY_OBS_MAX}, '
       f'less LUT-offset nights {LUT_OFFSET_NIGHTS}')
-pairs = PL.find_pairs(sci, MIN_DELTA_EL_DEG, MAX_DELTA_AZ_DEG, MAX_DELTA_ROT_DEG,
-                      MAX_DT_MIN, CONSECUTIVE_ONLY)
+pairs = PL.find_pairs(sci, MAX_DT_MIN, d_el=(MIN_DELTA_EL_DEG, np.inf),
+                      d_rot=(0.0, MAX_DELTA_ROT_DEG), max_daz=MAX_DELTA_AZ_DEG,
+                      consecutive_only=CONSECUTIVE_ONLY)
 print(f'{len(pairs)} pairs over {pairs["day_obs"].nunique()} nights')
 
 ccd = cwfs_science.load_table('ccd_visits', CWFS_VARIANT)
@@ -279,7 +278,8 @@ pairs.to_parquet(run.path / 'pairs_bins.parquet', index=False)
 slopes.to_csv(run.path / 'slopes_bins.csv', index=False, float_format='%.6g')
 lin.to_csv(run.path / 'slopes_by_del.csv', index=False, float_format='%.6g')
 
-WHAT = (f'Plotted: change in R(Dev) + {"Pi(Trim + dLUT)" if LUT_TERM == "proj" else "Trim + dLUT"}, '
+NEED = 'R(Dev) + Pi(Trim + dLUT)' if LUT_TERM == 'proj' else 'R(Dev) + Trim + dLUT'
+WHAT = (f'Plotted: change in {NEED}, '
         'the DOF needed beyond the nominal LUT, later minus earlier visit.')
 SAMPLE_TITLE = {'all': 'all pairs', **{f'{lo:g}-{hi:g}': f'midpoint elevation {lo:g}-{hi:g} deg'
                                        for lo, hi in EL_BINS}}
@@ -349,17 +349,20 @@ def bounce_panel(ax, q):
     ax.plot([BOUNCE_REF_EL_DEG], [0.0], 'o', mfc='none', mec='k', ms=7)
     curve = bounce_curve(q)
     ax.plot(curve.index, curve.values, color='0.6', lw=0.8, ls=':', zorder=0)
-    for i, (lo, hi) in enumerate(EL_BINS):
+    # Chained from 0 at the reference: the top bin passes through 0 at 70 deg, and each
+    # lower bin starts where the bin above ends. The bounce does not place the segments.
+    y_top = 0.0
+    for i, (lo, hi) in reversed(list(enumerate(EL_BINS))):
         f = fit_of(q, f'{lo:g}-{hi:g}')
-        mid = 0.5 * (lo + hi)
-        y0 = np.interp(mid, curve.index, curve.values)
+        x0 = BOUNCE_REF_EL_DEG if lo <= BOUNCE_REF_EL_DEG < hi else hi
         xx = np.linspace(lo, hi, 20)
         col = f'C{i}'
-        ax.fill_between(xx, y0 + (f['slope'] - f['slope_err_cl']) * (xx - mid),
-                        y0 + (f['slope'] + f['slope_err_cl']) * (xx - mid), color=col, alpha=0.25)
-        ax.plot(xx, y0 + f['slope'] * (xx - mid), color=col, lw=2,
+        ax.fill_between(xx, y_top + (f['slope'] - f['slope_err_cl']) * (xx - x0),
+                        y_top + (f['slope'] + f['slope_err_cl']) * (xx - x0), color=col, alpha=0.25)
+        ax.plot(xx, y_top + f['slope'] * (xx - x0), color=col, lw=2,
                 label=f'{lo:g}-{hi:g} deg: {f["slope"]:+.3g} +- {f["slope_err_cl"]:.2g} '
                       f'{short_unit(unit)}/deg')
+        y_top += f['slope'] * (lo - x0)
     ax.axhline(0, color='0.6', lw=0.5)
     ax.set_xlabel('elevation [deg] (bounce: B elevation; A = 70 deg, open circle)')
     ax.set_ylabel(f'{lab} [{unit}]')
@@ -369,11 +372,11 @@ def bounce_panel(ax, q):
 
 with PdfPages(run.path / 'elevation_pairs_bins.pdf') as pdf:
     lines = [f'Elevation pairs in midpoint-elevation bins: 22/12 from {CWFS_VARIANT}', '',
-             f'PLOTTED QUANTITY: R(Dev) + {"Pi(Trim + dLUT)" if LUT_TERM == "proj" else "Trim + dLUT"}, the DOF needed beyond the',
+             f'PLOTTED QUANTITY: {NEED}, the DOF needed beyond the',
              'nominal v23 LUT (stored S = -true S). Change = later visit minus earlier visit.',
              'DZ(k,j) = S(k,j) x 22 DOF: the 12-mode projection, not the full measured DZ.', '',
              f'Epoch {EPOCH}: day_obs {DAY_OBS_MIN} to {DAY_OBS_MAX}, less LUT-offset nights {LUT_OFFSET_NIGHTS}',
-             f'Cuts: |dEl| >= {MIN_DELTA_EL_DEG:g} deg, |dAz| < {MAX_DELTA_AZ_DEG:g} deg, |dRot| < {MAX_DELTA_ROT_DEG:g} deg, '
+             f'Cuts: |dEl| >= {MIN_DELTA_EL_DEG:g} deg, no azimuth cut, |dRot| < {MAX_DELTA_ROT_DEG:g} deg, '
              f'same band, dt <= {MAX_DT_MIN:g} min, non-consecutive allowed',
              f'Pairs: {len(pairs)} found, {len(ps)} with a state at both visits, '
              f'{ps["day_obs"].nunique()} nights, {n_vis} distinct visits',
@@ -396,12 +399,12 @@ with PdfPages(run.path / 'elevation_pairs_bins.pdf') as pdf:
         f = fit_of(q, 'abs_del_ge_10')
         txt += f'  {f["slope"]:+10.3e} +-{f["slope_err"]:7.1e}'
         lines.append(txt)
-    fig = plt.figure(figsize=(11, 8.5))
+    fig = plt.figure(figsize=(16, 8.5))
     fig.text(0.03, 0.97, '\n'.join(lines), fontsize=7.5, va='top', family='monospace')
     pdf.savefig(fig)
     plt.close(fig)
 
-    lines = ['Huber slope per deg of elevation of R(Dev) + Trim + dLUT +- night-clustered error',
+    lines = [f'Huber slope per deg of elevation of {NEED} +- night-clustered error',
              '(units: v-modes 1/deg; DZ um/deg; DOF um/deg, tilts deg/deg)', '',
              f'  {"quantity":<16}' + ''.join(f'{s:>26}' for s in samples)]
     for q, _, lab, u in QUANT:
@@ -411,7 +414,7 @@ with PdfPages(run.path / 'elevation_pairs_bins.pdf') as pdf:
             txt += f'{f["slope"]:+11.3e} +-{f["slope_err_cl"]:8.1e} {f["signif"]:+5.1f}s'
         lines.append(txt)
     lines += ['', 's = slope / clustered error (dimensionless)']
-    fig = plt.figure(figsize=(11, 8.5))
+    fig = plt.figure(figsize=(16, 8.5))
     fig.text(0.03, 0.97, '\n'.join(lines), fontsize=7.5, va='top', family='monospace')
     pdf.savefig(fig)
     plt.close(fig)
@@ -428,7 +431,7 @@ with PdfPages(run.path / 'elevation_pairs_bins.pdf') as pdf:
                 txt += f'{r_["slope"]:+11.3e} +-{r_["slope_err_cl"]:8.1e} n={r_["n"]:<6d}'
             lines.append(txt)
         lines.append('')
-    fig = plt.figure(figsize=(11, 8.5))
+    fig = plt.figure(figsize=(16, 8.5))
     fig.text(0.03, 0.97, '\n'.join(lines), fontsize=7.5, va='top', family='monospace')
     pdf.savefig(fig)
     plt.close(fig)
@@ -462,18 +465,18 @@ with PdfPages(run.path / 'elevation_pairs_bins.pdf') as pdf:
                 ax.axis('off')
             fig.suptitle(f'Bounce comparison, {gname}: A-B-A delta (B - A, A = 70 deg) against B elevation; '
                          f'bounce {BOUNCE_VARIANT} (22/12)\n'
-                         'segments = R(Dev) + Trim + dLUT slope per midpoint bin, +-1 sigma (night-clustered), '
-                         'anchored on the bounce points interpolated at the bin midpoint',
+                         f'segments = {NEED} slope per midpoint bin, +-1 sigma (night-clustered), '
+                         'chained from 0 at 70 deg (each bin starts where the bin above ends)',
                          fontsize=10)
             pdf.savefig(fig)
             plt.close(fig)
 
     for q, col, lab, unit in QUANT:
-        fig, axs = plt.subplots(2, 2, figsize=(14, 10.5), layout='constrained')
+        fig, axs = plt.subplots(2, 3, figsize=(21, 10.5), layout='constrained')
         for ax, (s, m) in zip(axs.flat, samples.items()):
             f = fit_of(q, s)
             hexbin_panel(ax, fig, x[m], ps.loc[m, col].to_numpy(), f,
-                         f'{lab} change, R(Dev) + Trim + dLUT [{unit}]',
+                         f'{lab} change, {NEED} [{unit}]',
                          fit_title(f'{lab}, {SAMPLE_TITLE[s]}', f, unit))
         fig.suptitle(f'{lab}: change against elevation change. {WHAT}', fontsize=9)
         pdf.savefig(fig)
