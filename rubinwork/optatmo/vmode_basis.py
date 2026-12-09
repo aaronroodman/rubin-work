@@ -68,7 +68,11 @@ def vmode_basis(dof_set="all_50", n_modes=34, noll=None, focal_max=None,
                          f"{se.truncate_index}")
     if svd_focal_max is None:
         unit = np.eye(n_used)
-        dofs = np.array([se.get_dofs_from_vmodes(unit[i]) for i in range(n_modes)])
+        d = np.array([se.get_dofs_from_vmodes(unit[i]) for i in range(n_modes)])
+        # get_dofs_from_vmodes returns only the used DOFs; place them in the 50.
+        dofs = np.zeros((n_modes, S.shape[-1]))
+        dofs[:, np.asarray(se.ofc_data.dof_idx)] = d if d.shape[1] == n_used else \
+            d[:, np.asarray(se.ofc_data.dof_idx)]
     else:
         dof_idx = np.asarray(se.ofc_data.dof_idx)
         slab = S[1:int(svd_focal_max) + 1][:, noll, :].reshape(-1, S.shape[-1])
