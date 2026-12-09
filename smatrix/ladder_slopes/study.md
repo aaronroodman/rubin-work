@@ -3,7 +3,7 @@ study: ladder_slopes
 topic: smatrix
 status: active
 question: Do the S-matrix test-block ladders, measured with d14s FAM double Zernikes and in-focus CWFS Zernikes, agree DOF by DOF with the fitted sparse_with22 sensitivity matrix?
-answer: 'Yes for the hexapods and most bending modes, in both d14s (vs sparse_with22) and d13 (vs dense21): median gain 1.07 and 1.03. M1M3 B3, B6, B7 respond 1.6-1.8x the prediction in both processings, so it is not a fit-set effect. A Trim step d changes the wavefront by -S d.'
+answer: 'Yes for the hexapods and most bending modes, in both d14s (vs sparse_with22) and d13 (vs dense21): median full-covariance gain 1.07 and 1.02, with a per-ladder noise model (T614 OGK shape, ladder amplitude, drift modes) giving median chi2/dof 1.3 and 1.2. M1M3 B3, B6, B7 respond 1.5-1.85x the prediction in both processings, so it is not a fit-set effect. A Trim step d changes the wavefront by -S d.'
 uses:
   fitted_smatrix: [dense21@20261114, sparse_with22@20261114]
   ogk_covariance: [d13-T614@20261209, d14s-T614@20261209]

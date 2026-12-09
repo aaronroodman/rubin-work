@@ -248,6 +248,7 @@ Declared by studies (`uses:`): [aos/cwfs_covariance](aos/cwfs_covariance/study.m
 | reader | kind | files (scanned) | literal variants |
 |---|---|---|---|
 | [aos/cwfs_covariance](aos/cwfs_covariance/study.md) | study | 2: `aos/cwfs_covariance/code/compare_variants.py`, `aos/cwfs_covariance/code/evaluate.py` |  |
+| [aos/ogk_covariance](aos/ogk_covariance/study.md) | study | 1: `aos/ogk_covariance/code/ogk_covariance.py` |  |
 | `ogk_covariance` | product | 1: `rubinwork/products/ogk_covariance/builders/build_ogk_covariance.py` |  |
 | `smatrix_ladders` | product | 1: `rubinwork/products/smatrix_ladders/builders/build_smatrix_ladders.py` |  |
 
@@ -302,6 +303,7 @@ Declared by studies (`uses:`): [aos/cwfs_covariance](aos/cwfs_covariance/study.m
 |---|---|---|---|
 | [aos/cwfs_covariance](aos/cwfs_covariance/study.md) | study | 1: `aos/cwfs_covariance/code/evaluate.py` |  |
 | [aos/fam_covariance](aos/fam_covariance/study.md) | study | 2: `aos/fam_covariance/code/compare_variants.py`, `aos/fam_covariance/code/evaluate.py` |  |
+| [aos/ogk_covariance](aos/ogk_covariance/study.md) | study | 1: `aos/ogk_covariance/code/ogk_covariance.py` |  |
 | `ogk_covariance` | product | 1: `rubinwork/products/ogk_covariance/builders/build_ogk_covariance.py` |  |
 | `smatrix_ladders` | product | 1: `rubinwork/products/smatrix_ladders/builders/build_smatrix_ladders.py` |  |
 
@@ -320,6 +322,7 @@ Declared by studies (`uses:`): [aos/bounce](aos/bounce/study.md) d14-sparse@2026
 | [aos/fam_covariance](aos/fam_covariance/study.md) | study | 1: `aos/fam_covariance/code/evaluate.py` |  |
 | [aos/fam_dz_sparse_vs_dense](aos/fam_dz_sparse_vs_dense/study.md) | study | 1: `aos/fam_dz_sparse_vs_dense/code/compare_dz.py` |  |
 | [aos/miw_origin](aos/miw_origin/study.md) | study | 2: `aos/miw_origin/code/recompute_coadd_metrics.py`, `aos/miw_origin/code/run_fam_coadd_miw.py` |  |
+| [aos/ogk_covariance](aos/ogk_covariance/study.md) | study | 1: `aos/ogk_covariance/code/ogk_covariance.py` |  |
 | [aos/psf_fp_maps](aos/psf_fp_maps/study.md) | study | 1: `aos/psf_fp_maps/code/run_psf_fp_maps.py` |  |
 | [aos/rbr_dof_bimodality](aos/rbr_dof_bimodality/study.md) | study | 1: `aos/rbr_dof_bimodality/code/populations.py` | `d14-sparse` |
 | [aos/rotator_pairs](aos/rotator_pairs/study.md) | study | 1: `aos/rotator_pairs/code/corner_bounce.py` |  |
@@ -415,6 +418,7 @@ Declared by studies (`uses:`): [aos/ogk_covariance](aos/ogk_covariance/study.md)
 
 | reader | kind | files (scanned) | literal variants |
 |---|---|---|---|
+| [aos/ogk_covariance](aos/ogk_covariance/study.md) | study | 1: `aos/ogk_covariance/code/ogk_covariance.py` |  |
 | [smatrix/ladder_slopes](smatrix/ladder_slopes/study.md) | study | 1: `smatrix/ladder_slopes/code/ladder_slopes.py` |  |
 
 ### optatmo_fits
@@ -558,7 +562,7 @@ A study listed here reads at least one product. **undeclared** marks a product i
 | [aos/miw_origin](aos/miw_origin/study.md) | parked |  | coadds, fam_tables, miw | coadds, fam_tables, miw |
 | [aos/miw_smatrix_consistency](aos/miw_smatrix_consistency/study.md) | answered | fam_tables, fitted_smatrix, miw | miw |  |
 | [aos/miw_version_comparisons](aos/miw_version_comparisons/study.md) | done |  | miw | miw |
-| [aos/ogk_covariance](aos/ogk_covariance/study.md) | active | cwfs_covariance, fam_covariance, ogk_covariance |  |  |
+| [aos/ogk_covariance](aos/ogk_covariance/study.md) | active | cwfs_covariance, fam_covariance, ogk_covariance | cwfs_covariance, fam_covariance, fam_tables, ogk_covariance | fam_tables |
 | [aos/processing_compare](aos/processing_compare/study.md) | dropped |  | cwfs_tables, dof_lut | cwfs_tables, dof_lut |
 | [aos/psf_fp_maps](aos/psf_fp_maps/study.md) | parked |  | fam_tables, miw | fam_tables, miw |
 | [aos/rbr_dof_bimodality](aos/rbr_dof_bimodality/study.md) | active | fam_tables, fitted_smatrix, miw | fam_tables, miw, value_added | value_added |
