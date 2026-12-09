@@ -21,7 +21,7 @@ from rubinwork.common.runs import data_root  # noqa: E402
 from rubinwork.products.bounce_aba import reader as bounce_aba  # noqa: E402
 
 STUDY = data_root() / 'studies' / 'aos' / 'elevation_pairs'
-CASES = [(e, t) for t in ('raw', 'proj') for e in ('old', 'v23', 'all')]
+CASES = [(e, t) for t in ('raw', 'proj') for e in ('old', 'v23', 'v23pre', 'v23post', 'all')]
 RUN_FMT = '20261208_bins_d14s_22_12_dt5min_del2p5_need_{}_{}'
 BOUNCE_VARIANT = 'd14s-batoid-22_12'
 BOUNCE_REF_EL_DEG = 70.0
@@ -139,13 +139,13 @@ def main():
 
     # Hexapod chains: each case against the bounce.
     qs = [f'dof{k}' for k in range(10)]
-    fig, axs = plt.subplots(2, 5, figsize=(17, 6.5), layout='constrained')
+    fig, axs = plt.subplots(2, 5, figsize=(22, 7), layout='constrained')
     for ax, q in zip(axs.flat, qs):
         r = res[res['quantity'] == q]
         for i, (e, t) in enumerate(meta):
             x = r[(r['epoch'] == e) & (r['lut_term'] == t)].iloc[0]
             ax.errorbar(i, x.pairs_70_30, yerr=x.pairs_err, fmt='o' if t == 'raw' else 's',
-                        color={'old': 'C0', 'v23': 'C1', 'all': 'C2'}[e], ms=5, capsize=2)
+                        color={'old': 'C0', 'v23': 'C1', 'v23pre': 'C3', 'v23post': 'C4', 'all': 'C2'}[e], ms=5, capsize=2)
         b0 = r.iloc[0]
         ax.axhspan(b0.bounce_70_30 - b0.bounce_err, b0.bounce_70_30 + b0.bounce_err,
                    color='0.8', zorder=0)

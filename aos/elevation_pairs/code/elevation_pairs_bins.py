@@ -31,20 +31,25 @@ matplotlib.use('Agg')
 from rubinwork.common import study_run
 
 p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-p.add_argument('--epoch', choices=['old', 'v23', 'all'], default='all',
+p.add_argument('--epoch', choices=['old', 'v23', 'v23pre', 'v23post', 'all'], default='all',
                help="old: day_obs 20250415-20251208, before the last LUT change; v23: "
-                    "20251209-20261114 less the LUT-offset nights; all: 20250415-20261114")
+                    "20251209-20261114 less the LUT-offset nights; v23pre: 20251209-20260418 and "
+                    "v23post: 20260420-20261114, the v23 nights before and after the summit "
+                    "normalization switch (20260419 mixed, dropped); all: 20250415-20261114")
 p.add_argument('--lut-term', choices=['raw', 'proj'], default='raw',
                help='raw: R(Dev) + Trim + dLUT; proj: R(Dev) + Pi(Trim + dLUT)')
 args = p.parse_args()
 
 EPOCH_DAYS = {'old': (20250415, 20251208), 'v23': (20251209, 20261114),
+              'v23pre': (20251209, 20260418), 'v23post': (20260420, 20261114),
               'all': (20250415, 20261114)}  # 20261114: last night of cwfs_science d14-sparse_rso1224
 EPOCH, LUT_TERM = args.epoch, args.lut_term
 DAY_OBS_MIN, DAY_OBS_MAX = EPOCH_DAYS[EPOCH]
 USE_DLUT = True
-DROP_LUT_OFFSET_NIGHTS = EPOCH == 'v23'
-EXTRA_LUT_NIGHTS = [20251214, 20251216]  # M2 LUT dz about +1,300 um; dropped in 'v23' only
+DROP_LUT_OFFSET_NIGHTS = EPOCH.startswith('v23')
+# 20251214, 20251216: M2 LUT dz about +1,300 um. 20260419: the summit normalization switched to
+# range0.5_fwhm-0.15 at 19:20 UTC and reverted twice during the night. Dropped in the v23 epochs.
+EXTRA_LUT_NIGHTS = [20251214, 20251216, 20260419]
 MIN_DELTA_EL_DEG = 2.5        # minimum |elevation change| [deg]
 MAX_DELTA_AZ_DEG = 5.0        # maximum |azimuth change| [deg], wrapped to +-180
 MAX_DELTA_ROT_DEG = 5.0       # maximum |camera rotator angle change| [deg]
