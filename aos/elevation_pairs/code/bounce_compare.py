@@ -157,6 +157,47 @@ def main():
                  'R(Dev) + Pi(Trim + dLUT) (proj, squares), chained elevation-pair slopes '
                  '±1σ night-clustered, by epoch; grey band = bounce 30 deg leg ±1σ', fontsize=10)
     fig.savefig(run.path / 'chain_hexapods.png', dpi=130)
+    plt.close(fig)
+
+    # DOF against elevation: bounce points and the chained pair curves, one curve per epoch.
+    st = bounce_aba.load_table('aba_state', BOUNCE_VARIANT)
+    st['quantity'] = np.where(st['kind'] == 'vmode', 'v' + st['index'].astype(str),
+                              'dof' + st['index'].astype(str))
+    epochs = [e for e in ('old', 'v23pre', 'v23post') if (e, 'proj') in meta]
+    knots = [70.0, 55.0, 40.0, 30.0]
+    fig, axs = plt.subplots(2, 5, figsize=(22, 8), layout='constrained')
+    for ax, q in zip(axs.flat, qs):
+        for ie, e in enumerate(epochs):
+            for t, ls in (('proj', '-'), ('raw', ':')):
+                if (e, t) == ('old', 'raw'):
+                    continue  # mm-level unseen dLUT terms; shown in chain_hexapods.png
+                slopes = pd.read_csv(STUDY / RUN_FMT.format(e, t) / 'slopes_bins.csv')
+                y, v, ys, es = 0.0, 0.0, [0.0], [0.0]
+                for (key, _), lo, hi in zip(CHAIN_STEPS, knots[1:], knots[:-1]):
+                    f = fit_of(slopes, q, key)
+                    y -= f['slope'] * (hi - lo)
+                    v += (f['slope_err_cl'] * (hi - lo)) ** 2
+                    ys.append(y)
+                    es.append(np.sqrt(v))
+                ys, es = np.array(ys), np.array(es)
+                col = {'old': 'C0', 'v23pre': 'C3', 'v23post': 'C4'}[e]
+                ax.plot(knots, ys, ls, color=col, lw=2 if t == 'proj' else 1.2,
+                        label=f'{e} {t}')
+                if t == 'proj':
+                    ax.fill_between(knots, ys - es, ys + es, color=col, alpha=0.15)
+        bq = st[st['quantity'] == q]
+        ax.errorbar(bq['b_elev_deg'], bq['delta'], yerr=bq['err'], fmt='o', color='k', ms=4,
+                    capsize=2, label='bounce B − A, per night')
+        ax.plot([BOUNCE_REF_EL_DEG], [0.0], 'o', mfc='none', mec='k', ms=6)
+        ax.axhline(0, color='0.6', lw=0.5)
+        ax.set_title(f'{label(q)} [{unit(q)}]', fontsize=9)
+        ax.set_xlabel('elevation [deg]', fontsize=8)
+    axs.flat[0].legend(fontsize=7)
+    fig.suptitle('Hexapod DOF against elevation: bounce B − A per night (points; A = 70 deg, open '
+                 'circle) and elevation-pair bin slopes chained from 0 at 70 deg, by epoch. '
+                 'Solid: R(Dev) + Pi(Trim + dLUT), band ±1σ night-clustered; dotted: '
+                 'R(Dev) + Trim + dLUT (old raw left out: off scale)', fontsize=10)
+    fig.savefig(run.path / 'elevation_hexapods.png', dpi=130)
     print((run.path / 'summary.md').read_text())
     print(f'Wrote {run.path}')
 
