@@ -1,0 +1,225 @@
+"""Maximum a posteriori (MAP) optical-state recovery from double-Zernike (DZ) fits.
+
+The solve itself is `lsst.ts.ofc.DoubleZernikeStateEstimator.dof_map`. This module
+sets its inputs:
+
+- ``noise_in_grid``: a noise covariance reordered to the estimator's (k, j) grid;
+- ``prior_sigma``: the prior width of each DoF, a scale ``c`` per DoF group times the
+  DoF's range;
+- ``fit_scales``: the group scales ``c`` and a noise scale ``s^2`` per night, by
+  maximizing the marginal likelihood of the DZ fits,
+  w ~ N(0, S P S^T + s^2 N);
+- ``night_noise_scales``: ``s^2`` per night with ``c`` held fixed.
+
+The prior mean is zero: a DZ fit is measured from the current state, so the DoF are a
+change from it. DoF are in the ts_ofc order and units (µm, deg for tilts).
+"""
+
+import numpy as np
+from scipy.optimize import minimize
+
+# Ten DoF groups, each with its own prior scale c. The x/y pairs share one scale by
+# symmetry; the bending modes split at the closed-loop set (M1M3 1-7, M2 1-5).
+PRIOR_GROUPS = {
+    "M2_dz": [0], "M2_dxdy": [1, 2], "M2_rxry": [3, 4],
+    "Cam_dz": [5], "Cam_dxdy": [6, 7], "Cam_rxry": [8, 9],
+    "B1_1-7": list(range(10, 17)), "B1_8-20": list(range(17, 30)),
+    "B2_1-5": list(range(30, 35)), "B2_6-20": list(range(35, 50)),
+}
+GROUP_NAMES = list(PRIOR_GROUPS)
+LOG_C_BOUNDS = (np.log(1e-4), np.log(10.0))
+
+
+def noise_in_grid(labels, cov, kj_grid):
+    """A (k, j) covariance reordered to an estimator's ``kj_grid``.
+
+    Parameters
+    ----------
+    labels : `list` [`tuple`]
+        ``(k, j)`` of each row of `cov`.
+    cov : `numpy.ndarray`, shape (n, n)
+        µm^2 of wavefront.
+    kj_grid : `list` [`tuple`]
+        Target order; every entry must be in `labels`.
+
+    Returns
+    -------
+    `numpy.ndarray`, shape (len(kj_grid), len(kj_grid))
+    """
+    idx = {tuple(int(x) for x in q): i for i, q in enumerate(labels)}
+    missing = [q for q in kj_grid if tuple(q) not in idx]
+    if missing:
+        raise KeyError(f"covariance lacks (k, j) terms {missing}")
+    o = [idx[tuple(q)] for q in kj_grid]
+    return cov[np.ix_(o, o)]
+
+
+def group_index(n_dof=50):
+    """Group number of each DoF, ``(n_dof,)``."""
+    g = np.empty(n_dof, dtype=int)
+    for n, dofs in enumerate(PRIOR_GROUPS.values()):
+        g[dofs] = n
+    return g
+
+
+def prior_sigma(ranges, c):
+    """Prior width per DoF, ``c[group] * range``, physical DoF units.
+
+    Parameters
+    ----------
+    ranges : `numpy.ndarray`, shape (50,)
+        Allowed range per DoF (µm, deg).
+    c : `numpy.ndarray` or `float`
+        One scale per group of `PRIOR_GROUPS`, or one for all; dimensionless.
+    """
+    c = np.broadcast_to(np.asarray(c, dtype=float), (len(PRIOR_GROUPS),))
+    return c[group_index(len(ranges))] * np.asarray(ranges, dtype=float)
+
+
+def _night_nll(W, SPS, N, s2):
+    """Negative log marginal likelihood of one night's rows of DZ fits."""
+    L = np.linalg.cholesky(SPS + s2 * N)
+    Z = np.linalg.solve(L, W.T)
+    return 0.5 * (np.sum(Z * Z) + W.shape[0] * 2.0 * np.sum(np.log(np.diag(L))))
+
+
+def _split(wavefront, night):
+    keys = np.unique(night)
+    return keys, [wavefront[night == k] for k in keys]
+
+
+def night_noise_scales(wavefront, night, sensitivity, noise_covariance, sigma):
+    """Noise scale ``s^2`` of each night at fixed prior widths, by marginal likelihood.
+
+    Parameters
+    ----------
+    wavefront : `numpy.ndarray`, shape (n_visits, n_kj)
+        DZ fits in the estimator's ``kj_grid`` order, µm; rows must be finite.
+    night : `numpy.ndarray`, shape (n_visits,)
+        Grouping key, e.g. ``day_obs``.
+    sensitivity : `numpy.ndarray`, shape (n_kj, n_dof)
+        µm of wavefront per DoF unit.
+    noise_covariance : `numpy.ndarray`, shape (n_kj, n_kj)
+        µm^2.
+    sigma : `numpy.ndarray`, shape (n_dof,)
+        Prior widths, DoF units.
+
+    Returns
+    -------
+    s2 : `numpy.ndarray`, shape (n_visits,)
+        Dimensionless, per visit (its night's value).
+    by_night : `dict`
+        ``night -> s^2``.
+    """
+    SPS = (sensitivity * sigma**2) @ sensitivity.T
+    keys, Ws = _split(wavefront, night)
+    by_night = {}
+    for k, W in zip(keys, Ws):
+        r = minimize(lambda t: _night_nll(W, SPS, noise_covariance, np.exp(t[0])), [0.0],
+                     method="L-BFGS-B", bounds=[(np.log(1e-2), np.log(1e2))])
+        by_night[k] = float(np.exp(r.x[0]))
+    return np.array([by_night[k] for k in night]), by_night
+
+
+def fit_scales(wavefront, night, sensitivity, noise_covariance, ranges, c0=0.5,
+               free=None):
+    """Group prior scales ``c`` and per-night noise scales ``s^2`` by marginal likelihood.
+
+    Maximizes the likelihood of w ~ N(0, S P(c) S^T + s_n^2 N) over the visits jointly in
+    log c (one per group of `PRIOR_GROUPS`) and log s_n^2 (one per night).
+
+    Parameters
+    ----------
+    wavefront, night, sensitivity, noise_covariance
+        As in `night_noise_scales`.
+    ranges : `numpy.ndarray`, shape (50,)
+        Allowed range per DoF.
+    c0 : `float`, optional
+        Starting value of every c, dimensionless.
+    free : `list` [`str`], optional
+        Groups to fit; the others stay at `c0`. All by default.
+
+    Returns
+    -------
+    result : `dict`
+        ``c`` (per group), ``c_err_log`` (1-sigma error of ln c from the inverse
+        Hessian; nan where it is not positive), ``s2`` (``night -> s^2``), ``nll``,
+        ``at_bound`` (groups whose c reached a bound).
+    """
+    keys, Ws = _split(wavefront, night)
+    gi = group_index(len(ranges))
+    names = GROUP_NAMES if free is None else list(free)
+    fi = [GROUP_NAMES.index(g) for g in names]
+    # Per-group S P S^T at unit c, so each evaluation only sums them.
+    base = []
+    for n in range(len(GROUP_NAMES)):
+        cols = gi == n
+        Sg = sensitivity[:, cols] * ranges[cols][None, :]
+        base.append(Sg @ Sg.T)
+    base = np.array(base)
+    logc = np.full(len(GROUP_NAMES), np.log(c0))
+
+    def unpack(t):
+        lc = logc.copy()
+        lc[fi] = t[:len(fi)]
+        return lc, t[len(fi):]
+
+    def nll(t):
+        lc, ls = unpack(t)
+        SPS = np.tensordot(np.exp(2 * lc), base, axes=1)
+        return sum(_night_nll(W, SPS, noise_covariance, np.exp(s)) for W, s in zip(Ws, ls))
+
+    t0 = np.r_[logc[fi], np.zeros(len(keys))]
+    bounds = [LOG_C_BOUNDS] * len(fi) + [(np.log(1e-2), np.log(1e2))] * len(keys)
+    r = minimize(nll, t0, method="L-BFGS-B", bounds=bounds)
+    lc, ls = unpack(r.x)
+    err = np.full(len(GROUP_NAMES), np.nan)
+    H = _hessian(nll, r.x)
+    try:
+        cov = np.linalg.inv(H)
+        d = np.diag(cov)[:len(fi)]
+        err[fi] = np.where(d > 0, np.sqrt(np.abs(d)), np.nan)
+    except np.linalg.LinAlgError:
+        pass
+    at_bound = [GROUP_NAMES[i] for i in fi
+                if min(abs(lc[i] - LOG_C_BOUNDS[0]), abs(lc[i] - LOG_C_BOUNDS[1])) < 1e-3]
+    return dict(c=dict(zip(GROUP_NAMES, np.exp(lc))), c_err_log=dict(zip(GROUP_NAMES, err)),
+                s2=dict(zip(keys, np.exp(ls))), nll=float(r.fun), at_bound=at_bound,
+                success=bool(r.success))
+
+
+def _hessian(f, x, h=1e-3):
+    """Central-difference Hessian of a scalar function."""
+    n = len(x)
+    H = np.empty((n, n))
+    f0 = f(x)
+    for i in range(n):
+        for j in range(i, n):
+            e_i = np.zeros(n)
+            e_i[i] = h
+            e_j = np.zeros(n)
+            e_j[j] = h
+            if i == j:
+                H[i, i] = (f(x + e_i) - 2 * f0 + f(x - e_i)) / h**2
+            else:
+                H[i, j] = H[j, i] = (f(x + e_i + e_j) - f(x + e_i - e_j)
+                                     - f(x - e_i + e_j) + f(x - e_i - e_j)) / (4 * h**2)
+    return H
+
+
+def bimodality_coefficient(x):
+    """Sarle's bimodality coefficient per column; above 5/9 (0.556) suggests two modes.
+
+    Parameters
+    ----------
+    x : `numpy.ndarray`, shape (n, m)
+
+    Returns
+    -------
+    `numpy.ndarray`, shape (m,), dimensionless
+    """
+    from scipy.stats import kurtosis, skew
+    n = x.shape[0]
+    g = skew(x, axis=0, bias=False)
+    k = kurtosis(x, axis=0, bias=False)
+    return (g**2 + 1) / (k + 3 * (n - 1) ** 2 / ((n - 2) * (n - 3)))
