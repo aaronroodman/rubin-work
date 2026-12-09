@@ -2,6 +2,13 @@
 
 > **Status:** current · **Last updated:** 2026-11-13 · **Kind:** reference (normalization conventions)
 
+**Summit history.** The summit OFC used `range-fwhm.yaml` until 2026-04-19 and
+`range0.5_fwhm-0.15.yaml` after. The switch came with ts_config_mttcs v0.22.5-alpha.3 at
+2026-04-19 19:20 UTC, with brief reverts until 2026-04-20 07:08 UTC; source: EFD
+`MTAOS.logevent_configurationApplied`. ts_ofc ≤ v4.7.0 read `oic_controller.yaml`; v4.8.1,
+from 2026-03-19, reads `init.yaml`. Trims built before the switch come from Tweaks in a
+different 12-mode subspace.
+
 **Date:** 2026-07-08
 **Author:** Aaron Roodman (analysis with Claude)
 **Context:** computing v-modes from the AOS DOF trim in
