@@ -59,6 +59,17 @@ Median weighted gain, the measured slope projected on the prediction over
   the `psd_covariance` OGK d2 covariance, have an amplitude scale of 2.09 for d14s and 2.18
   for d13 (dimensionless, about 260 residual dof). The GLS fits use C·scale². With that,
   measured − gain × predicted has median chi2/dof 1.1 (dof = n_terms − 1).
+- **Few single-term outliers.** Outliers are |pull| > 5, pull = (measured − predicted) /
+  √(error² + (0.1 · predicted)²). With the empirical error (`method.md`) there are 32 of
+  7290 d14s terms and 62 of 10206 d13 terms (non-sweep ladders). Three kinds:
+  - M1M3 B3, B6, B7: the 1.6-1.8× amplitude excess on their largest terms (most of the
+    d13 count);
+  - DZ(1,4) and DZ(3,4) with almost zero prediction, in M2 rx/ry (20250813), M2 B1, B11 and
+    the 20250424 M2 B16-B20 run. These are defocus that is constant or linear in field y,
+    as focus and focal-plane-tilt drift would give; up to 24.5 µm/deg for M2 rx
+    (DZ(1,4), pull 9);
+  - small residuals of the M2 dz + camera dz `z11_sensitivity` ladder 20250513_539, and
+    in d13 only, camera ry 20250421_355 DZ(4,11), DZ(6,11).
 - **Three ladders are rotator sweeps: drop them.** 20250511_744 (M2 dz) and
   20250527_1000 and _1027 (M1M3 B6, B7) sweep the rotator from −74 to +79 deg while
   stepping. A static wavefront rotates with x in either frame, so their slopes are biased.
@@ -137,3 +148,18 @@ Next:
   T614 triplets to `psd_covariance`.
 - Check M1M3 B3, B6 and B7: achieved bending amplitude (M1M3 force telemetry) against
   commanded.
+
+### 2026-12-08 — empirical errors, outliers, every ladder
+
+- The formal slope error, the T614 d2 sigma over √Σ(x − x̄)², was 1.56× too small
+  (median over terms) and ladder dependent. It is now σ_t · c_L / √Σ(x − x̄)², from the
+  ladders' own leverage-corrected residuals (`method.md`). The pull then has nMAD 1.12
+  (dimensionless, d14s). The diagonal gains, the summary scatters and the 2×-error cut
+  use it; the GLS fits are unchanged.
+- Outliers flagged at |pull| > 5 with a 10% model floor: 32 d14s and 62 d13 FAM terms,
+  25 and 36 CWFS terms. See Current answer; tables `outliers_{proc}.parquet`,
+  `outliers_cwfs_{proc}.parquet`.
+- The CWFS page has the linear/symlog pair of the FAM summary scatter.
+- `ladder_dz_d14s.pdf` and `ladder_dz_d13.pdf`: the outlier list, then DZ vs x for every
+  ladder (81 non-sweep plus 3 sweeps; no M1M3 B13 ladder).
+- Run `20261208_slopes_d14s_d13`.

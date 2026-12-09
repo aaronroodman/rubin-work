@@ -80,7 +80,21 @@ a ladder lasting a median of 7.1 min.
 - **Weights.** The GLS gain and chi2 use the `psd_covariance` OGK d2 covariance (fam,
   OCS) divided by Σ(x − x̄)². It is scaled by the noise factor of the pooled line-fit
   residuals, the square root of the mean whitened eigenvalue, from ladders that are not
-  rotator sweeps. The "diagonal" gain uses the d2 sigma alone.
+  rotator sweeps. The diagonal gain, the plots and the outlier flags use the
+  empirical error below.
+- **Empirical slope error.** The formal error, the T614 d2 sigma over √Σ(x − x̄)², is too
+  small by 1.56 (median over terms, dimensionless), and the shortfall depends on the
+  ladder. So each term's error comes from the ladders' own line-fit residuals r:
+  - r / √(1 − h), with leverage h = 1/n + (x − x̄)²/Σ(x − x̄)², has variance σ²;
+  - σ_t, per term, is the nMAD of those over all non-sweep ladders (about 260 residual dof);
+  - c_L, per ladder, is the robust RMS of r / (σ_t √(1 − h)) over all its terms and
+    triplets (5th to 95th percentile 0.6-1.8, dimensionless; M2 hexapod ladders about 1.7);
+  - slope error = σ_t · c_L / √Σ(x − x̄)².
+  With it, the pull (measured − predicted)/error has nMAD 1.12 (dimensionless, d14s).
+  CWFS terms (corner, j) get the same treatment.
+- **Outliers.** pull = (measured − predicted) / √(error² + (0.1 · predicted)²); an
+  outlier has |pull| > 5. The 10% floor keeps a few-percent matrix error on a high-S/N
+  hexapod term from being flagged. Rotator sweeps are not flagged.
 - **Rotator sweeps** (rotator span > 10 deg within a ladder: 20250511_744,
   20250527_1000, 20250527_1027) are left out of the noise estimate and the per-DOF table.
 - **Difference.** On the (k, j) terms both fit sets share, the measured d14s − d13 slope
@@ -88,9 +102,13 @@ a ladder lasting a median of 7.1 min.
   covariance of the paired residuals (r_d14s − r_d13) over the triplets used in both,
   divided by Σ(x − x̄)².
 
-- Per ladder:
-  - gain = s_meas·s_pred / |s_pred|² (dimensionless);
-  - cosine between the measured and predicted columns (dimensionless);
+- Per ladder, with s_meas and s_pred the measured and predicted slopes, one entry per
+  (k, j) term, and w = 1/error²:
+  - diagonal gain = Σ w s_meas s_pred / Σ w s_pred², error 1/√(Σ w s_pred²),
+    predicted S/N √(Σ w s_pred²) (dimensionless);
+  - GLS gain = s_predᵀC⁻¹s_meas / s_predᵀC⁻¹s_pred, with the full covariance C;
+  - cosine = s_meas·s_pred / (|s_meas| |s_pred|), unweighted: 1 for the same shape at any
+    amplitude (dimensionless);
   - residual RMS in µm of wavefront per DOF unit.
 - Repeatability of the gain across ladders that measure the same DOF.
 - Secondary predictions: v13 and `dense21`.
@@ -103,4 +121,8 @@ a ladder lasting a median of 7.1 min.
   unit (arcsec per unit), both from the v13 normalization (`smatrix/docs/vmode_normalization.md`).
   ‖S_i‖ is the quadrature norm of the predicted column i over the same (k,j) set. The
   measured and predicted terms get the same factor, so a perfect match lies on the
-  diagonal.
+  diagonal. The right panel keeps the terms with |predicted| > 2 × empirical error, with
+  outliers circled; the CWFS page has the same two panels.
+- **Every ladder.** `ladder_dz_{proc}.pdf` lists the outliers with their page, then has
+  one page per ladder in DOF order: DZ against x for the three largest predicted terms and
+  for the three largest |pull| of the rest.
