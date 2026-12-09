@@ -26,10 +26,17 @@ the nominal LUT, `R(Dev) + Trim + dLUT` (`raw`) or `R(Dev) + Π(Trim + dLUT)` (`
 - v1 disagrees in every case (pairs about −0.001 to −0.007, bounce +0.021 ± 0.002,
   dimensionless), as in earlier runs.
 
+- **v23 split at the 2026-04-19 normalization switch** (20260419 dropped): v23pre 29,829
+  pairs on 59 nights, v23post 43,025 on 60. Raw and proj agree within each half to about
+  1σ. Pre against post (proj): Cam dy +301 ± 39 against +58 ± 26 µm, M2 dz +75 ± 10
+  against +36 ± 7 µm, Cam dz −65 ± 9 against −39 ± 6 µm, M2 ry +0.00039 against +0.00080
+  deg. The bounce 30 deg leg is one night, 20260713 (post), Cam dy +268 µm. The 40 deg legs
+  show no such step: 20260418 +277, 20260513 +251 µm. The pre/post change in the pairs is
+  open.
+
 **In progress, not committed.** `notebooks/elevation_pairs_bins_v2.ipynb` has the new source
 but still holds the outputs of the superseded 20261206 `dlut_all` run; the script replaces it.
-A stray copy of an earlier driver is in `output/executed_20261208/` (untracked); delete with
-Aaron's OK.
+
 
 **Next concrete action.** Aaron decides `raw` against `proj` (equations md 2.3) on the
 argument, not the result; then `/wrap aos/elevation_pairs` and update the 20261122 note.
