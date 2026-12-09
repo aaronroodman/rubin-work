@@ -485,7 +485,32 @@ Still open: rebuild `turbulence` and `camera` with the fixed anchor.
 
 ## Nightly update
 
-### State on 2026-12-06: `current` is `snapshots/20261206`, through 20261114
+### State on 2026-12-09: `current` is `snapshots/20261209b`, through 20261208
+
+`snapshots/20261209b` (md5 `eb7993b35d1b715e2393fa13715378a1`, 6,117,142,528 B) adds the
+11 nights 20261126 to 20261208 (7,143 exposures; 235,708 in all), every group,
+`m1m3_thermal_r2` and `optical_state` for all 4 variants, plus the 3-night redo
+(20261112 to 20261114).
+
+How it ran, as a sharded catch-up (2 h overall):
+
+- Telemetry: 8 `run_build.sh --what telemetry` batch shards, 1 or 2 nights each, 3 to
+  43 min (20261129, 1,493 exposures, the longest). Shards
+  `v1/_work/shards/telemetry_20261209_*.duckdb`.
+- One job held on `--dependency=afterok` merged them into `live`, then ran
+  `update_nightly --from 20261126 --max-new 11 --telemetry-done` (new option, `9352a6e`).
+  Times: `psf_shape` redo 53 s, thermal 451 s, `optical_state` 949 / 1354 / 1459 /
+  1628 s for `22_12` / `50_34` / `50_34` miw / `50_34_rbr`. The four `optical_state`
+  steps are 1.5 h of the 1.7 h job; shard them next time.
+- `m1m3_thermal_r2` for 20261129 failed on an EFD connection reset (`ClientPayloadError`)
+  and the builder still exited 0, so `snapshots/20261209` was cut without it. Rerun for
+  that night on an interactive node, then `snapshots/20261209b`. **The thermal builder's
+  failures are not in `fetch_log`**, so the update's end-of-run error list misses them;
+  grep the log for `FAILED`.
+- Left: `snapshots/20261209` (superseded by `20261209b`), `20261016` and `20261025` are
+  outside retention; remove with Aaron's OK.
+
+### State on 2026-12-06: `current` was `snapshots/20261206`, through 20261114
 
 `snapshots/20261206` (md5 `31e3cfb2acb74023f14aecd0a4d2433f`, 6,018,314,240 B) is
 `20261204` plus the `dlut` group; the nights 20261126 to 20261205 carry `dlut` only.
