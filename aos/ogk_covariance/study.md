@@ -19,7 +19,7 @@ How is the positive-definite OGK covariance of the T614 FAM double-Zernike and C
 
 ## Current answer
 
-How the matrix is formed, and why each step: `method.md`. Numbers are for FAM DZ second
+How the matrix is formed, and why each step: `method.md`; the same at a basic level, with the data, in `ogk_primer.pdf` (`code/ogk_primer.py`). Numbers are for FAM DZ second
 differences (d2), OCS, unless stated.
 
 - **The pairwise robust matrices cannot weight a fit.** Their smallest correlation
@@ -67,3 +67,27 @@ Study created.
 - The T614 noise amplitude changes by night, not much within a night.
 - Run `20261209_ogk_t614`: `ogk_covariance.pdf`, `calibration.parquet`,
   `heteroscedastic.parquet`.
+
+### 2026-12-09 — primer
+
+- `ogk_primer.pdf` (run `20261209_primer`, CCS, d2), nine pages:
+  - robust spread;
+  - the GK sum/difference identity on DZ(2,7) and DZ(3,8), the most correlated pair
+    (correlation 0.94, dimensionless);
+  - why the pairwise table fails;
+  - the OGK rotation;
+  - the diagonal before and after OGK, and against covM86;
+  - FAM k = 1 against the CWFS;
+  - d14s against d13;
+  - readiness.
+- OGK raises each term's sigma by a median 1.041 over the pairwise nMAD (5 passes; 1
+  pass gives 1.025).
+- covM86's common-to-corners sigma is 0.77-1.36 times the FAM DZ(1, j) OGK sigma on the
+  13 shared Noll terms (dimensionless).
+- FAM DZ(1, j) sigma, relative to the CWFS Z_j OGK sigma:
+  - against the mean per-corner sigma: 0.59 (d14s), 0.52 (d13);
+  - against the between-corner common part: 0.75 and 0.72.
+  - The common part also holds the rotationally symmetric field terms (k = 4, 11, ...),
+    so it sits above k = 1.
+- Readiness check: in every one of the 20 matrices, the robust-whitened T614 spectrum
+  lies inside the white-noise range.
