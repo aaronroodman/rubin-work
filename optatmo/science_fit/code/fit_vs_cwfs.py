@@ -16,7 +16,8 @@ science visits:
 Per term and mode: Theil-Sen line, Pearson r, Spearman rho, robust scatter about the
 line; for corner terms with per-donut CWFS values, the gain corrected for CWFS noise. Writes
 ``fit_vs_cwfs.pdf``, ``corner_terms.csv``, ``vmode_stats.csv`` and ``gallery.txt``
-to a ``fit_vs_cwfs_<short code>`` study run (``d14s``, ``d13``).
+to a ``fit_vs_cwfs_<short code>[_<scheme>]`` study run (``d14s``, ``d13_22_12``); the
+scheme is added unless it is 50/34.
 
     python optatmo/science_fit/code/fit_vs_cwfs.py --variant d14s-se50_34-ftf \\
         --fam-list optatmo/science_fit/output/20261206_d14s_visit_lists/fam_infocus_visits.txt
@@ -39,9 +40,23 @@ from rubinwork.products import optatmo_fits, psf_star_moments  # noqa: E402
 from rubinwork.products.optatmo_fits.builders.build import _miw  # noqa: E402
 from rubinwork.products.optatmo_fits.builders.cwfs_start import CwfsStart  # noqa: E402
 
-CWFS_LABEL = {'d14s-se50_34-ftf': 'Danish 1.4 sparse CWFS minus d14s MIW',
-              'd13-se50_34-ftf': 'Danish 1.3 dense CWFS minus d13 dense21 MIW'}
+CWFS_LABEL = {'d14s': 'Danish 1.4 sparse CWFS minus d14s MIW',
+              'd13': 'Danish 1.3 dense CWFS minus d13 dense21 MIW'}
 FP_R = 1.75
+SPAN_MIN_UM = 0.01      # corner response per unit v-mode amplitude below which a term is
+#                         outside the basis span (50/34: at least 0.015 µm, on Z22)
+
+
+def outside_span(basis, noll):
+    """Noll terms the basis cannot produce at the corners: root sum over v-modes of the
+    rms over four corner points (1.66 deg, OCS) of Z_j per unit amplitude."""
+    from rubinwork.optatmo.vmode_fit import wavefront_at
+    a = np.deg2rad([45, 135, 225, 315])
+    cx, cy = 1.66 * np.cos(a), 1.66 * np.sin(a)
+    n = len(basis['dofs'])
+    w = np.array([wavefront_at(np.eye(n)[i], basis, cx, cy, jmax=28) for i in range(n)])
+    resp = np.sqrt((w ** 2).mean(axis=1).sum(axis=0))
+    return [j for j in noll if resp[j] < SPAN_MIN_UM]
 
 
 def lims(*arrs, pct=(0.5, 99.5)):
@@ -207,7 +222,8 @@ def gallery_page(pdf, v, vset, variant):
 
 
 def summary_page(pdf, variant, ct, st, nsets, gal, cut_line):
-    lines = [f'optatmo_fits {variant}: fit against its CWFS start ({CWFS_LABEL[variant]})',
+    label = CWFS_LABEL[variant.split('-')[0]]
+    lines = [f'optatmo_fits {variant}: fit against its CWFS start ({label})',
              '', 'Visits used (count): ' + ', '.join(f'{s} {n}' for s, n in nsets.items()),
              cut_line,
              '', 'Corner Zernikes (fit at corner against CWFS minus MIW):',
@@ -246,7 +262,9 @@ def main():
                     help='gallery visits instead of a seed-0 draw')
     args = ap.parse_args()
     V = args.variant
-    run = study_run('optatmo/science_fit', f'fit_vs_cwfs_{V.split("-")[0]}')
+    code, scheme = V.split('-')[:2]
+    run = study_run('optatmo/science_fit', f'fit_vs_cwfs_{code}' +
+                    ('' if scheme == 'se50_34' else '_' + scheme.removeprefix('se')))
     fam = {int(x) for x in open(args.fam_list).read().split()}
     vcfg = optatmo_fits.variant_config(V)
     miw = MIWCombined(_miw(vcfg['miw'], vcfg['miw_filter'])[0],
@@ -298,12 +316,13 @@ def main():
     xl = 'CWFS start: corners minus MIW projected on the v-modes'
     with PdfPages(run.path / 'fit_vs_cwfs.pdf') as pdf:
         summary_page(pdf, V, ct, st, nsets, gal, cut_line)
-        pages(pdf, c, ct, variant=V, cwfs_label=CWFS_LABEL[V])
+        outside = outside_span(basis, sorted(c.noll.unique()))
+        pages(pdf, c, ct, variant=V, cwfs_label=CWFS_LABEL[code], outside=outside)
         stats_page(pdf, st, 'v-mode', f'{V}: full-stage v-modes against the CWFS start, '
                    'per visit set')
         for s in sets:
             X, Y = mats[s]
-            heat_page(pdf, X, Y, vlab, 6,
+            heat_page(pdf, X, Y, vlab, 6 if len(vlab) > 16 else 4,
                       f'{s} visits ({nsets[s]}, count), {V}: v-mode amplitudes '
                       '(StateEstimator units), log counts; red Theil-Sen line, white points decile medians, dotted y = x',
                       xl, 'PSF-moment fit, full stage', (11, 11))

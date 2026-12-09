@@ -102,7 +102,9 @@ def corner_rows(v, cs, miw, basis, vset, variant=VARIANT):
 
 
 def pages(pdf, c, t, variant=VARIANT,
-          cwfs_label='Danish 1.4 sparse CWFS minus d14s MIW'):
+          cwfs_label='Danish 1.4 sparse CWFS minus d14s MIW', outside=()):
+    """Corner Zernike summary and hexbin pages; `outside` lists the Noll terms the fit
+    basis cannot produce, whose panels are shaded and labelled."""
     sets = list(t.set.unique())
     fig, axes = plt.subplots(4, 1, figsize=(11, 10), sharex=True)
     js = sorted(t.noll.unique())
@@ -143,6 +145,10 @@ def pages(pdf, c, t, variant=VARIANT,
             gc = f', gain corr {h.gain_corr:.2f}' if np.isfinite(h.gain_corr) else ''
             ax.set_title(f'Z{j}: Theil-Sen slope {h.slope:.2f}{gc}\nr {h.pearson:.2f}, '
                          f'rho {h.spearman:.2f}, n {h.n}', fontsize=7)
+            if j in outside:
+                ax.set_facecolor('0.85')
+                ax.text(0.5, 0.06, 'outside the basis span', transform=ax.transAxes,
+                        ha='center', fontsize=7, color='C3')
             ax.tick_params(labelsize=5)
         for ax in axes.flat[len(js):]:
             ax.axis('off')
