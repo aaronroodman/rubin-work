@@ -13,7 +13,8 @@ science visits:
   data, model, model minus data and model against data, per fitted bin, for FWHM and the
   ellipticity, coma and trefoil whiskers.
 
-Per term and mode: Huber fit (free intercept), Pearson r, Spearman rho. Writes
+Per term and mode: Theil-Sen line, Pearson r, Spearman rho, robust scatter about the
+line; for corner terms with per-donut CWFS values, the gain corrected for CWFS noise. Writes
 ``fit_vs_cwfs.pdf``, ``corner_terms.csv``, ``vmode_stats.csv`` and ``gallery.txt``
 to a ``fit_vs_cwfs_<short code>`` study run (``d14s``, ``d13``).
 
@@ -29,7 +30,7 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 from matplotlib.backends.backend_pdf import PdfPages  # noqa: E402
 
-from compare_d14s_corners import corner_rows, huber, pages  # noqa: E402
+from compare_d14s_corners import corner_rows, decile_medians, pages, theil  # noqa: E402
 from rubinwork.common import study_run  # noqa: E402
 from rubinwork.common.utils import nmad  # noqa: E402
 from rubinwork.optatmo.jax_optatmo import MOMENT_LABELS  # noqa: E402
@@ -65,9 +66,10 @@ def heat_page(pdf, X, Y, labels, ncol, title, xlab, ylab, size):
         ax.hexbin(x, y, gridsize=gs, extent=(lo, hi, lo, hi), mincnt=1, cmap='viridis',
                   bins='log')
         ax.plot([lo, hi], [lo, hi], 'k:', lw=0.7)
-        h = huber(x, y)
+        h = theil(x, y)
         if np.isfinite(h['slope']):
             ax.plot([lo, hi], h['intercept'] + h['slope'] * np.array([lo, hi]), 'r-', lw=0.8)
+            decile_medians(ax, x, y)
         ax.set_xlim(lo, hi); ax.set_ylim(lo, hi); ax.set_aspect('equal')
         ax.set_title(f'{labels[i]}\nslope {h["slope"]:.2f}, r {h["pearson"]:.2f}, '
                      f'rho {h["spearman"]:.2f}', fontsize=6)
@@ -85,13 +87,13 @@ def stats_rows(X, Y, labels, kind, vset):
                  nmad_diff=float(nmad((Y[:, i] - X[:, i])[np.isfinite(Y[:, i] - X[:, i])])),
                  nmad_cwfs=float(nmad(X[:, i][np.isfinite(X[:, i])])),
                  nmad_fit=float(nmad(Y[:, i][np.isfinite(Y[:, i])])),
-                 **huber(X[:, i], Y[:, i])) for i, lab in enumerate(labels)]
+                 **theil(X[:, i], Y[:, i])) for i, lab in enumerate(labels)]
 
 
 def stats_page(pdf, st, kind, title):
     fig, axes = plt.subplots(3, 1, figsize=(11, 8.5), sharex=True)
     for ax, key, lab in zip(axes, ['slope', 'pearson', 'spearman'],
-                            ['Huber slope (dimensionless, fit per CWFS)',
+                            ['Theil-Sen slope (dimensionless, fit per CWFS)',
                              'Pearson r (dimensionless)', 'Spearman rho (dimensionless)']):
         for k, (s, g) in enumerate(st[st.kind == kind].groupby('set')):
             ax.plot(g['index'] + (k - 0.5) * 0.25, g[key], 'os'[k], ms=4, label=s)
@@ -209,14 +211,19 @@ def summary_page(pdf, variant, ct, st, nsets, gal, cut_line):
              '', 'Visits used (count): ' + ', '.join(f'{s} {n}' for s, n in nsets.items()),
              cut_line,
              '', 'Corner Zernikes (fit at corner against CWFS minus MIW):',
-             f'  {"set":14s} {"Noll":5s} {"Huber slope":>11s} {"intercept (µm)":>15s} '
-             f'{"Pearson r":>10s} {"Spearman rho":>13s} {"n (count)":>10s}']
+             '  slope: Theil-Sen, fit per CWFS (dimensionless); gain corr: slope corrected for '
+             'the CWFS noise of the corner median', '  (from the donut scatter); scatter: '
+             'nmad(fit - line)',
+             f'  {"set":14s} {"Noll":5s} {"slope":>6s} {"gain corr":>10s} '
+             f'{"intercept (µm)":>15s} {"Pearson r":>10s} {"Spearman rho":>13s} '
+             f'{"scatter (µm)":>13s} {"n (count)":>10s}']
     for (s, j), u in ct.set_index(['set', 'noll']).iterrows():
         if j <= 11:
-            lines.append(f'  {s:14s} Z{j:<4d} {u.slope:11.2f} {u.intercept:15.3f} '
-                         f'{u.pearson:10.2f} {u.spearman:13.2f} {int(u.n):10d}')
+            lines.append(f'  {s:14s} Z{j:<4d} {u.slope:6.2f} {u.gain_corr:10.2f} '
+                         f'{u.intercept:15.3f} {u.pearson:10.2f} {u.spearman:13.2f} '
+                         f'{u.nmad_resid:13.3f} {int(u.n):10d}')
     lines += ['', 'v-modes 1 to 8 (StateEstimator units):',
-              f'  {"set":14s} {"mode":5s} {"Huber slope":>11s} {"Pearson r":>10s} '
+              f'  {"set":14s} {"mode":5s} {"TS slope":>11s} {"Pearson r":>10s} '
               f'{"Spearman rho":>13s} {"nmad CWFS":>10s} {"nmad fit":>9s}']
     for _, u in st[(st.kind == 'v-mode') & (st['index'] <= 8)].iterrows():
         lines.append(f'  {u.set:14s} v{u["index"]:<4d} {u.slope:11.2f} {u.pearson:10.2f} '
@@ -261,9 +268,7 @@ def main():
         if k % 200 == 0:
             print(f'{k} of {len(visits)}', flush=True)
     c = pd.DataFrame(rows)
-    ct = pd.DataFrame([dict(set=s, noll=j, nmad_diff_um=float(nmad((g.psf - g.cwfs).dropna()
-                                                                   .to_numpy())),
-                            **huber(g.cwfs.to_numpy(), g.psf.to_numpy()))
+    ct = pd.DataFrame([dict(set=s, noll=j, **theil(g.cwfs, g.psf, g.cwfs_err))
                        for (s, j), g in c.groupby(['set', 'noll'])])
     sets = sorted(set(vset.values()))
     vlab = [f'v{i + 1}' for i in range(len(basis['dofs']))]
@@ -300,7 +305,7 @@ def main():
             X, Y = mats[s]
             heat_page(pdf, X, Y, vlab, 6,
                       f'{s} visits ({nsets[s]}, count), {V}: v-mode amplitudes '
-                      '(StateEstimator units), log counts; red Huber fit, dotted y = x',
+                      '(StateEstimator units), log counts; red Theil-Sen line, white points decile medians, dotted y = x',
                       xl, 'PSF-moment fit, full stage', (11, 11))
         for s in sets:
             for v in gal[s]:

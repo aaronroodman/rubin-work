@@ -5,7 +5,7 @@ For each visit of ``optatmo_fits`` ``d14s-se50_34-ftf``, the fitted deviation wa
 (``cwfs_tables`` ``d14s-fam_infocus`` for FAM in-focus visits, else ``cwfs_science``
 ``d14-sparse_rso1224``) and compared with the CWFS total wavefront minus the fit's MIW
 (d14s MIW on its 15 terms), on the Noll terms the Danish fit solved for. Per term and
-visit set: Huber fit (free intercept), Pearson r, Spearman rho, nmad of the difference.
+visit set: Theil-Sen line, Pearson r, Spearman rho, scatter about the line.
 Writes ``corners.parquet``, ``terms.csv`` and ``compare.pdf`` to a ``compare_d14s_corners``
 study run.
 
@@ -20,7 +20,6 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
-import statsmodels.api as sm  # noqa: E402
 from matplotlib.backends.backend_pdf import PdfPages  # noqa: E402
 from scipy import stats  # noqa: E402
 
@@ -35,16 +34,38 @@ from rubinwork.products.optatmo_fits.builders.cwfs_start import CwfsStart  # noq
 VARIANT = 'd14s-se50_34-ftf'
 
 
-def huber(x, y):
+def theil(x, y, xerr=None):
+    """Theil-Sen line of y on x, Pearson r, Spearman rho, and the robust scatter about the
+    line. With `xerr` (per-point noise of x), also the gain corrected for the dilution by
+    that noise: slope / (1 - mean(xerr**2) / nmad(x)**2)."""
+    x, y = np.asarray(x, float), np.asarray(y, float)
+    m = np.isfinite(x) & np.isfinite(y)
+    out = dict(slope=np.nan, intercept=np.nan, pearson=np.nan, spearman=np.nan,
+               nmad_resid=np.nan, gain_corr=np.nan, dilution=np.nan, n=int(m.sum()))
+    if m.sum() < 10:
+        return out
+    x, y = x[m], y[m]
+    b, a = stats.theilslopes(y, x)[:2]
+    out.update(slope=float(b), intercept=float(a), pearson=float(stats.pearsonr(x, y)[0]),
+               spearman=float(stats.spearmanr(x, y)[0]),
+               nmad_resid=float(nmad(y - a - b * x)))
+    if xerr is not None:
+        e = np.asarray(xerr, float)[m]
+        if np.isfinite(e).mean() > 0.5:
+            d = 1 - np.nanmean(e ** 2) / nmad(x) ** 2
+            out.update(dilution=float(d), gain_corr=float(b / d) if d > 0 else np.nan)
+    return out
+
+
+def decile_medians(ax, x, y, color='w'):
+    """Median y in each decile of x, drawn as points."""
+    x, y = np.asarray(x, float), np.asarray(y, float)
     m = np.isfinite(x) & np.isfinite(y)
     x, y = x[m], y[m]
-    if len(x) < 10:
-        return dict(slope=np.nan, intercept=np.nan, pearson=np.nan, spearman=np.nan,
-                    n=len(x))
-    f = sm.RLM(y, sm.add_constant(x), M=sm.robust.norms.HuberT()).fit()
-    return dict(slope=float(f.params[1]), intercept=float(f.params[0]),
-                pearson=float(stats.pearsonr(x, y)[0]),
-                spearman=float(stats.spearmanr(x, y)[0]), n=int(len(x)))
+    k = np.digitize(x, np.percentile(x, np.arange(10, 100, 10)))
+    ax.plot([np.median(x[k == i]) for i in range(10)],
+            [np.median(y[k == i]) for i in range(10)], 'o', ms=3, mfc=color, mec='k',
+            mew=0.5)
 
 
 @functools.lru_cache(maxsize=1)
@@ -70,8 +91,13 @@ def corner_rows(v, cs, miw, basis, vset, variant=VARIANT):
     for k, c in enumerate(g.groups):
         sub = g.get_group(c)
         for i, j in enumerate(noll):
+            z = sub[f'ztot_{i}'].to_numpy(float)
+            z = z[np.isfinite(z)]
+            # noise of the corner median, from the donut-to-donut scatter
+            err = 1.2533 * nmad(z) / np.sqrt(len(z)) if len(z) >= 3 else np.nan
             rows.append(dict(visit=v, set=vset, corner=c, noll=j, psf=w[k, j],
-                             cwfs=float(np.nanmedian(sub[f'ztot_{i}'])) - mz[k, j]))
+                             cwfs=float(np.median(z)) - mz[k, j] if len(z) else np.nan,
+                             cwfs_err=err))
     return rows
 
 
@@ -80,9 +106,9 @@ def pages(pdf, c, t, variant=VARIANT,
     sets = list(t.set.unique())
     fig, axes = plt.subplots(4, 1, figsize=(11, 10), sharex=True)
     js = sorted(t.noll.unique())
-    for ax, key, lab in zip(axes, ['slope', 'pearson', 'spearman', 'nmad_diff_um'],
-                            ['Huber slope (dimensionless, fit per CWFS)', 'Pearson r',
-                             'Spearman rho', 'nmad(fit - CWFS) (µm)']):
+    for ax, key, lab in zip(axes, ['slope', 'pearson', 'spearman', 'nmad_resid'],
+                            ['Theil-Sen slope (dimensionless, fit per CWFS)', 'Pearson r',
+                             'Spearman rho', 'nmad(fit - Theil-Sen line) (µm)']):
         for k, s in enumerate(sets):
             u = t[t.set == s].set_index('noll').reindex(js)
             ax.plot(np.arange(len(js)) + (k - 0.5) * 0.2, u[key], 'os'[k], ms=4,
@@ -112,16 +138,18 @@ def pages(pdf, c, t, variant=VARIANT,
             h = t[(t.set == s) & (t.noll == j)].iloc[0]
             ax.plot([lo, hi], [lo, hi], 'w:', lw=0.8)
             ax.plot([lo, hi], h.intercept + h.slope * np.array([lo, hi]), 'r-', lw=0.8)
+            decile_medians(ax, g.cwfs, g.psf)
             ax.set_xlim(lo, hi); ax.set_ylim(lo, hi); ax.set_aspect('equal')
-            ax.set_title(f'Z{j}: slope {h.slope:.2f}, r {h.pearson:.2f}, rho {h.spearman:.2f}, '
-                         f'n {h.n}', fontsize=7)
+            gc = f', gain corr {h.gain_corr:.2f}' if np.isfinite(h.gain_corr) else ''
+            ax.set_title(f'Z{j}: Theil-Sen slope {h.slope:.2f}{gc}\nr {h.pearson:.2f}, '
+                         f'rho {h.spearman:.2f}, n {h.n}', fontsize=7)
             ax.tick_params(labelsize=5)
         for ax in axes.flat[len(js):]:
             ax.axis('off')
         fig.supxlabel(f'{cwfs_label} (µm)', fontsize=9)
         fig.supylabel('PSF-moment fit at the corner (µm)', fontsize=9)
-        fig.suptitle(f'{s} visits: corner Zernikes, fit against CWFS (log counts); red Huber '
-                     'fit, dotted y = x', fontsize=10)
+        fig.suptitle(f'{s} visits: corner Zernikes, fit against CWFS (log counts); red Theil-Sen '
+                     'line, white points decile medians, dotted y = x', fontsize=10)
         fig.tight_layout()
         pdf.savefig(fig)
         plt.close(fig)
@@ -144,9 +172,7 @@ def main():
         if k % 200 == 0:
             print(f'{k} of {len(visits)}', flush=True)
     c = pd.DataFrame(rows)
-    t = pd.DataFrame([dict(set=s, noll=j, nmad_diff_um=float(nmad((g.psf - g.cwfs).dropna()
-                                                                  .to_numpy())),
-                           **huber(g.cwfs.to_numpy(), g.psf.to_numpy()))
+    t = pd.DataFrame([dict(set=s, noll=j, **theil(g.cwfs, g.psf, g.cwfs_err))
                       for (s, j), g in c.groupby(['set', 'noll'])])
     run = study_run('optatmo/science_fit', 'compare_d14s_corners')
     c.to_parquet(run.path / 'corners.parquet', index=False)
