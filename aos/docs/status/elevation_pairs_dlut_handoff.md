@@ -34,9 +34,8 @@ the nominal LUT, `R(Dev) + Trim + dLUT` (`raw`) or `R(Dev) + Π(Trim + dLUT)` (`
   show no such step: 20260418 +277, 20260513 +251 µm. The pre/post change in the pairs is
   open.
 
-**In progress, not committed.** `notebooks/elevation_pairs_bins_v2.ipynb` has the new source
-but still holds the outputs of the superseded 20261206 `dlut_all` run; the script replaces it.
-
+**In progress, not committed.** Nothing. The v2 notebook's outputs are cleared (`6c73a10`);
+the script replaces it.
 
 **Next concrete action.** Aaron decides `raw` against `proj` (equations md 2.3) on the
 argument, not the result; then `/wrap aos/elevation_pairs` and update the 20261122 note.
