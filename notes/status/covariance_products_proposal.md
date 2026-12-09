@@ -1,7 +1,7 @@
 # Proposal: positive-definite (OGK) covariance product and study
 
-Status: proposal for Aaron's approval, written 2026-12-08. Nothing below is built yet
-except what "Exists now" lists.
+Status: approved 2026-12-09 (rename, study aos/ogk_covariance, ladder_slopes full covariance) and done; the "Exists now" section describes the state before.
+
 
 ## Exists now
 

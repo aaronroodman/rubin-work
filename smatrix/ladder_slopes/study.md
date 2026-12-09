@@ -6,7 +6,7 @@ question: Do the S-matrix test-block ladders, measured with d14s FAM double Zern
 answer: 'Yes for the hexapods and most bending modes, in both d14s (vs sparse_with22) and d13 (vs dense21): median gain 1.07 and 1.03. M1M3 B3, B6, B7 respond 1.6-1.8x the prediction in both processings, so it is not a fit-set effect. A Trim step d changes the wavefront by -S d.'
 uses:
   fitted_smatrix: [dense21@20261114, sparse_with22@20261114]
-  psd_covariance: [d13-T614@20261206, d14s-T614@20261206]
+  ogk_covariance: [d13-T614@20261209, d14s-T614@20261209]
   smatrix_ladders: [d13@20261206, d14s@20261206]
 started: 2026-12-06
 ---
@@ -31,13 +31,14 @@ Median weighted gain, the measured slope projected on the prediction over
 
 | DOF group | d14s vs sparse_with22 | d13 vs dense21 |
 |---|---|---|
-| M2 hexapod | 1.01 | 1.01 |
+| M2 hexapod | 1.01 | 0.99 |
 | camera hexapod | 0.99 | 0.99 |
-| M2 bending | 1.08 | 1.01 |
-| M1M3 bending | 1.22 | 1.14 |
+| M2 bending | 1.07 | 1.00 |
+| M1M3 bending | 1.23 | 1.10 |
 
-- **M1M3 B3, B6 and B7 respond 1.6-1.85 times the prediction in both processings.**
-  - d14s: 1.83, 1.69 and 1.70. d13: 1.82, 1.68 and 1.68 (median gain, dimensionless).
+- **M1M3 B3, B6 and B7 respond 1.5-1.85 times the prediction in both processings.**
+  - d14s: 1.83, 1.55 and 1.55 (± 0.04). d13: 1.83, 1.60 and 1.64 (± 0.03) (median gain
+    and median error, dimensionless).
   - Two non-sweep ladders per mode agree within 0.06-0.14.
   - So the excess is not how a fit set absorbs the Zernikes it does not fit. It is in the
     response itself: the bending amplitude actually achieved, or the mode shapes in the
@@ -55,10 +56,20 @@ Median weighted gain, the measured slope projected on the prediction over
   66 terms). Then var(d14s − d13) is 0.49 of var(d14s) + var(d13). With independent errors
   the difference would look about √2 less significant than it is. Here the difference
   covariance comes from the paired ladder residuals.
-- **Ladder noise is about 2.1× the T614 noise.** Pooled line-fit residuals, whitened by
-  the `psd_covariance` OGK d2 covariance, have an amplitude scale of 2.09 for d14s and 2.18
-  for d13 (dimensionless, about 260 residual dof). The GLS fits use C·scale². With that,
-  measured − gain × predicted has median chi2/dof 1.1 (dof = n_terms − 1).
+- **The ladder noise model is the T614 turbulence shape, scaled per ladder, plus a few
+  drift modes.** The slope covariance of a ladder is s_L² · (C_OGK + C_excess) / Σ(x − x̄)².
+  - C_OGK is the `ogk_covariance` d2 matrix: the turbulence correlation between terms.
+  - s_L is the ladder's own whitened residual amplitude, relative to T614: 1.07/1.90/3.42
+    for d14s and 1.15/2.16/6.08 for d13 (5th/50th/95th percentile, dimensionless). The
+    T614 noise amplitude also changes by night (`aos/ogk_covariance`).
+  - C_excess holds the 8 (d14s) or 10 (d13) directions in which the pooled residuals
+    exceed white noise: time evolution over a ladder.
+  - With it, measured − gain × predicted has chi2/dof 0.88/1.32/1.89 for d14s and
+    0.84/1.15/1.89 for d13 (16th/50th/84th percentile, dof = n_terms − 1). Without
+    C_excess the medians are 1.50 and 1.40.
+  - The median GLS gain error is 0.048 (d14s) and 0.042 (d13), dimensionless.
+  - A drift linear in time sits in the slope itself, since every ladder steps upward in
+    time, so no residual-based model includes it.
 - **Few single-term outliers.** Outliers are |pull| > 5, pull = (measured − predicted) /
   √(error² + (0.1 · predicted)²). With the empirical error (`method.md`) there are 32 of
   7290 d14s terms and 62 of 10206 d13 terms (non-sweep ladders). Three kinds:
@@ -163,3 +174,15 @@ Next:
 - `ladder_dz_d14s.pdf` and `ladder_dz_d13.pdf`: the outlier list, then DZ vs x for every
   ladder (81 non-sweep plus 3 sweeps; no M1M3 B13 ladder).
 - Run `20261208_slopes_d14s_d13`.
+
+### 2026-12-09 — full-covariance noise model per ladder
+
+- `psd_covariance` is now `ogk_covariance` (5-pass OGK, builds 20261209).
+- GLS slope covariance per ladder: s_L² (C_OGK + C_excess) / Σ(x − x̄)². It replaces one
+  scale of about 2.1 per processing. Median chi2/dof is 1.32 (d14s) and 1.15 (d13), with
+  a narrower spread than with one scale: 16th-84th percentile 0.88-1.89, against
+  0.52-2.11.
+- OGK correlation with per-term empirical amplitudes was tried and dropped: median
+  chi2/dof 1.99 and 2.37. The ladder residuals have correlated directions that T614 lacks.
+- Gains barely move: median 1.072 (d14s) and 1.022 (d13).
+- Run `20261209_slopes_d14s_d13`.

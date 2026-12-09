@@ -1,7 +1,7 @@
 import numpy as np
 
 from rubinwork.common.covariance import nearest_psd_cov
-from rubinwork.products import psd_covariance as pc
+from rubinwork.products import ogk_covariance as pc
 
 
 def test_variants():

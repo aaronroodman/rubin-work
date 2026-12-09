@@ -77,11 +77,14 @@ a ladder lasting a median of 7.1 min.
   for the stepped DOF and 0 elsewhere, except `z11_sensitivity` (M2 dz +1, camera dz −1).
 - **Matrices.** Each processing is compared with the matrix of its own fit set: d14s
   with `sparse_with22`, d13 with `dense21`.
-- **Weights.** The GLS gain and chi2 use the `psd_covariance` OGK d2 covariance (fam,
-  OCS) divided by Σ(x − x̄)². It is scaled by the noise factor of the pooled line-fit
-  residuals, the square root of the mean whitened eigenvalue, from ladders that are not
-  rotator sweeps. The diagonal gain, the plots and the outlier flags use the
-  empirical error below.
+- **Weights.** The GLS gain and chi2 use, per ladder, s_L² · (C_OGK + C_excess) divided
+  by Σ(x − x̄)².
+  - C_OGK is the `ogk_covariance` d2 matrix (fam, OCS), the T614 noise shape.
+  - s_L² is the ladder's whitened residual power per dof: Σ rᵀC_OGK⁻¹r / (p (n − 2)).
+  - C_excess = L V (w − 1) Vᵀ Lᵀ (C_OGK = L Lᵀ), over the eigenvectors V of the pooled,
+    s_L-whitened residuals of the non-sweep ladders. Only eigenvalues w above the
+    white-noise edge (1 + √(p/dof))² are kept, with dof = Σ(n − 2).
+  - The diagonal gain, the plots and the outlier flags use the empirical error below.
 - **Empirical slope error.** The formal error, the T614 d2 sigma over √Σ(x − x̄)², is too
   small by 1.56 (median over terms, dimensionless), and the shortfall depends on the
   ladder. So each term's error comes from the ladders' own line-fit residuals r:

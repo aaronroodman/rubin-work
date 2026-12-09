@@ -19,13 +19,15 @@ from matplotlib.backends.backend_pdf import PdfPages
 
 from rubinwork.common import study_run
 from rubinwork.common.utils import nmad
-from rubinwork.products import fitted_smatrix, psd_covariance
+from rubinwork.products import fitted_smatrix
+from rubinwork.products import ogk_covariance as oc
 from rubinwork.products import smatrix_ladders as sl
 
 BUILD = "20261206"
 # Each processing against the matrix made with its own Zernike fit set.
-PROCS = {"d14s": dict(psd="d14s-T614", matrix="sparse_with22"),
-         "d13": dict(psd="d13-T614", matrix="dense21")}
+PROCS = {"d14s": dict(ogk="d14s-T614", matrix="sparse_with22"),
+         "d13": dict(ogk="d13-T614", matrix="dense21")}
+OGK_BUILD = "20261209"
 CUR = dict(proc="d14s", matrix="sparse_with22")
 # 20250511_744 and 20250527_1000/1027 sweep the rotator over 153 deg while stepping, so a
 # static wavefront fixed to the camera or to the telescope rotates with x in either frame.
@@ -280,13 +282,10 @@ def sxx(x):
 
 
 def noise_check(W, labels, C):
-    """Whitened pooled residual covariance: eigenvalues, scale, and a null spectrum."""
+    """Pooled residuals whitened by the T614 OGK matrix C: eigenvalues, scale, null spectrum."""
     idx = [labels.index(c) for c in W.columns]
-    Cw = C[np.ix_(idx, idx)]
-    L = np.linalg.cholesky(Cw)
-    Li = np.linalg.inv(L)
-    M = Li @ pooled_cov(W) @ Li.T
-    w = np.sort(np.linalg.eigvalsh(M))[::-1]
+    Li = np.linalg.inv(np.linalg.cholesky(C[np.ix_(idx, idx)]))
+    w = np.sort(np.linalg.eigvalsh(Li @ pooled_cov(W) @ Li.T))[::-1]
     n = W.groupby(level=0).size()
     dof = int((n - 2).clip(lower=0).sum())
     rng = np.random.default_rng(0)
@@ -294,6 +293,42 @@ def noise_check(W, labels, C):
                                                        bias=True)))[::-1]
                     for _ in range(20)], axis=0)
     return dict(eig=w, scale=np.sqrt(w.mean()), null=null, dof=dof, m=len(w))
+
+
+def ladder_noise(W, labels, C, sweep):
+    """Per-ladder noise model: s_L^2 (C + C_excess), µm^2 per triplet.
+
+    C, the T614 OGK matrix, is the shape of the turbulence noise. s_L^2, the ladder's mean
+    whitened residual power per dof, sets its amplitude, which changes from night to night
+    (aos/ogk_covariance). C_excess holds the directions in which the pooled residuals of
+    the non-sweep ladders, each whitened by s_L L (C = L L^T), exceed the white-noise
+    (Marchenko-Pastur) edge (1 + sqrt(p/dof))^2: the time evolution over a ladder. A drift
+    linear in x does not show in the residuals, so it is not in the model.
+    """
+    terms = list(W.columns)
+    idx = [labels.index(t) for t in terms]
+    Cw = C[np.ix_(idx, idx)]
+    Lc = np.linalg.cholesky(Cw)
+    Li = np.linalg.inv(Lc)
+    p = len(terms)
+    s2, Y, dof = {}, [], 0
+    for lid, w in W.groupby(level=0):
+        n = len(w)
+        if n < 3:
+            continue
+        z = w.to_numpy() @ Li.T
+        s2[lid] = (z ** 2).sum() / (p * (n - 2))
+        if lid not in sweep:
+            # n/(n-2): line-fit residuals carry n - 2 dof in n rows.
+            Y.append(z / np.sqrt(s2[lid]) * np.sqrt(n / (n - 2)))
+            dof += n - 2
+    Y = np.vstack(Y)
+    w, V = np.linalg.eigh(Y.T @ Y / len(Y))
+    edge = (1 + np.sqrt(p / dof)) ** 2
+    k = w > edge
+    Ex = Lc @ (V[:, k] * (w[k] - 1)) @ V[:, k].T @ Lc.T
+    return dict(terms=terms, C=Cw, Ex=Ex, s2=pd.Series(s2), eig=w[::-1], edge=edge,
+                n_excess=int(k.sum()), dof=dof)
 
 
 def gls(sm, sp, Ci):
@@ -307,17 +342,27 @@ def gls(sm, sp, Ci):
                 chi2_pred=q @ Ci @ q / n)
 
 
-def gls_table(terms, x, labels, C, scale):
-    """Per-ladder GLS comparison; C is the per-triplet covariance, scaled by scale^2."""
+def gls_table(terms, x, noise, scale):
+    """Per-ladder GLS comparison, slope covariance = per-triplet covariance / Sxx.
+
+    Main columns: `ladder_noise`, s_L^2 (C + C_excess). ``*_ogk``: s_L^2 C.
+    ``*_global``: scale^2 C, one noise scale per processing.
+    """
     S = sxx(x)
+    nt, C, Ex, s2 = noise["terms"], noise["C"], noise["Ex"], noise["s2"]
     rows = []
     for lid, t in terms.groupby("ladder_id"):
+        if lid not in s2.index:
+            continue
         t = t.set_index(["k", "j"])
-        lab = [c for c in labels if c in t.index]
-        idx = [labels.index(c) for c in lab]
-        Ci = np.linalg.inv(scale ** 2 * C[np.ix_(idx, idx)] / S[lid])
-        g = gls(t.loc[lab, "slope"].to_numpy(), t.loc[lab, "pred"].to_numpy(), Ci)
-        rows.append(dict(ladder_id=lid, **g))
+        lab = [c for c in nt if c in t.index]
+        ii = np.ix_(*[[nt.index(c) for c in lab]] * 2)
+        sm, sp = t.loc[lab, "slope"].to_numpy(), t.loc[lab, "pred"].to_numpy()
+        r = dict(ladder_id=lid, noise_amp=np.sqrt(s2[lid]))
+        for suf, M in [("", s2[lid] * (C + Ex)), ("_ogk", s2[lid] * C), ("_global", scale ** 2 * C)]:
+            g = gls(sm, sp, np.linalg.inv(M[ii] / S[lid]))
+            r.update({f"{q}{suf}": v for q, v in g.items()})
+        rows.append(r)
     return pd.DataFrame(rows)
 
 
@@ -341,12 +386,13 @@ def run_proc(proc, preds, rf):
     cw = cwfs_table(slopes, d["cwfs_z"], ladders, tri, preds[CUR["matrix"]][0], rf, emp_c)
     out["cw"] = flag_outliers(cw.assign(rot_sweep=cw.ladder_id.isin(sweep)))
     out["pairs"], out["cen"] = baseline_chain(ladders, tri, d["fam_dz"])
-    labels, C = psd_covariance.matrix(PROCS[proc]["psd"], "fam", "d2", "OCS")
+    labels, C = oc.matrix(PROCS[proc]["ogk"], "fam", "d2", "OCS", build=OGK_BUILD)
     W, x = residuals(d)
     keep = ~W.index.get_level_values(0).isin(sweep)
     out.update(labels=labels, C=C, W=W[keep], x=x, sweep=sweep)
     out["noise"] = noise_check(W[keep], labels, C)
-    out["gls"] = gls_table(out["terms"], x, labels, C, out["noise"]["scale"])
+    out["noise_ladder"] = ladder_noise(W, labels, C, sweep)
+    out["gls"] = gls_table(out["terms"], x, out["noise_ladder"], out["noise"]["scale"])
     return out
 
 
@@ -448,14 +494,20 @@ def overview_page(pdf, P, D):
         G = PROCS[proc]["matrix"]
         c, g, nz = o["cmp_o"], o["gls"], o["noise"]
         lines += [f"{proc} vs -{G}: {len(c)} ladders, {nz['m']} DZ terms (k <= 6), FAM OCS direct",
-                  f"    noise: pooled line-fit residuals vs psd_covariance {PROCS[proc]['psd']} OGK d2: "
-                  f"amplitude scale {nz['scale']:.2f} (dimensionless; {nz['dof']} residual dof)",
+                  f"    noise: pooled line-fit residuals vs ogk_covariance {PROCS[proc]['ogk']} d2: "
+                  f"amplitude scale {nz['scale']:.2f} (dimensionless; {nz['dof']} residual dof);",
+                  f"    ladder noise model s_L^2 (C_OGK + C_excess): s_L 5th/50th/95th pct "
+                  + "/".join(f"{v:.2f}" for v in np.percentile(np.sqrt(o['noise_ladder']['s2']), [5, 50, 95]))
+                  + f" (dimensionless); {o['noise_ladder']['n_excess']} excess modes above the "
+                  f"white-noise edge {o['noise_ladder']['edge']:.2f}",
                   f"    rotator sweeps (span > {ROT_SWEEP_DEG:.0f} deg), left out of the noise estimate: "
                   f"{sorted(o['sweep'])}",
-                  f"    median gain, diagonal d2 errors: {np.median(c[f'gain_{G}']):.3f}; "
-                  f"full covariance (GLS): {np.median(g.gain):.3f} (dimensionless)",
-                  f"    median chi2/dof of measured - gain x predicted, GLS: {np.median(g.chi2_gain):.2f} "
-                  f"(dof = n_terms - 1)",
+                  f"    median gain, diagonal empirical errors: {np.median(c[f'gain_{G}']):.3f}; "
+                  f"full covariance (GLS): {np.median(g.gain):.3f}, median error "
+                  f"{np.median(g.gain_err):.3f} (dimensionless)",
+                  f"    median chi2/dof of measured - gain x predicted (dof = n_terms - 1), GLS: "
+                  f"{np.median(g.chi2_gain):.2f}; s_L^2 C_OGK only: {np.median(g.chi2_gain_ogk):.2f}; "
+                  f"one noise scale: {np.median(g.chi2_gain_global):.2f}",
                   "    rotator-sweep ladders, gain OCS / CCS: " + "; ".join(
                       f"{l} {c.set_index('ladder_id').loc[l, f'gain_{G}']:.3f} / "
                       f"{o['cmp_c'].set_index('ladder_id').loc[l, f'gain_{G}']:.3f}"
@@ -483,18 +535,20 @@ def overview_page(pdf, P, D):
 
 
 def gls_page(pdf, o, G):
-    nz, g, c = o["noise"], o["gls"], o["cmp_o"]
-    fig, axs = plt.subplots(1, 2, figsize=(13, 5.5))
+    nz, nl, g, c = o["noise"], o["noise_ladder"], o["gls"], o["cmp_o"]
+    fig, axs = plt.subplots(1, 3, figsize=(16, 5.4))
     k = np.arange(1, len(nz["eig"]) + 1)
-    axs[0].plot(k, nz["eig"], "o", ms=3, label="pooled ladder residuals, whitened by OGK d2")
-    axs[0].plot(k, nz["null"] * nz["scale"] ** 2, "-", color="gray",
-                label=f"white noise x scale^2 ({nz['dof']} dof)")
+    axs[0].plot(k, nz["eig"], "o", ms=3, label=f"whitened by T614 OGK (scale {nz['scale']:.2f})")
+    axs[0].plot(k, nl["eig"], "o", ms=3, label="each ladder whitened by s_L x T614 OGK")
+    axs[0].plot(k, nz["null"], "-", color="gray", label=f"white noise ({nz['dof']} dof)")
+    axs[0].axhline(nl["edge"], color="gray", ls="--",
+                   label=f"white-noise edge; {nl['n_excess']} modes above = C_excess")
     axs[0].set_yscale("log")
     axs[0].set_xlabel("eigenvalue rank")
-    axs[0].set_ylabel("eigenvalue (dimensionless; 1 = OGK d2 noise)")
-    axs[0].set_title(f"amplitude scale {nz['scale']:.2f}", fontsize=9)
-    axs[0].legend(fontsize=8)
+    axs[0].set_ylabel("eigenvalue of pooled whitened residuals\n(dimensionless; 1 = noise model)")
+    axs[0].legend(fontsize=7)
     m = c.merge(g.rename(columns=lambda q: q if q == "ladder_id" else q + "_gls"), on="ladder_id")
+    m = m[~m.rot_sweep]
     for grp, col in GROUPS.items():
         h = m[m.dof_group == grp]
         axs[1].errorbar(h[f"gain_{G}"], h.gain_gls, yerr=h.gain_err_gls, fmt="o", ms=3,
@@ -504,12 +558,22 @@ def gls_page(pdf, o, G):
     axs[1].set_xlim(lo, hi)
     axs[1].set_ylim(lo, hi)
     axs[1].set_aspect("equal")
-    axs[1].set_xlabel("weighted gain, diagonal d2 errors (dimensionless)")
-    axs[1].set_ylabel("weighted gain, full OGK covariance x scale^2 (dimensionless)")
+    axs[1].set_xlabel("weighted gain, diagonal empirical errors (dimensionless)")
+    axs[1].set_ylabel("weighted gain, full covariance s_L^2 (C_OGK + C_excess)\n(dimensionless)")
     axs[1].legend(fontsize=8)
+    bins = np.logspace(-1, 1, 40)
+    for col, lab in [("chi2_gain_gls", "s_L^2 (C_OGK + C_excess)"), ("chi2_gain_ogk_gls", "s_L^2 C_OGK"),
+                     ("chi2_gain_global_gls", "one scale x C_OGK")]:
+        axs[2].hist(m[col], bins=bins, histtype="step", lw=1.5,
+                    label=f"{lab}: median {np.median(m[col]):.2f}")
+    axs[2].set_xscale("log")
+    axs[2].set_xlabel("chi2/dof of measured - gain x predicted (dof = n_terms - 1)")
+    axs[2].set_ylabel("ladders")
+    axs[2].legend(fontsize=7)
     for ax in axs:
         ax.grid(alpha=0.3)
-    fig.suptitle(f"{CUR['proc']}: noise model check and full-covariance gain against -{G}")
+    fig.suptitle(f"{CUR['proc']}: noise model and full-covariance gain against -{G}; rotator "
+                 "sweeps left out", fontsize=10)
     fig.tight_layout()
     pdf.savefig(fig)
     plt.close(fig)

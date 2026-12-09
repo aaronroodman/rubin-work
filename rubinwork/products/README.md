@@ -46,8 +46,8 @@ flowchart LR
     fam_covariance --> smatrix_ladders
     cwfs_covariance --> smatrix_ladders
     value_added --> smatrix_ladders
-    fam_covariance --> psd_covariance
-    cwfs_covariance --> psd_covariance
+    fam_covariance --> ogk_covariance
+    cwfs_covariance --> ogk_covariance
     efd[(EFD and ConsDB)] --> value_added
     fam_tables --> value_added
     miw --> value_added
@@ -80,7 +80,7 @@ the M1M3 gradients it attaches to `visits.parquet`.
 | `cwfs_covariance` | Per-triplet noise-plus-jitter covariance of the in-focus CWFS Zernikes over (corner, j), from CWFS minus the interpolated FAM (`cf`) and second differences of the CWFS (`d2`) and of the FAM (`d2_fam`), OCS and CCS | `python -m rubinwork.products.cwfs_covariance.builders.build_cwfs_covariance` | one per corner comparison: `d14s-T614`, `d12-T614`, `d13-T614` | `cwfs_covariance.load(table, variant)`, `cwfs_covariance.matrix(variant, method, frame)` |
 | `fitted_smatrix` | Double-Zernike sensitivity matrices (31 field x 29 pupil x 50 DOF) from Danish fits of ray-traced donuts, in the ts_ofc formats, with a v13 OFC config directory per variant | `python -m rubinwork.products.fitted_smatrix.builders.build`, from the `smatrix/sparse_fit` responses | one per fit set: `dense21`, `sparse_no22`, `sparse_with22` | `fitted_smatrix.load(variant)`, `fitted_smatrix.state_estimator(variant)` |
 | `smatrix_ladders` | S-matrix test-block ladders (FAM triplets stepping one DOF): triplets with Trim and LUT, per-triplet Huber DZ (k <= 6) and per-corner CWFS Zernikes in OCS and CCS, and the per-term slope against the stepped DOF | `python -m rubinwork.products.smatrix_ladders.builders.build_smatrix_ladders` | one per FAM and CWFS set: `d14s`, `d13` | `smatrix_ladders.load(table, variant)` |
-| `psd_covariance` | Positive-definite fam_covariance and cwfs_covariance matrices: OGK of the same samples (use this), and the Higham repair of the source matrix | `python -m rubinwork.products.psd_covariance.builders.build_psd_covariance` | one per covariance pair: `d14s-T614`, `d13-T614` | `psd_covariance.matrix(variant, source, method, frame)` |
+| `ogk_covariance` | Positive-definite fam_covariance and cwfs_covariance matrices: the orthogonalized Gnanadesikan-Kettenring (OGK) robust covariance of the same samples, with split-half validation (and the Higham repair, for comparison) | `python -m rubinwork.products.ogk_covariance.builders.build_ogk_covariance` | one per covariance pair: `d14s-T614`, `d13-T614` | `ogk_covariance.matrix(variant, source, method, frame)` |
 | `value_added` | DuckDB database of per-visit EFD telemetry, recovered optical state and FAM DZ projections (`visit_telemetry`, `optical_state`, `fam_dz`, `m1m3_thermal_r2`) | builders in `value_added/builders/` write `v1/live`; a snapshot is copied to `v1/snapshots/<date>` and set current | `v1` | `rubinwork.products.value_added.reader` (`load`, `visits`, `fam_dz`, `optical_state`) |
 | `guider_moments` | Per-night guider-sensor second and third moments, star tables and metrics | `guider_moments/Snakefile`, one night at a time | schema versions: `v6` (built), `v4` (copied, 20260512–20260712); nights are partitions, no `current` | `guider_moments.load_night(night)`, `guider_moments.nights()` |
 | `atmo_sim` | Simulated atmospheric-PSF pixels for real visits: 8 guide-sensor `guider_raw` files (also ingested into the Butler chain `u/roodman/atmo_sim/v1`) and one star per science CCD | `python -m rubinwork.products.atmo_sim.simulate`, then `.write_manifest`, one visit at a time | `v1`; visits are partitions, no `current` | `atmo_sim.load_truth(day_obs, seq_num)`, `atmo_sim.science_stars(...)`, `atmo_sim.collection()` |

@@ -1,17 +1,18 @@
-"""The ``psd_covariance`` product: positive-definite wavefront noise covariances.
+"""The ``ogk_covariance`` product: positive-definite wavefront noise covariances.
 
 ``fam_covariance`` and ``cwfs_covariance`` estimate each covariance term pairwise with
 robust statistics, so their matrices are not positive definite: some |correlation|
 exceed 1 and some eigenvalues are negative. They cannot be inverted for a generalized
-least-squares fit or a chi2. This product gives two positive-definite estimates of each:
+least-squares fit or a chi2. This product gives the orthogonalized Gnanadesikan-Kettenring
+(OGK) estimate `rubinwork.common.covariance.ogk_cov` of the same samples: positive definite
+by construction, with the nMAD scale (variances within a few percent of the source's). How
+it is formed and tested: the ``aos/ogk_covariance`` study.
 
-- ``ogk`` (use this one): the orthogonalized Gnanadesikan-Kettenring estimate
-  `rubinwork.common.covariance.ogk_cov` of the same samples. It is positive definite by
-  construction and keeps the nMAD scale (variances within a few percent of the source's).
-- ``higham``: the source matrix repaired by `rubinwork.common.covariance.nearest_psd_cov`,
-  the nearest correlation matrix with every eigenvalue at least ``eig_floor``, keeping
-  each variance exactly. The source matrices are far from positive definite (smallest
-  correlation eigenvalue down to -6), so this moves some correlations by more than 1.
+For comparison only, each build also holds ``higham``: the source matrix repaired by
+`rubinwork.common.covariance.nearest_psd_cov`, the nearest correlation matrix with every
+eigenvalue at least ``eig_floor``, keeping each variance. The source matrices are far from
+positive definite (smallest correlation eigenvalue down to -6), so this moves some
+correlations by more than 1.
 
 Files of a build:
 
@@ -24,10 +25,11 @@ Files of a build:
     smallest correlation eigenvalue and number of negative ones; the Higham repair's
     largest |change in correlation|; the OGK smallest correlation eigenvalue; the median
     OGK and sample variance over the source nMAD^2; the median |OGK - Higham| correlation
-    difference (all dimensionless).
+    difference; split-half chi2 ratios against a Gaussian null, the spread of the per-sample chi2, and
+    the whitened eigenvalue range with its Marchenko-Pastur edges (`builders.build_ogk_covariance.validate`; all dimensionless).
 
 Read with `matrix`; build with
-``python -m rubinwork.products.psd_covariance.builders.build_psd_covariance``.
+``python -m rubinwork.products.ogk_covariance.builders.build_ogk_covariance``.
 """
 
 import pathlib
@@ -37,7 +39,7 @@ import yaml
 
 from .. import catalog
 
-PRODUCT = "psd_covariance"
+PRODUCT = "ogk_covariance"
 TABLES = ("covariance", "repair")
 _VARIANTS = pathlib.Path(__file__).with_name("variants.yaml")
 
@@ -53,7 +55,7 @@ def variant_config(variant):
     """The ``variants.yaml`` entry of one variant, as a `dict`."""
     v = yaml.safe_load(_VARIANTS.read_text())["variants"]
     if variant not in v:
-        raise KeyError(f"unknown psd_covariance variant {variant!r}; defined: {sorted(v)}")
+        raise KeyError(f"unknown ogk_covariance variant {variant!r}; defined: {sorted(v)}")
     return dict(v[variant])
 
 

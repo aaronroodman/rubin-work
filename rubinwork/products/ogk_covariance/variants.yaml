@@ -1,10 +1,11 @@
-# psd_covariance variants: positive-definite versions of one fam_covariance build and one
+# ogk_covariance variants: positive-definite versions of one fam_covariance build and one
 # cwfs_covariance build, every method and frame.
 #
 #   fam_variant, fam_build    fam_covariance build (DZ(k, j) terms)
 #   cwfs_variant, cwfs_build  cwfs_covariance build (per-corner Z_j terms)
-#   eig_floor                 smallest eigenvalue of the repaired correlation matrix
-#                             (dimensionless)
+#   ogk_iter                  number of OGK passes (rubinwork.common.covariance.ogk_cov)
+#   eig_floor                 smallest eigenvalue of the Higham-repaired correlation matrix,
+#                             kept for comparison (dimensionless)
 variants:
 
   # Danish 1.4 sparse with Z22, BLOCK-T614 triplets.
@@ -13,6 +14,7 @@ variants:
     fam_build: "20261204"
     cwfs_variant: d14s-T614
     cwfs_build: "20261206"
+    ogk_iter: 5
     eig_floor: 0.01
 
   # Danish 1.3 dense (21 Zernikes), blitz unpaired, BLOCK-T614 triplets.
@@ -21,4 +23,5 @@ variants:
     fam_build: "20261204"
     cwfs_variant: d13-T614
     cwfs_build: "20261206"
+    ogk_iter: 5
     eig_floor: 0.01

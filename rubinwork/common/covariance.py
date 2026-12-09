@@ -36,7 +36,7 @@ def robust_cov(Z):
     return C
 
 
-def ogk_cov(Z):
+def ogk_cov(Z, n_iter=1):
     """Orthogonalized Gnanadesikan-Kettenring (OGK) robust covariance, positive definite.
 
     Maronna & Zamar (2002): standardize each column by its nMAD, take the pairwise robust
@@ -45,10 +45,17 @@ def ogk_cov(Z):
     result is positive definite by construction, and its scale is nMAD-based like
     `robust_cov`.
 
+    One pass overestimates the variance of the weakest directions, because the eigenvectors
+    of the pairwise matrix are not those of the covariance. Each further pass repeats OGK
+    on the data rotated into the eigenvectors of the previous estimate; about 5 passes
+    remove the bias (`aos/ogk_covariance`).
+
     Parameters
     ----------
     Z : `numpy.ndarray`, shape (n, p)
         Samples in rows, any unit; centre them first.
+    n_iter : `int`, optional
+        Number of passes.
 
     Returns
     -------
@@ -61,7 +68,11 @@ def ogk_cov(Z):
     np.fill_diagonal(U, 1.0)
     _, E = np.linalg.eigh(U)
     lam = np.array([nmad(c) for c in (Y @ E).T]) ** 2
-    return (E * lam) @ E.T * np.outer(s, s)
+    C = (E * lam) @ E.T * np.outer(s, s)
+    for _ in range(n_iter - 1):
+        _, E = np.linalg.eigh(C)
+        C = E @ ogk_cov(Z @ E) @ E.T
+    return (C + C.T) / 2
 
 
 def nearest_psd_cov(C, eig_floor=1e-3, n_iter=500, tol=1e-10):
