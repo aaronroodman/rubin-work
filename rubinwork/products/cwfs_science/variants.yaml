@@ -14,6 +14,10 @@ variants:
 
   # Danish 1.3 blitz unpaired, v3.14 pupil model: the science CWFS reprocessing
   # (RSO-1071, Chris Suberlak), 92,392 visits over 191 nights, 20251021-20260714.
+  # TO FIX (not urgent): the raft and CCD zk_*_mtaos means use np.mean, so one
+  # MTAOS-selected donut with NaN Zernikes makes the corner NaN; on 200 science visits
+  # only 51% of raft values are finite (d14-sparse_rso1224: 100%). Use a NaN-skipping
+  # mean and rebuild. optatmo_fits d13-se22_12-ftf uses the half-sensor medians instead.
   d13-blitz_rso1071:
     description: >-
       Danish 1.3 blitz unpaired corner wavefront, v3.14 pupil model, from the RSO-1071

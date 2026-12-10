@@ -269,7 +269,8 @@ def main():
     vcfg = optatmo_fits.variant_config(V)
     miw = MIWCombined(_miw(vcfg['miw'], vcfg['miw_filter'])[0],
                       _miw(vcfg['miw_fallback'], vcfg['miw_filter'])[0])
-    cs = CwfsStart(vcfg.get('cwfs_tables'), vcfg.get('cwfs_science'))
+    cs = CwfsStart(vcfg.get('cwfs_tables'), vcfg.get('cwfs_science'),
+                   vcfg.get('cwfs_science_estimator', 'mtaos'))
     visits = optatmo_fits.visits(V)
     ndet = psf_star_moments.visit_table(vcfg['psf_star_moments']).set_index('visit').n_detectors
     cut = [v for v in visits if ndet.get(v, 0) < args.min_detectors]

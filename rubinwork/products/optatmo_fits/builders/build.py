@@ -107,9 +107,13 @@ def fit_one(visit, ctx, meta, zk, variant):
     A_init_unit = np.zeros(layout.n_dz)
     init_used = 'zero'
     if start is not None:
-        A_init_unit = cwfs_vmode_amps(start, ctx['miw'], unit, np.deg2rad(rot), jmax,
-                                      fp_radius=1.75, noll=noll,
-                                      offsets=cfg.get('cwfs', {}).get('offsets', {}))
+        try:
+            A_init_unit = cwfs_vmode_amps(start, ctx['miw'], unit, np.deg2rad(rot), jmax,
+                                          fp_radius=1.75, noll=noll,
+                                          offsets=cfg.get('cwfs', {}).get('offsets', {}))
+        except RuntimeError as e:          # no finite corner values
+            print(f'  {visit}: {e}', flush=True)
+            return None
         init_used = f'cwfs_danish: {src}, Noll {noll}'
     if vcfg['init'] == 'cwfs_consdb' and visit in zk.index:
         corners = corner_table(zk.loc[visit], rot, sign=sign)
@@ -209,7 +213,8 @@ def main(argv=None):
         zk = fetch_consdb_corners(visits)
     elif ctx['vcfg']['init'] == 'cwfs_danish':
         from .cwfs_start import CwfsStart
-        zk = CwfsStart(ctx['vcfg'].get('cwfs_tables'), ctx['vcfg'].get('cwfs_science'))
+        zk = CwfsStart(ctx['vcfg'].get('cwfs_tables'), ctx['vcfg'].get('cwfs_science'),
+                       ctx['vcfg'].get('cwfs_science_estimator', 'mtaos'))
     else:
         zk = pd.DataFrame()
     for v in visits:
