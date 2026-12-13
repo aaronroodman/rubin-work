@@ -58,6 +58,32 @@ rotator bounce. The figures are in `figures/20261213_cross_term_*.png`.
 - **The elevation comparison barely moves.** Cam dx at 30 deg: model −508 ± 28 µm, against
   −523 µm for the all-rotator chain and −379 µm for the bounce.
 
+**2026-12-13 (later): validation, CWFS bounce, thermal dz.**
+- **Validation pages in `cross_term.pdf`** (`8ee7a04`): pair counts per (elevation, rotator)
+  cell for each epoch; local-slope pull maps (v23post Cam dx chi2/dof 185/57 on the
+  elevation-pair cells, 274/49 on the rotator-pair cells); the coefficients fit three ways;
+  the second harmonic (v23post Cam dx sin 2t +243 ± 35, cos 2t +270 ± 80 µm, significant);
+  night bootstrap at 0.86–1.24× the clustered errors; band split.
+- **`bounce_aba` source `cwfs_tables`** (`3790fb9`): `aba.CornerRecovery`, the pairs' linear
+  recovery on the in-focus corners. Five variants `d14s-cwfs-*` and `d14sr-cwfs-*`, built
+  20261213 and set current. Report `aos/bounce/code/bounce_report.py`, run
+  `20261213_bounce_report_fam_cwfs`. CWFS/FAM weighted slopes (dimensionless):
+  - elevation bounce: 0.9–1.1 for most hexapod DOF; Cam dy 0.62, Cam ry 0.67;
+  - rotator bounce: Cam dx 1.24–1.31, Cam dy 1.53, M2 dx and dy 1.5–1.7.
+- **The CWFS rotator bounce lands on the v23post rotator pairs and joint model.** For example
+  Cam dx at −60 deg is about −1,750 µm in both. So the pair/bounce gap is FAM against corner
+  sensors (`figures/20261213_*_fam_cwfs.png`).
+- **dz.** FAM and CWFS split the bounce dz between M2 and the camera differently: on the
+  rotator bounce at 22/12, CWFS M2 dz is −104 to −161 µm and Cam dz +89 to +153 µm, against
+  about ±10 µm on FAM. The M2 dz + Cam dz sum agrees (for example −14.6 against −14.0 µm).
+  The rotator-pair Cam dz follows CWFS.
+- **Thermal LUT as a library** (`0f1374b`, `rubinwork.thermal_focus.thermal_lut`; sign
+  checked, v1 maps back to +0.9998). `code/thermal_dz.py`, run `20261213_thermal_dz`:
+  - The A–B–A thermal change is at most 2.5 µm in M2 dz + Cam dz, so it is negligible.
+  - Pairs, v23post: the thermal slope of the sum is −0.053 ± 0.002 µm/deg of elevation, and
+    the sum's elevation slope moves from −0.066 to −0.022 µm/deg after correction.
+  - The thermal features cover only 13,541 of the 61,127 old-epoch elevation pairs.
+
 **Next concrete action.** Aaron reviews the three PDFs; then `/wrap aos/rotator_pairs` and
 `/wrap aos/bounce` with a Current answer he approves.
 
