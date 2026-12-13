@@ -1,6 +1,6 @@
 # Handoff: rotator bounce (multi-angle T724) and rotator pairs
 
-> **Status:** current · **Last updated:** 2026-12-09 · **Kind:** working state (handoff)
+> **Status:** current · **Last updated:** 2026-12-13 · **Kind:** working state (handoff)
 
 **Done and committed.**
 - Library `rubinwork/visit_pairs.py` (`6539ad7`): the pair helpers moved out of
@@ -40,6 +40,23 @@ recovered from the corner sensors) and the label fix in `rotator_pairs_bins.py`.
   value at ±60 deg and 1.0–1.2× at ±30 deg (Cam dx −1,785 ± 97 µm at −60 deg). Most of
   the pair/bounce gap is corner sensors against full array; the pairs remain 1.2–1.3×
   the corner bounce.
+
+**2026-12-13: elevation × rotator cross-term** (`code/cross_term.py`, `cross_term.md`; run
+`20261213_cross_term_22_12`). One harmonic model per camera DOF, fit on 22/12 to the
+elevation pairs, the rotator pairs and both together, for old, v23pre and v23post. It is then
+evaluated at the bounce angles: rotator 0 deg for the elevation bounce, elevation 70 deg for the
+rotator bounce. The figures are in `figures/20261213_cross_term_*.png`.
+- **The cross-term is real.** The v23 Cam dx elevation slope rises from about +2 to +25 µm/deg
+  across rotator angle, and the model follows it.
+- **Cam dx agrees between fits.** The elevation-only and rotator-only fits agree within errors
+  in every epoch.
+- **Cam ry agrees less well.** v23pre r1 is +0.0044 ± 0.0027 deg from elevation pairs alone
+  against −0.0039 ± 0.0018 deg from rotator pairs alone.
+- **The rotator-bounce gap stays.** Evaluating at the bounce angles does not close it: Cam dx
+  model (v23post) −1,552 ± 68 and +1,268 ± 62 µm at −60 and +60 deg, against a 22/12 bounce of
+  −1,077 and +838 µm.
+- **The elevation comparison barely moves.** Cam dx at 30 deg: model −508 ± 28 µm, against
+  −523 µm for the all-rotator chain and −379 µm for the bounce.
 
 **Next concrete action.** Aaron reviews the three PDFs; then `/wrap aos/rotator_pairs` and
 `/wrap aos/bounce` with a Current answer he approves.
