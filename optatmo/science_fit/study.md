@@ -21,6 +21,29 @@ None yet.
 
 ## Log
 
+### 2026-12-13 — 22/12 fits: d14s done, d13 science resubmitted
+
+Variants `d14s-se22_12-ftf` and `d13-se22_12-ftf`: standard_22 DOF, 12 v-modes, else as
+50/34 (same 50/34-built MIWs), fitted with the 150-detector cut. 22/12 produces Z4-Z10 at
+the corners as 50/34 does (response ratio 0.98-1.00, dimensionless), Z11 0.92, Z12, Z13,
+Z16-Z19 0.6-0.7, and almost none of Z14, Z15, Z20-Z22, Z25-Z28; the PDFs shade the terms
+under 0.01 µm per unit amplitude (Z20-Z22, Z25-Z28). Dropping the unreachable terms from
+the CWFS projection changes the start by at most 0.009 StateEstimator units.
+
+- d14s (job 49383647): 1,079 fits, all converged, median 9 s per fit. Run
+  `20261213_fit_vs_cwfs_d14s_22_12`. Full-stage cost over 50/34 (dimensionless): median
+  2.28, 10th to 90th pct 1.66 to 3.82; atmosphere FWHM +0.07 arcsec median.
+- FAM corners, Theil-Sen slope and Pearson r, 22/12 (50/34): Z4 0.93, 0.83 (0.79, 0.73);
+  Z5 0.39, 0.49 (0.40, 0.39); Z6 0.34, 0.29 (0.35, 0.30); Z7 0.32, 0.21 (0.58, 0.37);
+  Z8 0.52, 0.36 (0.61, 0.44). Scatter about the line drops on Z5 (0.36 against 0.54 µm).
+- d13 (job 49383648): the 841 FAM fits finished; every task then crashed on science
+  visits with no finite corner. cwfs_science d13-blitz_rso1071 raft MTAOS means are NaN
+  for 49% of rafts (np.mean over donuts with NaN Zernikes; TO FIX note in its
+  variants.yaml). d13 science now starts from the mean of the two half-sensor medians
+  (`cwfs_science_estimator: median`; 4 finite corners on all 200 visits, 0.029 µm nmad
+  from the MTAOS mean where both exist). Resubmitted as job 49753852 for the remaining 158;
+  42 science visits were already fitted from the MTAOS start.
+
 ### 2026-12-08 — Theil-Sen lines replace Huber in both fit_vs_cwfs PDFs
 
 Huber protects only y, so the few corner values far out in x set much of the slope: d13
