@@ -12,7 +12,8 @@
 # CUDA JAX venv /sdf/group/rubin/u/roodman/venvs/jax_cuda (stack site-packages plus
 # jax[cuda12]). Array task i of n fits visits i, i + n, ... of VISIT_FILE. Resumable:
 # visits with a complete partition are skipped. MIN_DETECTORS (default 0) skips visits
-# whose stars cover fewer detectors.
+# whose stars cover fewer detectors. SKIP_EXISTING=0 refits (overwrites) visits that
+# already have a partition.
 #
 # Submit from an s3df login node, from the repository root:
 #   cd ~/notebooks/rubin-work && sbatch --array=0-3 \
@@ -31,5 +32,6 @@ echo "== $(date) $(hostname)  optatmo_fits variant=$V task $I of $N  file=$VISIT
 python -c "import jax; print(jax.devices())"
 python -m rubinwork.products.optatmo_fits.builders.build --variant "$V" \
     --visit-file "${VISIT_FILE:?set VISIT_FILE via --export}" \
-    --task "$I" --n-tasks "$N" --skip-existing --min-detectors "${MIN_DETECTORS:-0}"
+    --task "$I" --n-tasks "$N" --min-detectors "${MIN_DETECTORS:-0}" \
+    $([ "${SKIP_EXISTING:-1}" = 1 ] && echo --skip-existing)
 echo "== $(date)  done"
