@@ -9,9 +9,10 @@ Reads a ``catalog_match.py`` run. For guider files whose star is the TCS catalog
    peak < ``--linear-peak``;
 3. flux deficit per stamp, 1 - F_stamp / F_pred with F_pred = 10^(-0.4 (m - ZP)); stars
    falling off the line are saturated;
-4. saturation level: the median per-stamp peak of stamps with a deficit of 2-20% ("just at
-   saturation"), and, as a check, of stamps with a flat top (>= 4 px within 1% of the
-   peak). Per amplifier values are kept in the table; plots are per CCD.
+4. saturation level: the median per-stamp peak of stamps whose predicted flux exceeds
+   1e6 ADU, well onto the plateau (the flux deficit itself is too noisy: the zero-point
+   scatter is 0.1-0.2 mag), and, as a check, of stamps with a flat top (>= 4 px within 1%
+   of the peak). Per amplifier values are kept in the table; plots are per CCD.
 
 Writes ``saturation_levels.pdf`` (summary page first), ``levels_ccd.csv``,
 ``levels_amp.csv`` and ``zero_points.csv`` into a new run directory.
@@ -31,6 +32,7 @@ from matplotlib.backends.backend_pdf import PdfPages  # noqa: E402
 from rubinwork.common import study_run  # noqa: E402
 
 T_INT = 0.050  # s, ROIMILLI
+HIFLUX_ADU = 1.0e6  # predicted flux per stamp; the peak has plateaued above ~5e5 ADU
 GUIDERS = ["R00_SG0", "R00_SG1", "R04_SG0", "R04_SG1", "R40_SG0", "R40_SG1", "R44_SG0",
            "R44_SG1"]
 
@@ -78,11 +80,12 @@ def main(argv=None):
     st = stamps.merge(s[["exposure", "det_name", "amp", "f_pred", "m_eff", "band"]],
                       on=["exposure", "det_name"], how="inner")
     st["deficit"] = 1.0 - st.flux_adu / st.f_pred
-    just = st[st.deficit.between(0.02, 0.20)]
+    # Well onto the plateau: predicted flux far above what saturates any seeing.
+    just = st[st.f_pred > HIFLUX_ADU]
     flat = st[st.n_flat >= 4]
 
     def levels(by):
-        a = just.groupby(by).peak_adu.agg(sat_just_adu="median", n_just="size")
+        a = just.groupby(by).peak_adu.agg(sat_hiflux_adu="median", n_hiflux="size")
         b = flat.groupby(by).peak_adu.agg(sat_flat_adu="median", n_flat_stamps="size")
         c = flat.groupby(by).exposure.nunique().rename("n_flat_stars")
         return a.join(b, how="outer").join(c, how="outer").reset_index()
@@ -97,7 +100,7 @@ def main(argv=None):
         ax.axis("off")
         txt = ("Guider saturation level per CCD (ADU above column bias)\n"
                f"source: {src.name}; {len(s)} matched stars, {len(st)} open stamps\n"
-               "sat_just: median peak of stamps with flux deficit 2-20%; "
+               "sat_hiflux: median peak of stamps with predicted flux > 1e6 ADU; "
                "sat_flat: median peak of flat-topped stamps (>= 4 px within 1% of peak)\n\n"
                + lev_ccd.round(0).to_string(index=False) + "\n\nZero points "
                "(mag of 1 ADU/s, Huber on stars with peak < "
@@ -123,7 +126,7 @@ def main(argv=None):
             axs[0].legend(fontsize=7, title="band")
             axs[1].scatter(gs_.f_pred, gs_.peak_adu, s=1, alpha=0.3, c="0.4")
             axs[1].scatter(just[just.det_name == det].f_pred, just[just.det_name == det].peak_adu,
-                           s=1, c="C3", label="deficit 2-20%")
+                           s=1, c="C3", label="predicted flux > 1e6 ADU")
             axs[1].set_xscale("log")
             axs[1].set_yscale("log")
             axs[1].set_xlabel("predicted flux per stamp from catalog (ADU)")
@@ -132,7 +135,7 @@ def main(argv=None):
             axs[1].legend(fontsize=7)
             bins = np.arange(20000, 100001, 1000)
             axs[2].hist(just[just.det_name == det].peak_adu, bins, histtype="step",
-                        label="deficit 2-20%")
+                        label="predicted flux > 1e6 ADU")
             axs[2].hist(flat[flat.det_name == det].peak_adu, bins, histtype="step",
                         label="flat top >= 4 px")
             axs[2].set_xlabel("peak pixel per stamp (ADU above bias)")

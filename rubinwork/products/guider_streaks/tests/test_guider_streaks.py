@@ -15,7 +15,9 @@ def test_variant_config():
     assert reader.PRODUCT_VARIANT in reader.variants()
     assert reader.configs_for_night(20260615) == [[200, 50], [400, 200]]
     assert reader.configs_for_night(20261127) == [[200, 50]]
-    assert reader.plateau("NO_SUCH", "C00") == cfg["plateau_default_adu"]
+    assert reader.plateau("NO_SUCH", "C00") == cfg["saturation_default_adu"]["end"]
+    assert reader.plateau("R04_SG1", "C03") == cfg["saturation_adu"]["R04_SG1"]["interior"]
+    assert reader.plateau("R04_SG1", "C17") == cfg["saturation_adu"]["R04_SG1"]["end"]
 
 
 @pytest.mark.parametrize("change,reason", [

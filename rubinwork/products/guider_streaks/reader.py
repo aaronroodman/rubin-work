@@ -70,9 +70,11 @@ def configs_for_night(night, variant=PRODUCT_VARIANT):
 
 
 def plateau(det_name, amp, variant=PRODUCT_VARIANT):
-    """Saturation plateau of an amplifier, ADU above bias."""
+    """Saturation level of an amplifier, ADU above bias (interior or end amplifier)."""
     cfg = variant_config(variant)
-    return float(cfg["plateau_adu"].get(f"{det_name}/{amp}", cfg["plateau_default_adu"]))
+    kind = "end" if amp in cfg["end_amps"] else "interior"
+    levels = cfg["saturation_adu"].get(det_name, cfg["saturation_default_adu"])
+    return float(levels[kind])
 
 
 def load(table, night, variant=PRODUCT_VARIANT, night_root=None):

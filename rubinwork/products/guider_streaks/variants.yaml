@@ -36,66 +36,19 @@ variants:
       min_slow_rows: 30           # after dropping 10 rows at each end
       max_other_peak_frac: 0.1    # other source within +/- 30 columns, of the star peak
     seg_lens: [32, 64, 128]       # Welch segment lengths, rows (23, 47, 93 ms)
-    # Saturation plateau, ADU above bias: median peak of flat-topped stars per amplifier,
-    # guider/streak_oscillation survey 20261213 (amplifiers with >= 3 saturated stars).
-    plateau_default_adu: 45000
-    plateau_adu:
-      R00_SG0/C01: 55900   # n=3 saturated stars
-      R00_SG0/C03: 52200   # n=6 saturated stars
-      R00_SG0/C05: 51300   # n=4 saturated stars
-      R00_SG0/C12: 53900   # n=4 saturated stars
-      R00_SG0/C13: 51100   # n=4 saturated stars
-      R00_SG0/C14: 50600   # n=3 saturated stars
-      R00_SG1/C01: 56800   # n=3 saturated stars
-      R00_SG1/C02: 55700   # n=3 saturated stars
-      R00_SG1/C04: 53600   # n=5 saturated stars
-      R00_SG1/C05: 54800   # n=4 saturated stars
-      R00_SG1/C06: 57700   # n=3 saturated stars
-      R00_SG1/C07: 60800   # n=3 saturated stars
-      R00_SG1/C12: 48800   # n=7 saturated stars
-      R00_SG1/C13: 45400   # n=4 saturated stars
-      R00_SG1/C14: 46600   # n=3 saturated stars
-      R04_SG0/C01: 57000   # n=6 saturated stars
-      R04_SG0/C03: 50400   # n=3 saturated stars
-      R04_SG0/C04: 51100   # n=6 saturated stars
-      R04_SG0/C05: 52100   # n=14 saturated stars
-      R04_SG0/C06: 54200   # n=4 saturated stars
-      R04_SG0/C07: 62300   # n=4 saturated stars
-      R04_SG0/C13: 44300   # n=5 saturated stars
-      R04_SG0/C14: 44700   # n=3 saturated stars
-      R04_SG0/C15: 47300   # n=4 saturated stars
-      R04_SG0/C16: 50400   # n=4 saturated stars
-      R04_SG0/C17: 48300   # n=5 saturated stars
-      R04_SG1/C02: 48000   # n=5 saturated stars
-      R04_SG1/C03: 46400   # n=7 saturated stars
-      R04_SG1/C04: 45300   # n=3 saturated stars
-      R04_SG1/C05: 46800   # n=5 saturated stars
-      R04_SG1/C10: 64800   # n=3 saturated stars
-      R04_SG1/C14: 49300   # n=7 saturated stars
-      R04_SG1/C15: 49700   # n=7 saturated stars
-      R04_SG1/C16: 54100   # n=4 saturated stars
-      R40_SG0/C04: 53600   # n=4 saturated stars
-      R40_SG0/C07: 63400   # n=5 saturated stars
-      R40_SG0/C14: 46600   # n=3 saturated stars
-      R40_SG0/C15: 50200   # n=3 saturated stars
-      R40_SG0/C16: 57400   # n=3 saturated stars
-      R40_SG1/C03: 48600   # n=3 saturated stars
-      R40_SG1/C04: 49500   # n=3 saturated stars
-      R40_SG1/C05: 50800   # n=3 saturated stars
-      R40_SG1/C13: 48400   # n=3 saturated stars
-      R44_SG0/C01: 56500   # n=3 saturated stars
-      R44_SG0/C04: 50400   # n=4 saturated stars
-      R44_SG0/C05: 52600   # n=3 saturated stars
-      R44_SG0/C06: 55200   # n=4 saturated stars
-      R44_SG0/C07: 65900   # n=6 saturated stars
-      R44_SG0/C15: 51800   # n=3 saturated stars
-      R44_SG0/C16: 56200   # n=7 saturated stars
-      R44_SG1/C01: 47800   # n=3 saturated stars
-      R44_SG1/C02: 51800   # n=4 saturated stars
-      R44_SG1/C03: 45900   # n=5 saturated stars
-      R44_SG1/C04: 46400   # n=3 saturated stars
-      R44_SG1/C06: 50200   # n=4 saturated stars
-      R44_SG1/C11: 53800   # n=6 saturated stars
-      R44_SG1/C12: 48100   # n=4 saturated stars
-      R44_SG1/C13: 46300   # n=3 saturated stars
-      R44_SG1/C16: 49200   # n=3 saturated stars
+    # Saturation level, ADU above bias: median peak of flat-topped stamps (>= 4 px within
+    # 1% of the peak, peak > 20000 ADU) of catalog-matched stars, per CCD, for interior
+    # amplifiers and for the four end amplifiers (C00, C07, C10, C17), which saturate
+    # higher. guider/guide_star_saturation run 20261213_catalog_match. A CCD with < 5
+    # end-amplifier stars or nmad > 6000 ADU there uses the all-end median.
+    end_amps: [C00, C07, C10, C17]
+    saturation_adu:
+      R00_SG0: {interior: 51200, end: 63500}
+      R00_SG1: {interior: 54300, end: 60000}
+      R04_SG0: {interior: 52000, end: 60000}
+      R04_SG1: {interior: 48900, end: 55400}
+      R40_SG0: {interior: 50700, end: 63300}
+      R40_SG1: {interior: 49300, end: 60000}
+      R44_SG0: {interior: 53800, end: 63400}
+      R44_SG1: {interior: 49100, end: 61300}
+    saturation_default_adu: {interior: 50800, end: 60000}
