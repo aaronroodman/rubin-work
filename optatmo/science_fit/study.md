@@ -41,8 +41,16 @@ the CWFS projection changes the start by at most 0.009 StateEstimator units.
   for 49% of rafts (np.mean over donuts with NaN Zernikes; TO FIX note in its
   variants.yaml). d13 science now starts from the mean of the two half-sensor medians
   (`cwfs_science_estimator: median`; 4 finite corners on all 200 visits, 0.029 µm nmad
-  from the MTAOS mean where both exist). Resubmitted as job 49753852 for the remaining 158;
-  42 science visits were already fitted from the MTAOS start.
+  from the MTAOS mean where both exist). Job 49753852 fitted the remaining 158; job
+  49757275 refitted the 42 that had started from the MTAOS means (SKIP_EXISTING=0), so all
+  200 use the median start. Run `20261213_fit_vs_cwfs_d13_22_12`.
+- FAM corners, Theil-Sen slope and Pearson r, d13 22/12 (d13 50/34): Z4 0.94, 0.77 (0.62,
+  0.57); Z5 0.48, 0.46 (0.61, 0.38); Z7 0.41, 0.33 (0.37, 0.28); Z8 0.10, 0.19 (0.31,
+  0.32). Science: Z4 1.05, 0.59; Z8 0.18, 0.24.
+- d13 against d14s with 22/12, same visits: full-stage cost ratio median 1.06 (FAM, 799
+  visits) and 1.06 (science, 200), against 1.18 with 50/34; final v1 Pearson r 0.42 (FAM)
+  and 0.56 (science), against 0.25 with 50/34. Fewer modes make the fit less dependent on
+  the start and MIW, but d13 and d14s still disagree on v1.
 
 ### 2026-12-08 — Theil-Sen lines replace Huber in both fit_vs_cwfs PDFs
 
