@@ -18,10 +18,26 @@ Do the readout streaks of bright guide stars show image motion from 5 to 250 Hz,
 
 ## Current answer
 
-None yet.
+First pass (7 streaks, 4 nights): the slow readout streak gives the star's serial-direction centroid every 0.727 ms. In 8–250 Hz the motion is 7–13 mas RMS above photon noise, which alone would add ellipticity 2e-4 to 1e-3 (dimensionless) against visit values 0.11–0.18, so high-frequency image motion is not the source of the large ellipticity. A common signal near 44 Hz between two guiders is not yet explained.
 
 ## Log
 
 ### 2026-12-13 — started
 
 Study created. Plan reviewed with Aaron: 200 × 200 px / 50 ms guider configuration only; every readout cycle shifts 2000 rows, so each streak pixel crossed the star's row once, at a time set by the sequencer. Stamp period 222.02 ms from a linear fit of `STMPTIME` (0.3–0.9 ms rms scatter about it).
+
+### 2026-12-13 — readout model validated; first spectra
+
+- **Readout model** (`rubinwork/guider_readout.py`, tests in `rubinwork/tests/test_guider_readout.py`): every cycle shifts 2000 rows, so each streak pixel crossed the star's row once, fast (13.5 µs dwell) or slow (`t_line` = 0.727 ms for 200 columns). `PreRowsG = ROIROW`, `PostRowsG = 2000 − ROIROW − ROIROWS`. With no tuning the model gives the slow and fast streak levels (F × dwell, to ~5–10%) and the slow-streak extent (e.g. R00_SG1, 20260628 seq 691: ends at row 69 = 110 − 41), and the 222.02 ms stamp period. Stamps 0–3 are shutter-closed; stamp 2's lower streak can show the shutter opening.
+- **Visit selection** (`select_visits.py`, run `20261213_consdb_cuts`): 2149 science visits 20260601–20261212 with FWHM < 1 arcsec and e of the median moments > 0.1 (ConsDB `psf_ellipticity_median` is empty); whisker coherence |<e>|/<|e|> median ≈ 0.9 (dimensionless).
+- **Guider survey** (`survey_guiders.py`, run `20261213_guider_survey`): 15,940 guider files of 1997 visits in the 200 × 200 px / 50 ms configuration, which is mixed with 400 × 400 / 200 ms within nights. Parallel transfers run along focal-plane x for R00_SG0, R04_SG1, R40_SG1, R44_SG0 and along y for the other four.
+- **Saturation** is a plateau at 45–60k ADU above bias (45–70k by amplifier; C00, C07, C10 higher); no star in 10,446 clean files exceeds 90k ADU above bias. The 40000 ADU RubinTV value is not the saturation level.
+- **R40 readout corruption**: on 20261126–20261201, 243 visits have ≥ 3000 corrupted pixels in the shutter-closed stamps, in 230 of them on both R40 guiders: values at bias + 2^13…2^17 ADU (flipped high bits), up to 260310 ADU raw. Flag: `n_corrupt_closed`. Separately, R04_SG1 at some ROI positions has a fixed bright defect (~76k ADU above bias, columns 1–8).
+- **Slow streaks are rare**: they need the ROI within ~200 rows of a segment edge; 209 of 1795 bright unsaturated stars have ≥ 30 slow rows, and no visit has 2 per parallel direction (7 visits have 1 per direction).
+- **Spectra** (`streak_spectra.py`, runs `20261213_spectra`, `20261213_spectra_ctrl`; fixed pattern per row removed): x-centroid ASD ≈ 2 mas/√Hz from 8 to ~40 Hz, a cliff at 45–60 Hz, photon floor 0.09–0.21 mas/√Hz above ~100 Hz (matches 12,000 e- per row and σ_PSF ≈ 300 mas). Same shape on R40_SG1 (20260708) and R04_SG1 (20260626). Band RMS 8–250 Hz above floor (`band_rms_coherence.py`): 7.0–13.1 mas, giving e = 1.8e-4 to 9.8e-4.
+- **Coherence** R40_SG1 (focal-plane y) vs R44_SG1 (x), visit 2026070800027, 131 segments of 68 ms (no-coherence level 0.008): 0.54 at 44 Hz, 0.28 at 59 Hz, 0.2–0.25 at 88–102 Hz, and 0.10–0.16 at 410–640 Hz. Controls (pseudo-centroid on star-free columns, side-band right − left) are ≤ 0.02 everywhere. The 400–600 Hz coherence cannot be image motion (PSF-crossing transfer ≈ 0.01), so a common artifact that needs the star is not ruled out; the 44 Hz signal is not yet attributable.
+
+![x-centroid spectra, R40_SG1](figures/spectra_2026070800027_R40_SG1.png)
+![coherence R40_SG1 vs R44_SG1](figures/coherence_2026070800027_R40SG1_R44SG1.png)
+
+Next: explain the 400–600 Hz coherence; more pairs (same-axis and orthogonal; ROIROW ≈ 0 pairs overlap in time); stamp-concatenated spectra for 2–8 Hz; MTVMS accelerometers at 44 Hz; streak width (second moment) for PSF-shape oscillation.

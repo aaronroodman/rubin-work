@@ -50,8 +50,9 @@ def load(butler, visit, det_name, camera):
         explain=False))[0]
     with butler.getURI(ref).as_local() as loc, fitsio.FITS(loc.ospath) as f:
         hd = f[0].read_header()
-        cube = np.array([f[i].read() for i in range(1, len(f))], dtype=np.float64)
-        stmp = [f[i].read_header()["STMPTIME"] for i in range(1, len(f))]
+        idx = [i for i in range(1, len(f)) if f[i].get_exttype() == "IMAGE_HDU"]
+        cube = np.array([f[i].read() for i in idx], dtype=np.float64)
+        stmp = [f[i].read_header()["STMPTIME"] for i in idx]
     t = Time(stmp, scale="tai")
     return hd, cube, (t - t[0]).sec
 

@@ -8,7 +8,10 @@ the readout model predicts (slow/fast, above/below the star). Only the 200 x 200
 50 ms configuration is kept.
 
 Bias is the column median of stamps 0 and 1 (shutter closed); this first pass does not
-correct the streak itself.
+correct the streak itself. ``n_corrupt_closed`` counts raw pixels above 20000 ADU in those
+two stamps, the signature of flipped high bits. ``n_flat`` counts pixels within 1% of the
+star's peak in the median stamp; a flat top marks saturation, whose level is measured from
+the survey rather than assumed.
 """
 
 import argparse
@@ -23,7 +26,7 @@ from rubinwork.common import study_run
 from rubinwork.guider_roi import amp_name, amp_to_dvcs
 
 N_ROWS = 2000
-SAT_ADU = 40000.0  # working saturation level, guider/guide_star_saturation
+CORRUPT_RAW_ADU = 20000.0  # raw ADU in a shutter-closed stamp; bias is ~14000
 HALF_COL = 3       # streak half-width, columns
 BKG_COLS = (10, 25)
 
@@ -77,15 +80,9 @@ def region_rows(roirow, roirows, s):
     }
 
 
-def read_cube(path):
-    """Primary header and the stamp cube (stamp, row, col) of a ``guider_raw`` file.
-
-    fitsio, because astropy takes ~10x longer to decompress the 100+ tile-compressed HDUs.
-    """
-    with fitsio.FITS(str(path)) as f:
-        hd = f[0].read_header()
-        cube = np.array([f[i].read() for i in range(1, len(f))], dtype=np.float32)
-    return hd, cube
+def stamp_hdus(f):
+    """Indices of the stamp HDUs; older files end with two binary tables."""
+    return [i for i in range(1, len(f)) if f[i].get_exttype() == "IMAGE_HDU"]
 
 
 def measure(path, camera):
@@ -95,7 +92,10 @@ def measure(path, camera):
                                       "ROISEG", "N_STAMPS", "GDSSTART", "RAFTBAY", "CCDSLOT")}
         if cfg["ROIROWS"] != 200 or cfg["ROIMILLI"] != 50:
             return cfg
-        cube = np.array([f[i].read() for i in range(1, len(f))], dtype=np.float32)
+        cube = np.array([f[i].read() for i in stamp_hdus(f)], dtype=np.float32)
+    # Corrupted readouts (seen on R40) carry flipped high bits, adding 2^13-2^17 ADU to
+    # pixels even in shutter-closed stamps; no light can put a raw pixel there.
+    n_corrupt = int((cube[:2] > CORRUPT_RAW_ADU).sum())
     bias = np.median(cube[:2].reshape(-1, cube.shape[2]), axis=0)
     cube = cube - bias
     img = np.median(cube[2:], axis=0)
@@ -103,6 +103,9 @@ def measure(path, camera):
     s, c = np.unravel_index(int(np.argmax(sm)), sm.shape)
     r0, r1, c0, c1 = max(s - 4, 0), s + 5, max(c - 4, 0), c + 5
     peaks = cube[2:, r0:r1, c0:c1].max(axis=(1, 2))
+    # Saturation shows as a flat top: pixels within 1% of the peak of the median image.
+    core = img[r0:r1, c0:c1]
+    n_flat = int((core > 0.99 * core.max()).sum())
     b0, b1 = max(s - 7, 0), s + 8
     box = cube[2:, b0:b1, max(c - 7, 0):c + 8].sum(axis=(1, 2))
     det = camera[f"{cfg['RAFTBAY']}_{cfg['CCDSLOT']}"]
@@ -117,8 +120,8 @@ def measure(path, camera):
     out = dict(cfg, det_name=det.getName(), detector=det.getId(), amp=amp,
                par_axis=ax, par_sign=sg, star_row=int(s), star_col=int(c),
                peak_med=float(np.median(peaks)), peak_p95=float(np.percentile(peaks, 95)),
-               frac_sat=float(np.mean(peaks > SAT_ADU)), flux_med=float(np.median(box)),
-               n_stamps=int(cube.shape[0]))
+               peak_max=float(peaks.max()), n_flat=n_flat, flux_med=float(np.median(box)),
+               n_stamps=int(cube.shape[0]), n_corrupt_closed=n_corrupt)
     for k, m in reg.items():
         out[f"n_{k}"] = int(m.sum())
         out[f"lvl_{k}"] = float(np.mean(prof[m])) if m.any() else np.nan
