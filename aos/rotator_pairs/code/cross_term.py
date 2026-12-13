@@ -30,6 +30,9 @@ from rubinwork.common import study_run
 p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
 p.add_argument('--epochs', nargs='+', default=['old', 'v23pre', 'v23post'],
                choices=['old', 'v23pre', 'v23post'])
+p.add_argument('--recompute', action='store_true',
+               help='rebuild the pair sets even if this run directory already holds them')
+p.add_argument('--n-boot', type=int, default=50, help='night-bootstrap resamples per epoch')
 args = p.parse_args()
 
 EPOCH_DAYS = {'old': (20250415, 20251208), 'v23pre': (20251209, 20260418),
@@ -125,13 +128,8 @@ def huber_slope(x, y, extra=None):
     return res.params[1], res.bse[1]
 
 
-sci_all = load_visits()
-ccd = cwfs_science.load_table('ccd_visits', CWFS_VARIANT)
-se = fsm_reader.state_estimator(*FSM, dof_set='standard_22', n_modes=12)
-DOF22 = aos_state.DOF_SETS['standard_22']
-
-coef_rows, pair_sets = [], {}
-for epoch in args.epochs:
+def build_pairs(epoch, sci_all, ccd, se):
+    """Elevation and rotator pairs of one epoch with the camera DOF need at both ends."""
     lo, hi = EPOCH_DAYS[epoch]
     drop = [] if epoch == 'old' else sorted(
         [n for n in tf_lib.LUT_EPOCH_OFFSET_NIGHTS if n >= lo] + EXTRA_LUT_NIGHTS)
@@ -159,13 +157,31 @@ for epoch in args.epochs:
     both = both[both['d_need_dof6'].notna()].reset_index(drop=True)
     both['el_2_deg'] = both['el_1_deg'] + both['d_el_deg']
     both['rot_2_deg'] = both['rot_1_deg'] + both['d_rot_deg']
+    return both
+
+
+DOF22 = aos_state.DOF_SETS['standard_22']
+se = fsm_reader.state_estimator(*FSM, dof_set='standard_22', n_modes=12)
+pair_sets = {}
+for epoch in args.epochs:
+    path = run.path / f'pairs_{epoch}.parquet'
+    if path.exists() and not args.recompute:
+        pair_sets[epoch] = pd.read_parquet(path)
+        print(f'{epoch}: pair set read from {path.name}')
+        continue
+    if 'sci_all' not in globals():
+        sci_all = load_visits()
+        ccd = cwfs_science.load_table('ccd_visits', CWFS_VARIANT)
+    pair_sets[epoch] = build_pairs(epoch, sci_all, ccd, se)
+    pair_sets[epoch].to_parquet(path, index=False)
+
+coef_rows = []
+for epoch in args.epochs:
+    both = pair_sets[epoch]
     dB = basis(both['el_2_deg'], both['rot_2_deg']) - basis(both['el_1_deg'], both['rot_1_deg'])
-    for i, b in enumerate(BASIS):
-        both[f'd_{b}'] = dB[:, i]
-    pair_sets[epoch] = both
     print(f'{epoch}: {int((both.kind == "elevation").sum())} elevation pairs, '
-          f'{int((both.kind == "rotator").sum())} rotator pairs ({int(both.in_both.sum() // 2)} in '
-          f'both, counted once), {both.day_obs.nunique()} nights')
+          f'{int((both.kind == "rotator").sum())} rotator pairs, {int(both.in_both.sum())} in '
+          f'both (counted once), {both.day_obs.nunique()} nights')
     nights = both['day_obs'].to_numpy()
     for k in CAM:
         y = both[f'd_need_dof{k}'].to_numpy(float)
@@ -337,6 +353,275 @@ with PdfPages(run.path / 'cross_term.pdf') as pdf:
             ax.legend(fontsize=6)
     fig.suptitle('The cross-term in the pairs: binned Huber slopes (points, formal errors) against '
                  'the joint model derivative (lines)', fontsize=10)
+    pdf.savefig(fig)
+    plt.close(fig)
+    # ------------------------------------------------------------------ validation pages
+    import matplotlib.colors as mcolors
+    E_EDGES = np.array([25.0, 35.0, 45.0, 55.0, 65.0, 75.0, 90.0])  # [deg]
+    T_EDGES = np.arange(-90.0, 91.0, 15.0)                         # [deg]
+    EL_LEGS, ROT_LEGS = [30.0, 40.0, 50.0, 60.0, 75.0], [-60.0, -30.0, 30.0, 60.0]
+
+    def masks(ps):
+        return {'elevation pairs': np.asarray(ps['kind'].eq('elevation') | ps['in_both']),
+                'rotator pairs': np.asarray(ps['kind'].eq('rotator') | ps['in_both']),
+                'all pairs (joint fit)': np.ones(len(ps), bool)}
+
+    def mids(ps):
+        return ((ps['el_1_deg'] + 0.5 * ps['d_el_deg']).to_numpy(),
+                (ps['rot_1_deg'] + 0.5 * ps['d_rot_deg']).to_numpy())
+
+    def cell_text(ax, x_edges, y_edges, vals, fmt, colors):
+        for i in range(len(x_edges) - 1):
+            for j in range(len(y_edges) - 1):
+                v = vals[i, j]
+                if not np.isfinite(v):
+                    continue
+                ax.text(0.5 * (x_edges[i] + x_edges[i + 1]), 0.5 * (y_edges[j] + y_edges[j + 1]),
+                        fmt(v), ha='center', va='center', fontsize=6.5, color=colors[i, j])
+
+    def contrast(cmap, norm, vals):
+        rgba = cmap(norm(np.nan_to_num(vals, nan=1.0)))
+        lum = 0.299 * rgba[..., 0] + 0.587 * rgba[..., 1] + 0.114 * rgba[..., 2]
+        return np.where(lum > 0.5, 'k', 'w')
+
+    def mark_bounces(ax):
+        ax.plot(np.zeros(len(EL_LEGS)), EL_LEGS, '+', color='C3', ms=10, mew=2,
+                label='elevation bounce B (rotator 0 deg)')
+        ax.plot(ROT_LEGS, np.full(len(ROT_LEGS), ROT_BOUNCE_EL_DEG), 'x', color='C3', ms=9, mew=2,
+                label='rotator bounce B (elevation 70 deg)')
+        ax.plot([0.0], [70.0], 'o', mfc='none', mec='C3', ms=10, mew=2, label='bounce A')
+
+    # (a) Pairs per (elevation, rotator) cell.
+    cmap = plt.get_cmap('cividis')
+    fig, axs = plt.subplots(len(args.epochs), 3, figsize=(21, 5.3 * len(args.epochs)),
+                            layout='constrained', squeeze=False)
+    for row, epoch in zip(axs, args.epochs):
+        ps = pair_sets[epoch]
+        em, tm = mids(ps)
+        for ax, (name, m) in zip(row, masks(ps).items()):
+            H, _, _ = np.histogram2d(tm[m], em[m], bins=[T_EDGES, E_EDGES])
+            H = np.where(H > 0, H, np.nan)
+            norm = mcolors.LogNorm(vmin=1, vmax=max(np.nanmax(H), 2))
+            mesh = ax.pcolormesh(T_EDGES, E_EDGES, H.T, cmap=cmap, norm=norm)
+            fig.colorbar(mesh, ax=ax, label='pairs per cell (log scale)')
+            cell_text(ax, T_EDGES, E_EDGES, H, lambda v: f'{int(v)}', contrast(cmap, norm, H))
+            mark_bounces(ax)
+            ax.set_xlabel('pair midpoint camera rotator angle [deg]', fontsize=8)
+            ax.set_ylabel('pair midpoint elevation [deg]', fontsize=8)
+            ax.set_title(f'{epoch}: {name}, n = {int(m.sum())}', fontsize=9)
+        row[0].legend(fontsize=6, loc='lower left')
+    fig.suptitle('Number of pairs per (midpoint elevation, midpoint rotator angle) cell, by epoch; '
+                 'red marks = the bounce B and A conditions', fontsize=10)
+    pdf.savefig(fig)
+    plt.close(fig)
+
+    # (b) Local slopes against the joint model, per cell: pull = (data - model) / error.
+    MIN_CELL = 100
+    pull_rows = []
+    pcmap, pnorm = plt.get_cmap('RdBu_r'), mcolors.Normalize(vmin=-5, vmax=5)
+    for k in MAIN:
+        fig, axs = plt.subplots(len(args.epochs), 2, figsize=(15, 5.0 * len(args.epochs)),
+                                layout='constrained', squeeze=False)
+        for row, epoch in zip(axs, args.epochs):
+            ps = pair_sets[epoch]
+            c, _ = coef_of(epoch, k)
+            em, tm = mids(ps)
+            mk = masks(ps)
+            y = ps[f'd_need_dof{k}'].to_numpy(float)
+            for ax, kind in zip(row, ('elevation', 'rotator')):
+                P = np.full((len(T_EDGES) - 1, len(E_EDGES) - 1), np.nan)
+                for i in range(len(T_EDGES) - 1):
+                    for j in range(len(E_EDGES) - 1):
+                        m = (mk[f'{kind} pairs'] & (tm >= T_EDGES[i]) & (tm < T_EDGES[i + 1])
+                             & (em >= E_EDGES[j]) & (em < E_EDGES[j + 1]))
+                        if m.sum() < MIN_CELL or len(np.unique(ps['day_obs'][m])) < 3:
+                            continue
+                        e0, t0 = float(np.median(em[m])), float(np.median(tm[m]))
+                        if kind == 'elevation':
+                            X = np.column_stack([np.ones(m.sum()), ps['d_el_deg'][m]])
+                            dm = (basis(e0 + 0.5, t0) - basis(e0 - 0.5, t0)) @ c
+                        else:
+                            X = np.column_stack([np.ones(m.sum()), ps['d_rot_deg'][m],
+                                                 ps['d_el_deg'][m]])
+                            dm = (basis(e0, t0 + 0.5) - basis(e0, t0 - 0.5)) @ c
+                        res = sm.RLM(y[m], X, M=sm.robust.norms.HuberT()).fit()
+                        cov = VP.huber_cluster_cov(X, y[m], ps['day_obs'].to_numpy()[m], res.params,
+                                                   res.scale)
+                        err = np.sqrt(cov[1, 1])
+                        P[i, j] = (res.params[1] - dm) / err
+                        pull_rows.append(dict(epoch=epoch, dof=k, kind=kind, rot_lo=T_EDGES[i],
+                                              el_lo=E_EDGES[j], n=int(m.sum()), slope=res.params[1],
+                                              slope_err=err, model=dm, pull=P[i, j]))
+                mesh = ax.pcolormesh(T_EDGES, E_EDGES, P.T, cmap=pcmap, norm=pnorm)
+                fig.colorbar(mesh, ax=ax, label='pull (data - model) / clustered error')
+                cell_text(ax, T_EDGES, E_EDGES, P, lambda v: f'{v:+.1f}',
+                          np.where(np.abs(np.nan_to_num(P)) > 3, 'w', 'k'))
+                mark_bounces(ax)
+                fin = np.isfinite(P)
+                chi = float(np.nansum(P ** 2))
+                ax.set_title(f'{epoch}, {LABEL[k]}: {kind}-pair slope per cell against the model '
+                             f'derivative; chi2/dof = {chi:.0f}/{int(fin.sum())}', fontsize=9)
+                ax.set_xlabel('pair midpoint camera rotator angle [deg]', fontsize=8)
+                ax.set_ylabel('pair midpoint elevation [deg]', fontsize=8)
+        fig.suptitle(f'{LABEL[k]}: local Huber slope in each cell ({"d/d elevation"} for elevation '
+                     f'pairs, d/d rotator for rotator pairs) against the joint model, as a pull; '
+                     f'cells with >= {MIN_CELL} pairs and >= 3 nights', fontsize=10)
+        pdf.savefig(fig)
+        plt.close(fig)
+    pd.DataFrame(pull_rows).to_csv(run.path / 'cell_pulls.csv', index=False, float_format='%.6g')
+
+    # (c) Coefficients from the elevation-only, rotator-only and joint fits.
+    for k in MAIN:
+        fig, axs = plt.subplots(1, 6, figsize=(22, 4.2), layout='constrained')
+        g = coefs[coefs['dof'] == k]
+        for ax, cn in zip(axs, COEF):
+            for off, (name, mk_) in zip((-0.15, 0.0, 0.15), (('elevation', 's'), ('rotator', 'D'),
+                                                              ('joint', 'o'))):
+                h = g[g['fit'] == name].set_index('epoch').loc[args.epochs]
+                ax.errorbar(np.arange(len(args.epochs)) + off, h[cn], yerr=h[f'{cn}_err'], fmt=mk_,
+                            ms=5, capsize=2, label=f'{name} pairs' if name != 'joint' else 'joint')
+            ax.set_xticks(range(len(args.epochs)), args.epochs)
+            ax.axhline(0, color='0.6', lw=0.5)
+            ax.set_title(f'{cn} [{unit(k)}]', fontsize=9)
+        axs[0].legend(fontsize=7)
+        fig.suptitle(f'{LABEL[k]}: model coefficients from elevation pairs alone, rotator pairs '
+                     'alone and both, by epoch, +-1 sigma night-clustered (p: elevation; q: '
+                     'rotating offset; r: cross-term)', fontsize=10)
+        pdf.savefig(fig)
+        plt.close(fig)
+
+    # (d) Second harmonic in the rotator angle: refit with cos 2t and sin 2t added.
+    def basis2(e_deg, t_deg):
+        t = np.radians(np.broadcast_arrays(np.asarray(e_deg, float), np.asarray(t_deg, float))[1])
+        return np.concatenate([basis(e_deg, t_deg), np.stack([np.cos(2 * t), np.sin(2 * t)],
+                                                              axis=-1)], axis=-1)
+
+    h2_rows = []
+    fig, axs = plt.subplots(len(MAIN), 2, figsize=(15, 4.8 * len(MAIN)), layout='constrained',
+                            squeeze=False)
+    for row, k in zip(axs, MAIN):
+        for epoch in args.epochs:
+            ps = pair_sets[epoch]
+            dB2 = basis2(ps['el_2_deg'], ps['rot_2_deg']) - basis2(ps['el_1_deg'], ps['rot_1_deg'])
+            c2, cov2, _, _ = fit(dB2, ps[f'd_need_dof{k}'].to_numpy(float), ps['day_obs'].to_numpy())
+            h2_rows.append(dict(epoch=epoch, dof=k, label=LABEL[k], unit=unit(k),
+                                cos2t=c2[6], cos2t_err=np.sqrt(cov2[6, 6]),
+                                sin2t=c2[7], sin2t_err=np.sqrt(cov2[7, 7])))
+            c, cov = coef_of(epoch, k)
+            for ax, (eg, tg, e0, t0, xg) in zip(row, (
+                    (EL_GRID, np.zeros_like(EL_GRID), EL_BOUNCE[1], 0.0, EL_GRID),
+                    (np.full_like(ROT_GRID, ROT_BOUNCE_EL_DEG), ROT_GRID, ROT_BOUNCE_EL_DEG, 0.0,
+                     ROT_GRID))):
+                d1 = basis(eg, tg) - basis(e0, t0)
+                d2 = basis2(eg, tg) - basis2(e0, t0)
+                ax.plot(xg, d1 @ c, '-', color=COLOR[epoch], lw=2, label=f'{epoch}: first harmonic')
+                ax.plot(xg, d2 @ c2, '--', color=COLOR[epoch], lw=1.5,
+                        label=f'{epoch}: + cos 2t, sin 2t')
+        b = eb[eb['index'] == k]
+        row[0].errorbar(b['b_elev_deg'], b['delta'], yerr=b['err'], fmt='o', color='k', ms=4,
+                        capsize=2, label='elevation bounce')
+        b = rb[rb['index'] == k]
+        row[1].errorbar(b['b_rot_deg'], b['delta'], yerr=b['err'], fmt='o', color='k', ms=4,
+                        capsize=2, label='rotator bounce')
+        row[0].set_xlabel('elevation [deg] (rotator 0 deg)', fontsize=8)
+        row[1].set_xlabel('camera rotator angle [deg] (elevation 70 deg)', fontsize=8)
+        for ax in row:
+            ax.set_ylabel(f'{LABEL[k]} [{unit(k)}]')
+            ax.axhline(0, color='0.6', lw=0.5)
+            ax.legend(fontsize=6)
+    h2 = pd.DataFrame(h2_rows)
+    h2.to_csv(run.path / 'second_harmonic.csv', index=False, float_format='%.6g')
+    txt = '; '.join(f'{r.epoch} {r.label}: cos2t {r.cos2t:+.3g} +- {r.cos2t_err:.2g}, sin2t '
+                    f'{r.sin2t:+.3g} +- {r.sin2t_err:.2g} {r.unit}' for r in h2.itertuples())
+    fig.suptitle('Second harmonic test: joint model with and without cos 2t and sin 2t, at the bounce '
+                 'conditions\n' + txt, fontsize=8)
+    pdf.savefig(fig)
+    plt.close(fig)
+
+    # (e) Night bootstrap of the bounce predictions against the clustered errors.
+    rng = np.random.default_rng(20261213)
+    boot_rows = []
+    for epoch in args.epochs:
+        ps = pair_sets[epoch]
+        dB = basis(ps['el_2_deg'], ps['rot_2_deg']) - basis(ps['el_1_deg'], ps['rot_1_deg'])
+        nights_e = ps['day_obs'].to_numpy()
+        uniq = np.unique(nights_e)
+        idx_of = {n: np.nonzero(nights_e == n)[0] for n in uniq}
+        D_el = basis(EL_LEGS, np.zeros(len(EL_LEGS))) - basis(EL_BOUNCE[1], 0.0)
+        D_rot = basis(np.full(len(ROT_LEGS), ROT_BOUNCE_EL_DEG), ROT_LEGS) - basis(ROT_BOUNCE_EL_DEG, 0.0)
+        D = np.vstack([D_el, D_rot])
+        for k in MAIN:
+            y = ps[f'd_need_dof{k}'].to_numpy(float)
+            draws = []
+            for _ in range(args.n_boot):
+                ix = np.concatenate([idx_of[n] for n in rng.choice(uniq, len(uniq))])
+                X = np.column_stack([np.ones(len(ix)), dB[ix]])
+                ok = np.isfinite(y[ix])
+                r = sm.RLM(y[ix][ok], X[ok], M=sm.robust.norms.HuberT()).fit()
+                draws.append(D @ r.params[1:])
+            draws = np.array(draws)
+            c, cov = coef_of(epoch, k)
+            for i, (kind, at) in enumerate([('elevation', a) for a in EL_LEGS]
+                                           + [('rotator', a) for a in ROT_LEGS]):
+                boot_rows.append(dict(epoch=epoch, dof=k, label=LABEL[k], unit=unit(k), bounce=kind,
+                                      at_deg=at, model=D[i] @ c, err_clustered=np.sqrt(D[i] @ cov @ D[i]),
+                                      err_bootstrap=draws[:, i].std(ddof=1)))
+    boot = pd.DataFrame(boot_rows)
+    boot.to_csv(run.path / 'bootstrap.csv', index=False, float_format='%.6g')
+    fig, axs = plt.subplots(1, len(MAIN), figsize=(14, 5), layout='constrained', squeeze=False)
+    for ax, k in zip(axs[0], MAIN):
+        for epoch in args.epochs:
+            g = boot[(boot['dof'] == k) & (boot['epoch'] == epoch)]
+            for kind, mk_ in (('elevation', 'o'), ('rotator', 's')):
+                h = g[g['bounce'] == kind]
+                ax.plot(h['err_clustered'], h['err_bootstrap'], mk_, color=COLOR[epoch], ms=6,
+                        label=f'{epoch}, {kind} bounce legs')
+        lim = 1.1 * boot[boot['dof'] == k][['err_clustered', 'err_bootstrap']].to_numpy().max()
+        ax.plot([0, lim], [0, lim], color='0.6', lw=0.8)
+        ax.set_xlim(0, lim)
+        ax.set_ylim(0, lim)
+        ax.set_xlabel(f'night-clustered error of the prediction [{unit(k)}]', fontsize=8)
+        ax.set_ylabel(f'{args.n_boot}-resample night-bootstrap std [{unit(k)}]', fontsize=8)
+        ax.set_title(f'{LABEL[k]}: prediction errors at each bounce leg', fontsize=9)
+        ax.legend(fontsize=6)
+    fig.suptitle('Error check: night bootstrap against the clustered sandwich error, for the joint '
+                 'model at every bounce leg; line = equality', fontsize=10)
+    pdf.savefig(fig)
+    plt.close(fig)
+
+    # (f) Band split of the joint fit, v23post (or the last epoch run).
+    ep = 'v23post' if 'v23post' in args.epochs else args.epochs[-1]
+    ps = pair_sets[ep]
+    dB = basis(ps['el_2_deg'], ps['rot_2_deg']) - basis(ps['el_1_deg'], ps['rot_1_deg'])
+    bands = [b for b, n in ps['band'].value_counts().items() if n >= 5000]
+    fig, axs = plt.subplots(len(MAIN), 2, figsize=(15, 4.8 * len(MAIN)), layout='constrained',
+                            squeeze=False)
+    for row, k in zip(axs, MAIN):
+        for ib, band in enumerate(sorted(bands, key='ugrizy'.find)):
+            m = (ps['band'] == band).to_numpy()
+            cb, covb, n, _ = fit(dB[m], ps[f'd_need_dof{k}'].to_numpy(float)[m],
+                                 ps['day_obs'].to_numpy()[m])
+            for ax, (eg, tg, e0, t0, xg) in zip(row, (
+                    (EL_GRID, np.zeros_like(EL_GRID), EL_BOUNCE[1], 0.0, EL_GRID),
+                    (np.full_like(ROT_GRID, ROT_BOUNCE_EL_DEG), ROT_GRID, ROT_BOUNCE_EL_DEG, 0.0,
+                     ROT_GRID))):
+                v, e = predict(cb, covb, eg, tg, e0, t0)
+                ax.plot(xg, v, color=f'C{ib}', lw=1.8, label=f'band {band} ({n} pairs)')
+                ax.fill_between(xg, v - e, v + e, color=f'C{ib}', alpha=0.12)
+        b = eb[eb['index'] == k]
+        row[0].errorbar(b['b_elev_deg'], b['delta'], yerr=b['err'], fmt='o', color='k', ms=4,
+                        capsize=2, label='elevation bounce')
+        b = rb[rb['index'] == k]
+        row[1].errorbar(b['b_rot_deg'], b['delta'], yerr=b['err'], fmt='o', color='k', ms=4,
+                        capsize=2, label='rotator bounce')
+        row[0].set_xlabel('elevation [deg] (rotator 0 deg)', fontsize=8)
+        row[1].set_xlabel('camera rotator angle [deg] (elevation 70 deg)', fontsize=8)
+        for ax in row:
+            ax.set_ylabel(f'{LABEL[k]} [{unit(k)}]')
+            ax.axhline(0, color='0.6', lw=0.5)
+            ax.legend(fontsize=6)
+    fig.suptitle(f'Band split, {ep}: the joint model fit to each band alone, at the bounce '
+                 'conditions, band +-1 sigma night-clustered', fontsize=10)
     pdf.savefig(fig)
     plt.close(fig)
 print(f'Wrote {run.path}')
