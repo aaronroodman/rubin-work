@@ -79,3 +79,55 @@ variants:
     fitted_smatrix: sparse_with22@20261114
     bounce: T724_rotator_multi
     day_obs: [20261205, 20261206]
+
+  # In-focus corner-sensor (CWFS) A-B-A of the same bounces (source: cwfs_tables). The
+  # FAM fit table selects the visits and defines the legs, as for the FAM variants; the
+  # measurement is the triplet's in-focus member's corner wavefront, recovered by the
+  # linear corner recovery the science-visit pairs use. White noise only: no red term.
+  d14s-cwfs-22_12:
+    source: cwfs_tables
+    cwfs_variant: d14s-fam_infocus
+    scheme: "22_12"
+    intrinsic: batoid
+    fam_variant: d14-sparse
+    fitted_smatrix: sparse_with22@20261114
+
+  d14s-cwfs-T724-22_12:
+    source: cwfs_tables
+    cwfs_variant: d14s-fam_infocus
+    scheme: "22_12"
+    intrinsic: batoid
+    fam_variant: d14-sparse
+    fitted_smatrix: sparse_with22@20261114
+    bounce: T724_rotator
+    day_obs: [20260420, 20260513]
+
+  d14s-cwfs-T724-cam_5_5:
+    source: cwfs_tables
+    cwfs_variant: d14s-fam_infocus
+    scheme: cam_5_5
+    intrinsic: batoid
+    fam_variant: d14-sparse
+    fitted_smatrix: sparse_with22@20261114
+    bounce: T724_rotator
+    day_obs: [20260420, 20260513]
+
+  d14sr-cwfs-T724multi-22_12:
+    source: cwfs_tables
+    cwfs_variant: d14s-fam_infocus_rotstab
+    scheme: "22_12"
+    intrinsic: batoid
+    fam_variant: d14-sparse_rotstab
+    fitted_smatrix: sparse_with22@20261114
+    bounce: T724_rotator_multi
+    day_obs: [20261205, 20261206]
+
+  d14sr-cwfs-T724multi-cam_5_5:
+    source: cwfs_tables
+    cwfs_variant: d14s-fam_infocus_rotstab
+    scheme: cam_5_5
+    intrinsic: batoid
+    fam_variant: d14-sparse_rotstab
+    fitted_smatrix: sparse_with22@20261114
+    bounce: T724_rotator_multi
+    day_obs: [20261205, 20261206]

@@ -53,6 +53,9 @@ CWFS_VARIANT = 'd14-sparse_rso1224'
 FSM = ('sparse_with22', '20261114')
 NOLL = [4, 5, 6, 7, 8, 9, 10, 11, 14, 15, 20, 21, 22, 27, 28]
 DOF_SET, N_MODES = {'cam_5_5': ('camera_hexapod_5', 5), '22_12': ('standard_22', 12)}[SCHEME]
+BOUNCES_CWFS = {  # the same bounces from the in-focus corner sensors
+    'cam_5_5': ('d14s-cwfs-T724-cam_5_5', 'd14sr-cwfs-T724multi-cam_5_5'),
+    '22_12': ('d14s-cwfs-T724-22_12', 'd14sr-cwfs-T724multi-22_12')}[SCHEME]
 BOUNCES = {  # bounce_aba variant per scheme: (old two nights, multi-angle nights)
     'cam_5_5': ('d14s-batoid-T724-cam_5_5', 'd14sr-batoid-T724multi-cam_5_5'),
     '22_12': ('d14s-batoid-T724-22_12', 'd14sr-batoid-T724multi-22_12')}[SCHEME]
@@ -214,7 +217,7 @@ def chain(q, rot):
 
 # Bounce points: the old two nights (+60 deg) and the multi-angle nights.
 bounce = []
-for v in BOUNCES:
+for v in BOUNCES + BOUNCES_CWFS:
     try:
         st = bounce_aba.load_table('aba_state', v)
     except Exception as exc:  # a build not made yet: the plot goes without it
@@ -232,12 +235,15 @@ crow = []
 for q in HEX_Q:
     for r_ in legs:
         val, err = chain(q, r_)
-        b = bounce[(bounce['quantity'] == q) & (bounce['b_rot_deg'] == r_)]
-        bm = b['delta'].mean() if len(b) else np.nan
-        be = np.sqrt((b['err'] ** 2).sum()) / len(b) if len(b) else np.nan
-        crow.append(dict(quantity=q, label=DOF_LABEL[int(q[3:])], unit=dof_unit(int(q[3:])),
-                         rot_deg=r_, pairs=val, pairs_err=err, bounce=bm, bounce_err=be,
-                         n_bounce_nights=len(b)))
+        row = dict(quantity=q, label=DOF_LABEL[int(q[3:])], unit=dof_unit(int(q[3:])),
+                   rot_deg=r_, pairs=val, pairs_err=err)
+        for vs, tag in ((BOUNCES, ''), (BOUNCES_CWFS, '_cwfs')):
+            b = bounce[(bounce['quantity'] == q) & (bounce['b_rot_deg'] == r_)
+                       & bounce['variant'].isin(vs)]
+            row[f'bounce{tag}'] = b['delta'].mean() if len(b) else np.nan
+            row[f'bounce{tag}_err'] = np.sqrt((b['err'] ** 2).sum()) / len(b) if len(b) else np.nan
+            row[f'n_bounce{tag}_nights'] = len(b)
+        crow.append(row)
 chain_tab = pd.DataFrame(crow)
 
 ps.to_parquet(run.path / 'pairs.parquet', index=False)
@@ -295,8 +301,9 @@ with PdfPages(run.path / 'rotator_pairs.pdf') as pdf:
               'Chain from 0 at rotator 0 deg against the bounce B - A mean over nights:']
     for r_ in chain_tab.itertuples():
         lines.append(f'  {r_.label:<7} at {r_.rot_deg:+5.0f} deg: pairs {r_.pairs:+10.4g} +- '
-                     f'{r_.pairs_err:.2g}, bounce {r_.bounce:+10.4g} +- {r_.bounce_err:.2g} '
-                     f'{r_.unit} ({r_.n_bounce_nights} nights)')
+                     f'{r_.pairs_err:.2g}, bounce FAM {r_.bounce:+10.4g} +- {r_.bounce_err:.2g}, '
+                     f'CWFS {r_.bounce_cwfs:+10.4g} +- {r_.bounce_cwfs_err:.2g} {r_.unit} '
+                     f'({r_.n_bounce_nights} nights)')
     fig = plt.figure(figsize=(16, 11))
     fig.text(0.02, 0.98, '\n'.join(lines), fontsize=6.5, va='top', family='monospace')
     pdf.savefig(fig)
@@ -316,11 +323,13 @@ with PdfPages(run.path / 'rotator_pairs.pdf') as pdf:
                     label=f'{lo:g} to {hi:g} deg: {f["slope"]:+.3g} +- {f["slope_err_cl"]:.2g} '
                           f'{dof_unit(k)}/deg')
             ax.fill_between(xx, ys - es, ys + es, color=f'C{i}', alpha=0.25)
-        b = bounce[bounce['quantity'] == q]
-        for night, g in b.groupby('night'):
-            ax.errorbar(g['b_rot_deg'], g['delta'], yerr=g['err'], fmt=night_mark.get(night, 'o'),
-                        color='k', mfc='k' if night >= 20261205 else 'w', ms=5, capsize=2,
-                        label=f'bounce B - A, {night}')
+        for vs, off, col, src in ((BOUNCES, -1.5, 'k', 'FAM'), (BOUNCES_CWFS, 1.5, 'C7', 'CWFS')):
+            b = bounce[(bounce['quantity'] == q) & bounce['variant'].isin(vs)]
+            for night, g in b.groupby('night'):
+                ax.errorbar(g['b_rot_deg'] + off, g['delta'], yerr=g['err'],
+                            fmt=night_mark.get(night, 'o'), color=col,
+                            mfc=col if night >= 20261205 else 'w', ms=5, capsize=2,
+                            label=f'bounce {src}, {night}')
         ax.plot([ROT_REF_DEG], [0.0], 'o', mfc='none', mec='k', ms=7)
         for lo, _ in ROT_BINS[1:]:
             ax.axvline(lo, color='0.85', lw=0.5, zorder=0)
@@ -332,7 +341,7 @@ with PdfPages(run.path / 'rotator_pairs.pdf') as pdf:
     for ax in list(axs.flat)[len(HEX_Q):]:
         ax.axis('off')
     fig.suptitle(f'Hexapod DOF against camera rotator angle, {SCHEME_TXT}: bounce B - A per night '
-                 f'(black) and\n{NEED} rotator-pair bin slopes chained from 0 at 0 deg, one colour per '
+                 f'(black: FAM fit; grey: in-focus corner sensors) and\n{NEED} rotator-pair bin slopes chained from 0 at 0 deg, one colour per '
                  'midpoint-rotator bin, band +-1 sigma night-clustered; grey lines = bin edges',
                  fontsize=10)
     pdf.savefig(fig)

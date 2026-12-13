@@ -40,7 +40,7 @@ from sklearn.covariance import ledoit_wolf
 from . import legs as bl
 
 __all__ = ["SCHEMES", "leg_tables", "leg_visits", "aba_matrix", "white_noise", "red_noise",
-           "Recovery", "make_recovery", "run"]
+           "Recovery", "make_recovery", "CornerRecovery", "make_corner_recovery", "run"]
 
 SCHEMES = ("22_12", "rbr_50_50", "cam_5_5")
 """Recovery schemes `make_recovery` knows."""
@@ -338,6 +338,55 @@ def make_recovery(scheme, cfg, ofc_config_dir=None):
                 full_dof=bool(cfg['rbr_full_dof']))
         return Recovery(scheme, svd, solve, None, T_V, range(50))
     raise ValueError(f'unknown scheme {scheme!r}; known: {SCHEMES}')
+
+
+class CornerRecovery:
+    """Corner-sensor recovery with the `Recovery` interface: corner Zernikes to ΔDOF.
+
+    The linear recovery `rubinwork.aos_state.recover_optical_state` applies to a corner
+    wavefront (4 corners x the Noll indices, µm of wavefront in OCS), written as a matrix, so
+    `run` can difference corner wavefronts A–B–A exactly as it does DZ terms.
+
+    Attributes
+    ----------
+    scheme : `str`
+    dof_index, labels, units, forward, to_vmode, linear
+        As in `Recovery`; ``forward`` is the corner sensitivity, µm of wavefront per unit DOF.
+    kj : `list` [`tuple`]
+        ``(corner, j)`` per term: corner 1-4 in `rubinwork.visit_pairs.RAFTS` order, Noll j.
+    """
+
+    def __init__(self, scheme, state_estimator, n_modes, zk_noll):
+        from lsst.ts.intrinsic.wavefront.ofc_svd import LABELS_50DOF
+
+        from rubinwork import aos_state
+        basis = aos_state.corner_recovery_basis(state_estimator)
+        U, s, V = basis['U'][:, :n_modes], basis['s'][:n_modes], basis['V'][:, :n_modes]
+        w = basis['norm_vector']
+        self.scheme = scheme
+        self.dof_index = list(basis['dof_indices'])
+        self.labels = [LABELS_50DOF[i] for i in self.dof_index]
+        self.units = ['deg' if i in (3, 4, 8, 9) else 'um' for i in self.dof_index]
+        self.linear = w[:, None] * (V @ (U.T / s[:, None]))          # (n_dof, n_term)
+        self.forward = (basis['U'] * basis['s']) @ basis['V'].T / w  # (n_term, n_dof)
+        eye = np.zeros((len(self.dof_index), 50))
+        eye[np.arange(len(self.dof_index)), self.dof_index] = 1.0
+        self.to_vmode = aos_state.vmodes_from_dofs(eye, state_estimator, n_modes=n_modes)
+        self.kj = [(c + 1, j) for c in range(4) for j in zk_noll]
+        self.svd = None
+
+    def __call__(self, dz):
+        return np.asarray(dz) @ self.linear.T
+
+
+def make_corner_recovery(scheme, ofc_config_dir, zk_noll):
+    """`CornerRecovery` for ``22_12`` or ``cam_5_5`` on the matrix in `ofc_config_dir`."""
+    from rubinwork import aos_state
+    dof_set, n_modes = {'22_12': ('standard_22', 12), 'cam_5_5': ('camera_hexapod_5', 5)}[scheme]
+    se = aos_state.make_state_estimator(config_dir=None if ofc_config_dir is None
+                                        else str(ofc_config_dir), dof_set=dof_set, n_modes=n_modes)
+    se.ofc_data.zn_selected = list(zk_noll)
+    return CornerRecovery(scheme, se, n_modes, zk_noll)
 
 
 def run(W, visits, legs, rec, noise, red, term14, *, n_mc, seed, t0_min):

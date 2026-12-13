@@ -10,7 +10,8 @@ and the derivation. A pair measures need(e2, t2) - need(e1, t1), so each pair gi
 ``d(need) = a + sum_i c_i d(b_i)`` over the six basis functions b_i, fitted by Huber with
 night-clustered errors. The fit is made three ways per epoch: elevation pairs only, rotator
 pairs only, and both together (a pair in both sets counted once). The joint model is then
-evaluated at the bounce conditions: the elevation bounce at t = 0 deg against 70 deg
+evaluated at the bounce conditions, against the bounce from the FAM fit and from the in-focus
+corner sensors (CWFS): the elevation bounce at t = 0 deg against 70 deg
 elevation, and the rotator bounce at e = 70 deg against 0 deg rotator angle.
 
 Pair cuts are those of the two studies: elevation pairs |dEl| >= 2.5 deg, |dRot| < 5 deg;
@@ -51,6 +52,8 @@ BASIS = ['sin_e', 'cos_e', 'cos_t', 'sin_t', 'cos_e_cos_t', 'cos_e_sin_t']
 COEF = ['p1', 'p2', 'q1', 'q2', 'r1', 'r2']
 EL_BOUNCE = ('d14s-batoid-22_12', 70.0)          # variant, A elevation [deg]
 ROT_BOUNCE = ('d14s-batoid-T724-22_12', 'd14sr-batoid-T724multi-22_12')  # A = 0 deg, e = 70 deg
+EL_BOUNCE_CWFS = 'd14s-cwfs-22_12'  # the same bounces from the in-focus corner sensors
+ROT_BOUNCE_CWFS = ('d14s-cwfs-T724-22_12', 'd14sr-cwfs-T724multi-22_12')
 ROT_BOUNCE_EL_DEG = 70.0
 ROT_BINS = [(-90.0, -30.0), (-30.0, -5.0), (-5.0, 20.0), (20.0, 90.0)]  # [deg]
 EL_BINS = [(25.0, 45.0), (45.0, 60.0), (60.0, 70.0), (70.0, 85.0)]       # [deg]
@@ -148,12 +151,13 @@ def build_pairs(epoch, sci_all, ccd, se):
         dev50[:, k] = pvis[f'dev_dof{k}']
     trim50[:, DOF22] = sci_i.loc[vids, [f'dof{k}' for k in DOF22]].to_numpy(float)
     need50 = dev50 + VP.project_dofs(trim50, se, 12)
-    per = pd.DataFrame({f'need_dof{k}': need50[:, k] for k in CAM}, index=pvis.index)
+    # M2 dz (DOF 0) is carried for the thermal dz check; the model is fit to CAM only.
+    per = pd.DataFrame({f'need_dof{k}': need50[:, k] for k in [0] + CAM}, index=pvis.index)
     both = pd.concat([pe, pr], ignore_index=True)
     # A pair in both sets is counted once in the joint fit.
     both['in_both'] = both.duplicated(['visit_id_1', 'visit_id_2'], keep=False)
     both = both.drop_duplicates(['visit_id_1', 'visit_id_2'], keep='first').reset_index(drop=True)
-    both = VP.attach_deltas(both, per, [f'need_dof{k}' for k in CAM])
+    both = VP.attach_deltas(both, per, [f'need_dof{k}' for k in [0] + CAM])
     both = both[both['d_need_dof6'].notna()].reset_index(drop=True)
     both['el_2_deg'] = both['el_1_deg'] + both['d_el_deg']
     both['rot_2_deg'] = both['rot_1_deg'] + both['d_rot_deg']
@@ -210,6 +214,10 @@ eb = bounce_aba.load_table('aba_state', EL_BOUNCE[0])
 eb = eb[(eb['kind'] == 'dof') & eb['index'].isin(CAM)]
 rb = pd.concat([bounce_aba.load_table('aba_state', v) for v in ROT_BOUNCE], ignore_index=True)
 rb = rb[(rb['kind'] == 'dof') & rb['index'].isin(CAM)]
+ec = bounce_aba.load_table('aba_state', EL_BOUNCE_CWFS)
+ec = ec[(ec['kind'] == 'dof') & ec['index'].isin(CAM)]
+rc = pd.concat([bounce_aba.load_table('aba_state', v) for v in ROT_BOUNCE_CWFS], ignore_index=True)
+rc = rc[(rc['kind'] == 'dof') & rc['index'].isin(CAM)]
 
 mrows = []
 for epoch in args.epochs:
@@ -218,15 +226,17 @@ for epoch in args.epochs:
         for el in sorted(eb['b_elev_deg'].unique()):
             v, e = predict(c, cov, [el], [0.0], EL_BOUNCE[1], 0.0)
             b = eb[(eb['index'] == k) & (eb['b_elev_deg'] == el)]
+            bc = ec[(ec['index'] == k) & (ec['b_elev_deg'] == el)]
             mrows.append(dict(epoch=epoch, dof=k, label=LABEL[k], unit=unit(k), bounce='elevation',
                               at_deg=el, model=v[0], model_err=e[0], bounce_mean=b['delta'].mean(),
-                              n_nights=len(b)))
+                              bounce_cwfs_mean=bc['delta'].mean(), n_nights=len(b)))
         for t in sorted(rb['b_rot_deg'].unique()):
             v, e = predict(c, cov, [ROT_BOUNCE_EL_DEG], [t], ROT_BOUNCE_EL_DEG, 0.0)
             b = rb[(rb['index'] == k) & (rb['b_rot_deg'] == t)]
+            bc = rc[(rc['index'] == k) & (rc['b_rot_deg'] == t)]
             mrows.append(dict(epoch=epoch, dof=k, label=LABEL[k], unit=unit(k), bounce='rotator',
                               at_deg=t, model=v[0], model_err=e[0], bounce_mean=b['delta'].mean(),
-                              n_nights=len(b)))
+                              bounce_cwfs_mean=bc['delta'].mean(), n_nights=len(b)))
 mvb = pd.DataFrame(mrows)
 mvb.to_csv(run.path / 'model_vs_bounce.csv', index=False, float_format='%.6g')
 print(mvb[mvb['dof'].isin(MAIN)].to_string(index=False, float_format=lambda v: f'{v:+.4g}'))
@@ -265,8 +275,11 @@ with PdfPages(run.path / 'cross_term.pdf') as pdf:
                 ax.plot(EL_GRID, v, color=COLOR[epoch], lw=2, label=f'model {epoch}, t = 0 deg')
                 ax.fill_between(EL_GRID, v - e, v + e, color=COLOR[epoch], alpha=0.15)
             b = eb[eb['index'] == k]
-            ax.errorbar(b['b_elev_deg'], b['delta'], yerr=b['err'], fmt='o', color='k', ms=4,
-                        capsize=2, label='elevation bounce B - A, per night')
+            ax.errorbar(b['b_elev_deg'] - 0.6, b['delta'], yerr=b['err'], fmt='o', color='k', ms=4,
+                        capsize=2, label='elevation bounce B - A per night, FAM')
+            b = ec[ec['index'] == k]
+            ax.errorbar(b['b_elev_deg'] + 0.6, b['delta'], yerr=b['err'], fmt='D', color='C1',
+                        mfc='w', ms=4, capsize=2, label='elevation bounce B - A per night, CWFS')
             ax.plot([EL_BOUNCE[1]], [0.0], 'o', mfc='none', mec='k', ms=7)
             ax.axhline(0, color='0.6', lw=0.5)
             ax.set_xlabel('elevation [deg] (rotator 0 deg; A = 70 deg, open circle)', fontsize=8)
@@ -281,11 +294,12 @@ with PdfPages(run.path / 'cross_term.pdf') as pdf:
                                ROT_BOUNCE_EL_DEG, 0.0)
                 ax.plot(ROT_GRID, v, color=COLOR[epoch], lw=2, label=f'model {epoch}, e = 70 deg')
                 ax.fill_between(ROT_GRID, v - e, v + e, color=COLOR[epoch], alpha=0.15)
-            b = rb[rb['index'] == k]
-            for night, g in b.groupby('night'):
-                ax.errorbar(g['b_rot_deg'], g['delta'], yerr=g['err'], fmt='o', color='k',
-                            mfc='k' if night >= 20261205 else 'w', ms=5, capsize=2,
-                            label=f'rotator bounce B - A, {night}')
+            for pts, off, col, src in ((rb, -1.5, 'k', 'FAM'), (rc, 1.5, 'C1', 'CWFS')):
+                b = pts[pts['index'] == k]
+                for night, g in b.groupby('night'):
+                    ax.errorbar(g['b_rot_deg'] + off, g['delta'], yerr=g['err'], fmt='o', color=col,
+                                mfc=col if night >= 20261205 else 'w', ms=5, capsize=2,
+                                label=f'rotator bounce {src}, {night}')
             ax.plot([0.0], [0.0], 'o', mfc='none', mec='k', ms=7)
             ax.axhline(0, color='0.6', lw=0.5)
             ax.set_xlabel('camera rotator angle [deg] (elevation 70 deg; A = 0 deg, open circle)',
@@ -298,6 +312,37 @@ with PdfPages(run.path / 'cross_term.pdf') as pdf:
                      'band +-1 sigma night-clustered; bounce points 22/12', fontsize=10)
         pdf.savefig(fig)
         plt.close(fig)
+
+    # v23post alone, every camera DOF, against both bounce measurements.
+    ep = 'v23post' if 'v23post' in args.epochs else args.epochs[-1]
+    fig, axs = plt.subplots(len(CAM), 2, figsize=(15, 4.0 * len(CAM)), layout='constrained')
+    for row, k in zip(axs, CAM):
+        c, cov = coef_of(ep, k)
+        for ax, (eg, tg, e0, t0, xg, fam, cw, col) in zip(row, (
+                (EL_GRID, np.zeros_like(EL_GRID), EL_BOUNCE[1], 0.0, EL_GRID, eb, ec, 'b_elev_deg'),
+                (np.full_like(ROT_GRID, ROT_BOUNCE_EL_DEG), ROT_GRID, ROT_BOUNCE_EL_DEG, 0.0,
+                 ROT_GRID, rb, rc, 'b_rot_deg'))):
+            v, e = predict(c, cov, eg, tg, e0, t0)
+            ax.plot(xg, v, color=COLOR[ep], lw=2, label=f'joint model {ep}')
+            ax.fill_between(xg, v - e, v + e, color=COLOR[ep], alpha=0.2)
+            off = 0.6 if col == 'b_elev_deg' else 1.5
+            b = fam[fam['index'] == k]
+            ax.errorbar(b[col] - off, b['delta'], yerr=b['err'], fmt='o', color='k', ms=4,
+                        capsize=2, label='bounce per night, FAM')
+            b = cw[cw['index'] == k]
+            ax.errorbar(b[col] + off, b['delta'], yerr=b['err'], fmt='D', color='C1', mfc='w', ms=4,
+                        capsize=2, label='bounce per night, in-focus CWFS')
+            ax.plot([e0 if col == 'b_elev_deg' else t0], [0.0], 'o', mfc='none', mec='k', ms=7)
+            ax.axhline(0, color='0.6', lw=0.5)
+            ax.set_ylabel(f'{LABEL[k]} [{unit(k)}]')
+            ax.legend(fontsize=6)
+        row[0].set_xlabel('elevation [deg] (rotator 0 deg)', fontsize=8)
+        row[1].set_xlabel('camera rotator angle [deg] (elevation 70 deg)', fontsize=8)
+    fig.suptitle(f'{ep}: joint elevation x rotator model (22/12) at the bounce conditions against '
+                 'the bounce from the FAM fit (black) and the in-focus corner sensors (orange)',
+                 fontsize=10)
+    pdf.savefig(fig)
+    plt.close(fig)
 
     # How the cross-term shows in the data: elevation slope by rotator angle and rotator slope
     # by elevation, binned pair fits against the joint model's derivatives.
@@ -531,8 +576,8 @@ with PdfPages(run.path / 'cross_term.pdf') as pdf:
             ax.legend(fontsize=6)
     h2 = pd.DataFrame(h2_rows)
     h2.to_csv(run.path / 'second_harmonic.csv', index=False, float_format='%.6g')
-    txt = '; '.join(f'{r.epoch} {r.label}: cos2t {r.cos2t:+.3g} +- {r.cos2t_err:.2g}, sin2t '
-                    f'{r.sin2t:+.3g} +- {r.sin2t_err:.2g} {r.unit}' for r in h2.itertuples())
+    txt = '\n'.join(f'{r.epoch} {r.label}: cos2t {r.cos2t:+.3g} +- {r.cos2t_err:.2g}, sin2t '
+                     f'{r.sin2t:+.3g} +- {r.sin2t_err:.2g} {r.unit}' for r in h2.itertuples())
     fig.suptitle('Second harmonic test: joint model with and without cos 2t and sin 2t, at the bounce '
                  'conditions\n' + txt, fontsize=8)
     pdf.savefig(fig)

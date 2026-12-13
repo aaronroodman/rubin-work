@@ -5,7 +5,8 @@ slopes are chained from 0 at 70 deg, the bounce reference: the 65-75 deg bin pas
 at 70 deg and each lower bin starts where the bin above ends. The chain is compared with the
 bounce B − A mean at each leg (75, 60, 50, 40 and 30 deg). The bounce plays no part in placing
 the chain. Writes ``bounce_compare.csv``, ``chain_hexapods.png``, ``summary.md`` and
-``elevation_{hexapods,m1m3_modes,m2_modes}.png`` into a dated run directory.
+``elevation_{hexapods,m1m3_modes,m2_modes}{,_v23post}.png`` into a dated run directory. The
+figures carry the bounce from the FAM fit and from the in-focus corner sensors (CWFS).
 
     python aos/elevation_pairs/code/bounce_compare.py
 """
@@ -25,6 +26,7 @@ STUDY = data_root() / 'studies' / 'aos' / 'elevation_pairs'
 EPOCHS = ('old', 'v23', 'v23pre', 'v23post', 'all')
 RUN_FMT = '20261209_bins5_d14s_22_12_dt5min_del2p5_noaz_{}_proj'
 BOUNCE_VARIANT = 'd14s-batoid-22_12'
+BOUNCE_CWFS = 'd14s-cwfs-22_12'  # the same bounce from the in-focus corner sensors
 BOUNCE_REF_EL_DEG = 70.0
 EL_BINS = [(25.0, 35.0), (35.0, 45.0), (45.0, 55.0), (55.0, 65.0), (65.0, 75.0)]  # [deg]
 LEGS_DEG = [75.0, 60.0, 50.0, 40.0, 30.0]  # bounce B elevations
@@ -159,13 +161,17 @@ def main():
     st = bounce_aba.load_table('aba_state', BOUNCE_VARIANT)
     st['quantity'] = np.where(st['kind'] == 'vmode', 'v' + st['index'].astype(str),
                               'dof' + st['index'].astype(str))
-    epochs = [e for e in ('old', 'v23pre', 'v23post') if e in meta]
-    figs = (('elevation_hexapods.png', 'Hexapod DOF', qs, (2, 5)),
-            ('elevation_m1m3_modes.png', 'M1M3 bending modes',
-             [f'dof{k}' for k in range(10, 17)], (2, 4)),
-            ('elevation_m2_modes.png', 'M2 bending modes',
-             [f'dof{k}' for k in range(30, 35)], (1, 5)))
-    for fname, what, fq, (nr, nc) in figs:
+    sc = bounce_aba.load_table('aba_state', BOUNCE_CWFS)
+    sc['quantity'] = np.where(sc['kind'] == 'vmode', 'v' + sc['index'].astype(str),
+                              'dof' + sc['index'].astype(str))
+    all_epochs = [e for e in ('old', 'v23pre', 'v23post') if e in meta]
+    figs = [(f'elevation_{name}{tag}.png', what, fq, shape, eps)
+            for tag, eps in (('', all_epochs), ('_v23post', ['v23post']))
+            for name, what, fq, shape in (
+                ('hexapods', 'Hexapod DOF', qs, (2, 5)),
+                ('m1m3_modes', 'M1M3 bending modes', [f'dof{k}' for k in range(10, 17)], (2, 4)),
+                ('m2_modes', 'M2 bending modes', [f'dof{k}' for k in range(30, 35)], (1, 5)))]
+    for fname, what, fq, (nr, nc), epochs in figs:
         fig, axs = plt.subplots(nr, nc, figsize=(4.4 * nc, 4 * nr), layout='constrained',
                                 squeeze=False)
         for ax, q in zip(axs.flat, fq):
@@ -174,8 +180,11 @@ def main():
                 ax.plot(KNOTS_DEG, ys, '-', color=COLOR[e], lw=2, label=e)
                 ax.fill_between(KNOTS_DEG, ys - es, ys + es, color=COLOR[e], alpha=0.15)
             bq = st[st['quantity'] == q]
-            ax.errorbar(bq['b_elev_deg'], bq['delta'], yerr=bq['err'], fmt='o', color='k',
-                        ms=4, capsize=2, label='bounce B − A, per night')
+            ax.errorbar(bq['b_elev_deg'] - 0.6, bq['delta'], yerr=bq['err'], fmt='o', color='k',
+                        ms=4, capsize=2, label='bounce B − A per night, FAM')
+            cq = sc[sc['quantity'] == q]
+            ax.errorbar(cq['b_elev_deg'] + 0.6, cq['delta'], yerr=cq['err'], fmt='D', color='C1',
+                        mfc='w', ms=4, capsize=2, label='bounce B − A per night, in-focus CWFS')
             ax.plot([BOUNCE_REF_EL_DEG], [0.0], 'o', mfc='none', mec='k', ms=6)
             ax.axhline(0, color='0.6', lw=0.5)
             for lo, _ in EL_BINS[1:]:
@@ -185,9 +194,10 @@ def main():
         for ax in list(axs.flat)[len(fq):]:
             ax.axis('off')
         axs.flat[0].legend(fontsize=7)
-        fig.suptitle(f'{what} against elevation: bounce B − A per night (points; A = 70 deg, '
-                     'open circle) and R(Dev) + Pi(Trim + dLUT) elevation-pair bin slopes chained '
-                     'from 0 at 70 deg, by epoch, band ±1σ night-clustered; grey lines = bin edges',
+        fig.suptitle(f'{what} against elevation: bounce B − A per night from the FAM fit (black) '
+                     'and the in-focus corner sensors (orange; A = 70 deg, open circle), and\n'
+                     'R(Dev) + Pi(Trim + dLUT) elevation-pair bin slopes chained from 0 at 70 deg, '
+                     f'{", ".join(epochs)}, band ±1σ night-clustered; grey lines = bin edges',
                      fontsize=10)
         fig.savefig(run.path / fname, dpi=130)
         plt.close(fig)

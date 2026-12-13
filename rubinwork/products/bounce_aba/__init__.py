@@ -24,6 +24,13 @@ A variant is one (scheme, intrinsic) pair (``variants.yaml``):
   intrinsic ``miw``: the DZ refit of a ``miw`` build;
 - ``fitted_smatrix``: the sensitivity matrix, a ``fitted_smatrix`` build; an MIW
   variant takes its MIW's. Without one, the ts_config_mttcs matrix.
+- ``source: cwfs_tables`` (default ``fam_tables``): the same visits and legs, but each
+  FAM triplet is measured by its in-focus member's corner wavefront (the ``cwfs_tables``
+  variant named by ``cwfs_variant``), recovered by the linear corner recovery of
+  `rubinwork.bounce.aba.CornerRecovery` (22/12 or cam_5_5, on the ``fitted_smatrix``),
+  which the science-visit pairs also use. ``aba_dz`` then holds the corner Zernikes:
+  ``k`` is the corner (1-4: R00, R04, R40, R44) and ``j`` the Noll index. The noise model
+  has white noise only; there is no red-noise term.
 
 A build writes four tables:
 

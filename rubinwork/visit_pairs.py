@@ -139,6 +139,46 @@ def corner_deviation(ccd, visit_ids, zk_noll=aos_state.ZK_NOLL):
     return wide[np.isfinite(wide.to_numpy()).all(axis=1)]
 
 
+def corner_deviation_donuts(donuts, zk_noll):
+    """Per-visit OCS corner deviation from a `cwfs_tables` ``donuts`` table.
+
+    The `corner_deviation` layout from per-donut rows: per half-chip the median of
+    ``zk_OCS - zk_intrinsic_OCS`` over its donuts, then per raft the mean of its two halves.
+
+    Parameters
+    ----------
+    donuts : `pandas.DataFrame`
+        ``day_obs``, ``fam_seq_num``, ``detector`` (``R00_SW0`` ...), and the per-donut arrays
+        ``zk_OCS`` and ``zk_intrinsic_OCS`` in µm of wavefront, ordered as `zk_noll`.
+    zk_noll : `list` [`int`]
+        The Noll indices of those arrays.
+
+    Returns
+    -------
+    z_dev : `pandas.DataFrame`
+        Columns ``day_obs``, ``seq_num`` (the FAM key visit) and ``4 * len(zk_noll)`` columns
+        ``z{j}_{raft}``, corner-major in `RAFTS` order, µm of wavefront in OCS. Only visits with
+        both halves of every raft and every value finite.
+
+    Notes
+    -----
+    No donut quality cut is applied; `cwfs_science` medians are over quality-cut donuts.
+    """
+    zk = np.stack(donuts['zk_OCS'].to_numpy()) - np.stack(donuts['zk_intrinsic_OCS'].to_numpy())
+    df = pd.DataFrame({f'z{j}': zk[:, i] for i, j in enumerate(zk_noll)})
+    df = df.assign(day_obs=donuts['day_obs'].to_numpy(), seq_num=donuts['fam_seq_num'].to_numpy(),
+                   raft=donuts['detector'].str[:3].to_numpy(), half=donuts['detector'].to_numpy())
+    half = df.groupby(['day_obs', 'seq_num', 'raft', 'half']).median()
+    n = half.groupby(['day_obs', 'seq_num', 'raft']).size()
+    raft = half.groupby(['day_obs', 'seq_num', 'raft']).mean()[n == 2]
+    wide = raft.unstack('raft')
+    want = [(f'z{j}', r) for r in RAFTS for j in zk_noll]
+    wide = wide.reindex(columns=pd.MultiIndex.from_tuples(want))
+    wide.columns = [f'{z}_{r}' for z, r in want]
+    wide = wide[np.isfinite(wide.to_numpy()).all(axis=1)]
+    return wide.reset_index()
+
+
 def recover_states(z_dev, trim, state_estimator, n_modes, dof_set='standard_22'):
     """Deviation DOF, Trim and optical state per visit, in DOF and v-mode space.
 
