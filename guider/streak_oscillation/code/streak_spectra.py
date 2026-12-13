@@ -30,6 +30,7 @@ from rubinwork.common import study_run  # noqa: E402
 from rubinwork.guider_readout import (GuiderTiming, fit_stamp_clock, line_time,  # noqa: E402
                                       star_crossing)
 
+from band_rms_coherence import coherence_figure  # noqa: E402
 from plot_examples import load  # noqa: E402
 
 PIX_ARCSEC = 0.2
@@ -43,6 +44,8 @@ def parse_args(argv=None):
     p.add_argument("examples", nargs="+", help="visit_id:det_name")
     p.add_argument("--repo", default="embargo")
     p.add_argument("--label", default="spectra")
+    p.add_argument("--pair", nargs=2, action="append", default=[], metavar=("A", "B"),
+                   help="visit_id:det_name of two examples; adds a coherence page")
     return p.parse_args(argv)
 
 
@@ -183,7 +186,15 @@ def main(argv=None):
                 "fflux": r["fflux"].ravel(), "ctrl_lr_adu": r["ctrl_lr"].ravel(),
                 "pxc_arcsec": r["pxc_arcsec"].ravel()}))
             print(visit, det_name, r["n_stamps"], "stamps", r["n_rows"], "rows", flush=True)
-    pd.concat(recs).to_parquet(run.path / f"{args.label}_samples.parquet")
+        samples = pd.concat(recs)
+        for a, b in args.pair:
+            (va, da), (vb, db) = a.split(":"), b.split(":")
+            if va != vb:
+                raise ValueError(f"pair must be in one visit: {a} {b}")
+            fig = coherence_figure(samples, int(va), da, db)
+            pdf.savefig(fig)
+            plt.close(fig)
+    samples.to_parquet(run.path / f"{args.label}_samples.parquet")
     print(f"wrote {run.path}")
 
 

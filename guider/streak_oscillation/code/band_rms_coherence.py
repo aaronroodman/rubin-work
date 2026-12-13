@@ -77,6 +77,35 @@ def coherence(a, b, col="xc_arcsec"):
     return f, np.abs(cab) ** 2 / (pa * pb), np.angle(cab, deg=True), nseg
 
 
+def coherence_figure(s, v, da, db, verbose=False):
+    """Coherence page for guiders `da` and `db` of visit `v`, with the pseudo-centroid control."""
+    a = s[(s.visit_id == v) & (s.det_name == da)]
+    b = s[(s.visit_id == v) & (s.det_name == db)]
+    f, coh, ph, nseg = coherence(a, b)
+    coh_c = coherence(a, b, "pxc_arcsec")[1] if "pxc_arcsec" in s else None
+    fig, ax = plt.subplots(2, 1, figsize=(11, 8.5), sharex=True)
+    ax[0].semilogx(f[1:], coh[1:], ".-", label="streak x-centroid")
+    if coh_c is not None:
+        ax[0].semilogx(f[1:], coh_c[1:], ".-", label="control: pseudo-centroid on star-free columns")
+    ax[0].axhline(1.0 / nseg, color="gray", lw=0.5, label="1 / n_segments (no coherence)")
+    ax[0].legend(fontsize=8)
+    ax[0].set_ylabel("magnitude-squared coherence (dimensionless)")
+    ax[0].set_title(f"Magnitude-squared coherence of streak x-centroids, {da} vs {db}, visit {v}; "
+                    f"{nseg} segments of {2 * (len(f) - 1) * DT * 1e3:.0f} ms", fontsize=10)
+    ax[1].semilogx(f[1:], ph[1:], ".")
+    ax[1].set_ylabel("cross-spectrum phase (deg)")
+    ax[1].set_xlabel("frequency (Hz)")
+    ax[1].set_title("Cross-spectrum phase, streak x-centroids", fontsize=10)
+    for a_ in ax:
+        a_.axvspan(5, 250, color="0.9", zorder=0)
+    fig.tight_layout()
+    if verbose:
+        cc = coh_c if coh_c is not None else np.full_like(coh, np.nan)
+        for fi, ci, pi, ki in zip(f[1:], coh[1:], ph[1:], cc[1:]):
+            print(f"  {fi:6.1f} Hz  coherence {ci:.2f}  phase {pi:6.0f} deg  control {ki:.2f}")
+    return fig
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("samples")
@@ -99,32 +128,8 @@ def main(argv=None):
               f"{e:.1e} (dimensionless); visit e {vis.loc[v, 'e_med']:.3f}")
     if args.pair:
         v, da, db = int(args.pair[0]), args.pair[1], args.pair[2]
-        a = s[(s.visit_id == v) & (s.det_name == da)]
-        b = s[(s.visit_id == v) & (s.det_name == db)]
-        f, coh, ph, nseg = coherence(a, b)
-        if "pxc_arcsec" in s:
-            _, coh_c, _, _ = coherence(a, b, "pxc_arcsec")
-        else:
-            coh_c = None
-        fig, ax = plt.subplots(2, 1, figsize=(8, 6), sharex=True)
-        ax[0].semilogx(f[1:], coh[1:], ".-", label="streak x-centroid")
-        if coh_c is not None:
-            ax[0].semilogx(f[1:], coh_c[1:], ".-", label="control: pseudo-centroid on star-free columns")
-            ax[0].legend(fontsize=7)
-        ax[0].set_ylabel("magnitude-squared coherence (dimensionless)")
-        ax[0].axhline(1.0 / nseg, color="gray", lw=0.5)  # expected for no coherence
-        ax[0].set_title(f"x-centroid coherence, {da} vs {db}, visit {v}, {nseg} segments; "
-                        "gray line 1/n_segments", fontsize=9)
-        ax[1].semilogx(f[1:], ph[1:], ".")
-        ax[1].set_ylabel("cross-spectrum phase (deg)")
-        ax[1].set_xlabel("frequency (Hz)")
-        for a_ in ax:
-            a_.axvspan(5, 250, color="0.9", zorder=0)
-        fig.tight_layout()
+        fig = coherence_figure(s, v, da, db, verbose=True)
         fig.savefig(args.out, dpi=70)
-        cc = coh_c if coh_c is not None else np.full_like(coh, np.nan)
-        for fi, ci, pi, ki in zip(f[1:], coh[1:], ph[1:], cc[1:]):
-            print(f"  {fi:6.1f} Hz  coherence {ci:.2f}  phase {pi:6.0f} deg  control {ki:.2f}")
 
 
 if __name__ == "__main__":
