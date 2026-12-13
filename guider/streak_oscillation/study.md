@@ -41,3 +41,12 @@ Study created. Plan reviewed with Aaron: 200 × 200 px / 50 ms guider configurat
 ![coherence R40_SG1 vs R44_SG1](figures/coherence_2026070800027_R40SG1_R44SG1.png)
 
 Next: explain the 400–600 Hz coherence; more pairs (same-axis and orthogonal; ROIROW ≈ 0 pairs overlap in time); stamp-concatenated spectra for 2–8 Hz; MTVMS accelerometers at 44 Hz; streak width (second moment) for PSF-shape oscillation.
+
+### 2026-12-13 — rotator check; `guider_streaks` product built, not yet run
+
+- Esteves rotator oscillation (`lsstcam_rotator_theta.pdf`, kept local, not in git): 0.3–0.5 Hz, δθ 0.77 arcsec RMS, ≈ 25 mas RMS arc at the guiders. Outside the streak band (segments ≤ 145 ms, mean removed, so ≥ ~8 Hz); it explains none of the 8–250 Hz power. A rigid rotation or translation gives 0° or 180° between guiders; the 44 Hz coherence phase is 45°, to recheck with the serial-axis signs now in the census.
+- Product design agreed with Aaron (`products_proposal.md`): keep raw cutouts; selection as proposed; nights from 20260601, June both configurations, later 200 × 200 / 50 ms only; streak tables go into `value_added`; `visit_telemetry` to be extended to today.
+- `rubinwork/guider_streak.py` (extraction library) and `rubinwork/products/guider_streaks/` (variant `v1`; builder `builders/build_night.py`; `submit_nights.sh` Slurm array; tests incl. a sinusoid-recovery check of the spectra) committed `ad823a7`. Welch segments 32, 64, 128 rows (23, 47, 93 ms). Amplifiers with < 3 saturated stars use a 45,000 ADU default plateau, which rejects some bright stars (e.g. 20260626 seq 600 R04_SG1).
+- 72 nights 20260601–20261212, 47,989 exposures (≈ 384,000 guider files). Nights files: `guider/logs/guider_streaks_nights_20260601_20261212.txt` and `..._test.txt` (20261127).
+
+Next: Aaron's OK for the one-night test job, then the 72-night array; then the `value_added` `guider_streak` and `guider_streak_pairs` tables.
