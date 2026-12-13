@@ -50,3 +50,12 @@ Next: explain the 400–600 Hz coherence; more pairs (same-axis and orthogonal; 
 - 72 nights 20260601–20261212, 47,989 exposures (≈ 384,000 guider files). Nights files: `guider/logs/guider_streaks_nights_20260601_20261212.txt` and `..._test.txt` (20261127).
 
 Next: Aaron's OK for the one-night test job, then the 72-night array; then the `value_added` `guider_streak` and `guider_streak_pairs` tables.
+
+### 2026-12-13 — `guider_streaks` v1 built, 72 nights
+
+- Saturation levels from `guider/guide_star_saturation` (interior ~50,800 ADU, end amplifiers ~60,000 ADU above bias) went into the v1 selection before the build (`415dc45`).
+- Slurm jobs 49777926 (test, 20261127, 5.5 min on 4 CPUs) and 49778094 (71 nights, all COMPLETED). 384,647 guider files of 48,118 exposures; **4681 selected streaks in 4040 visits** (x serial axis 2470, y 2211; upper 2447, lower 2234); 2609 in June, 1403 July, 669 Oct–Dec. Cutouts 8.3 GB.
+- Rejections: faint 174,185; other configuration 122,724; no slow streak 44,676; saturated 16,126; corrupt 13,188; edge 7050; error 1569; not isolated 145.
+- `corrupt` mixes two things: R40 flipped bits (both guiders, 20261126–20261201, 234–633 files per guider per night) and the fixed R04_SG1 bright defect (28–232 files every night).
+- 1560 files failed the stamp-clock fit (`LinAlgError`, SVD did not converge), mostly 20260608, 20260609, 20260703, 20260712, 20260714; 9 had no stamps. To fix with a guard and an in-place rebuild of those nights.
+- Only 347 visits have streaks on both serial axes, and 3 have ≥ 2 on each, so per-visit rigid-body fits will be rare; per-guider statistics are the main use.
