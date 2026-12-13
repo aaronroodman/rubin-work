@@ -1,0 +1,56 @@
+import numpy as np
+import pytest
+
+from rubinwork import guider_streak as gs
+from rubinwork.products.guider_streaks import reader
+
+CUTS = dict(reader.variant_config()["cuts"], configs=[[200, 50]])
+GOOD = dict(roirows=200, roimilli=50, roicols=200, n_corrupt_closed=0, star_row=100,
+            star_col=100, peak_med=10000.0, peak_max=12000.0, n_flat=1, n_slow_hi=120,
+            n_slow_lo=0, other_peak_frac=0.0)
+
+
+def test_variant_config():
+    cfg = reader.variant_config()
+    assert reader.PRODUCT_VARIANT in reader.variants()
+    assert reader.configs_for_night(20260615) == [[200, 50], [400, 200]]
+    assert reader.configs_for_night(20261127) == [[200, 50]]
+    assert reader.plateau("NO_SUCH", "C00") == cfg["plateau_default_adu"]
+
+
+@pytest.mark.parametrize("change,reason", [
+    ({}, ""),
+    ({"roirows": 400, "roimilli": 200}, "config"),
+    ({"n_corrupt_closed": 5000}, "corrupt"),
+    ({"peak_med": 100.0}, "faint"),
+    ({"n_flat": 6}, "saturated"),
+    ({"peak_max": 44000.0}, "saturated"),
+    ({"star_col": 3}, "edge"),
+    ({"n_slow_hi": 10}, "no_slow_streak"),
+    ({"other_peak_frac": 0.5}, "not_isolated"),
+])
+def test_select(change, reason):
+    assert gs.select(dict(GOOD, **change), CUTS, 50000.0) == reason
+
+
+def test_spectra_recovers_sinusoid_amplitude():
+    # A 100 Hz sinusoid of amplitude A mas in x-centroid; white noise elsewhere.
+    dt, n_stamps, n_rows, amp_mas, f0 = 0.727e-3, 120, 150, 5.0, 100.0
+    rng = np.random.default_rng(1)
+    k, j = np.meshgrid(np.arange(n_stamps), np.arange(n_rows), indexing="ij")
+    t = k * 0.222 + j * dt + rng.uniform(0, 1, size=(n_stamps, 1))  # random phase per stamp
+    xc = amp_mas * 1e-3 * np.sin(2 * np.pi * f0 * t) + 1e-4 * rng.normal(size=t.shape)
+    ser = dict(stamp=k.ravel(), row=j.ravel(), side=np.full(k.size, "hi"),
+               dwell_s=np.full(k.size, dt), xc_arcsec=xc.ravel(),
+               xw_arcsec=np.zeros(k.size), flux_adu=np.full(k.size, 1e4),
+               pxc_arcsec=np.zeros(k.size), lvl_adu=np.zeros(k.size))
+    rows = [r for r in gs.spectra(ser, (128,)) if r["quantity"] == "xc_arcsec"]
+    f = np.array([r["freq_hz"] for r in rows])
+    asd = np.array([r["asd"] for r in rows])
+    df = f[1] - f[0]
+    # Power summed over the line, with the Hann window's equivalent noise bandwidth (1.5
+    # bins), is the sinusoid's mean square A^2 / 2.
+    band = np.abs(f - f0) < 3 * df
+    power = (asd[band] ** 2).sum() * df
+    assert np.sqrt(2 * power) == pytest.approx(amp_mas, rel=0.1)
+    assert f[np.argmax(asd)] == pytest.approx(f0, abs=df)
