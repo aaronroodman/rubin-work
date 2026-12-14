@@ -37,8 +37,7 @@ Study created. Plan reviewed with Aaron: 200 × 200 px / 50 ms guider configurat
 - **Spectra** (`streak_spectra.py`, runs `20261213_spectra`, `20261213_spectra_ctrl`; fixed pattern per row removed): x-centroid ASD ≈ 2 mas/√Hz from 8 to ~40 Hz, a cliff at 45–60 Hz, photon floor 0.09–0.21 mas/√Hz above ~100 Hz (matches 12,000 e- per row and σ_PSF ≈ 300 mas). Same shape on R40_SG1 (20260708) and R04_SG1 (20260626). Band RMS 8–250 Hz above floor (`band_rms_coherence.py`): 7.0–13.1 mas, giving e = 1.8e-4 to 9.8e-4.
 - **Coherence** R40_SG1 (focal-plane y) vs R44_SG1 (x), visit 2026070800027, 131 segments of 68 ms (no-coherence level 0.008): 0.54 at 44 Hz, 0.28 at 59 Hz, 0.2–0.25 at 88–102 Hz, and 0.10–0.16 at 410–640 Hz. Controls (pseudo-centroid on star-free columns, side-band right − left) are ≤ 0.02 everywhere. The 400–600 Hz coherence cannot be image motion (PSF-crossing transfer ≈ 0.01), so a common artifact that needs the star is not ruled out; the 44 Hz signal is not yet attributable.
 
-![x-centroid spectra, R40_SG1](figures/spectra_2026070800027_R40_SG1.png)
-![coherence R40_SG1 vs R44_SG1](figures/coherence_2026070800027_R40SG1_R44SG1.png)
+(Figures in runs `20261213_spectra` and `20261213_spectra_ctrl`; superseded by the 2026-12-14 survey figures.)
 
 Next: explain the 400–600 Hz coherence; more pairs (same-axis and orthogonal; ROIROW ≈ 0 pairs overlap in time); stamp-concatenated spectra for 2–8 Hz; MTVMS accelerometers at 44 Hz; streak width (second moment) for PSF-shape oscillation.
 
