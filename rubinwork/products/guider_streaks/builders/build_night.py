@@ -1,6 +1,9 @@
 """Build one night of ``guider_streaks``.
 
-Reads every ``guider_raw`` file of the night once. Writes the census of all files and,
+Reads every ``guider_raw`` file of the night once: from the Butler, or, for files the
+Butler does not list or can no longer serve, from the per-exposure raw zips under
+``raw_zip_root`` (``MC_O_<night>_<seq>.zip``, member ``..._<det>_guider.fits``). Writes the
+census of all files and,
 for the stars the selection keeps, a trace FITS file each plus the night's series and
 spectra tables. The catalog partition gets a manifest at the end; any other
 ``--night-root`` is a scratch build and gets none.
@@ -14,9 +17,11 @@ Command line, from the repository root::
 
 import argparse
 import concurrent.futures as cf
+import dataclasses
 import pathlib
 import sys
 import time
+import zipfile
 
 import numpy as np
 import pandas as pd
@@ -76,17 +81,60 @@ def write_trace(path, cube, row, stmp_mjd, timing):
         f.write(cen_arr, extname="CENSUS")
 
 
-def process(ref, butler, camera, night, cfg, root, timing):
-    exposure = int(ref.dataId["exposure"])
-    det = camera[int(ref.dataId["detector"])]
+@dataclasses.dataclass
+class Source:
+    """One guider file: a Butler URI if the Butler lists it, and its raw-zip URL."""
+
+    exposure: int
+    det_name: str
+    zip_url: str
+    ref: object = None
+
+
+def zip_url(zip_root, night, exposure, det_name):
+    seq = exposure % 100000
+    stem = f"MC_O_{night}_{seq:06d}"
+    return f"file://{zip_root}/{night}/{stem}.zip#zip-path={stem}_{det_name}_guider.fits"
+
+
+def zip_sources(zip_root, night):
+    """Every guider member of the night's raw zips."""
+    out = []
+    for z in sorted(pathlib.Path(zip_root, str(night)).glob(f"MC_O_{night}_*.zip")):
+        seq = int(z.stem.rsplit("_", 1)[1])
+        try:
+            with zipfile.ZipFile(z) as zf:
+                members = [m for m in zf.namelist() if m.endswith("_guider.fits")]
+        except zipfile.BadZipFile:
+            continue
+        for m in members:
+            det_name = m[len(z.stem) + 1:-len("_guider.fits")]
+            out.append(Source(night * 100000 + seq, det_name,
+                              f"file://{z}#zip-path={m}"))
+    return out
+
+
+def read_source(src, butler):
+    if src.ref is not None:
+        try:
+            with gs.local_guider_file(butler.getURI(src.ref)) as path:
+                return gs.read_guider(path)
+        except (FileNotFoundError, OSError):  # registered, but moved out of the embargo
+            pass
+    with gs.local_guider_file(src.zip_url) as path:
+        return gs.read_guider(path)
+
+
+def process(src, butler, camera, night, cfg, variant, root, timing):
+    exposure = src.exposure
+    det = camera[src.det_name]
     base = dict(exposure=exposure, visit_id=exposure, day_obs=night,
                 seq_num=exposure % 100000)
     try:
-        with butler.getURI(ref).as_local() as loc:
-            header, cube, stmp = gs.read_guider(loc.ospath)
+        header, cube, stmp = read_source(src, butler)
         row = dict(base, **gs.census(header, cube, stmp, det, timing))
-        cuts = dict(cfg["cuts"], configs=reader.configs_for_night(night))
-        row["plateau_adu"] = reader.plateau(row["det_name"], row["amp"])
+        cuts = dict(cfg["cuts"], configs=reader.configs_for_night(night, variant))
+        row["plateau_adu"] = reader.plateau(row["det_name"], row["amp"], variant)
         row["reject"] = gs.select(row, cuts, row["plateau_adu"])
     except Exception as e:  # one bad file must not stop the night
         return dict(base, detector=det.getId(), det_name=det.getName(),
@@ -129,22 +177,30 @@ def main(argv=None):
     timing = GuiderTiming()
     butler = Butler(cfg["butler_repo"], collections=cfg["collections"])
     camera = LsstCam.getCamera()
-    refs = list(butler.query_datasets(
+    zip_root = cfg["raw_zip_root"]
+    refs = butler.query_datasets(
         "guider_raw", where=f"instrument='LSSTCam' and day_obs={args.night}",
-        limit=None, explain=False))
-    refs.sort(key=lambda r: (r.dataId["exposure"], r.dataId["detector"]))
+        limit=None, explain=False)
+    srcs = []
+    for r in refs:
+        exp, det_name = int(r.dataId["exposure"]), camera[int(r.dataId["detector"])].getName()
+        srcs.append(Source(exp, det_name, zip_url(zip_root, args.night, exp, det_name), r))
+    origin = "butler"
+    if not srcs:
+        srcs, origin = zip_sources(zip_root, args.night), "raw zips"
+    srcs.sort(key=lambda x: (x.exposure, x.det_name))
     if args.exposures:
         want = {int(e) for e in args.exposures.split(",")}
-        refs = [r for r in refs if r.dataId["exposure"] in want]
+        srcs = [x for x in srcs if x.exposure in want]
     if args.limit:
-        keep = sorted({r.dataId["exposure"] for r in refs})[:args.limit]
-        refs = [r for r in refs if r.dataId["exposure"] in set(keep)]
-    print(f"{args.night}: {len(refs)} guider files -> {root}", flush=True)
+        keep = set(sorted({x.exposure for x in srcs})[:args.limit])
+        srcs = [x for x in srcs if x.exposure in keep]
+    print(f"{args.night}: {len(srcs)} guider files from {origin} -> {root}", flush=True)
     t0 = time.time()
     census, series, spectra = [], [], []
     with cf.ThreadPoolExecutor(args.workers) as ex:
-        futs = [ex.submit(process, r, butler, camera, args.night, cfg, root, timing)
-                for r in refs]
+        futs = [ex.submit(process, x, butler, camera, args.night, cfg, args.variant, root,
+                          timing) for x in srcs]
         for i, fu in enumerate(cf.as_completed(futs), 1):
             row, sdf, spec = fu.result()
             census.append(row)
@@ -167,6 +223,7 @@ def main(argv=None):
     if catalog_build:
         write_manifest.write(args.night, root, args.variant,
                              build_options=dict(limit=args.limit, n_files=len(cen),
+                                                source=origin,
                                                 n_selected=n_sel, files=files))
         print(f"manifest written: {root / 'manifest.json'}")
     return 0

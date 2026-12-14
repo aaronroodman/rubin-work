@@ -13,6 +13,11 @@ Bias is the column median of the two shutter-closed stamps 0 and 1, which leaves
 in place because no light reaches the CCD during those stamps.
 """
 
+import contextlib
+import shutil
+import tempfile
+import zipfile
+
 import numpy as np
 from scipy.ndimage import median_filter
 
@@ -21,6 +26,7 @@ from .guider_roi import amp_name, amp_to_dvcs
 
 __all__ = [
     "PIX_ARCSEC",
+    "local_guider_file",
     "read_guider",
     "frame_axes",
     "census",
@@ -38,6 +44,38 @@ BKG_COLS = (12, 30)       # side bands, columns from the star
 CUT_HALF = 30             # stored cutout: star column +/- CUT_HALF
 PSEUDO_OFFSET = 40        # columns from the star for the pseudo-centroid control
 EDGE = 10                 # rows dropped at each end of a slow run (PSF wings, boundary)
+
+
+@contextlib.contextmanager
+def local_guider_file(uri):
+    """Local path of a ``guider_raw`` Butler URI, for `read_guider`.
+
+    Raws older than the embargo window sit in ``/repo/main`` inside one zip per exposure
+    (``...zip#zip-path=<member>``), which fitsio cannot open; the member is extracted to
+    a temporary file.
+
+    Parameters
+    ----------
+    uri : `lsst.resources.ResourcePath` or `str`
+        From ``butler.getURI``, or a URL of the same form.
+
+    Yields
+    ------
+    path : `str`
+        Local file path, valid inside the ``with`` block.
+    """
+    from lsst.resources import ResourcePath
+
+    url = uri if isinstance(uri, str) else uri.geturl()
+    if url.startswith("file://") and "#zip-path=" in url:
+        zpath, member = url[len("file://"):].split("#zip-path=", 1)
+        with zipfile.ZipFile(zpath) as z, tempfile.NamedTemporaryFile(suffix=".fits") as tmp:
+            shutil.copyfileobj(z.open(member), tmp)
+            tmp.flush()
+            yield tmp.name
+    else:
+        with ResourcePath(uri).as_local() as loc:
+            yield loc.ospath
 
 
 def read_guider(path):
@@ -144,11 +182,11 @@ def census(header, cube, stmp_mjd, detector, timing=GuiderTiming()):
     row.update(det_name=detector.getName(), detector=detector.getId(), amp=amp,
                n_stamps_read=int(cube.shape[0]))
     row.update(frame_axes(detector, amp))
+    row["n_corrupt_closed"] = int((cube[:N_CLOSED] > CORRUPT_RAW_ADU).sum())
+    if cube.shape[0] < N_CLOSED + 3:  # also files of 0 or 1 stamps, with no clock to fit
+        return row
     t0, period, rms = fit_stamp_clock((stmp_mjd - stmp_mjd[0]) * 86400.0)
     row.update(stamp0_mjd=stmp_mjd[0] + t0 / 86400.0, period_s=period, stmp_rms_s=rms)
-    row["n_corrupt_closed"] = int((cube[:N_CLOSED] > CORRUPT_RAW_ADU).sum())
-    if cube.shape[0] < N_CLOSED + 3:
-        return row
     c3 = cube.astype(np.float32) - _bias(cube)
     img = np.median(c3[N_CLOSED:], axis=0)
     sm = median_filter(img, size=3)

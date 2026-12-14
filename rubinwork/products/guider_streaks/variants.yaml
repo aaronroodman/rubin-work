@@ -22,11 +22,16 @@ variants:
       rubinwork.guider_streak.
     butler_repo: embargo
     collections: [LSSTCam/raw/guider]
-    first_night: 20260601
-    # [ROIROWS, ROIMILLI] kept by the selection; June 2026 also takes 400 x 400 / 200 ms.
-    configs: [[200, 50]]
-    configs_by_month:
-      "202606": [[200, 50], [400, 200]]
+    # Files the Butler does not list (most nights before May 2026) or no longer serves
+    # are read from the per-exposure raw zips here.
+    raw_zip_root: /sdf/data/rubin/lsstdata/offline/instrument/LSSTCam
+    # First night of 200 x 200 / 50 ms science guiding. Before it, science ROIs were
+    # 400 x 400 / 200 ms at ROIROW 800, where no star row has a slow streak.
+    first_night: 20260222
+    # [ROIROWS, ROIMILLI] kept by the selection. 400 x 400 has a slow streak only for an
+    # ROI within ~400 rows of a segment end; since 20260222 it is used for calibrations at
+    # the fixed ROIROW 800, so it rarely passes.
+    configs: [[200, 50], [400, 200]]
     cuts:
       max_corrupt_closed: 100     # raw pixels > 20000 ADU in stamps 0-1
       min_peak_adu: 3000          # star peak above bias, median stamp

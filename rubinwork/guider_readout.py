@@ -250,9 +250,12 @@ def fit_stamp_clock(stmp_seconds):
     period : `float`
         Stamp period, seconds.
     rms : `float`
-        RMS of the ``STMPTIME`` residuals about the fit, seconds.
+        RMS of the ``STMPTIME`` residuals about the fit, seconds. Period and rms are NaN
+        for fewer than two stamps.
     """
     t = np.asarray(stmp_seconds, dtype=float)
+    if len(t) < 2:
+        return (float(t[0]) if len(t) else np.nan), np.nan, np.nan
     k = np.arange(len(t))
     period, t0 = np.polyfit(k, t, 1)
     res = t - (t0 + period * k)

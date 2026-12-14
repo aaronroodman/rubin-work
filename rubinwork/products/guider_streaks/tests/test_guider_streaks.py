@@ -14,7 +14,8 @@ def test_variant_config():
     cfg = reader.variant_config()
     assert reader.PRODUCT_VARIANT in reader.variants()
     assert reader.configs_for_night(20260615) == [[200, 50], [400, 200]]
-    assert reader.configs_for_night(20261127) == [[200, 50]]
+    assert reader.configs_for_night(20261127) == [[200, 50], [400, 200]]
+    assert cfg["first_night"] == 20260222
     assert reader.plateau("NO_SUCH", "C00") == cfg["saturation_default_adu"]["end"]
     assert reader.plateau("R04_SG1", "C03") == cfg["saturation_adu"]["R04_SG1"]["interior"]
     assert reader.plateau("R04_SG1", "C17") == cfg["saturation_adu"]["R04_SG1"]["end"]
@@ -22,7 +23,7 @@ def test_variant_config():
 
 @pytest.mark.parametrize("change,reason", [
     ({}, ""),
-    ({"roirows": 400, "roimilli": 200}, "config"),
+    ({"roirows": 400, "roimilli": 100}, "config"),
     ({"n_corrupt_closed": 5000}, "corrupt"),
     ({"peak_med": 100.0}, "faint"),
     ({"n_flat": 6}, "saturated"),
@@ -56,3 +57,16 @@ def test_spectra_recovers_sinusoid_amplitude():
     power = (asd[band] ** 2).sum() * df
     assert np.sqrt(2 * power) == pytest.approx(amp_mas, rel=0.1)
     assert f[np.argmax(asd)] == pytest.approx(f0, abs=df)
+
+
+def test_stamp_clock_short_files():
+    from rubinwork.guider_readout import fit_stamp_clock
+    assert np.isnan(fit_stamp_clock([5.0])[1])
+    assert np.isnan(fit_stamp_clock([])[0])
+
+
+def test_zip_url():
+    from rubinwork.products.guider_streaks.builders.build_night import zip_url
+    assert zip_url("/raw", 20260315, 2026031500521, "R40_SG1") == (
+        "file:///raw/20260315/MC_O_20260315_000521.zip"
+        "#zip-path=MC_O_20260315_000521_R40_SG1_guider.fits")
