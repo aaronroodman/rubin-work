@@ -41,6 +41,9 @@ variants:
       min_slow_rows: 30           # after dropping 10 rows at each end
       max_other_peak_frac: 0.1    # other source within +/- 30 columns, of the star peak
     seg_lens: [32, 64, 128]       # Welch segment lengths, rows (23, 47, 93 ms)
+    # Considered for a v2, not done (2026-12-14, not worth it now): one Hann-tapered segment
+    # per stamp over the whole slow run (up to ~180 rows), zero-padded to 256 rows for a
+    # common 5.4 Hz grid; uses every slow row, ~8 Hz true resolution instead of 10.7 Hz.
     # Saturation level, ADU above bias: median peak of flat-topped stamps (>= 4 px within
     # 1% of the peak, peak > 20000 ADU) of catalog-matched stars, per CCD, for interior
     # amplifiers and for the four end amplifiers (C00, C07, C10, C17), which saturate

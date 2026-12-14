@@ -35,13 +35,15 @@ import pandas as pd  # noqa: E402
 from matplotlib.backends.backend_pdf import PdfPages  # noqa: E402
 from matplotlib.patches import Rectangle  # noqa: E402
 from PIL import Image  # noqa: E402
-from scipy.ndimage import gaussian_filter1d  # noqa: E402
+
+from matplotlib.colors import LinearSegmentedColormap  # noqa: E402
 
 from rubinwork import guider_streak as gs  # noqa: E402
 from rubinwork.common import study_run  # noqa: E402
 from rubinwork.guider_readout import (GuiderTiming, N_ROWS, line_time,  # noqa: E402
                                       shift_times, star_crossing)
 from rubinwork.products.guider_streaks import reader as gs_reader  # noqa: E402
+from rubinwork.products.value_added import reader as va  # noqa: E402
 
 CASES = {
     "upper": dict(visit=2026033000115, det="R00_SG0",
@@ -54,8 +56,11 @@ CASES = {
 N_COLS_AMP = 509
 POOL = 4            # rows per displayed pixel (max-pooled so a 3-row star survives)
 FRAME_MS = 100
+N_MATCH = 200       # streaks in the floor-matched comparison subsample
 HALF = gs.HALF_COL
 TIMING = GuiderTiming()
+CHARGE_CMAP = LinearSegmentedColormap.from_list(
+    "charge", ["black", "#2a0a4a", "#6a1b9a", "#b45ad6", "#f0d8ff"])
 
 
 def parse_args(argv=None):
@@ -213,7 +218,7 @@ def to_image(fig):
 
 class Movie:
     def __init__(self, case, row, sigma, rate, geo):
-        self.case, self.row, self.geo = case, row, geo
+        self.case, self.row, self.geo, self.sigma = case, row, geo, sigma
         self.frames, self.durations = [], []
         self.fig = plt.figure(figsize=(11, 6.5))
         gsp = self.fig.add_gridspec(3, 2, width_ratios=[1.0, 1.25], height_ratios=[1.2, 0.85, 0.07],
@@ -257,50 +262,45 @@ class Movie:
         self.fig.text(0.97, 0.01, "frames time-warped; clock is real time", ha="right",
                       fontsize=7, color="0.4")
 
-    def draw_amp(self, q, slow, reg, xlim, full=False, ylim=(-0.5, N_ROWS - 0.5),
-                 direct=None, n=None):
+    def draw_amp(self, q, reg, xlim, full=False, ylim=(-0.5, N_ROWS - 0.5), n=0):
+        """Left panel: deposited charge (purple), the star's light (cyan), packet outlines."""
         g = self.geo
         ax = self.ax_amp
         ax.clear()
         pool = POOL if ylim[1] - ylim[0] > 600 else 1
         x0 = g["roicol"]
-        ext_cols = (x0 - 0.5, x0 + g["roicols"] - 0.5)
+        ext = (x0 - 0.5, x0 + g["roicols"] - 0.5, -0.5, N_ROWS - 0.5)
+        ax.set_facecolor("black")
         if q is not None:
             pooled = q.reshape(N_ROWS // pool, pool, -1).max(axis=1)
-            ax.imshow(np.log10(1 + pooled), origin="lower", aspect="auto", cmap="magma",
-                      vmin=0, vmax=self.vmax, interpolation="nearest",
-                      extent=(ext_cols[0], ext_cols[1], -0.5, N_ROWS - 0.5))
-            # Overlays graded linearly, so the star's Gaussian column profile shows.
-            for comp, rgb, blur in ((slow, (0.0, 1.0, 1.0), 0), (direct, (1.0, 1.0, 0.3), 3)):
-                if comp is None or comp.max() <= 0:
-                    continue
-                c = comp
-                if blur:   # direct light: a Gaussian in rows too, tall enough to see
-                    c = gaussian_filter1d(c, blur * pool, axis=0)
-                    c = c * (comp.max() / max(c.max(), 1e-12))
-                cp = c.reshape(N_ROWS // pool, pool, -1).max(axis=1)
-                rgba = np.zeros(cp.shape + (4,))
-                rgba[..., :3] = rgb
-                rgba[..., 3] = np.sqrt(np.clip(cp / cp.max(), 0, 1)) * 0.95
-                ax.imshow(rgba, origin="lower", aspect="auto", interpolation="nearest",
-                          extent=(ext_cols[0], ext_cols[1], -0.5, N_ROWS - 0.5))
-        ax.set_facecolor("black")
-        ax.add_patch(Rectangle((x0 - 0.5, g["roirow"] - 0.5), g["roicols"], g["roirows"],
-                               fill=False, ec="0.6", ls=":", lw=0.8))
-        if n is not None and self.slow_note and g["roirow"] < n <= g["roirow"] + g["roirows"]:
+            ax.imshow(np.log10(1 + pooled), origin="lower", aspect="auto", cmap=CHARGE_CMAP,
+                      vmin=0, vmax=self.vmax, interpolation="nearest", extent=ext)
+        # The star's light, a 2-D Gaussian at its fixed position (taller than life in rows
+        # so it shows at this scale), drawn over the charge it is depositing into.
+        rr = np.arange(N_ROWS)[:, None] - (g["roirow"] + g["star_row"])
+        cc = np.arange(g["roicols"])[None, :] - g["star_col"]
+        s_r = max(self.sigma, 5.0 * pool)
+        star = np.exp(-0.5 * ((rr / s_r) ** 2 + (cc / self.sigma) ** 2))
+        sp = star.reshape(N_ROWS // pool, pool, -1).max(axis=1)
+        rgba = np.zeros(sp.shape + (4,))
+        rgba[..., 1] = rgba[..., 2] = 1.0
+        rgba[..., 3] = np.sqrt(sp) * 0.95
+        ax.imshow(rgba, origin="lower", aspect="auto", interpolation="nearest", extent=ext)
+        if q is not None and self.slow_note and g["roirow"] < n <= g["roirow"] + g["roirows"]:
             ys = g["roirow"] + g["star_row"]
             ax.annotate(self.slow_note, (x0 + g["star_col"] + 8, ys),
                         (x0 + g["star_col"] + 25, ys + (-0.25 if ys > 1000 else 0.12)
                          * (ylim[1] - ylim[0])), color="w", fontsize=7.5,
                         arrowprops=dict(arrowstyle="->", color="w", lw=0.8))
-        if n is not None:   # where this stamp's and the next stamp's packets are now
-            for lo, col in ((g["roirow"] - n, "w"), (g["roirow"] + N_ROWS - n, "lime")):
-                a, b = max(lo, 0), min(lo + g["roirows"], N_ROWS)
-                if b > a:
-                    ax.add_patch(Rectangle((x0 - 0.5, a - 0.5), g["roicols"], b - a,
-                                           fill=False, ec=col, ls="--", lw=1.2))
-        ax.plot(x0 + g["star_col"], g["roirow"] + g["star_row"], "o", mfc="none",
-                mec="yellow", ms=9, mew=1.2)
+        # Where this stamp's and the next stamp's packets are now.
+        for lo, col in ((g["roirow"] - n, "w"), (g["roirow"] + N_ROWS - n, "lime")):
+            a, b = max(lo, 0), min(lo + g["roirows"], N_ROWS)
+            if b > a:
+                ax.add_patch(Rectangle((x0 - 0.5, a - 0.5), g["roicols"], b - a,
+                                       fill=False, ec=col, ls="--", lw=1.2))
+        if q is None:
+            ax.plot(x0 + g["star_col"], g["roirow"] + g["star_row"], "o", mfc="none",
+                    mec="c", ms=10, mew=1.2)
         ax.set_xlim(*xlim)
         ax.set_ylim(*ylim)
         if full:
@@ -309,18 +309,19 @@ class Movie:
             ax.annotate("parallel shifts move\ncharge down, toward row 0", (130, 700),
                         (130, 1300), color="w", fontsize=8, ha="center",
                         arrowprops=dict(arrowstyle="->", color="w"))
+        ax.text(0.98, 0.98, "Cyan: Star light\nPurple: Deposited charge", color="w",
+                fontsize=7.5, ha="right", va="top", transform=ax.transAxes,
+                bbox=dict(fc="black", ec="0.6", lw=0.6))
         ax.set_xlabel("amplifier column (readout frame)", fontsize=8)
         ax.set_ylabel("amplifier row (0 = next to the serial register)", fontsize=8)
-        what = "whole amplifier" if full else "ROI columns"
-        ax.set_title(f"Charge in the {what} (log ADU). Yellow: star light during integration;"
-                     " cyan: during slow dwells\nDashed: packets of this stamp (white), of the "
-                     "next stamp (green); dotted: ROI; circle: star", fontsize=7.5)
+        ax.set_title("Charge in Pixels [log ADU]\nDashed: packets of this stamp (white), "
+                     "of the next stamp (green)", fontsize=8)
         ax.tick_params(labelsize=7)
         ar = self.ax_reg
         ar.clear()
         if reg is not None:
-            ar.imshow(np.log10(1 + reg[None, :]), aspect="auto", cmap="magma", vmin=0,
-                      vmax=self.vmax, extent=(ext_cols[0], ext_cols[1], 0, 1))
+            ar.imshow(np.log10(1 + reg[None, :]), aspect="auto", cmap=CHARGE_CMAP, vmin=0,
+                      vmax=self.vmax, extent=(ext[0], ext[1], 0, 1))
         ar.set_facecolor("black")
         ar.set_xlim(*xlim)
         ar.set_yticks([])
@@ -331,9 +332,9 @@ class Movie:
         g = self.geo
         ax = self.ax_stamp
         ax.clear()
-        ax.imshow(np.log10(1 + np.nan_to_num(self.stamp_live)), origin="lower", cmap="magma",
+        ax.imshow(np.log10(1 + np.nan_to_num(self.stamp_live)), origin="lower", cmap=CHARGE_CMAP,
                   vmin=0, vmax=self.vmax, aspect="equal")
-        ax.set_title("Stamp as digitized (log ADU)", fontsize=8)
+        ax.set_title("Stamp as digitized [log ADU]", fontsize=8)
         ax.set_xlabel("ROI column", fontsize=7)
         ax.set_ylabel("ROI row", fontsize=7)
         ax.tick_params(labelsize=7)
@@ -342,19 +343,7 @@ class Movie:
         if self.digits:
             d = np.array(self.digits)
             af.semilogy(d[:, 0] * 1e3, np.clip(d[:, 1], 0.3, None), ".", ms=3, color="C0",
-                        label="star columns +/- 4, per ROI row, at read time")
-            sl = d[:, 3] > 0
-            if sl.any():
-                af.semilogy(d[sl, 2] * 1e3, np.clip(d[sl, 1], 0.3, None), "o", ms=3,
-                            mfc="none", color="c", alpha=0.6,
-                            label="the same slow-dwell rows, at the time their light arrived")
-                x0 = -0.02 * self.t_max
-                lo, dmin = np.log10(self.flux_ylim[0]), np.log10(np.min(d[sl, 1]))
-                for m, i in enumerate(i for i in np.where(sl)[0][::30] if d[i, 2] >= x0):
-                    y = 10 ** (lo + (dmin - lo) * (0.2 + 0.18 * (m % 4)))   # below the data
-                    af.annotate("", (d[i, 0] * 1e3, y), (d[i, 2] * 1e3, y),
-                                arrowprops=dict(arrowstyle="->", color="0.45", lw=0.7))
-                af.plot([], [], "-", color="0.45", lw=0.7, label="arrival -> read")
+                        label="star columns +/- 4, summed per ROI row")
         af.set_yscale("log")
         af.axvline(t * 1e3, color="C3", lw=0.8)
         af.set_xlim(-0.02 * self.t_max * 1e3, self.t_max * 1e3)
@@ -370,7 +359,7 @@ class Movie:
 PHASE_TEXT = {
     "integration": "integration: no clocking, charge collects",
     "fast_pre": "fast parallel shifts, 13.5 us/row: ROI moves to row 0",
-    "slow": "slow line read: 1 row into the register, 200 pixels read, 0.727 ms",
+    "slow": "slow line read: per row 200 pixels of 512 are read, 0.727 ms per line",
     "fast_post": "fast parallel shifts: the rest of the amplifier is dumped",
 }
 
@@ -398,12 +387,12 @@ def make_movie(case, run, survey_csv):
 
     # Intro: the ROI in the whole amplifier, then zoom to its columns.
     mv.header("the ROI in the amplifier", 0.0)
-    mv.draw_amp(None, None, None, full, full=True)
+    mv.draw_amp(None, None, full, full=True)
     mv.draw_right(0.0)
     mv.add(2500)
     for f in np.linspace(0, 1, 8)[1:]:
         lim = (full[0] + f * (zoom[0] - full[0]), full[1] + f * (zoom[1] - full[1]))
-        mv.draw_amp(None, None, None, lim, full=f < 0.5)
+        mv.draw_amp(None, None, lim, full=f < 0.5)
         mv.add(120)
 
     ylim = (-0.5, N_ROWS - 0.5)
@@ -411,7 +400,7 @@ def make_movie(case, run, survey_csv):
         target = (-0.5, 419.5)
         for f in np.linspace(0, 1, 6)[1:]:
             ylim = (ylim[0], (N_ROWS - 0.5) + f * (target[1] - (N_ROWS - 0.5)))
-            mv.draw_amp(None, None, None, zoom, ylim=ylim)
+            mv.draw_amp(None, None, zoom, ylim=ylim)
             mv.add(150)
     mv.ylim = ylim
 
@@ -449,12 +438,11 @@ def make_movie(case, run, survey_csv):
             show = post >= 20 and (m % max(post // fast_frames, 1) == 0) or n == N_ROWS
         state["last_phase"] = ph
         if show:
-            q, sl, dr = amp.image()
+            q = amp.image()[0]
             reg = mv.last_reg
             mv.header(PHASE_TEXT[ph] + (f" (line {n - roirow} of {roirows})" if ph == "slow"
                                         else ""), ev["t"])
-            mv.draw_amp(q, sl, reg, zoom, ylim=mv.ylim, direct=dr,
-                        n=(n if ph != "integration" else 0))
+            mv.draw_amp(q, reg, zoom, ylim=mv.ylim, n=(n if ph != "integration" else 0))
             mv.draw_right(ev["t"])
             mv.add(FRAME_MS)
 
@@ -590,26 +578,43 @@ def end_panels(case, row, model, data, med, geo, mv, ser, spec, survey_csv, k_da
         ax2.set_title(f"One stamp ({st[0]}): {len(g1)} rows, 0.727 ms apart", fontsize=9)
         figs.append((fig, 4500))
 
-        fig = new("Amplitude spectral density of the serial-direction centroid: this streak, "
-                  "its star-free control, and all good streaks")
+        L = int(spec.seg_len.max())
+        ex = spec[(spec.quantity == "xc_arcsec") & (spec.seg_len == L)]
+        ctl = spec[(spec.quantity == "pxc_arcsec") & (spec.seg_len == L)]
+        st = va.guider_streak(columns=["visit_id", "detector", "day_obs", "roicols",
+                                       "seg_len_max", "pxc_rms_40_60_mas",
+                                       "r40_bitflip_night", "xc_floor_mas_rthz"])
+        me = st[(st.visit_id == row["exposure"]) & (st.detector == row["detector"])].iloc[0]
+        pool = st[(st.seg_len_max >= L) & (st.roicols == 200) & (st.pxc_rms_40_60_mas < 2)
+                  & ~st.r40_bitflip_night.astype(bool)
+                  & ~((st.visit_id == row["exposure"]) & (st.detector == row["detector"]))]
+        near = pool.iloc[np.argsort(np.abs(np.log(pool.xc_floor_mas_rthz
+                                                  / me.xc_floor_mas_rthz)))[:N_MATCH]]
+        sub = subsample_asd(near, L)
+        f_lo, f_hi = near.xc_floor_mas_rthz.min(), near.xc_floor_mas_rthz.max()
+        fig = new(f"ASD of the serial-direction centroid, {L}-row segments: this streak and the "
+                  f"{len(near)} good streaks with the closest white floor "
+                  f"({f_lo:.3f}-{f_hi:.3f} mas/sqrt(Hz))")
         ax = fig.add_axes([0.09, 0.12, 0.86, 0.72])
-        for L, col in ((128, "C0"), (64, "C1")):
-            for q, ls, lab in (("xc_arcsec", "-", "streak centroid xc"),
-                               ("pxc_arcsec", ":", "control pxc")):
-                gg = spec[(spec.quantity == q) & (spec.seg_len == L)]
-                if len(gg):
-                    ax.loglog(gg.freq_hz, gg.asd, ls, color=col, label=f"{lab}, {L}-row segments")
-        if survey_csv is not None and survey_csv.exists():
-            cs = pd.read_csv(survey_csv)
-            cs = cs[(cs.quantity == "xc_arcsec") & (cs.seg_len == 64)
-                    & (cs.ser_axis == row["ser_axis"])]
-            ax.loglog(cs.freq_hz, cs.asd_mean, "-", color="0.6", lw=3, alpha=0.6,
-                      label=f"all good streaks, serial axis DVCS {row['ser_axis']}, mean power")
+        fl = me.xc_floor_mas_rthz
+        lo = sub[sub.freq_hz < 250]   # above, floor-removed is noise about zero by construction
+        ax.fill_between(lo.freq_hz, lo.p16, lo.p84, color="0.75", alpha=0.5,
+                        label="subsample, floor removed: 16-84 percentile")
+        ax.loglog(lo.freq_hz, lo.p50, "-", color="0.35", lw=2.5,
+                  label="subsample, floor removed: median")
+        ax.loglog(sub.freq_hz, sub.raw_mean, "-", color="0.35", lw=0.7,
+                  label="subsample, raw: mean power")
+        e = ex[ex.freq_hz < 250]
+        ax.loglog(e.freq_hz, np.sqrt(np.clip(e.asd ** 2 - fl ** 2, 0, None)), "-", color="C0",
+                  lw=2.5, label="this streak, floor removed (below 250 Hz)")
+        ax.loglog(ex.freq_hz, ex.asd, "-", color="C0", lw=0.7, label="this streak, raw")
+        ax.loglog(ctl.freq_hz, ctl.asd, ":", color="C0", lw=1, label="this streak's control pxc, raw")
         ax.axvspan(150, 700, color="0.93", zorder=0)
+        ax.set_ylim(0.3 * min(ctl.asd.min(), fl), None)
         ax.set_xlabel("frequency (Hz)")
         ax.set_ylabel("ASD (mas / sqrt(Hz))")
-        ax.set_title("ASD of serial-direction centroid, this streak vs all good streaks",
-                     fontsize=10)
+        ax.set_title("ASD of serial-direction centroid, raw and with the white floor removed "
+                     "(median ASD over 250-400 Hz, per streak)", fontsize=10)
         ax.legend(fontsize=8)
         figs.append((fig, 6000))
     else:
@@ -634,6 +639,26 @@ def end_panels(case, row, model, data, med, geo, mv, ser, spec, survey_csv, k_da
             va="top")
         figs.append((fig, 5000))
     return figs
+
+
+def subsample_asd(streaks, L):
+    """Floor-removed ASD percentiles and raw mean-power ASD of `streaks`, `L`-row segments."""
+    keys = set(zip(streaks.visit_id, streaks.detector))
+    floor = dict(zip(zip(streaks.visit_id, streaks.detector), streaks.xc_floor_mas_rthz))
+    parts = []
+    for night in sorted(streaks.day_obs.unique()):
+        sp = gs_reader.load("spectra", int(night))
+        sp = sp[(sp.quantity == "xc_arcsec") & (sp.seg_len == L)]
+        parts.append(sp[[k in keys for k in zip(sp.exposure, sp.detector)]])
+    sp = pd.concat(parts, ignore_index=True)
+    sp["fl"] = [floor[k] for k in zip(sp.exposure, sp.detector)]
+    sp["exc"] = np.sqrt(np.clip(sp.asd ** 2 - sp.fl ** 2, 0, None))
+    sp["f"] = sp.freq_hz.round(3)
+    g = sp.groupby("f")
+    return pd.DataFrame(dict(freq_hz=g.f.first(), p16=g.exc.quantile(0.16),
+                             p50=g.exc.median(), p84=g.exc.quantile(0.84),
+                             raw_mean=np.sqrt(g.apply(lambda x: (x.n_seg * x.asd ** 2).sum()
+                                                      / x.n_seg.sum(), include_groups=False))))
 
 
 def textwrap_text(t, width=95):
@@ -662,13 +687,15 @@ def main(argv=None):
             "product uses. Only the star's light is simulated: a Gaussian with the sigma "
             "fitted to the median stamp and the flux of the data, fixed at its amplifier row "
             "and column; each packet gains the star's light for as long as it sits on the "
-            "star's row. Left panel: charge in the amplifier (log ADU), with the light gained "
-            "during slow dwells in cyan, and the serial register below. Right: the stamp as "
-            "it is digitized, and the star-column flux per ROI row vs time, at the read time "
-            "(dots) and, for slow-dwell rows, at the time the light arrived (open circles). "
-            "Frames are time-warped; the clock shows real time. The pages that follow are the "
-            "end panels of each GIF: model vs data stamp, flux time history, centroid vs "
-            "time and its spectral density.", 110), fontsize=10, va="top", family="monospace")
+            "star's row. Left panel: deposited charge in the amplifier's ROI columns (purple, log ADU), "
+            "the star's light at its fixed position (cyan), and dashed outlines of where this "
+            "stamp's packets (white) and the next stamp's packets (green) are; the serial "
+            "register below. Right: the stamp as it is digitized, and the star-column flux per "
+            "ROI row vs time. Frames are time-warped; the clock shows real time. The pages "
+            "that follow are the end panels of each GIF: model vs data stamp, flux time "
+            "history, centroid vs time, and the centroid ASD with 128-row segments, raw and "
+            "with each streak's white floor removed, against the 200 good streaks with the "
+            "closest white floor (median and 16-84 percentile band).", 110), fontsize=10, va="top", family="monospace")
         pdf.savefig(fig)
         plt.close(fig)
         for ends, info in results:
