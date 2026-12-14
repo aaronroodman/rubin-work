@@ -35,6 +35,7 @@ import pandas as pd  # noqa: E402
 from matplotlib.backends.backend_pdf import PdfPages  # noqa: E402
 from matplotlib.patches import Rectangle  # noqa: E402
 from PIL import Image  # noqa: E402
+from scipy.ndimage import gaussian_filter1d  # noqa: E402
 
 from rubinwork import guider_streak as gs  # noqa: E402
 from rubinwork.common import study_run  # noqa: E402
@@ -115,6 +116,7 @@ class Amp:
     def __init__(self, n_cols, star_row_amp, star_col, sigma, rate):
         self.q = np.zeros((N_ROWS, n_cols), np.float32)
         self.slow = np.zeros_like(self.q)
+        self.direct = np.zeros_like(self.q)   # deposited during integration
         self.off = 0
         k = 7
         rr = np.arange(-k, k + 1)
@@ -127,24 +129,29 @@ class Amp:
         self.cols = cols[ok]
         self.ker = (ker[:, ok] * rate).astype(np.float32)   # ADU/s per pixel
 
-    def deposit(self, dt, slow):
+    def deposit(self, dt, kind):
+        """Add the star's light for `dt` seconds; kind is direct, slow or fast."""
         idx = (self.rows + self.off) % N_ROWS
         add = self.ker * dt
         self.q[np.ix_(idx, self.cols)] += add
-        if slow:
+        if kind == "slow":
             self.slow[np.ix_(idx, self.cols)] += add
+        elif kind == "direct":
+            self.direct[np.ix_(idx, self.cols)] += add
 
     def shift(self):
         i = self.off % N_ROWS
         out = self.q[i].copy(), self.slow[i].copy()
         self.q[i] = 0.0
         self.slow[i] = 0.0
+        self.direct[i] = 0.0
         self.off += 1
         return out
 
     def image(self):
-        return (np.roll(self.q, -(self.off % N_ROWS), axis=0),
-                np.roll(self.slow, -(self.off % N_ROWS), axis=0))
+        k = -(self.off % N_ROWS)
+        return (np.roll(self.q, k, axis=0), np.roll(self.slow, k, axis=0),
+                np.roll(self.direct, k, axis=0))
 
 
 def run_cycles(amp, geo, n_cycles, n_shown, frames_cb):
@@ -167,7 +174,7 @@ def run_cycles(amp, geo, n_cycles, n_shown, frames_cb):
         stamp = np.zeros((roirows, amp.q.shape[1]), np.float32)
         n_frames = 6
         for f in range(n_frames):
-            amp.deposit(t_int / n_frames, slow=False)
+            amp.deposit(t_int / n_frames, "direct")
             if shown:
                 frames_cb(dict(cycle=k, phase="integration", t=t_cyc + (f + 1) * t_int / n_frames,
                                n=0, digit=None))
@@ -181,7 +188,7 @@ def run_cycles(amp, geo, n_cycles, n_shown, frames_cb):
                 digit = (j, float(reg[max(c0 - HALF, 0):c0 + HALF + 1].sum()))
             dwell = (s[n + 1] - s[n]) if n < N_ROWS else 0.0
             if dwell > 0:
-                amp.deposit(dwell, slow=bool(np.isclose(dwell, t_line, rtol=1e-6)))
+                amp.deposit(dwell, "slow" if np.isclose(dwell, t_line, rtol=1e-6) else "fast")
             if shown:
                 if n <= roirow:
                     phase = "fast_pre"
@@ -209,9 +216,9 @@ class Movie:
         self.case, self.row, self.geo = case, row, geo
         self.frames, self.durations = [], []
         self.fig = plt.figure(figsize=(11, 6.5))
-        gsp = self.fig.add_gridspec(3, 2, width_ratios=[1.0, 1.25], height_ratios=[1, 1, 0.07],
+        gsp = self.fig.add_gridspec(3, 2, width_ratios=[1.0, 1.25], height_ratios=[1.2, 0.85, 0.07],
                                     left=0.07, right=0.97, top=0.80, bottom=0.08,
-                                    hspace=0.45, wspace=0.25)
+                                    hspace=0.55, wspace=0.25)
         self.ax_amp = self.fig.add_subplot(gsp[0:2, 0])
         self.ax_reg = self.fig.add_subplot(gsp[2, 0])
         self.ax_stamp = self.fig.add_subplot(gsp[0, 1])
@@ -223,9 +230,17 @@ class Movie:
         tm, dwell, _ = star_crossing(row["star_row"], geo["roirow"], geo["roirows"],
                                      geo["roicols"], geo["period"], TIMING, geo["roiflush"])
         self.t_collect_rel, self.dwell_rel = tm, dwell
+        self.flux_ylim = (1.0, 10 ** (self.vmax + 1.5))
+        self.slow_note = {
+            "upper": "each packet of this stamp\nsits on the star's row for\n0.727 ms, then is read\n"
+                     f"{int(row['roirow'] + row['star_row'])} lines later",
+            "lower": "packets of the next stamp\nsit on the star's row for\n0.727 ms each;\n"
+                     "read in the next cycle",
+            "middle": "these packets also sit here\n0.727 ms, but end the cycle\nbelow the ROI "
+                      "and are dumped"}[case]
 
     def add(self, ms=FRAME_MS):
-        self.frames.append(to_image(self.fig).quantize(colors=255, method=Image.Quantize.MEDIANCUT))
+        self.frames.append(to_image(self.fig))
         self.durations.append(ms)
 
     def header(self, phase_text, t):
@@ -242,7 +257,8 @@ class Movie:
         self.fig.text(0.97, 0.01, "frames time-warped; clock is real time", ha="right",
                       fontsize=7, color="0.4")
 
-    def draw_amp(self, q, slow, reg, xlim, full=False, ylim=(-0.5, N_ROWS - 0.5)):
+    def draw_amp(self, q, slow, reg, xlim, full=False, ylim=(-0.5, N_ROWS - 0.5),
+                 direct=None, n=None):
         g = self.geo
         ax = self.ax_amp
         ax.clear()
@@ -254,15 +270,35 @@ class Movie:
             ax.imshow(np.log10(1 + pooled), origin="lower", aspect="auto", cmap="magma",
                       vmin=0, vmax=self.vmax, interpolation="nearest",
                       extent=(ext_cols[0], ext_cols[1], -0.5, N_ROWS - 0.5))
-            sp = slow.reshape(N_ROWS // pool, pool, -1).max(axis=1)
-            rgba = np.zeros(sp.shape + (4,))
-            rgba[..., 1] = rgba[..., 2] = 1.0
-            rgba[..., 3] = np.clip(np.log10(1 + sp) / 3.0, 0, 1) * 0.9
-            ax.imshow(rgba, origin="lower", aspect="auto", interpolation="nearest",
-                      extent=(ext_cols[0], ext_cols[1], -0.5, N_ROWS - 0.5))
+            # Overlays graded linearly, so the star's Gaussian column profile shows.
+            for comp, rgb, blur in ((slow, (0.0, 1.0, 1.0), 0), (direct, (1.0, 1.0, 0.3), 3)):
+                if comp is None or comp.max() <= 0:
+                    continue
+                c = comp
+                if blur:   # direct light: a Gaussian in rows too, tall enough to see
+                    c = gaussian_filter1d(c, blur * pool, axis=0)
+                    c = c * (comp.max() / max(c.max(), 1e-12))
+                cp = c.reshape(N_ROWS // pool, pool, -1).max(axis=1)
+                rgba = np.zeros(cp.shape + (4,))
+                rgba[..., :3] = rgb
+                rgba[..., 3] = np.sqrt(np.clip(cp / cp.max(), 0, 1)) * 0.95
+                ax.imshow(rgba, origin="lower", aspect="auto", interpolation="nearest",
+                          extent=(ext_cols[0], ext_cols[1], -0.5, N_ROWS - 0.5))
         ax.set_facecolor("black")
         ax.add_patch(Rectangle((x0 - 0.5, g["roirow"] - 0.5), g["roicols"], g["roirows"],
-                               fill=False, ec="w", ls="--", lw=1))
+                               fill=False, ec="0.6", ls=":", lw=0.8))
+        if n is not None and self.slow_note and g["roirow"] < n <= g["roirow"] + g["roirows"]:
+            ys = g["roirow"] + g["star_row"]
+            ax.annotate(self.slow_note, (x0 + g["star_col"] + 8, ys),
+                        (x0 + g["star_col"] + 25, ys + (-0.25 if ys > 1000 else 0.12)
+                         * (ylim[1] - ylim[0])), color="w", fontsize=7.5,
+                        arrowprops=dict(arrowstyle="->", color="w", lw=0.8))
+        if n is not None:   # where this stamp's and the next stamp's packets are now
+            for lo, col in ((g["roirow"] - n, "w"), (g["roirow"] + N_ROWS - n, "lime")):
+                a, b = max(lo, 0), min(lo + g["roirows"], N_ROWS)
+                if b > a:
+                    ax.add_patch(Rectangle((x0 - 0.5, a - 0.5), g["roicols"], b - a,
+                                           fill=False, ec=col, ls="--", lw=1.2))
         ax.plot(x0 + g["star_col"], g["roirow"] + g["star_row"], "o", mfc="none",
                 mec="yellow", ms=9, mew=1.2)
         ax.set_xlim(*xlim)
@@ -276,8 +312,9 @@ class Movie:
         ax.set_xlabel("amplifier column (readout frame)", fontsize=8)
         ax.set_ylabel("amplifier row (0 = next to the serial register)", fontsize=8)
         what = "whole amplifier" if full else "ROI columns"
-        ax.set_title(f"Charge in the {what} (log ADU); cyan: light from slow dwells\n"
-                     "dashed: ROI during integration; circle: star", fontsize=8)
+        ax.set_title(f"Charge in the {what} (log ADU). Yellow: star light during integration;"
+                     " cyan: during slow dwells\nDashed: packets of this stamp (white), of the "
+                     "next stamp (green); dotted: ROI; circle: star", fontsize=7.5)
         ax.tick_params(labelsize=7)
         ar = self.ax_reg
         ar.clear()
@@ -295,7 +332,7 @@ class Movie:
         ax = self.ax_stamp
         ax.clear()
         ax.imshow(np.log10(1 + np.nan_to_num(self.stamp_live)), origin="lower", cmap="magma",
-                  vmin=0, vmax=self.vmax, aspect="auto")
+                  vmin=0, vmax=self.vmax, aspect="equal")
         ax.set_title("Stamp as digitized (log ADU)", fontsize=8)
         ax.set_xlabel("ROI column", fontsize=7)
         ax.set_ylabel("ROI row", fontsize=7)
@@ -305,25 +342,26 @@ class Movie:
         if self.digits:
             d = np.array(self.digits)
             af.semilogy(d[:, 0] * 1e3, np.clip(d[:, 1], 0.3, None), ".", ms=3, color="C0",
-                        label="digitized: star columns +/- 4, per ROI row, at read time")
+                        label="star columns +/- 4, per ROI row, at read time")
             sl = d[:, 3] > 0
             if sl.any():
                 af.semilogy(d[sl, 2] * 1e3, np.clip(d[sl, 1], 0.3, None), "o", ms=3,
                             mfc="none", color="c", alpha=0.6,
                             label="the same slow-dwell rows, at the time their light arrived")
                 x0 = -0.02 * self.t_max
+                lo, dmin = np.log10(self.flux_ylim[0]), np.log10(np.min(d[sl, 1]))
                 for m, i in enumerate(i for i in np.where(sl)[0][::30] if d[i, 2] >= x0):
-                    y = d[i, 1] * 0.55 ** (m % 4 + 1)   # staggered below the points
+                    y = 10 ** (lo + (dmin - lo) * (0.2 + 0.18 * (m % 4)))   # below the data
                     af.annotate("", (d[i, 0] * 1e3, y), (d[i, 2] * 1e3, y),
                                 arrowprops=dict(arrowstyle="->", color="0.45", lw=0.7))
                 af.plot([], [], "-", color="0.45", lw=0.7, label="arrival -> read")
         af.set_yscale("log")
         af.axvline(t * 1e3, color="C3", lw=0.8)
         af.set_xlim(-0.02 * self.t_max * 1e3, self.t_max * 1e3)
-        af.set_ylim(0.3, 10 ** (self.vmax + 1.2))
+        af.set_ylim(*self.flux_ylim)
         af.set_xlabel("time (ms)", fontsize=8)
         af.set_ylabel("flux per ROI row (ADU)", fontsize=8)
-        af.set_title("Flux being digitized vs time", fontsize=8)
+        af.set_title("Flux vs. Time", fontsize=8)
         af.tick_params(labelsize=7)
         if self.digits:
             af.legend(fontsize=6.5, loc="upper left")
@@ -377,6 +415,11 @@ def make_movie(case, run, survey_csv):
             mv.add(150)
     mv.ylim = ylim
 
+    pre = Amp(roicols, roirow + s_r, s_c, sigma, rate)
+    prof = streak_profile(run_cycles(pre, geo, 2, 0, lambda ev: None)[-1], s_c, 12, 30)
+    prof = prof[prof > 1.0]
+    mv.flux_ylim = (0.25 * np.percentile(prof, 1), 15 * prof.max())   # headroom for legend
+
     amp = Amp(roicols, roirow + s_r, s_c, sigma, rate)
     slow_step = 3 if case == "lower" else 2
     fast_frames = 14
@@ -406,11 +449,12 @@ def make_movie(case, run, survey_csv):
             show = post >= 20 and (m % max(post // fast_frames, 1) == 0) or n == N_ROWS
         state["last_phase"] = ph
         if show:
-            q, sl = amp.image()
+            q, sl, dr = amp.image()
             reg = mv.last_reg
             mv.header(PHASE_TEXT[ph] + (f" (line {n - roirow} of {roirows})" if ph == "slow"
                                         else ""), ev["t"])
-            mv.draw_amp(q, sl, reg, zoom, ylim=mv.ylim)
+            mv.draw_amp(q, sl, reg, zoom, ylim=mv.ylim, direct=dr,
+                        n=(n if ph != "integration" else 0))
             mv.draw_right(ev["t"])
             mv.add(FRAME_MS)
 
@@ -437,17 +481,36 @@ def make_movie(case, run, survey_csv):
     data = c3[k_data]
     ends = end_panels(case, row, model, data, med, geo, mv, ser, spec, survey_csv, k_data)
     for fig, ms in ends:
-        mv.frames.append(to_image(fig).quantize(colors=255, method=Image.Quantize.MEDIANCUT))
+        mv.frames.append(to_image(fig))
         mv.durations.append(ms)
     plt.close(mv.fig)
+    write_mp4(mv.frames, mv.durations, run.path / f"streak_{case}.mp4")
+    gif = [f.quantize(colors=255, method=Image.Quantize.MEDIANCUT) for f in mv.frames]
     out = run.path / f"streak_{case}.gif"
-    mv.frames[0].save(out, save_all=True, append_images=mv.frames[1:], duration=mv.durations,
-                      loop=0, optimize=True, disposal=1)
+    gif[0].save(out, save_all=True, append_images=gif[1:], duration=mv.durations,
+                loop=0, optimize=True, disposal=1)
     for i, (fig, _) in enumerate(ends):
         fig.savefig(run.path / f"streak_{case}_end{i + 1}.png", dpi=100)
     print(f"{case}: {len(mv.frames)} frames, {sum(mv.durations) / 1e3:.0f} s, "
           f"{out.stat().st_size / 1e6:.1f} MB; sigma_PSF {sigma:.2f} px", flush=True)
     return ends, dict(case=case, sigma_px=sigma, rate=rate, row=row, k_data=k_data)
+
+
+def write_mp4(frames, durations, path):
+    """H.264 MP4 (for slides) from RGB frames with per-frame durations [ms]."""
+    import subprocess
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        lines = []
+        for i, (f, ms) in enumerate(zip(frames, durations)):
+            name = f"f{i:04d}.png"
+            f.save(pathlib.Path(tmp) / name)
+            lines += [f"file '{name}'", f"duration {ms / 1e3:.3f}"]
+        lines.append(f"file 'f{len(frames) - 1:04d}.png'")   # concat needs the last repeated
+        (pathlib.Path(tmp) / "list.txt").write_text("\n".join(lines) + "\n")
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-i", "list.txt",
+                        "-vf", "fps=20,scale=trunc(iw/2)*2:trunc(ih/2)*2", "-c:v", "libx264",
+                        "-pix_fmt", "yuv420p", str(path.resolve())], cwd=tmp, check=True)
 
 
 def streak_profile(img, c, side_lo=gs.BKG_COLS[0], side_hi=gs.BKG_COLS[1]):
