@@ -81,7 +81,8 @@ renamed, removed or redefined starts ``v2``; added columns, added registry rows 
 appended nights do not.
 """
 
-TABLES = ('visit_telemetry', 'optical_state', 'fam_dz', 'm1m3_thermal_r2')
+TABLES = ('visit_telemetry', 'optical_state', 'fam_dz', 'm1m3_thermal_r2',
+          'guider_streak', 'guider_streak_pairs')
 """The data tables a build holds."""
 
 REGISTRIES = ('state_variant', 'fam_variant', 'column_coverage', 'fetch_log')
@@ -96,6 +97,8 @@ TABLE_KEYS = {
     'visit_telemetry': ('visit_id',),
     'optical_state': ('visit_id', 'variant_id'),
     'm1m3_thermal_r2': ('visit_id',),
+    'guider_streak': ('visit_id', 'detector'),
+    'guider_streak_pairs': ('visit_id', 'detector_a', 'detector_b'),
     'fam_dz': ('visit_id', 'fam_variant_id'),
     'column_coverage': ('column_name',),
     'state_variant': ('variant_id',),
@@ -758,6 +761,7 @@ def create_schema(con):
     con.execute('CREATE INDEX IF NOT EXISTS fd_variant ON fam_dz (fam_variant_id)')
     con.execute('CREATE INDEX IF NOT EXISTS fd_day_obs ON fam_dz (day_obs)')
     con.execute('CREATE INDEX IF NOT EXISTS fd_acq ON fam_dz (acq_visit_id)')
+    _create_guider_streak_tables(con)
 
 
 # ---------------------------------------------------------------------------
@@ -2028,3 +2032,166 @@ def load(variant=PRODUCT_VARIANT, build=None):
         A read-only connection.
     """
     return connect(variant, build)
+
+
+# ---------------------------------------------------------------------------
+# Guider readout streaks: guider_streak and guider_streak_pairs
+# ---------------------------------------------------------------------------
+# Built from the guider_streaks product by build_guider_streak.py. Band columns are
+# <quantity>_<stat>_<lo>_<hi>_<unit>: quantity xc (serial-direction centroid), xw (its RMS
+# width), pxc (pseudo-centroid on star-free columns, the control) in mas, flux in percent;
+# stat rms (band RMS) or excess (band RMS above the white floor).
+GUIDER_STREAK_BANDS = ((10, 20), (20, 40), (40, 60), (60, 100), (100, 250), (400, 600),
+                       (20, 150))
+_GS_UNITS = {'xc': 'mas', 'xw': 'mas', 'pxc': 'mas', 'flux': 'pct'}
+
+GUIDER_STREAK_COLS = (
+    [('visit_id', 'BIGINT'), ('detector', 'INTEGER'), ('day_obs', 'INTEGER'),
+     ('seq_num', 'INTEGER'), ('det_name', 'VARCHAR'), ('amp', 'VARCHAR'),
+     ('ser_axis', 'VARCHAR'),       # DVCS axis of the serial direction, x or y
+     ('ser_sign', 'INTEGER'),       # +1 if the amplifier column increases with it
+     ('fp_x_mm', 'DOUBLE'), ('fp_y_mm', 'DOUBLE'),   # star, focal-plane frame [mm]
+     ('side', 'VARCHAR'),           # hi: rows above the star, same cycle; lo: below, previous
+     ('n_slow_rows', 'INTEGER'), ('n_open', 'INTEGER'),
+     ('roirows', 'INTEGER'), ('roicols', 'INTEGER'), ('roimilli', 'INTEGER'),
+     ('roirow', 'INTEGER'), ('roicol', 'INTEGER'), ('star_row', 'INTEGER'),
+     ('star_col', 'INTEGER'),
+     ('t_line_ms', 'DOUBLE'), ('nyquist_hz', 'DOUBLE'), ('seg_len_max', 'INTEGER'),
+     ('flux_rate_adu_s', 'DOUBLE'),     # 15 x 15 px box, median open stamp / ROIMILLI
+     ('peak_adu', 'DOUBLE'),            # median-stamp peak above bias
+     ('peak_frac_sat', 'DOUBLE'),       # peak_max over the amplifier saturation level
+     ('xw_med_arcsec', 'DOUBLE'),       # median streak RMS width, +/- 4 columns
+     ('psf_sigma_arcsec', 'DOUBLE'),    # ConsDB visit psf_sigma_median x 0.2 arcsec/px
+     ('xc_e_equiv', 'DOUBLE'),          # xc_excess_20_150^2 / (2 psf_sigma^2), dimensionless
+     ('n_corrupt_closed', 'INTEGER'),
+     ('r40_bitflip_night', 'BOOLEAN')]  # R40 guider on 20261126-20261201
+    + [(f'{q}_{stat}', 'DOUBLE') for q, u in _GS_UNITS.items()
+       for stat in (f'floor_{u}_rthz', 'peak_hz', f'peak_asd_{u}_rthz')]
+    + [(f'{q}_{stat}_{lo}_{hi}_{u}', 'DOUBLE') for q, u in _GS_UNITS.items()
+       for stat in ('rms', 'excess') for lo, hi in GUIDER_STREAK_BANDS]
+    + [('computed_at', 'TIMESTAMP')])
+"""Columns of `guider_streak`, in table order: one row per selected guide-star streak."""
+
+GUIDER_STREAK_PAIR_COLS = (
+    [('visit_id', 'BIGINT'), ('day_obs', 'INTEGER'), ('seq_num', 'INTEGER'),
+     ('detector_a', 'INTEGER'), ('detector_b', 'INTEGER'),
+     ('det_a', 'VARCHAR'), ('det_b', 'VARCHAR'), ('side_a', 'VARCHAR'), ('side_b', 'VARCHAR'),
+     ('ser_axis_a', 'VARCHAR'), ('ser_axis_b', 'VARCHAR'),
+     ('ser_sign_a', 'INTEGER'), ('ser_sign_b', 'INTEGER'),
+     ('axes_parallel', 'BOOLEAN'),      # serial axes along the same DVCS axis
+     ('sep_mm', 'DOUBLE'),              # star separation in the focal plane [mm]
+     ('seg_len', 'INTEGER'), ('overlap_rows', 'INTEGER'), ('n_seg', 'INTEGER')]
+    + [(f'{q}_{stat}_{lo}_{hi}{u}', 'DOUBLE') for q in ('xc', 'pxc')
+       for stat, u in (('coh', ''), ('phase', '_deg'))
+       for lo, hi in GUIDER_STREAK_BANDS[:-1]]
+    + [('computed_at', 'TIMESTAMP')])
+"""Columns of `guider_streak_pairs`: band magnitude-squared coherence (dimensionless) and
+cross-spectrum phase (deg, a minus b) of two streaks of one visit over their shared time
+spans; ``detector_a < detector_b``."""
+
+
+def _create_guider_streak_tables(con):
+    for table, cols, key in (('guider_streak', GUIDER_STREAK_COLS, 'visit_id, detector'),
+                             ('guider_streak_pairs', GUIDER_STREAK_PAIR_COLS,
+                              'visit_id, detector_a, detector_b')):
+        body = ',\n  '.join(f'{c} {t}' for c, t in cols)
+        con.execute(f'CREATE TABLE IF NOT EXISTS {table} (\n  {body},\n  '
+                    f'PRIMARY KEY ({key}))')
+        con.execute(f'CREATE INDEX IF NOT EXISTS {table}_day_obs ON {table} (day_obs)')
+
+
+def upsert_guider_streak_night(con, table, day_obs, df):
+    """Replace one night's rows of `guider_streak` or `guider_streak_pairs`.
+
+    Parameters
+    ----------
+    con : `duckdb.DuckDBPyConnection`
+        Writable connection.
+    table : `str`
+        ``'guider_streak'`` or ``'guider_streak_pairs'``.
+    day_obs : `int`
+        The night; its rows are deleted first, so a night with no streaks leaves none.
+    df : `pandas.DataFrame`
+        Rows; columns not in the table schema are dropped, missing ones written NULL.
+
+    Returns
+    -------
+    n : `int`
+        Rows written.
+    """
+    cols = [c for c, _ in (GUIDER_STREAK_COLS if table == 'guider_streak'
+                           else GUIDER_STREAK_PAIR_COLS)]
+    con.execute(f'DELETE FROM {table} WHERE day_obs = ?', [int(day_obs)])
+    if df is None or not len(df):
+        return 0
+    out = pd.DataFrame({c: (df[c] if c in df.columns else None) for c in cols
+                        if c != 'computed_at'})
+    out['computed_at'] = pd.Timestamp.utcnow().tz_localize(None)
+    con.register('_gs_tmp', out)
+    con.execute(f'INSERT INTO {table} ({", ".join(cols)}) SELECT {", ".join(cols)} '
+                'FROM _gs_tmp')
+    con.unregister('_gs_tmp')
+    return len(out)
+
+
+def _read_table(table, day_obs_range, columns, con, db_path):
+    own = con is None
+    con = con or open_db(db_path, readonly=True)
+    try:
+        sel = ', '.join(columns) if columns else '*'
+        where, params = _day_obs_clause(day_obs_range)
+        return con.execute(f'SELECT {sel} FROM {table}{where} ORDER BY visit_id',
+                           params).df()
+    finally:
+        if own:
+            con.close()
+
+
+def guider_streak(day_obs_range=None, columns=None, con=None, db_path=None):
+    """Read `guider_streak`: one row per selected guide-star readout streak.
+
+    Parameters
+    ----------
+    day_obs_range : `tuple`, optional
+        ``(first, last)`` inclusive; either may be None for an open end.
+    columns : `iterable` [`str`], optional
+        Columns to read (`GUIDER_STREAK_COLS`); all by default.
+    con : `duckdb.DuckDBPyConnection`, optional
+        Existing connection; one is opened read-only if omitted.
+    db_path : `str` or `pathlib.Path`, optional
+        Database file, when `con` is omitted.
+
+    Returns
+    -------
+    df : `pandas.DataFrame`
+        Keyed ``(visit_id, detector)``; join `visits` on ``visit_id``. Band columns are
+        ``<q>_rms_<lo>_<hi>_<unit>`` and ``<q>_excess_<lo>_<hi>_<unit>`` for the
+        serial-direction centroid ``xc``, width ``xw`` and control ``pxc`` [mas] and the
+        fractional flux ``flux`` [percent].
+    """
+    return _read_table('guider_streak', day_obs_range, columns, con, db_path)
+
+
+def guider_streak_pairs(day_obs_range=None, columns=None, con=None, db_path=None):
+    """Read `guider_streak_pairs`: band coherence of two streaks of one visit.
+
+    Parameters
+    ----------
+    day_obs_range : `tuple`, optional
+        ``(first, last)`` inclusive; either may be None for an open end.
+    columns : `iterable` [`str`], optional
+        Columns to read (`GUIDER_STREAK_PAIR_COLS`); all by default.
+    con : `duckdb.DuckDBPyConnection`, optional
+        Existing connection; one is opened read-only if omitted.
+    db_path : `str` or `pathlib.Path`, optional
+        Database file, when `con` is omitted.
+
+    Returns
+    -------
+    df : `pandas.DataFrame`
+        Keyed ``(visit_id, detector_a, detector_b)``. ``xc_coh_<lo>_<hi>`` is the band
+        magnitude-squared coherence (dimensionless; about 1 / ``n_seg`` with none) and
+        ``xc_phase_<lo>_<hi>_deg`` the cross-spectrum phase, a minus b; ``pxc_*`` the
+        star-free control.
+    """
+    return _read_table('guider_streak_pairs', day_obs_range, columns, con, db_path)

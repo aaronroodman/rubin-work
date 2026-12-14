@@ -34,6 +34,9 @@ __all__ = [
     "cutout",
     "series",
     "spectra",
+    "BANDS_HZ",
+    "band_stats",
+    "pair_coherence",
 ]
 
 PIX_ARCSEC = 0.2          # arcsec per guider pixel
@@ -421,4 +424,177 @@ def spectra(ser, seg_lens=(32, 64, 128)):
                 asd = np.sqrt(acc / n)
                 out.extend(dict(quantity=q, unit=unit, seg_len=L, freq_hz=fi, asd=ai, n_seg=n)
                            for fi, ai in zip(f[1:], asd[1:]))
+    return out
+
+
+BANDS_HZ = ((10, 20), (20, 40), (40, 60), (60, 100), (100, 250), (400, 600))
+"""Frequency bands of the band statistics [Hz]. 400-600 Hz follows a coherence there."""
+E_BAND_HZ = (20, 150)    # below the PSF-crossing cutoff; for the ellipticity equivalent
+FLOOR_HZ = (250, 400)    # above the cutoff, below the 400-600 Hz feature: white floor
+PEAK_HZ = (20, 100)
+BAND_QUANTITIES = {"xc_arcsec": "xc", "xw_arcsec": "xw", "flux_adu": "flux",
+                   "pxc_arcsec": "pxc"}
+
+
+def band_name(lo, hi):
+    return f"{lo}_{hi}"
+
+
+def band_stats(spec):
+    """Band RMS, white floor and peak of one streak's spectra.
+
+    Parameters
+    ----------
+    spec : `pandas.DataFrame`
+        The `spectra` rows of one streak: ``quantity``, ``seg_len``, ``freq_hz``, ``asd``.
+
+    Returns
+    -------
+    stats : `dict`
+        For each quantity prefix ``p`` (``xc``, ``xw``, ``pxc`` in mas, ``flux`` in
+        percent): ``p_rms_<lo>_<hi>`` (band RMS), ``p_excess_<lo>_<hi>`` (band RMS above
+        the white floor, 0 if below it), ``p_floor`` (median ASD in `FLOOR_HZ`, unit per
+        sqrt(Hz)), ``p_peak_hz`` and ``p_peak_asd`` (largest ASD in `PEAK_HZ`), for the
+        bands `BANDS_HZ` and `E_BAND_HZ`; and ``seg_len_max`` (rows).
+
+    Notes
+    -----
+    Each band uses the longest segment that has a bin centred in it, so 10-20 Hz needs
+    128-row segments (bins 10.7 Hz apart for a 200-column ROI). Band power is the sum of
+    ASD^2 times the bin width over those bins; with the Hann-window normalization of
+    `spectra` that is the variance in the band.
+    """
+    out = {}
+    if spec is None or not len(spec):
+        return out
+    out["seg_len_max"] = int(spec.seg_len.max())
+    for q, p in BAND_QUANTITIES.items():
+        g = spec[spec.quantity == q]
+        if not len(g):
+            continue
+        by_len = {int(L): (gg.freq_hz.to_numpy(), gg.asd.to_numpy())
+                  for L, gg in g.groupby("seg_len")}
+        lens = sorted(by_len, reverse=True)
+        f, a = by_len[lens[0]]
+        m = (f >= FLOOR_HZ[0]) & (f < FLOOR_HZ[1])
+        floor = float(np.median(a[m])) if m.any() else np.nan
+        out[f"{p}_floor"] = floor
+        m = (f >= PEAK_HZ[0]) & (f < PEAK_HZ[1])
+        if m.any():
+            i = int(np.argmax(a[m]))
+            out[f"{p}_peak_hz"], out[f"{p}_peak_asd"] = float(f[m][i]), float(a[m][i])
+        for lo, hi in BANDS_HZ + (E_BAND_HZ,):
+            rms = exc = np.nan
+            for L in lens:
+                f, a = by_len[L]
+                m = (f >= lo) & (f < hi)
+                if m.any():
+                    df = float(f[1] - f[0])
+                    power = float((a[m] ** 2).sum() * df)
+                    rms = np.sqrt(power)
+                    if np.isfinite(floor):
+                        exc = np.sqrt(max(power - floor ** 2 * m.sum() * df, 0.0))
+                    break
+            out[f"{p}_rms_{band_name(lo, hi)}"] = rms
+            out[f"{p}_excess_{band_name(lo, hi)}"] = exc
+    return out
+
+
+def _stamp_runs(ser, col):
+    """Per-stamp runs of one series, fixed pattern removed: list of (t0 [s], values)."""
+    stamps, rows, v = (ser["stamp"].to_numpy(), ser["row"].to_numpy(),
+                       ser[col].to_numpy(np.float64))
+    urows = np.unique(rows)
+    grid = np.full((stamps.max() + 1, len(urows)), np.nan)
+    grid[stamps, np.searchsorted(urows, rows)] = v
+    tgrid = np.full(grid.shape, np.nan)
+    tgrid[stamps, np.searchsorted(urows, rows)] = ser["t_mjd"].to_numpy() * 86400.0
+    keep = np.isfinite(grid).all(axis=1)
+    grid, tgrid = grid[keep], tgrid[keep]
+    if len(grid) < 2:
+        return []
+    grid = grid - np.median(grid, axis=0)
+    order = np.argsort(tgrid[0])   # rows run forward or backward in time with the side
+    return [(t[order], x[order]) for t, x in zip(tgrid, grid)]
+
+
+def pair_coherence(sa, sb, seg_len=64, min_overlap=30, cols=("xc_arcsec", "pxc_arcsec")):
+    """Band coherence of two streaks of one visit, from the time spans they share.
+
+    The guiders read out in sync, so the slow-streak samples of two guiders can cover the
+    same instants. Segments are paired by absolute time: a lower streak samples the
+    previous cycle, so its stamp k can overlap stamp k + 1 of an upper streak.
+
+    Parameters
+    ----------
+    sa, sb : `pandas.DataFrame`
+        `series` rows of the two streaks (one side each), with ``t_mjd`` and ``dwell_s``.
+    seg_len : `int`, optional
+        Segment length [rows]; shorter overlaps use half of it, down to `min_overlap`.
+    min_overlap : `int`, optional
+        Smallest shared span used [rows].
+    cols : `tuple` of `str`, optional
+        Series columns; the second is the control.
+
+    Returns
+    -------
+    out : `dict` or `None`
+        ``n_seg``, ``seg_len`` (rows), ``overlap_rows`` (median shared span per stamp
+        pair) and, per column prefix ``p`` and band, ``p_coh_<lo>_<hi>`` (band
+        magnitude-squared coherence, dimensionless) and ``p_phase_<lo>_<hi>`` (deg, a
+        minus b); `None` if the streaks share no span of `min_overlap` rows or have
+        different line times.
+    """
+    dt = float(np.median(sa["dwell_s"]))
+    if not np.isclose(dt, float(np.median(sb["dwell_s"])), rtol=1e-6):
+        return None
+    runs = {c: (_stamp_runs(sa, c), _stamp_runs(sb, c)) for c in cols}
+    ra, rb = runs[cols[0]]
+    if not ra or not rb:
+        return None
+    spans_b = np.array([(t[0], t[-1]) for t, _ in rb])
+    pairs, overlaps = [], []
+    for i, (ta, _) in enumerate(ra):
+        lo = np.maximum(ta[0], spans_b[:, 0])
+        hi = np.minimum(ta[-1], spans_b[:, 1])
+        for j in np.where((hi - lo) >= (min_overlap - 1) * dt)[0]:
+            pairs.append((i, j, lo[j], hi[j]))
+            overlaps.append(int(round((hi[j] - lo[j]) / dt)) + 1)
+    if not pairs:
+        return None
+    L = seg_len if np.median(overlaps) >= seg_len else max(seg_len // 2, min_overlap)
+    w = np.hanning(L)
+    f = np.fft.rfftfreq(L, dt)
+    out = dict(seg_len=L, overlap_rows=int(np.median(overlaps)))
+    for c in cols:
+        ra_c, rb_c = runs[c]
+        saa = sbb = 0.0
+        sab = 0.0 + 0.0j
+        n = 0
+        for i, j, lo, hi in pairs:
+            n_shared = int(round((hi - lo) / dt)) + 1
+            for start in range(0, n_shared - L + 1, max(L // 2, 1)):
+                t = lo + (start + np.arange(L)) * dt
+                xa = np.interp(t, *ra_c[i])
+                xb = np.interp(t, *rb_c[j])
+                A = np.fft.rfft((xa - xa.mean()) * w)
+                B = np.fft.rfft((xb - xb.mean()) * w)
+                saa = saa + np.abs(A) ** 2
+                sbb = sbb + np.abs(B) ** 2
+                sab = sab + A * np.conj(B)
+                n += 1
+        if c == cols[0]:
+            out["n_seg"] = n
+        if not n:
+            return None
+        p = BAND_QUANTITIES.get(c, c)
+        for lo_f, hi_f in BANDS_HZ:
+            m = (f >= lo_f) & (f < hi_f)
+            key = band_name(lo_f, hi_f)
+            if m.any():
+                cab = sab[m].sum()
+                out[f"{p}_coh_{key}"] = float(np.abs(cab) ** 2 / (saa[m].sum() * sbb[m].sum()))
+                out[f"{p}_phase_{key}"] = float(np.angle(cab, deg=True))
+            else:
+                out[f"{p}_coh_{key}"] = out[f"{p}_phase_{key}"] = np.nan
     return out

@@ -14,7 +14,10 @@ One run does, in order:
 4. ``build_m1m3_thermal_r2 --resume`` on the new nights.
 5. ``build_optical_state`` for every registered variant over redo plus new nights. Skipped
    if step 2 failed, because the commanded v-modes read that step's Trim and LUT.
-6. If every step succeeded: copy ``live`` to ``snapshots/<YYYYMMDD>`` (``b``, ``c`` ... on
+6. ``build_guider_streak --missing``: the ``guider_streaks`` product nights not yet in
+   ``guider_streak`` and ``guider_streak_pairs``. That product is built separately (one
+   Slurm task per night), so this step lags it by a run.
+7. If every step succeeded: copy ``live`` to ``snapshots/<YYYYMMDD>`` (``b``, ``c`` ... on
    a second run the same day), write its manifest and move ``current`` to it.
 
 Snapshots are never deleted here; the ones outside the retention rule (the last 7 plus
@@ -252,6 +255,8 @@ def main(argv=None):
     else:
         print("\ntelemetry failed: optical_state skipped (its commanded v-modes need Trim)")
         ok["state"] = False
+    ok["guider_streak"] = _run("guider_streak, guider_streaks nights not yet in it",
+                               ["build_guider_streak", "--missing"] + db, a.dry_run)
 
     if not a.dry_run:
         con = efd_db.open_db(live_db, readonly=True)

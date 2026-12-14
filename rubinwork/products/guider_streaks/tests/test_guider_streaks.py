@@ -70,3 +70,44 @@ def test_zip_url():
     assert zip_url("/raw", 20260315, 2026031500521, "R40_SG1") == (
         "file:///raw/20260315/MC_O_20260315_000521.zip"
         "#zip-path=MC_O_20260315_000521_R40_SG1_guider.fits")
+
+
+def _series(t_signal, rng, n_stamps=100, n_rows=120, dt=0.727e-3, t0=0.0, noise=1e-4):
+    """Series of one streak whose x-centroid is t_signal(t) [arcsec] plus white noise."""
+    import pandas as pd
+    k, j = np.meshgrid(np.arange(n_stamps), np.arange(n_rows), indexing="ij")
+    t = t0 + k * 0.222 + j * dt
+    xc = t_signal(t) + noise * rng.normal(size=t.shape)
+    return pd.DataFrame(dict(stamp=k.ravel(), row=j.ravel(), side="hi",
+                             t_mjd=(t / 86400.0).ravel(), dwell_s=dt, xc_arcsec=xc.ravel(),
+                             pxc_arcsec=noise * rng.normal(size=t.size),
+                             xw_arcsec=0.0, flux_adu=1e4, lvl_adu=0.0))
+
+
+def test_band_stats_recovers_band_rms():
+    import pandas as pd
+    rng = np.random.default_rng(2)
+    amp = 5e-3   # arcsec
+    ser = _series(lambda t: amp * np.sin(2 * np.pi * 50.0 * t + rng.uniform(0, 6.3)), rng)
+    spec = pd.DataFrame(gs.spectra({c: ser[c].to_numpy() for c in ser}, (32, 64)))
+    st = gs.band_stats(spec)
+    # 50 Hz sits in the 40-60 Hz bin of 64-row segments (bins 21.5 Hz apart); the Hann
+    # window leaks part of it into the neighbours, so take 20-100 Hz together.
+    total = np.sqrt(st["xc_rms_20_40"] ** 2 + st["xc_rms_40_60"] ** 2 + st["xc_rms_60_100"] ** 2)
+    assert total == pytest.approx(amp * 1e3 / np.sqrt(2), rel=0.15)
+    assert st["xc_excess_100_250"] < 0.1 * total
+    assert st["seg_len_max"] == 64
+
+
+def test_pair_coherence():
+    rng = np.random.default_rng(3)
+    common = lambda t: 3e-3 * np.sin(2 * np.pi * 50.0 * t)  # noqa: E731
+    a = _series(common, rng)
+    b = _series(common, rng, n_rows=90)
+    c = _series(lambda t: 0 * t, rng)
+    ab = gs.pair_coherence(a, b)
+    ac = gs.pair_coherence(a, c)
+    assert ab["xc_coh_40_60"] > 0.9 and abs(ab["xc_phase_40_60"]) < 10
+    assert ac["xc_coh_40_60"] < 0.1
+    assert ab["pxc_coh_40_60"] < 0.1
+    assert ab["seg_len"] == 64 and ab["overlap_rows"] == 90

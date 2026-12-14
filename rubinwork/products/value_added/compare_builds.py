@@ -33,6 +33,8 @@ TABLE_KEYS = {
     "visit_telemetry": ("visit_id",),
     "optical_state": ("visit_id", "variant_id"),
     "m1m3_thermal_r2": ("visit_id",),
+    "guider_streak": ("visit_id", "detector"),
+    "guider_streak_pairs": ("visit_id", "detector_a", "detector_b"),
     "fam_dz": ("visit_id", "fam_variant_id"),
     "column_coverage": ("column_name",),
     "state_variant": ("variant_id",),
@@ -53,6 +55,8 @@ EXPECTED_DIFF = {
     "optical_state": ("computed_at",),
     "fam_dz": ("computed_at",),
     "m1m3_thermal_r2": ("computed_at",),
+    "guider_streak": ("computed_at",),
+    "guider_streak_pairs": ("computed_at",),
 }
 """Columns two runs of identical code may legitimately differ on.
 
