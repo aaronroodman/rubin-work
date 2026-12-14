@@ -29,25 +29,28 @@ them in would only create a second, staler copy of something already cheap to re
 - [Both intrinsic routes, side by side](#both-intrinsic-routes-side-by-side)
 - [`fam_dz` — the Full Array Mode Double Zernike fits](#fam_dz--the-full-array-mode-double-zernike-fits)
 - [`m1m3_thermal_r2` — the quadratic radial thermal terms](#m1m3_thermal_r2--the-quadratic-radial-thermal-terms)
+- [`guider_streak` and `guider_streak_pairs` — guide-star readout streaks](#guider_streak-and-guider_streak_pairs--guide-star-readout-streaks)
 - [The registries](#the-registries)
 - [`column_coverage` and `fetch_log`](#column_coverage-and-fetch_log)
 - [Units](#units)
 
-## The eight tables
+## The ten tables
 
 | table | rows | columns | shape |
 |---|---|---|---|
-| `visit_telemetry` | 213,704 | 197 | wide — one row per exposure |
-| `m1m3_thermal_r2` | 211,922 | 28 | wide — one row per exposure |
+| `visit_telemetry` | 239,088 | 344 | wide — one row per exposure |
+| `m1m3_thermal_r2` | 237,306 | 28 | wide — one row per exposure |
 | `optical_state` | 406,220 | 15 | long — keyed `(visit_id, variant_id)` |
 | `fam_dz` | 2,528 | 16 | long — keyed `(visit_id, fam_variant_id)` |
+| `guider_streak` | 13,664 | 100 | long — one row per guide-star streak, keyed `(visit_id, detector)` |
+| `guider_streak_pairs` | 1,250 | 43 | long — keyed `(visit_id, detector_a, detector_b)` |
 | `state_variant` | 4 | 11 | registry for `optical_state` |
 | `fam_variant` | 1 | 14 | registry for `fam_dz` |
 | `column_coverage` | 196 | 8 | units and provenance registry |
 | `fetch_log` | 3,293 | 6 | build bookkeeping |
 
-`visit_telemetry` covers `day_obs` 20250415 to 20260714, 366 nights; `m1m3_thermal_r2` the same
-span over 365 of those nights; `optical_state` 20250724 to 20260714, 231 nights; `fam_dz`
+`visit_telemetry` covers `day_obs` 20250415 to 20261212, 401 nights; `m1m3_thermal_r2` the same
+span over 400 of those nights (both as of the 20261214 snapshot); `optical_state` 20250724 to 20260714, 231 nights; `fam_dz`
 20250415 to 20260713, 98 nights. A join of `fam_dz` to `visit_telemetry` on `visit_id` keeps
 every FAM visit, but the recovered optical state starts only on 20250724 — before that
 ConsDB has the exposures and no corner-WFS quicklook — so a join through `optical_state`
@@ -531,6 +534,31 @@ Two properties worth knowing before joining:
 Built by `code/build_m1m3_thermal_r2.py`, one night per Engineering Facility Database query, the
 same hard constraint the bulk gradients carry. Read it with `efd_db.m1m3_thermal_r2()` and join
 to `visits` on `visit_id`.
+
+## `guider_streak` and `guider_streak_pairs` — guide-star readout streaks
+
+Image motion from 10 to 600 Hz, measured from the readout streaks of bright guide stars,
+from the `guider_streaks` product (nights from 20260222, the start of 200 x 200 px / 50 ms
+guiding). Built by `build_guider_streak.py`; the nightly update runs it with `--missing`.
+Read with `reader.guider_streak()` and `reader.guider_streak_pairs()`; method and results
+in the [`streak_oscillation`](../../guider/streak_oscillation/study.md) study.
+
+`guider_streak` holds one row per selected streak: identifiers, geometry (`ser_axis` and
+`ser_sign`, the DVCS axis and sign of the serial direction; `fp_x_mm`, `fp_y_mm`; `side`),
+the star (`flux_rate_adu_s`, `peak_adu`, `peak_frac_sat`), the visit `psf_sigma_arcsec`
+(ConsDB) and the band statistics. Band columns are `<q>_rms_<lo>_<hi>_<unit>` (band RMS)
+and `<q>_excess_<lo>_<hi>_<unit>` (band RMS above the white floor, the median ASD over
+250-400 Hz), for bands 10-20, 20-40, 40-60, 60-100, 100-250, 400-600 and 20-150 Hz, and
+quantities `xc` (serial-direction centroid), `xw` (its RMS width), `pxc` (the same
+estimator on star-free columns: the control) in mas and `flux` (fractional flux) in
+percent; `<q>_floor_<unit>_rthz`, `<q>_peak_hz` and `<q>_peak_asd_<unit>_rthz` (largest
+ASD in 20-100 Hz). `xc_e_equiv` = `xc_excess_20_150_mas`^2 / (2 `psf_sigma`^2)
+[dimensionless]. `r40_bitflip_night` marks R40 guiders on 20261126-20261201.
+
+`guider_streak_pairs` holds, for two streaks of one visit whose slow windows share >= 30
+rows of time, the band magnitude-squared coherence `xc_coh_<lo>_<hi>` (dimensionless) and
+phase `xc_phase_<lo>_<hi>_deg` (a minus b), with the control `pxc_*`, `n_seg`, `seg_len`,
+`overlap_rows`, `axes_parallel` and `sep_mm`.
 
 ## The registries
 

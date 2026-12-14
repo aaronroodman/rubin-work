@@ -68,3 +68,13 @@ Next: Aaron's OK for the one-night test job, then the 72-night array; then the `
 - v1 now starts 20260222, keeps 400 × 400 on every night, and reads raw zips (`/sdf/data/rubin/lsstdata/offline/instrument/LSSTCam`) for files the Butler does not list or no longer serves. The clock-fit errors were files of one stamp; the census now stops before the fit for files of fewer than 5 stamps (`3a8cae5`).
 - To run: 87 new nights 20260222–20260531, and an in-place rebuild of the 17 nights with errors.
 - Built (Slurm 49795108, 49795109, 49819306): 159 nights 20260222–20261212, **13,664 selected streaks in 11,553 visits**; 54 are 400 × 400 files at a segment end (ROIROW 0–1 or 1598–1599). 20260408 and 20260409 have no guider files. 48 errors remain: 6 exposures of 20260226 (seq 218–223) whose files are gone from both the Butler and the raw zips. 20260326 needed the census memory bound (`7d80e2b`); peak 3.2 GB.
+
+### 2026-12-14 — value_added tables and the survey of all streaks
+
+- `value_added` tables `guider_streak` (13,664 streaks) and `guider_streak_pairs` (1250 pairs in 1071 visits), `84440a8`; in snapshot 20261214. The nightly update now runs the builder with `--missing`.
+- Survey run `20261214_streak_survey` (`code/streak_survey.py`), 12,958 good streaks (not an R40 bit-flip night, control 40–60 Hz band RMS < 2 mas).
+- Combined ASD of the serial-direction centroid ([figure](figures/combined_asd_xc.png)): a plateau of 2–3 mas/√Hz from 10 to 40 Hz, a steep fall from 45 to 90 Hz, then the white floor (0.25 mas/√Hz). The same for x and y serial axes. Resolution is 10.7 Hz (128-row segments, 2170 streaks) at best; a stamp's slow run caps the segment length.
+- Median band RMS above the floor [mas]: 10–20 Hz 6.6, 20–40 Hz 9.2, 40–60 Hz 6.7, 60–100 Hz 2.7, 100–250 Hz 0.8. Median ellipticity equivalent 3.2e-4 (dimensionless) against median visit PSF |e| 0.073: this motion is not the ellipticity.
+- No telemetry dependence: 20–40 Hz band RMS vs top-ring wind Spearman rho = +0.02, outside wind −0.07, elevation +0.19, louvers +0.24, visit |e| +0.07 (n = 8765).
+- Pairs: median coherence for parallel serial axes 0.77 (20–40 Hz), 0.74 (40–60 Hz), 0.30 (60–100 Hz), 0.00 above 100 Hz; perpendicular axes 0.12, 0.10, 0.05; controls 0.004. Coherent pairs (> 0.5) have phase 0 deg for the same serial sign and 180 deg for opposite signs, median offset 3.8 deg ([figure](figures/pair_phase_coherent.png)): a rigid translation of the whole image below 100 Hz.
+- The earlier 400–600 Hz coherence (0.10–0.16, visit 2026070800027) is gone once the per-row fixed pattern is removed: 400–600 Hz pair coherence median 0.00. It was the readout-locked pattern.
