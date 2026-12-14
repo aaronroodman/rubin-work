@@ -101,38 +101,64 @@ def load_case(visit, det_name):
     return row, c3, ser, spec
 
 
-def fit_psf(img, s, c):
-    """Gaussian sigma [px] and total flux [ADU] of the star in a median stamp."""
-    r = 7
-    box = img[max(s - r, 0):s + r + 1, max(c - r, 0):c + r + 1].astype(float)
-    box = box - np.median(img)
-    yy, xx = np.mgrid[:box.shape[0], :box.shape[1]]
-    w = np.clip(box, 0, None)
-    tot = w.sum()
-    my, mx = (w * yy).sum() / tot, (w * xx).sum() / tot
-    var = 0.5 * ((w * ((yy - my) ** 2 + (xx - mx) ** 2)).sum() / tot)
-    return float(np.sqrt(var)), float(box.sum())
+def fit_psf(img, s, c, dwell, t_int, half=20, rows=15):
+    """Circular double-Gaussian PSF and the star's flux rate, from a median stamp.
+
+    The column profile (rows s +/- `rows` summed, the median of columns 22-30 px away per
+    row removed) is the PSF's marginal along the serial direction; the streak in those rows
+    has the same column shape, so it does not bias the fit. The flux rate divides the
+    summed flux by the exposure of those rows: the integration for the star plus each
+    row's crossing dwell (`dwell`, s, per ROI row, from `star_crossing`).
+
+    Returns
+    -------
+    psf : `dict`
+        ``s1``, ``s2`` (px, core and wing sigma), ``w`` (core fraction), ``rate`` (ADU/s).
+    """
+    from scipy.optimize import curve_fit
+    r0, r1 = max(s - rows, 0), min(s + rows + 1, img.shape[0])
+    c0, c1 = max(c - 30, 0), min(c + 31, img.shape[1])
+    sub = img[r0:r1, c0:c1].astype(float)
+    xx = np.arange(c0, c1) - c
+    side = np.abs(xx) >= 22
+    sub = sub - np.median(sub[:, side], axis=1, keepdims=True)
+    keep = np.abs(xx) <= half
+    prof = sub[:, keep].sum(axis=0)
+    x = xx[keep]
+
+    def marg(x, a, x0, s1, s2, w):
+        g = lambda sg: np.exp(-0.5 * ((x - x0) / sg) ** 2) / (np.sqrt(2 * np.pi) * sg)  # noqa: E731
+        return a * (w * g(s1) + (1 - w) * g(s2))
+    p0 = (prof.sum(), 0.0, 2.0, 5.0, 0.8)
+    (a, _, s1, s2, w), _ = curve_fit(marg, x, prof, p0=p0, maxfev=20000,
+                                     bounds=([0, -3, 0.5, 1.0, 0.0], [np.inf, 3, 10, 30, 1.0]))
+    if w < 0.5:   # label the larger component the core
+        s1, s2, w = s2, s1, 1 - w
+    exposure = t_int + np.sum(np.minimum(dwell[r0:r1], t_int)[np.arange(r0, r1) != s])
+    return dict(s1=float(s1), s2=float(s2), w=float(w), rate=float(a / exposure))
 
 
 # --------------------------------------------------------------------------- simulation
 class Amp:
     """Charge of the ROI columns of one amplifier; ring buffer over rows."""
 
-    def __init__(self, n_cols, star_row_amp, star_col, sigma, rate):
+    def __init__(self, n_cols, star_row_amp, star_col, psf):
         self.q = np.zeros((N_ROWS, n_cols), np.float32)
         self.slow = np.zeros_like(self.q)
         self.direct = np.zeros_like(self.q)   # deposited during integration
         self.off = 0
-        k = 7
+        k = int(np.ceil(5 * max(psf["s1"], psf["s2"])))
         rr = np.arange(-k, k + 1)
-        g = np.exp(-0.5 * (rr / sigma) ** 2)
-        ker = np.outer(g, g)
-        ker /= ker.sum()
+        r2 = rr[:, None] ** 2 + rr[None, :] ** 2
+        ker = sum(wt * np.exp(-0.5 * r2 / sg ** 2) / (2 * np.pi * sg ** 2)
+                  for wt, sg in ((psf["w"], psf["s1"]), (1 - psf["w"], psf["s2"])))
         cols = star_col + rr
         ok = (cols >= 0) & (cols < n_cols)
-        self.rows = star_row_amp + rr
+        rows = star_row_amp + rr
+        okr = (rows >= 0) & (rows < N_ROWS)
+        self.rows = rows[okr]
         self.cols = cols[ok]
-        self.ker = (ker[:, ok] * rate).astype(np.float32)   # ADU/s per pixel
+        self.ker = (ker[np.ix_(okr, ok)] * psf["rate"]).astype(np.float32)   # ADU/s per pixel
 
     def deposit(self, dt, kind):
         """Add the star's light for `dt` seconds; kind is direct, slow or fast."""
@@ -228,6 +254,10 @@ class Movie:
         self.ax_reg = self.fig.add_subplot(gsp[2, 0])
         self.ax_stamp = self.fig.add_subplot(gsp[0, 1])
         self.ax_flux = self.fig.add_subplot(gsp[1:, 1])
+        self.ax_in = self.fig.add_axes(   # clear of the star-row note
+            [0.30, {"upper": 0.50, "lower": 0.22, "middle": 0.18}[case], 0.15, 0.22])
+        self.pos_amp = self.ax_amp.get_position()
+        self.pos_reg = self.ax_reg.get_position()
         self.vmax = np.log10(row["peak_med"] * 1.3)
         self.digits = []          # (t_digit, flux, t_collect, slow?)
         self.stamp_live = np.full((geo["roirows"], geo["roicols"]), np.nan)
@@ -262,7 +292,8 @@ class Movie:
         self.fig.text(0.97, 0.01, "frames time-warped; clock is real time", ha="right",
                       fontsize=7, color="0.4")
 
-    def draw_amp(self, q, reg, xlim, full=False, ylim=(-0.5, N_ROWS - 0.5), n=0):
+    def draw_amp(self, q, reg, xlim, full=False, ylim=(-0.5, N_ROWS - 0.5), n=0,
+                 equal=False):
         """Left panel: deposited charge (purple), the star's light (cyan), packet outlines."""
         g = self.geo
         ax = self.ax_amp
@@ -288,10 +319,11 @@ class Movie:
         ax.imshow(rgba, origin="lower", aspect="auto", interpolation="nearest", extent=ext)
         if q is not None and self.slow_note and g["roirow"] < n <= g["roirow"] + g["roirows"]:
             ys = g["roirow"] + g["star_row"]
-            ax.annotate(self.slow_note, (x0 + g["star_col"] + 8, ys),
-                        (x0 + g["star_col"] + 25, ys + (-0.25 if ys > 1000 else 0.12)
-                         * (ylim[1] - ylim[0])), color="w", fontsize=7.5,
-                        arrowprops=dict(arrowstyle="->", color="w", lw=0.8))
+            dx, dy, ha = {"upper": (25, 0.12, "left"), "lower": (25, -0.25, "left"),
+                          "middle": (-25, 0.15, "right")}[self.case]
+            ax.annotate(self.slow_note, (x0 + g["star_col"] + np.sign(dx) * 8, ys),
+                        (x0 + g["star_col"] + dx, ys + dy * (ylim[1] - ylim[0])), color="w",
+                        fontsize=7.5, ha=ha, arrowprops=dict(arrowstyle="->", color="w", lw=0.8))
         # Where this stamp's and the next stamp's packets are now.
         for lo, col in ((g["roirow"] - n, "w"), (g["roirow"] + N_ROWS - n, "lime")):
             a, b = max(lo, 0), min(lo + g["roirows"], N_ROWS)
@@ -303,15 +335,18 @@ class Movie:
                     mec="c", ms=10, mew=1.2)
         ax.set_xlim(*xlim)
         ax.set_ylim(*ylim)
+        ax.set_position(self.pos_amp)
+        ax.set_aspect("equal" if equal else "auto")
+        self.draw_inset(q)
         if full:
-            ax.annotate("output node", (0, 0), (40, 150), color="w", fontsize=8,
+            ax.annotate("output\nnode", (0, 0), (60, 260), color="w", fontsize=7,
                         arrowprops=dict(arrowstyle="->", color="w"))
-            ax.annotate("parallel shifts move\ncharge down, toward row 0", (130, 700),
-                        (130, 1300), color="w", fontsize=8, ha="center",
-                        arrowprops=dict(arrowstyle="->", color="w"))
-        ax.text(0.98, 0.98, "Cyan: Star light\nPurple: Deposited charge", color="w",
-                fontsize=7.5, ha="right", va="top", transform=ax.transAxes,
-                bbox=dict(fc="black", ec="0.6", lw=0.6))
+            ax.annotate("parallel\nshifts", (255, 600), (255, 1100), color="w", fontsize=7,
+                        ha="center", arrowprops=dict(arrowstyle="->", color="w"))
+        if not equal:
+            ax.text(0.98, 0.98, "Cyan: Star light\nPurple: Deposited charge", color="w",
+                    fontsize=7.5, ha="right", va="top", transform=ax.transAxes,
+                    bbox=dict(fc="black", ec="0.6", lw=0.6))
         ax.set_xlabel("amplifier column (readout frame)", fontsize=8)
         ax.set_ylabel("amplifier row (0 = next to the serial register)", fontsize=8)
         ax.set_title("Charge in Pixels [log ADU]\nDashed: packets of this stamp (white), "
@@ -327,6 +362,37 @@ class Movie:
         ar.set_yticks([])
         ar.tick_params(labelsize=6)
         ar.set_title("serial register (row being read)", fontsize=7, pad=2)
+        if equal:   # follow the narrowed 1:1 panel
+            ax.apply_aspect()
+            pa = ax.get_position()
+            ar.set_position([pa.x0, self.pos_reg.y0, pa.width, self.pos_reg.height])
+        else:
+            ar.set_position(self.pos_reg)
+
+    def draw_inset(self, q, half=40):
+        """1:1 view of the charge around the star, with the star's light as cyan contours."""
+        g = self.geo
+        ai = self.ax_in
+        ai.clear()
+        if q is None:
+            ai.set_visible(False)
+            return
+        ai.set_visible(True)
+        ys, xs = g["roirow"] + g["star_row"], g["star_col"]
+        r0, r1 = max(ys - half, 0), min(ys + half + 1, N_ROWS)
+        c0, c1 = max(xs - half, 0), min(xs + half + 1, g["roicols"])
+        ext = (g["roicol"] + c0 - 0.5, g["roicol"] + c1 - 0.5, r0 - 0.5, r1 - 0.5)
+        ai.imshow(np.log10(1 + q[r0:r1, c0:c1]), origin="lower", cmap=CHARGE_CMAP, vmin=0,
+                  vmax=self.vmax, extent=ext, interpolation="nearest")
+        yy, xx = np.mgrid[r0:r1, c0:c1]
+        star = np.exp(-0.5 * ((yy - ys) ** 2 + (xx - xs) ** 2) / self.sigma ** 2)
+        ai.contour(g["roicol"] + xx, yy, star, levels=[0.1, 0.5], colors="c", linewidths=0.8)
+        ai.set_aspect("equal")
+        ai.text(0.04, 0.96, "1:1 around the star", fontsize=6.5, color="w", va="top",
+                transform=ai.transAxes)
+        ai.tick_params(labelsize=5, colors="w")
+        for sp_ in ai.spines.values():
+            sp_.set_color("w")
 
     def draw_right(self, t):
         g = self.geo
@@ -371,8 +437,13 @@ def make_movie(case, run, survey_csv):
     open_k = np.where(c3[2:, max(s_r - 7, 0):s_r + 8, max(s_c - 7, 0):s_c + 8].sum(axis=(1, 2))
                       > 0.5 * row["flux_med"])[0] + 2
     med = np.median(c3[open_k], axis=0)
-    sigma, _ = fit_psf(med, s_r, s_c)
-    rate = row["flux_med"] / (row["roimilli"] * 1e-3)
+    period0 = float(row["period_s"])
+    s0 = shift_times(TIMING, int(row["roirow"]), int(row["roirows"]), int(row["roicols"]),
+                     int(row["roiflush"] or 2))
+    _, dwell0, _ = star_crossing(row["star_row"], int(row["roirow"]), int(row["roirows"]),
+                                 int(row["roicols"]), period0, TIMING, int(row["roiflush"] or 2))
+    psf = fit_psf(med, s_r, s_c, dwell0, period0 - s0[N_ROWS])
+    sigma, rate = psf["s1"], psf["rate"]
     roirow, roirows, roicols = int(row["roirow"]), int(row["roirows"]), int(row["roicols"])
     roiflush = int(row["roiflush"] or 2)
     s = shift_times(TIMING, roirow, roirows, roicols, roiflush)
@@ -385,15 +456,19 @@ def make_movie(case, run, survey_csv):
     full = (-0.5, N_COLS_AMP - 0.5)
     zoom = (geo["roicol"] - 0.5, geo["roicol"] + roicols - 0.5)
 
-    # Intro: the ROI in the whole amplifier, then zoom to its columns.
-    mv.header("the ROI in the amplifier", 0.0)
-    mv.draw_amp(None, None, full, full=True)
+    # Intro: the ROI in the whole amplifier at 1:1, then its columns at 1:1, then stretched.
+    mv.header("the ROI in the amplifier (1:1)", 0.0)
+    mv.draw_amp(None, None, full, full=True, equal=True)
     mv.draw_right(0.0)
-    mv.add(2500)
-    for f in np.linspace(0, 1, 8)[1:]:
+    mv.add(3000)
+    for f in np.linspace(0, 1, 6)[1:]:
         lim = (full[0] + f * (zoom[0] - full[0]), full[1] + f * (zoom[1] - full[1]))
-        mv.draw_amp(None, None, lim, full=f < 0.5)
-        mv.add(120)
+        mv.draw_amp(None, None, lim, full=f < 0.5, equal=True)
+        mv.add(150)
+    mv.add(800)
+    mv.header("ROI columns, horizontal scale stretched from here on", 0.0)
+    mv.draw_amp(None, None, zoom)
+    mv.add(2000)
 
     ylim = (-0.5, N_ROWS - 0.5)
     if case == "upper":   # all the action is within the bottom 400 rows
@@ -404,12 +479,12 @@ def make_movie(case, run, survey_csv):
             mv.add(150)
     mv.ylim = ylim
 
-    pre = Amp(roicols, roirow + s_r, s_c, sigma, rate)
+    pre = Amp(roicols, roirow + s_r, s_c, psf)
     prof = streak_profile(run_cycles(pre, geo, 2, 0, lambda ev: None)[-1], s_c, 12, 30)
     prof = prof[prof > 1.0]
     mv.flux_ylim = (0.25 * np.percentile(prof, 1), 15 * prof.max())   # headroom for legend
 
-    amp = Amp(roicols, roirow + s_r, s_c, sigma, rate)
+    amp = Amp(roicols, roirow + s_r, s_c, psf)
     slow_step = 3 if case == "lower" else 2
     fast_frames = 14
     state = dict(last_phase=None)
@@ -480,7 +555,8 @@ def make_movie(case, run, survey_csv):
     for i, (fig, _) in enumerate(ends):
         fig.savefig(run.path / f"streak_{case}_end{i + 1}.png", dpi=100)
     print(f"{case}: {len(mv.frames)} frames, {sum(mv.durations) / 1e3:.0f} s, "
-          f"{out.stat().st_size / 1e6:.1f} MB; sigma_PSF {sigma:.2f} px", flush=True)
+          f"{out.stat().st_size / 1e6:.1f} MB; PSF sigma {psf['s1']:.2f} / {psf['s2']:.2f} px, "
+          f"core fraction {psf['w']:.2f}", flush=True)
     return ends, dict(case=case, sigma_px=sigma, rate=rate, row=row, k_data=k_data)
 
 
@@ -554,7 +630,7 @@ def end_panels(case, row, model, data, med, geo, mv, ser, spec, survey_csv, k_da
     if slow.sum() > 10:
         ratio = np.median(pd_[slow]) / np.median(pm[slow])
         ax.text(0.99, 0.03, f"slow rows: data / model = {ratio:.2f} (median, dimensionless); "
-                "the model PSF is a Gaussian, the real one has broader wings", fontsize=8,
+                "model PSF: double Gaussian fitted to the star's column profile", fontsize=8,
                 ha="right", transform=ax.transAxes)
     figs.append((fig, 4500))
 
