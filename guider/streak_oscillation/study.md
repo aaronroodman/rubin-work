@@ -59,3 +59,11 @@ Next: Aaron's OK for the one-night test job, then the 72-night array; then the `
 - `corrupt` mixes two things: R40 flipped bits (both guiders, 20261126–20261201, 234–633 files per guider per night) and the fixed R04_SG1 bright defect (28–232 files every night).
 - 1560 files failed the stamp-clock fit (`LinAlgError`, SVD did not converge), mostly 20260608, 20260609, 20260703, 20260712, 20260714; 9 had no stamps. To fix with a guard and an in-place rebuild of those nights.
 - Only 347 visits have streaks on both serial axes, and 3 have ≥ 2 on each, so per-visit rigid-body fits will be rare; per-guider statistics are the main use.
+
+### 2026-12-13 — guider configurations by date; v1 extended back to 20260222
+
+- Science guiding, from raw headers: 400 × 400 px / 200 ms with ROIROW fixed at 800 (ROICOL 56, amplifiers C00 and C07) from 20250422 through 20260221; 200 × 200 px / 50 ms from 20260222 on, except 20260419 (400 × 400).
+- The readout model gives no slow rows for any star row in a 400 × 400 ROI at ROIROW 800. A slow streak needs the ROI within about ROIROWS of a segment end. The 2025 data cannot add streaks; sampled files all had `n_slow_hi = n_slow_lo = 0`.
+- Since 20260601, 400 × 400 files (172,739) are calibrations (flat, dark, CBP, acq) at the same fixed ROI; 587 science exposures, 16 files with any slow row; none was selected in June.
+- v1 now starts 20260222, keeps 400 × 400 on every night, and reads raw zips (`/sdf/data/rubin/lsstdata/offline/instrument/LSSTCam`) for files the Butler does not list or no longer serves. The clock-fit errors were files of one stamp; the census now stops before the fit for files of fewer than 5 stamps (`3a8cae5`).
+- To run: 87 new nights 20260222–20260531, and an in-place rebuild of the 17 nights with errors.
