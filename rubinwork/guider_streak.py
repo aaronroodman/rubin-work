@@ -44,6 +44,7 @@ BKG_COLS = (12, 30)       # side bands, columns from the star
 CUT_HALF = 30             # stored cutout: star column +/- CUT_HALF
 PSEUDO_OFFSET = 40        # columns from the star for the pseudo-centroid control
 EDGE = 10                 # rows dropped at each end of a slow run (PSF wings, boundary)
+MAX_MEDIAN_STAMPS = 400   # stamps in the census median image
 
 
 @contextlib.contextmanager
@@ -106,7 +107,14 @@ def read_guider(path):
         hd = f[0].read_header()
         header = {k: hd[k] for k in hd.keys()}
         idx = [i for i in range(1, len(f)) if f[i].get_exttype() == "IMAGE_HDU"]
-        cube = np.array([f[i].read() for i in idx], dtype=np.int32)
+        cube = None
+        for j, i in enumerate(idx):  # filled in place: a list then np.array doubles memory
+            a = f[i].read()
+            if cube is None:
+                cube = np.empty((len(idx),) + a.shape, dtype=np.int32)
+            cube[j] = a
+        if cube is None:
+            cube = np.zeros((0, 0, 0), dtype=np.int32)
         stmp_mjd = np.array([float(f[i].read_header()["STMPTMJD"]) for i in idx])
     return header, cube, stmp_mjd
 
@@ -187,14 +195,20 @@ def census(header, cube, stmp_mjd, detector, timing=GuiderTiming()):
         return row
     t0, period, rms = fit_stamp_clock((stmp_mjd - stmp_mjd[0]) * 86400.0)
     row.update(stamp0_mjd=stmp_mjd[0] + t0 / 86400.0, period_s=period, stmp_rms_s=rms)
-    c3 = cube.astype(np.float32) - _bias(cube)
-    img = np.median(c3[N_CLOSED:], axis=0)
+    bias = _bias(cube).astype(np.float32)
+
+    def win(r0, r1, c0, c1, k=slice(None)):  # bias-subtracted float, only where needed
+        return cube[k, r0:r1, c0:c1].astype(np.float32) - bias[c0:c1]
+
+    # Median image from at most MAX_MEDIAN_STAMPS stamps: a long file is GB as float.
+    k_img = np.unique(np.linspace(N_CLOSED, cube.shape[0] - 1, MAX_MEDIAN_STAMPS).astype(int))
+    img = np.median(win(0, cube.shape[1], 0, cube.shape[2], k_img), axis=0)
     sm = median_filter(img, size=3)
     s, c = (int(v) for v in np.unravel_index(int(np.argmax(sm)), sm.shape))
     r0, r1, c0, c1 = max(s - 4, 0), s + 5, max(c - 4, 0), c + 5
-    peaks = c3[N_CLOSED:, r0:r1, c0:c1].max(axis=(1, 2))
+    peaks = win(r0, r1, c0, c1, slice(N_CLOSED, None)).max(axis=(1, 2))
     core = img[r0:r1, c0:c1]
-    box = c3[:, max(s - 7, 0):s + 8, max(c - 7, 0):c + 8].sum(axis=(1, 2))
+    box = win(max(s - 7, 0), s + 8, max(c - 7, 0), c + 8).sum(axis=(1, 2))
     open_ = box > 0.5 * np.median(box[N_CLOSED:])
     # Isolation: brightest other source within the cutout columns, away from the star.
     w = np.r_[max(c - CUT_HALF, 0):max(c - 8, 0), c + 9:min(c + CUT_HALF + 1, img.shape[1])]

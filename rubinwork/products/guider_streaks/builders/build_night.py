@@ -20,6 +20,7 @@ import concurrent.futures as cf
 import dataclasses
 import pathlib
 import sys
+import threading
 import time
 import zipfile
 
@@ -114,6 +115,25 @@ def zip_sources(zip_root, night):
     return out
 
 
+BIG_FILE_BYTES = 100e6  # one guider file this size at a time: ~5x its size in memory
+_big_file = threading.Lock()
+
+
+def source_bytes(src, butler):
+    """Stored size of the file, bytes; 0 if unknown."""
+    try:
+        if src.ref is not None:
+            return butler.getURI(src.ref).size()
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        zpath, member = src.zip_url[len("file://"):].split("#zip-path=", 1)
+        with zipfile.ZipFile(zpath) as zf:
+            return zf.getinfo(member).file_size
+    except Exception:  # noqa: BLE001
+        return 0
+
+
 def read_source(src, butler):
     if src.ref is not None:
         try:
@@ -126,6 +146,13 @@ def read_source(src, butler):
 
 
 def process(src, butler, camera, night, cfg, variant, root, timing):
+    if source_bytes(src, butler) > BIG_FILE_BYTES:
+        with _big_file:
+            return _process(src, butler, camera, night, cfg, variant, root, timing)
+    return _process(src, butler, camera, night, cfg, variant, root, timing)
+
+
+def _process(src, butler, camera, night, cfg, variant, root, timing):
     exposure = src.exposure
     det = camera[src.det_name]
     base = dict(exposure=exposure, visit_id=exposure, day_obs=night,
@@ -210,7 +237,8 @@ def main(argv=None):
             if i % 500 == 0:
                 print(f"  {i}/{len(refs)} files, {len(series)} selected, "
                       f"{time.time() - t0:.0f} s", flush=True)
-    cen = pd.DataFrame(census).sort_values(["exposure", "detector"])
+    cen = (pd.DataFrame(census).sort_values(["exposure", "detector"]) if census else
+           pd.DataFrame({"exposure": [], "detector": [], "reject": []}))
     cen.to_parquet(root / f"census_{args.night}.parquet", index=False)
     files = [f"census_{args.night}.parquet"]
     for name, parts in (("series", series), ("spectra", spectra)):
