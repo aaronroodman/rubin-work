@@ -1,6 +1,6 @@
 # AOS LUT slide deck
 
-> **Status:** draft, round 2 (32 slides); slides `model_2d`, `model_2d_proj`, `lut_v24` and `installation` wait on the LUT study · **Last updated:** 2026-12-15
+> **Status:** draft, round 2 (32 slides); only `installation` is left to revamp · **Last updated:** 2026-12-15
 
 The deck proposing a new Camera hexapod look-up table (LUT) from the bounce tests and the
 science-visit pairs. `aos_lut_deck.pptx` is on Aaron's Rubin template; his slide briefs
@@ -41,8 +41,7 @@ Order and tags: `ORDER` in `build_deck.py`.
 | pairs_method … pairs_m2modes_epochs | pairs method, need, per-bin fits, chaining, epochs | elevation_pairs and rotator_pairs runs of 20261209 |
 | cmp_cam, _m2hex, _m1m3, _m2modes | v23 post pairs against the FAM bounce, all 22 DOF | as above, plus `bounce_aba` |
 | pairs_rot_by_el | Cam dx, Cam rx vs. rotator by elevation band | cross_term run 20261213 pair set |
-| model_2d | old cos/sin cross-term maps, marked to be redone | cross_term run 20261213 |
-| model_2d_proj, lut_v24 | placeholders | the LUT study |
+| model_2d, model_2d_proj, lut_v24 | polynomial ΔLUT maps, rotator projections by elevation band, v23 against v23 + ΔLUT | `visit_pairs_lut v23post-22_12` |
 
 ## Decisions
 
@@ -59,13 +58,17 @@ Order and tags: `ORDER` in `build_deck.py`.
 
 ## Next
 
-Item 12 of Aaron's round-2 list: a study that evaluates the v23 MTHexapod compensation
-(ts_config_mttcs `MTHexapod/v7/laser_rotation_elevation_v23.yaml`, ts_mthexapod
-`compensation.py`: a 2D polynomial in elevation and rotation plus azimuth and temperature
-terms) and checks it against the value_added LUT; then a ΔLUT fit of the v23 post pairs
-in the same polynomial basis, so v24 = v23 + Δ coefficients. Then slides `model_2d`
-(redo), `model_2d_proj`, `lut_v24`, and `installation` (revamp). Study name and layout
-proposed to Aaron 2026-12-15, not yet agreed.
+- Revamp slide `installation` (Aaron's item 16).
+- Decide the ΔLUT constant (pairs fix only differences): anchor at (70 deg, 0 deg), or set
+  it from the mean need. `lut_candidate.yaml` in `visit_pairs_lut v23post-22_12@20261215`
+  currently adds Δ with zero constant (Δ = 0 at elevation 0, rotator 0).
+- Cam dz: the 22/12 rotator dependence (+300 µm at ±70 deg) is the M2 dz degeneracy;
+  Camera 5/5 rotator pairs give about −5 µm. A variant with the rotator pairs in Camera
+  5/5, or no rotation terms for Cam dz, is the likely fix.
+- M2 1D ΔLUT is in the product but on no slide yet.
+- Aaron may switch the elevation pairs to 10/10 (a new `visit_pairs_lut` variant).
+
+The v23 evaluation is validated in `aos/hexapod_lut_check` (answered 2026-12-15).
 
 ## Open, for Aaron
 
