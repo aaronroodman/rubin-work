@@ -24,7 +24,7 @@ PREFIX = "z1toz6"
 
 # One 70 -> 40 deg bounce leg: BLOCK-T720 on 20260419, A then B.
 NIGHT = 20260419
-SEQ_A, SEQ_B = 323, 326
+SEQ_A, SEQ_B = 347, 350
 
 
 def fam_tables(day_obs, seqs):
@@ -46,7 +46,7 @@ def dz_field(fit_row, j):
 
 def fig04():
     donuts, fits, visits = fam_tables(NIGHT, [SEQ_A, SEQ_B])
-    j_show = 4
+    j_show = 7
     jj = NOLL.index(j_show)
     rows = []
     for seq in (SEQ_A, SEQ_B):
@@ -58,14 +58,17 @@ def fig04():
 
     allz = np.concatenate([r[2] for r in rows])
     zlo, zhi = np.percentile(allz, [1, 99])
-    dzmax = np.percentile(np.abs(np.concatenate([r[3].ravel() for r in rows])), 99)
+    # DZ(1,7) is the largest term; a percentile range would clip it.
+    dzmax = max(np.abs(r[3]).max() for r in rows)
 
     fig = plt.figure(figsize=(9.4, 3.9), dpi=200)
     gs = fig.add_gridspec(2, 5, width_ratios=[1, 1, 0.05, 0.42, 1.9], wspace=0.08,
                           hspace=0.18, left=0.075, right=0.905, top=0.89, bottom=0.10)
     grid = np.linspace(-0.032, 0.032, 241)
     gx, gy = np.meshgrid(grid, grid)
-    inside = np.hypot(gx, gy) <= fits.loc[SEQ_A, f"{PREFIX}_z{j_show}_scale"]
+    # Clip the map to the field the donuts cover, so both panels show the same area.
+    r_donut = max(np.hypot(r[1].thx_OCS, r[1].thy_OCS).max() for r in rows)
+    inside = np.hypot(gx, gy) <= r_donut
     for i, (seq, d, zk, dz) in enumerate(rows):
         elev = np.rad2deg(visits.loc[seq, "alt"])
         ax1 = fig.add_subplot(gs[i, 0])
@@ -78,8 +81,11 @@ def fig04():
                        vmin=zlo, vmax=zhi, shading="auto", rasterized=True)
         resid = zk - dz_field(fits.loc[seq], j_show)(d.thx_OCS.values, d.thy_OCS.values)
         nmad = 1.4826 * np.median(np.abs(resid - np.median(resid)))
-        ax2.text(0.02, 0.02, f"donut − fit\nnMAD {nmad:.3f} µm",
-                 transform=ax2.transAxes, fontsize=6, va="bottom")
+        ax2.text(0.02, 0.02, f"donut − fit: nMAD {nmad:.3f} µm",
+                 transform=ax2.transAxes, fontsize=5.5, va="bottom",
+                 bbox=dict(fc="white", ec="none", pad=1.0))
+        print(f"seq {seq}: DZ(1,{j_show}) = {dz[0, jj]:+.3f} um, nMAD {nmad:.3f} um, "
+              f"{len(d)} donuts")
         for ax in (ax1, ax2):
             ax.set_aspect("equal")
             ax.set_xlim(-1.85, 1.85)
@@ -103,10 +109,12 @@ def fig04():
         ax3.set_xticks(range(len(NOLL)), [str(j) for j in NOLL], fontsize=6)
         ax3.tick_params(length=2)
         ax3.set_ylabel("field k", fontsize=7)
+        ax3.text(1.0, 1.02, f"{'AB'[i]}: elev. {elev:.0f} deg, seq {seq}", fontsize=7,
+                 ha="right", va="bottom", transform=ax3.transAxes)
         ax3.add_patch(plt.Rectangle((jj - 0.5, -0.5), 1, len(K_FIELD), fill=False,
                                     lw=1.0, ec="k"))
         if i == 0:
-            ax3.set_title("3. Double Zernike DZ(k, j) (µm)", fontsize=8)
+            ax3.set_title("3. Double Zernike DZ(k, j) (µm)", fontsize=8, loc="left")
             ax3.set_xticklabels([])
         else:
             ax3.set_xlabel("pupil Noll j", fontsize=7)

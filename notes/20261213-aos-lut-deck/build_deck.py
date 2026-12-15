@@ -30,7 +30,7 @@ FONT = "Source Sans Pro"
 
 
 def body_placeholder(slide):
-    return next(s for s in slide.placeholders if s.placeholder_format.idx == 1)
+    return next((s for s in slide.placeholders if s.placeholder_format.idx == 1), None)
 
 
 def set_body(slide, items, size_pt=None):
@@ -110,6 +110,8 @@ def add_table(slide, rows, left_in, top_in, col_widths_in, size_pt=10, title=Non
 
 def keep_brief_and_drop_body(slide):
     """Move the brief to the notes and remove the body placeholder (figure slides)."""
+    if body_placeholder(slide) is None:  # redraft
+        return
     set_body(slide, [(0, "")])
     shape = body_placeholder(slide)
     shape._element.getparent().remove(shape._element)
@@ -126,8 +128,10 @@ def add_figure(slide, name, left_in=0.3, top_in=1.0, width_in=9.4):
 
 
 def add_notes(slide, text):
+    """Set the notes to the brief (kept from the first draft) followed by ``text``."""
     notes = slide.notes_slide.notes_text_frame
-    notes.text = notes.text + "\n\n" + text if notes.text else text
+    brief = notes.text.split("\n\n")[0] if notes.text.startswith("Brief:") else ""
+    notes.text = brief + "\n\n" + text if brief else text
 
 
 def slide_02_introduction(slide):
@@ -193,15 +197,15 @@ def slide_04_donuts_to_dz(slide):
     keep_brief_and_drop_body(slide)
     add_figure(slide, "fig04_donuts_to_dz.png")
     add_notes(slide, (
-        "One BLOCK-T720 70 to 40 deg step, 2026-04-19: A = seq 323 (70 deg), B = seq 326 "
-        "(40 deg), filter i. 1: Danish fits each donut (unpaired) for 15 pupil Zernikes; "
-        "shown is Z4 with the batoid v3.14 intrinsic subtracted, OCS, about 3,100 to "
-        "3,400 donuts per visit. 2: per visit, each pupil Zernike j is fit over the field "
-        "with field Zernikes k = 1 to 6 (field radius 0.0364 rad); the donut minus fit "
-        "nMAD is 0.040 µm for Z4. 3: the DZ(k, j) coefficients, 6 by 15, are what the "
-        "bounce analysis uses; the box marks j = 4. Z4 at the field centre moves from "
-        "about -0.25 to -0.40 µm between 70 and 40 deg. Source: fam_tables d14-sparse; "
-        "notes/20261213-aos-lut-deck/make_figures.py fig04."))
+        "One BLOCK-T720 70 to 40 deg step, 2026-04-19: A = seq 347 (70 deg, 3,385 "
+        "donuts), B = seq 350 (40 deg, 3,183 donuts), filter i; both have donuts on all "
+        "180 science CCDs. Top row A, bottom row B. 1: Danish fits each donut (unpaired) "
+        "for 15 pupil Zernikes; shown is Z7 with the batoid v3.14 intrinsic subtracted, "
+        "OCS. 2: per visit, each pupil Zernike j is fit over the field with field "
+        "Zernikes k = 1 to 6; donut minus fit nMAD for Z7 is 0.028 µm (A) and 0.039 µm "
+        "(B). 3: the DZ(k, j) coefficients, 6 by 15, are what the bounce analysis uses; "
+        "the box marks j = 7. DZ(1,7) is +0.709 µm at 70 deg and +0.789 µm at 40 deg. "
+        "Source: fam_tables d14-sparse; notes/20261213-aos-lut-deck/make_figures.py fig04."))
 
 
 DRAFTED = {2: slide_02_introduction, 3: slide_03_bounce_samples,
