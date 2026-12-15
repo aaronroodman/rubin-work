@@ -1,0 +1,21 @@
+# visit_pairs_lut variants: one ΔLUT fit per (epoch, recovery scheme).
+defaults:
+  cwfs_variant: d14-sparse_rso1224   # corner-sensor Zernikes of every science visit
+  fitted_smatrix: sparse_with22@20261114
+  zk_noll: [4, 5, 6, 7, 8, 9, 10, 11, 14, 15, 20, 21, 22, 27, 28]
+  max_dt_min: 5.0
+  el_cuts: {d_el: [2.5, .inf], d_rot: [0.0, 5.0]}    # elevation pairs [deg]
+  rot_cuts: {d_el: [0.0, 5.0], d_rot: [2.0, 15.0]}   # rotator pairs [deg]
+  base_lut_tag: v0.24.2              # ts_config_mttcs tag of the base LUT (v23)
+  # M2: elevation powers 1..4 on every axis. v23 has M2 x and v as constants only, but the
+  # pairs show elevation trends in M2 dx and ry.
+  m2_elevation_degree: 4
+
+variants:
+  v23post-22_12:
+    description: >-
+      v23 LUT after the S-matrix normalization change, 20260420-20261114 (less the
+      LUT-offset nights); elevation and rotator pairs both recovered in 22 DOF / 12 modes.
+    day_obs: [20260420, 20261114]
+    dof_set: standard_22
+    n_modes: 12

@@ -54,3 +54,22 @@ def test_nominal_reproduces_applied_event():
                             [0.0], np.array(['r_57']))[0]
     applied = [-1774.217859, 3020.942768, -1618.630218, 0.032797, 0.019295]
     np.testing.assert_allclose(off[:5], applied, atol=2e-6)
+
+
+def test_poly_design_native_units_match_polyval2d():
+    """Coefficients fit on the scaled design, converted to native, evaluate the same."""
+    from numpy.polynomial.polynomial import polyval2d
+
+    terms = hl.poly_terms((4, 6))
+    assert (0, 0) not in terms and len(terms) == 23
+    rng = np.random.default_rng(3)
+    coef = rng.normal(size=len(terms))
+    el = rng.uniform(20, 90, 50)
+    rot = rng.uniform(-90, 90, 50)
+    scaled = hl.poly_design(el, rot, terms) @ coef
+    native, _ = hl.scaled_to_native(coef, np.eye(len(terms)), terms)
+    c = np.zeros((4, 6))
+    for (i, j), v in zip(terms, native):
+        c[i, j] = v
+    np.testing.assert_allclose(polyval2d(el, rot, c), scaled, rtol=1e-10, atol=1e-10)
+    assert hl.poly_terms((5, 1), rotation=False) == [(1, 0), (2, 0), (3, 0), (4, 0)]

@@ -35,7 +35,8 @@ import yaml
 from numpy.polynomial.polynomial import polyval, polyval2d
 
 __all__ = ['NOMINAL_TAG', 'NOMINAL_FILE', 'AXES', 'DOF_AXES', 'config_repo', 'load_config',
-           'nominal_offset', 'nominal_lut_dof', 'delta_lut_dof']
+           'nominal_offset', 'nominal_lut_dof', 'delta_lut_dof', 'POLY_SCALE_DEG',
+           'poly_terms', 'poly_design', 'scaled_to_native']
 
 NOMINAL_TAG = 'v0.24.2'
 NOMINAL_FILE = 'MTHexapod/v7/_init.yaml'
@@ -158,3 +159,32 @@ def nominal_lut_dof(inputs, filter_name, config=None):
 def delta_lut_dof(applied, inputs, filter_name, config=None):
     """ΔLUT = applied − nominal, shape (n, 10), in `nominal_lut_dof` order; µm and deg."""
     return np.asarray(applied, float) - nominal_lut_dof(inputs, filter_name, config)
+
+
+# ---- the polynomial basis, for fitting a change to the LUT ----
+POLY_SCALE_DEG = 90.0
+"""Elevation and rotation are divided by this inside `poly_design`, so the powers stay O(1)."""
+
+
+def poly_terms(shape, rotation=True):
+    """(i, j) powers of elevation and rotation for a coefficient matrix of ``shape``.
+
+    The constant (0, 0) is left out: visit pairs measure differences, which it cancels.
+    With ``rotation=False`` only the elevation powers (j = 0) are kept.
+    """
+    n_el, n_rot = shape
+    return [(i, j) for i in range(n_el) for j in range(n_rot if rotation else 1)
+            if (i, j) != (0, 0)]
+
+
+def poly_design(elevation, rotation, terms):
+    """Design matrix (n, len(terms)) of (e/90)^i (t/90)^j, elevation and rotation in deg."""
+    e = np.asarray(elevation, float) / POLY_SCALE_DEG
+    t = np.asarray(rotation, float) / POLY_SCALE_DEG
+    return np.column_stack([e ** i * t ** j for i, j in terms])
+
+
+def scaled_to_native(coef, cov, terms):
+    """Coefficients of `poly_design` to the CSC's polyval2d units (per deg^(i+j))."""
+    s = np.array([POLY_SCALE_DEG ** -(i + j) for i, j in terms])
+    return coef * s, cov * np.outer(s, s)

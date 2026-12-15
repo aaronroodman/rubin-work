@@ -455,3 +455,66 @@ def huber_cluster_cov(X, y, clusters, params, scale, t=1.345):
     np.add.at(g, ci, psi[:, None] * X)
     Ai = np.linalg.inv(A)
     return Ai @ (g.T @ g) @ Ai * nc / (nc - 1)
+
+
+def need_pairs(sci, ccd, state_estimator, n_modes, dof_set, max_dt_min, el_cuts, rot_cuts,
+               zk_noll, dofs):
+    """Elevation and rotator pairs with the DOF needed beyond the LUT at both ends.
+
+    need = R(Dev) + Π(Trim + ΔLUT): the corner-sensor deviation recovered into DOF plus the
+    Trim (with ΔLUT added) projected onto the kept modes (`project_dofs`).
+
+    Parameters
+    ----------
+    sci : `pandas.DataFrame`
+        Science visits of the nights to use: ``visit_id``, ``day_obs``, ``band``,
+        ``obs_start_mjd``, ``altitude_deg``, ``azimuth_deg_consdb``,
+        ``rotator_angle_deg`` and the Trim ``dof0..49`` with ΔLUT already added [µm, deg].
+    ccd : `pandas.DataFrame`
+        The corner-sensor table `corner_deviation` reads.
+    state_estimator
+        StateEstimator of ``dof_set`` and ``n_modes``.
+    n_modes : `int`
+    dof_set : `str`
+        `rubinwork.aos_state.DOF_SETS` key.
+    max_dt_min : `float`
+        Largest time between the two visits of a pair [min].
+    el_cuts, rot_cuts : `dict`
+        `find_pairs` ``d_el``/``d_rot`` windows of the elevation and rotator pairs [deg].
+    zk_noll : `list` [`int`]
+        Corner Zernike Noll indices.
+    dofs : `list` [`int`]
+        DOF to carry, 50-DOF indices.
+
+    Returns
+    -------
+    pairs : `pandas.DataFrame`
+        One row per pair, a pair in both sets kept once (``in_both``): ``kind``
+        (``elevation`` or ``rotator``), the `find_pairs` columns, ``el_2_deg``,
+        ``rot_2_deg``, and ``need_dof{k}_1``, ``need_dof{k}_2``, ``d_need_dof{k}``.
+    """
+    dof_idx = aos_state.DOF_SETS[dof_set]
+    pe = find_pairs(sci, max_dt_min, max_daz=None, **el_cuts).assign(kind='elevation')
+    pr = find_pairs(sci, max_dt_min, max_daz=None, **rot_cuts).assign(kind='rotator')
+    pv = np.unique(np.r_[pe['visit_id_1'], pe['visit_id_2'], pr['visit_id_1'],
+                         pr['visit_id_2']])
+    z_dev = corner_deviation(ccd, pv, zk_noll=zk_noll)
+    sci_i = sci.set_index('visit_id')
+    pvis = recover_states(z_dev, sci_i, state_estimator, n_modes, dof_set)
+    vids = pvis.index.to_numpy()
+    dev50 = np.zeros((len(vids), 50))
+    trim50 = np.zeros_like(dev50)
+    for k in dof_idx:
+        dev50[:, k] = pvis[f'dev_dof{k}']
+    trim50[:, dof_idx] = sci_i.loc[vids, [f'dof{k}' for k in dof_idx]].to_numpy(float)
+    need50 = dev50 + project_dofs(trim50, state_estimator, n_modes)
+    per = pd.DataFrame({f'need_dof{k}': need50[:, k] for k in dofs}, index=pvis.index)
+    both = pd.concat([pe, pr], ignore_index=True)
+    both['in_both'] = both.duplicated(['visit_id_1', 'visit_id_2'], keep=False)
+    both = both.drop_duplicates(['visit_id_1', 'visit_id_2'], keep='first').reset_index(
+        drop=True)
+    both = attach_deltas(both, per, [f'need_dof{k}' for k in dofs])
+    both = both[both[f'd_need_dof{dofs[0]}'].notna()].reset_index(drop=True)
+    both['el_2_deg'] = both['el_1_deg'] + both['d_el_deg']
+    both['rot_2_deg'] = both['rot_1_deg'] + both['d_rot_deg']
+    return both

@@ -1,0 +1,29 @@
+"""The ``visit_pairs_lut`` product: a change to the hexapod look-up table (LUT) from
+science-visit pairs.
+
+Science visits close in time where only the elevation or the camera rotator angle changes
+are paired (`rubinwork.visit_pairs.need_pairs`). Each visit's DOF needed beyond the LUT is
+need = R(Dev) + Π(Trim + ΔLUT), so a pair measures need(e₂, t₂) − need(e₁, t₁). The
+change ΔLUT is fit in the hexapod CSC's own polynomial basis (`rubinwork.common.hexapod_lut`:
+c_ij e^i t^j, elevation e and camera rotator angle t in deg), so that a new LUT is the
+current coefficients plus the fitted ones:
+
+- Camera hexapod: the 2D elevation × rotation terms of each axis of the base LUT, fit to
+  the elevation and rotator pairs together;
+- M2 hexapod: elevation powers only, fit to the elevation pairs, since the camera
+  rotator does not move M2.
+
+The fit is Huber with night-clustered sandwich errors. Pairs measure differences, so the
+constant term is not determined. Axes are the CSC's (x, y, z in µm; u, v in deg), with
+the DOF sign of the Trim (value_added ``lut_dof``).
+
+Tables: ``pairs`` (the pair set with need at both ends), ``delta_coeffs`` (one row per
+hexapod, axis and (i, j) term, in polyval2d units), ``delta_cov`` and ``fit_summary``.
+The build also holds ``lut_candidate.yaml``, the base LUT's elevation_rotation_coeffs
+with the change added.
+"""
+
+from .reader import PRODUCT, TABLES, build_dir, load, load_table, variant_config, variants
+
+__all__ = ["PRODUCT", "TABLES", "build_dir", "load", "load_table", "variant_config",
+           "variants"]
