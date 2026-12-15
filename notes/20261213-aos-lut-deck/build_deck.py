@@ -8,6 +8,7 @@ Run: ``python notes/20261213-aos-lut-deck/build_deck.py 3 4``
 """
 
 import argparse
+import copy
 import pathlib
 
 from pptx import Presentation
@@ -121,7 +122,8 @@ def keep_brief_and_drop_body(slide):
 
 def add_figure(slide, name, left_in=0.3, top_in=1.0, width_in=9.4):
     for shape in list(slide.shapes):
-        if shape.shape_type == 13 and shape.name == name:  # 13: picture; redraft
+        # 13: picture. Any figure an earlier draft placed is replaced.
+        if shape.shape_type == 13 and shape.name.startswith("fig"):
             shape._element.getparent().remove(shape._element)
     pic = slide.shapes.add_picture(str(FIGURES / name), Inches(left_in), Inches(top_in),
                                    width=Inches(width_in))
@@ -266,7 +268,11 @@ def slide_03_bounce_samples(slide):
 
 
 def set_title(slide, text):
-    slide.shapes.title.text_frame.paragraphs[0].runs[0].text = text
+    para = slide.shapes.title.text_frame.paragraphs[0]
+    if para.runs:  # keep the run's formatting
+        para.runs[0].text = text
+    else:
+        para.add_run().text = text
 
 
 def slide_04_donuts_to_dz(slide):
@@ -305,29 +311,73 @@ def slide_05_dz_sequence(slide):
         "notes/20261213-aos-lut-deck/make_figures.py fig05."))
 
 
+ABA_CAPTION = ("To account for time variability, we find the change in Double Zernike as "
+               "ΔDZ(k,j) = B − (A₁ + A₂)/2 for each A–B–A triplet, with the A visits "
+               "interpolated in time, and use the median over all triplets. Errors come "
+               "from Monte Carlo draws of the measured visit-to-visit noise.")
+
+
 def slide_06_aba(slide):
     set_title(slide, "Bounce Test Analysis: A–B–A Differences")
     keep_brief_and_drop_body(slide)
-    add_figure(slide, "fig06_aba.png", left_in=0.7, top_in=0.98, width_in=8.6)
-    add_caption(slide, "Each B minus the A visits interpolated to its time; the leg value "
-                "is the median over its B visits, with Monte Carlo errors",
-                top_in=4.52, left_in=0.7, width_in=8.6, size_pt=14)
+    add_figure(slide, "fig06_aba_dz25.png", left_in=0.9, top_in=0.98, width_in=8.2)
+    add_caption(slide, ABA_CAPTION, top_in=4.42, left_in=0.7, width_in=8.6, size_pt=13)
     add_notes(slide, (
-        "Same 2026-04-19 sequence as slide 5. Top left: DZ(1,4) per visit; the dashed "
-        "line joins the A visits, which are interpolated linearly in time to each B; "
-        "the orange bars are B minus that interpolated A. Seq 306 interpolates across "
-        "the 20 min gap. Bottom left: the 9 differences; the leg value is their median, "
-        "-0.118 ± 0.024 µm. The error is the standard deviation over Monte Carlo draws "
-        "pushed through the same median: white noise on every DZ term from the B - A "
-        "pairs (Ledoit-Wolf correlated), plus a red-noise (power-law drift) term on "
-        "DZ(1,4). Right: the leg median for all 90 DZ(k, j) terms, box at DZ(1,4); the "
-        "largest are DZ(3,6) +0.180, DZ(2,5) -0.166, DZ(1,5) -0.157 and DZ(1,9) +0.145 "
-        "µm. This ΔDZ is "
-        "what is recovered into DOF (slide 7). Source: bounce_aba d14s-batoid-22_12 "
-        "aba_dz; notes/20261213-aos-lut-deck/make_figures.py fig06."))
+        "Same 2026-04-19 sequence as slide 5. Top left: DZ(2,5) per visit; the dashed "
+        "line joins the A visits, which are interpolated linearly in time to each B "
+        "(weights 1/2 when the A visits are evenly spaced; seq 306 interpolates across "
+        "the 20 min gap); the orange bars are B minus that interpolated A. Bottom left: "
+        "the 9 triplet differences; their median is -0.166 ± 0.007 µm. The error is the "
+        "standard deviation over Monte Carlo draws pushed through the same median: "
+        "white noise on every DZ term, from the B - A pairs, correlated across terms "
+        "(Ledoit-Wolf), plus a power-law drift term on DZ(1,4). Right: the median for "
+        "all 90 DZ(k, j) terms, box at DZ(2,5); the largest are DZ(3,6) +0.180, DZ(2,5) "
+        "-0.166, DZ(1,5) -0.157 and DZ(1,9) +0.145 µm. This ΔDZ is what is recovered into "
+        "DOF (slide 8). Source: bounce_aba d14s-batoid-22_12 aba_dz; "
+        "notes/20261213-aos-lut-deck/make_figures.py fig06."))
 
 
-def slide_07_state_recovery(slide):
+def slide_07_aba_dz17(slide):
+    set_title(slide, "Bounce Test Analysis: Repeatability of DZ(1,7)")
+    keep_brief_and_drop_body(slide)
+    add_figure(slide, "fig06b_aba_dz17.png", left_in=0.9, top_in=0.98, width_in=8.2)
+    add_caption(slide, "DZ(1,7) changes by +0.044 ± 0.011 µm on this night, 4 times its "
+                "error, and by 0.044 to 0.085 µm over the three 40 deg nights "
+                "(rms/mean 0.31, against 0.09 for DZ(2,5))",
+                top_in=4.42, left_in=0.7, width_in=8.6, size_pt=13)
+    add_notes(slide, (
+        "Left: as slide 6, for DZ(1,7) on 2026-04-19; the 9 triplets scatter from +0.015 "
+        "to +0.095 µm around the median +0.044 ± 0.011 µm (DZ(2,5): -0.166 ± 0.007 µm, "
+        "25 times its error). Right: the 70 to 40 deg change on the three nights with a "
+        "40 deg leg. DZ(1,7) +0.070 ± 0.014, +0.044 ± 0.011, +0.085 ± 0.012 µm; DZ(2,5) "
+        "-0.147 ± 0.008, -0.166 ± 0.007, -0.138 ± 0.007 µm. rms/mean is the "
+        "standard deviation over the three nights divided by the absolute mean "
+        "(dimensionless). Neither term is consistent across nights within its errors "
+        "(chi2/dof about 7/2 for DZ(1,7) and 8/2 for DZ(2,5)), but DZ(1,7) varies by a "
+        "much larger fraction. Source: bounce_aba d14s-batoid-22_12 aba_dz; "
+        "make_figures.py fig06b."))
+
+
+def insert_slide_after(prs, number, brief):
+    """New slide after slide ``number``, same layout, with ``brief`` in its notes."""
+    layout = prs.slides[number - 1].slide_layout
+    slide = prs.slides.add_slide(layout)
+    ids = prs.slides._sldIdLst
+    new_id = ids[-1]
+    ids.remove(new_id)
+    ids.insert(number, new_id)
+    slide.notes_slide.notes_text_frame.text = "Brief: " + brief
+    # add_slide does not copy the slide-number placeholder; take it from the slide before.
+    for shape in prs.slides[number - 1].placeholders:
+        if shape.placeholder_format.type == 13:  # SLIDE_NUMBER
+            slide.shapes._spTree.append(copy.deepcopy(shape._element))
+    body = body_placeholder(slide)
+    if body is not None:
+        body.text_frame.text = brief
+    return slide
+
+
+def slide_08_state_recovery(slide):
     set_title(slide, "Bounce Test Optical State and DOF")
     add_flow(slide, ["ΔDZ(k, j)\n90 terms, µm",
                      "Sensitivity matrix\nΔDZ per unit DOF",
@@ -368,16 +418,22 @@ def slide_07_state_recovery(slide):
 
 DRAFTED = {2: slide_02_introduction, 3: slide_03_bounce_samples,
            4: slide_04_donuts_to_dz, 5: slide_05_dz_sequence, 6: slide_06_aba,
-           7: slide_07_state_recovery}
+           7: slide_07_aba_dz17, 8: slide_08_state_recovery}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("slides", type=int, nargs="+", help="slide numbers to draft")
     parser.add_argument("--deck", type=pathlib.Path, default=DECK)
+    parser.add_argument("--insert-after", type=int, default=None,
+                        help="first insert a new slide after this one (renumbers later "
+                             "slides; update DRAFTED to match)")
+    parser.add_argument("--brief", default="", help="brief for the inserted slide")
     args = parser.parse_args()
 
     prs = Presentation(args.deck)
+    if args.insert_after:
+        insert_slide_after(prs, args.insert_after, args.brief)
     for number in args.slides:
         DRAFTED[number](prs.slides[number - 1])
     for slide in prs.slides:

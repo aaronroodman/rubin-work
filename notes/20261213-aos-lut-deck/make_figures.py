@@ -227,10 +227,10 @@ def fig05():
     print(out)
 
 
-def fig06():
+def aba_figure(k, j, right, name):
+    """A–B–A for one DZ term on the NIGHT sequence; right panel 'median' or 'pull'."""
     fits, used, M = bounce_leg(NIGHT)
     delta = leg_delta(NIGHT)
-    k, j = 1, 4
     col = f"{PREFIX}_z{j}_c{k}"
     y, t = used[col].values, used.t_min.values
     steps = M @ y
@@ -244,60 +244,99 @@ def fig06():
     ax1 = fig.add_subplot(gs[0, 0])
     ax2 = fig.add_subplot(gs[1, 0], sharex=ax1)
     a_m = used.setting.values == "A"
-    gap = np.argmax(np.diff(t[a_m]))
     ax1.plot(t[a_m], y[a_m], color=COLOR_A, lw=0.9, ls="--", zorder=1,
              label="A interpolated in time")
     for i, b in enumerate(b_rows):
-        y_a = y[b] - steps[i]
-        ax1.plot([t[b], t[b]], [y_a, y[b]], color=COLOR_B, lw=1.2, zorder=2)
+        ax1.plot([t[b], t[b]], [y[b] - steps[i], y[b]], color=COLOR_B, lw=1.2, zorder=2)
     plot_settings(ax1, fits.t_min.values, fits[col].values, fits.setting.values)
     ax1.set_ylabel(f"DZ({k},{j}) (µm)", fontsize=9)
     ax1.tick_params(labelsize=8, length=2, labelbottom=False)
     ax1.grid(axis="y", color="0.92", lw=0.5)
+    ax1.set_title(f"DZ({k},{j}) per visit; bars: B − A interpolated to each B",
+                  fontsize=9, loc="left")
 
     ax2.axhspan(row.delta - row.err, row.delta + row.err, color=COLOR_B, alpha=0.15, lw=0)
     ax2.axhline(row.delta, color=COLOR_B, lw=1.0)
     ax2.axhline(0, color="0.6", lw=0.6)
     ax2.scatter(t[b_rows], steps, s=18, marker="s", color=COLOR_B, zorder=3)
-    ax2.text(0.5, 0.92, f"median {row.delta:+.3f} ± {row.err:.3f} µm, {len(steps)} steps",
-             transform=ax2.transAxes, ha="center", va="top", fontsize=8,
-             bbox=dict(fc="white", ec="none", pad=1.0))
+    ax2.text(0.5, 0.92, f"median {row.delta:+.3f} ± {row.err:.3f} µm, "
+             f"{len(steps)} triplets", transform=ax2.transAxes, ha="center", va="top",
+             fontsize=8, bbox=dict(fc="white", ec="none", pad=1.0))
     ax2.set_ylabel(f"ΔDZ({k},{j}) (µm)", fontsize=9)
     ax2.set_xlabel("time since first visit (min)", fontsize=9)
     ax2.tick_params(labelsize=8, length=2)
     ax2.grid(axis="y", color="0.92", lw=0.5)
-    ax1.set_title(f"DZ({k},{j}) per visit, and B − A with A interpolated to each B",
-                  fontsize=9, loc="left")
-    lo = min(steps.min(), row.delta - row.err)
+    lo = min(steps.min(), row.delta - row.err, 0)
     hi = max(steps.max(), row.delta + row.err, 0)
     ax2.set_ylim(lo - 0.15 * (hi - lo), hi + 0.45 * (hi - lo))
 
-    ax3 = fig.add_subplot(gs[:, 2])
-    grid = delta.pivot(index="k", columns="j", values="delta").loc[list(K_FIELD), NOLL]
-    vmax = np.abs(grid.values).max()
-    im = ax3.imshow(grid.values, cmap="RdBu_r", vmin=-vmax, vmax=vmax, aspect="auto")
-    ax3.set_yticks(range(len(K_FIELD)), [str(x) for x in K_FIELD], fontsize=8)
-    ax3.set_xticks(range(len(NOLL)), [str(x) for x in NOLL], fontsize=7)
-    ax3.tick_params(length=2)
-    ax3.add_patch(plt.Rectangle((NOLL.index(j) - 0.5, k - 1.5), 1, 1, fill=False,
-                                lw=1.2, ec="k"))
-    ax3.set_xlabel("pupil Noll j", fontsize=9)
-    ax3.set_ylabel("field k", fontsize=9)
-    ax3.set_title("Leg ΔDZ(k, j): median B − A", fontsize=9, loc="left")
-    cax = fig.add_axes([0.925, 0.12, 0.012, 0.74])
-    cb = fig.colorbar(im, cax=cax)
-    cb.ax.tick_params(labelsize=8)
-    cb.set_label("ΔDZ(k, j) (µm of wavefront)", fontsize=9)
+    if right == "median":
+        ax3 = fig.add_subplot(gs[:, 2])
+        piv = delta.pivot(index="k", columns="j", values="delta").loc[list(K_FIELD), NOLL]
+        vmax = np.abs(piv.values).max()
+        im = ax3.imshow(piv.values, cmap="RdBu_r", vmin=-vmax, vmax=vmax, aspect="auto")
+        ax3.set_yticks(range(len(K_FIELD)), [str(x) for x in K_FIELD], fontsize=8)
+        ax3.set_xticks(range(len(NOLL)), [str(x) for x in NOLL], fontsize=7)
+        ax3.tick_params(length=2)
+        ax3.add_patch(plt.Rectangle((NOLL.index(j) - 0.5, k - 1.5), 1, 1, fill=False,
+                                    lw=1.2, ec="k"))
+        ax3.set_xlabel("pupil Noll j", fontsize=9)
+        ax3.set_ylabel("field k", fontsize=9)
+        ax3.set_title(f"ΔDZ(k, j): median over {len(steps)} triplets", fontsize=9,
+                      loc="left")
+        cax = fig.add_axes([0.925, 0.12, 0.012, 0.74])
+        cb = fig.colorbar(im, cax=cax)
+        cb.ax.tick_params(labelsize=8)
+        cb.set_label("ΔDZ(k, j) (µm of wavefront)", fontsize=9)
+    else:
+        # Night-to-night: the same 40 deg step on each T720 night that has one.
+        all_d = pd.read_parquet(catalog.path("bounce_aba", BOUNCE_VARIANT) / "aba_dz.parquet")
+        all_d = all_d[all_d.leg == "Elev=40"]
+        nights = sorted(all_d.night.unique())
+        sub = gs[:, 1:].subgridspec(2, 1, hspace=0.12)
+        for r, (kk, jj) in enumerate(((k, j), (2, 5))):
+            ax = fig.add_subplot(sub[r, 0])
+            d = all_d[(all_d.k == kk) & (all_d.j == jj)].set_index("night").loc[nights]
+            x = np.arange(len(nights))
+            ax.axhline(0, color="0.6", lw=0.6)
+            ax.errorbar(x, d.delta, d.err, fmt="s", ms=5, color=COLOR_B, capsize=3, lw=1)
+            ax.set_xlim(-0.5, len(nights) - 0.5)
+            hi = max(0.0, (d.delta + d.err).max())
+            lo = min(0.0, (d.delta - d.err).min())
+            ax.set_ylim(lo - 0.12 * (hi - lo), hi + 0.12 * (hi - lo))
+            ax.set_xticks(x, [f"{str(n)[:4]}-{str(n)[4:6]}-{str(n)[6:]}" for n in nights]
+                          if r == 1 else [])
+            ax.tick_params(labelsize=8, length=2)
+            ax.yaxis.tick_right()
+            ax.yaxis.set_label_position("right")
+            ax.set_ylabel(f"ΔDZ({kk},{jj}) (µm)", fontsize=9)
+            ax.grid(axis="y", color="0.92", lw=0.5)
+            spread = d.delta.std(ddof=1) / abs(d.delta.mean())
+            above = d.delta.mean() < 0  # label in the half away from the points
+            ax.text(0.03, 0.9 if above else 0.1, f"night-to-night rms / mean {spread:.2f}",
+                    transform=ax.transAxes, fontsize=7.5, va="top" if above else "bottom")
+            if r == 0:
+                ax.set_title("Same 40 deg step on each night", fontsize=9, loc="left")
+            print(f"DZ({kk},{jj}) nights", d.delta.round(3).tolist(),
+                  d.err.round(3).tolist(), f"rms/mean {spread:.2f}")
 
     handles, labels = ax1.get_legend_handles_labels()
     fig.legend(handles, labels, fontsize=7.5, loc="upper center", ncol=4, frameon=False,
                bbox_to_anchor=(0.5, 0.955))
-    fig.suptitle(f"BLOCK-T720 {NIGHT}, 40 deg against 70 deg: A–B–A difference; "
+    fig.suptitle(f"BLOCK-T720 {NIGHT}, 40 deg against 70 deg: A–B–A change in DZ({k},{j}); "
                  "Danish 1.4 sparse, batoid intrinsic subtracted", fontsize=8.5, y=0.995)
-    out = OUT / "fig06_aba.png"
+    out = OUT / name
     fig.savefig(out)
     print(out, f"delta {row.delta:+.4f} err {row.err:.4f} n {len(steps)}",
           f"median of steps {np.median(steps):+.4f}")
+
+
+def fig06():
+    aba_figure(2, 5, "median", "fig06_aba_dz25.png")
+
+
+def fig06b():
+    aba_figure(1, 7, "nights", "fig06b_aba_dz17.png")
 
 
 def fig07():
