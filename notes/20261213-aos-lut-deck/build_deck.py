@@ -79,6 +79,7 @@ def add_table(slide, rows, left_in, top_in, col_widths_in, size_pt=10, title=Non
     if title:
         box = shapes.add_textbox(Inches(left_in), Inches(top_in - 0.32),
                                  Inches(sum(col_widths_in) + 1.0), Inches(0.3))
+        box.name = "table_title"
         box.text_frame.word_wrap = False
         box.text_frame.margin_left = Pt(0)
         run = box.text_frame.paragraphs[0].add_run()
@@ -89,6 +90,7 @@ def add_table(slide, rows, left_in, top_in, col_widths_in, size_pt=10, title=Non
     row_h = Pt(size_pt * 1.55)
     frame = shapes.add_table(len(rows), len(rows[0]), Inches(left_in), Inches(top_in),
                              Inches(sum(col_widths_in)), Emu(row_h * len(rows)))
+    frame.name = "table"
     table = frame.table
     for j, w in enumerate(col_widths_in):
         table.columns[j].width = Inches(w)
@@ -269,8 +271,10 @@ def slide_03_bounce_samples(slide):
 
 def set_title(slide, text):
     para = slide.shapes.title.text_frame.paragraphs[0]
-    if para.runs:  # keep the run's formatting
+    if para.runs:  # keep the first run's formatting, drop the rest
         para.runs[0].text = text
+        for run in para.runs[1:]:
+            run._r.getparent().remove(run._r)
     else:
         para.add_run().text = text
 
@@ -406,6 +410,250 @@ def slide_10_bounce_fwhm(slide):
         "first visit; the LUT sets the open-loop start. Source: make_figures.py fig10."))
 
 
+def fit_body(slide, left, top, width, height):
+    body = body_placeholder(slide)
+    body.left, body.top = Inches(left), Inches(top)
+    body.width, body.height = Inches(width), Inches(height)
+
+
+def figure_slide(slide, fig, caption, notes, title=None, width_in=8.6, top_in=0.98,
+                 caption_top=None, size_pt=13):
+    if title:
+        set_title(slide, title)
+    keep_brief_and_drop_body(slide)
+    add_figure(slide, fig, left_in=(10.0 - width_in) / 2, top_in=top_in, width_in=width_in)
+    if caption_top is None:
+        from PIL import Image
+        w, h = Image.open(FIGURES / fig).size
+        caption_top = top_in + width_in * h / w + 0.06
+    add_caption(slide, caption, top_in=caption_top, left_in=0.7, width_in=8.6,
+                size_pt=size_pt)
+    add_notes(slide, notes)
+
+
+def slide_11_pairs_method(slide):
+    set_body(slide, [
+        (0, "Consecutive science visits ≤ 5 min apart, same filter"),
+        (0, "Elevation pairs: |ΔEl| ≥ 2.5 deg; 10 deg bins in midpoint elevation, "
+            "25 to 75 deg"),
+        (0, "Rotator pairs: 2 ≤ |ΔRot| < 15 deg, |ΔEl| < 5 deg; bins −90/−30/−5/+20/+90 "
+            "deg"),
+        (0, "Per bin: Huber fit of the change in needed DOF against ΔEl or ΔRot; errors "
+            "clustered by night"),
+        (0, "Bin slopes chained from 0 at 70 deg elevation or 0 deg rotator, as in the "
+            "bounce"),
+    ], size_pt={0: 14, 1: 12})
+    fit_body(slide, 0.28, 1.06, 5.2, 3.9)
+    rows = [["Epoch", "Nights", "Elev. pairs", "Rot. pairs"],
+            ["old LUT", "Apr–Dec 2025", "63,019 (102)", "39,597 (114)"],
+            ["v23 pre", "Dec 2025–Apr 2026", "69,006 (59)", "38,846 (71)"],
+            ["v23 post", "Apr–Nov 2026", "106,907 (61)", "49,947 (60)"]]
+    remove_named(slide, "table")
+    t = add_table(slide, rows, 5.4, 1.55, [0.75, 1.6, 0.95, 0.95], size_pt=10,
+                  title="Epochs: pairs (nights)")
+    add_caption(slide, "v23: laser-tracker hexapod LUT from 2025-12-09. 2026-04-19: OFC "
+                "normalization change, which changed the Trim.",
+                top_in=2.65, left_in=5.4, width_in=4.25, size_pt=10)
+    add_notes(slide, (
+        "Pairs: aos/visit_pairs find_pairs on the cwfs_science d14-sparse_rso1224 corner "
+        "visits, same band, Δt ≤ 5 min, no azimuth cut. Elevation pairs: |ΔEl| ≥ 2.5 deg, "
+        "any rotator, five 10 deg bins of midpoint elevation from 25 to 75 deg (runs "
+        "20261209_bins5_d14s_22_12_dt5min_del2p5_noaz_<epoch>_proj). Rotator pairs: "
+        "2 ≤ |ΔRot| < 15 deg and |ΔEl| < 5 deg, four bins chosen for equal statistics, "
+        "fit d(need) = a + b ΔRot + c ΔEl, Camera hexapod 5/5 (runs "
+        "20261209_bins4_d14s_cam_5_5_dt5min_drot2to15_del5_<epoch>). Epochs: old "
+        "2025-04-15 to 2025-12-08; v23 pre 2025-12-09 to 2026-04-18 (less the LUT-offset "
+        "nights); v23 post 2026-04-19 to 2026-11-14. Pair counts are pairs in the bins. "
+        "Errors: Huber with night-clustered sandwich errors; a night bootstrap gives "
+        "0.86 to 1.24 times these."))
+
+
+def slide_12_pairs_state(slide):
+    add_flow(slide, ["Nominal LUT\nv23", "+ ΔLUT\nLUT used − nominal",
+                     "+ Trim\nclosed-loop AOS", "+ R(Dev)\ncorner sensors"],
+             top_in=1.08, size_pt=12)
+    set_body(slide, [
+        (0, "Ideal DOF = LUT + ΔLUT + Trim + R(Dev). The DOF needed beyond the LUT is "
+            "ΔLUT + Trim + R(Dev)"),
+        (0, "Trim: the correction the closed loop has already applied"),
+        (0, "R(Dev): the DOF that would remove the deviation the 4 corner wavefront "
+            "sensors still see"),
+        (0, "ΔLUT: LUT used minus the nominal v23 LUT; zero from 2026-01, mm-size x, y "
+            "terms on old-LUT nights"),
+        (0, "Only the part of Trim + ΔLUT the 12 modes can see is kept, so all terms are "
+            "measured alike"),
+        (0, "A pair difference cancels whatever is constant over 5 min"),
+    ], size_pt={0: 14, 1: 12})
+    fit_body(slide, 0.28, 1.85, 9.4, 3.2)
+    add_notes(slide, (
+        "need = R(Dev) + Π(Trim + ΔLUT), the 'proj' form chosen 2026-12-09 "
+        "(aos/elevation_pairs/elevation_pairs_equations.md section 2.3). R: 22/12 "
+        "recovery (Camera 5/5 for the rotator pairs) of the corner-sensor deviation, "
+        "Danish 1.4 sparse, fitted sensitivity matrix. Π = R S over the 22 Trim DOF: "
+        "what the recovery would return for a wavefront made by that DOF change. Sign: "
+        "the stored sensitivity matrix is minus the true one, so a Trim step d changes "
+        "the wavefront by -S d; ideal DOF = LUT + Trim + R(Dev) with that convention. "
+        "ΔLUT is value_added dlut_dof0..9, hexapod DOF only; the mirror LUT has not "
+        "changed. Constant over a pair: intrinsic aberrations, sensor offsets, slow "
+        "thermal drift (the thermal correction to dz over a pair is at most a few µm)."))
+
+
+def slide_13_elev_pairs(slide):
+    figure_slide(slide, "fig13_elevation_pairs.png",
+                 "Each pair is one point; the Huber slope in each elevation bin is the "
+                 "change needed per degree. At 45–55 deg: Cam dx +12.9 ± 1.3 µm/deg, "
+                 "Cam dy −1.4 ± 0.9 µm/deg, Cam ry −0.031 ± 0.003 ×10⁻³ deg/deg.",
+                 "v23 post, midpoint elevation 45-55 deg: 27,034 pairs on 61 nights. "
+                 "Hexbin counts on a log scale; y range 1-99 percentile; the gap at "
+                 "|ΔEl| < 2.5 deg is the pair cut. Slope errors are night-clustered. The "
+                 "same fit is made in each of the five bins and for every DOF and "
+                 "v-mode. Source: elevation_pairs run "
+                 "20261209_bins5_d14s_22_12_dt5min_del2p5_noaz_v23post_proj; "
+                 "make_figures.py fig13.")
+
+
+def slide_14_rot_pairs(slide):
+    figure_slide(slide, "fig14_rotator_pairs.png",
+                 "Rotator pairs, Camera hexapod 5/5, rotator bin −5 to +20 deg: Cam dx "
+                 "+30.2 ± 1.2 µm/deg, Cam dy +6.6 ± 1.2 µm/deg",
+                 "v23 post: 9,070 pairs on 55 nights in the -5 to +20 deg bin. The fit "
+                 "also has a ΔEl term (|ΔEl| < 5 deg); the line shown is the ΔRot slope "
+                 "with the intercept. Source: rotator_pairs run "
+                 "20261209_bins4_d14s_cam_5_5_dt5min_drot2to15_del5_v23post; "
+                 "make_figures.py fig14.")
+
+
+def slide_15_by_epoch(slide):
+    figure_slide(slide, "fig15_pairs_by_epoch.png",
+                 "Elevation curves agree across epochs except Cam dy below 45 deg "
+                 "(v23 pre +370 µm at 25 deg, post +75 µm). Rotator curves differ "
+                 "most beyond ±30 deg.",
+                 "Chains of the per-bin slopes: 0 at 70 deg elevation (elevation pairs, "
+                 "22/12) or 0 deg rotator (rotator pairs, Camera 5/5); band ±1 sigma from "
+                 "the bin errors in quadrature. The v23 pre/post Cam dy split is "
+                 "unexplained; 2026-04-19 changed the OFC normalization and so the Trim. "
+                 "Source: make_figures.py fig15.", title="Science Visit Pairs: DOF by Epoch")
+
+
+def slide_16_cross(slide):
+    figure_slide(slide, "fig16_cross_term_maps.png",
+                 "The elevation slope depends on rotator angle: one model in elevation "
+                 "and rotator fits both pair sets. It is not perfect: chi2/dof over "
+                 "106 cells is 459/106 for Cam dx and 1888/106 for Cam ry.",
+                 "Model: need(e, t) = p1 sin e + p2 cos e + q1 cos t + q2 sin t + cos e "
+                 "(r1 cos t + r2 sin t), e elevation, t rotator angle; Huber fit to the "
+                 "exact basis differences of every pair, elevation and rotator pairs "
+                 "together (a pair in both sets counted once), 22/12, night-clustered "
+                 "errors (aos/rotator_pairs/cross_term.md). Shown relative to (70, 0). The "
+                 "lines mark where the bounces sample it. Cell check: pairs binned in "
+                 "rotator x elevation cells, each cell's slope against the model's, "
+                 "pull = (slope - model)/error; median |pull| 1.36 (Cam dx) and 2.18 "
+                 "(Cam ry). A second harmonic in rotator is significant (v23 post Cam dx "
+                 "sin 2t +243 ± 35 µm). Source: run 20261213_cross_term_22_12; "
+                 "make_figures.py fig16.", title="Science Visit Pairs: Elevation × Rotator Model")
+
+
+def slide_17_elev_vs_bounce(slide):
+    figure_slide(slide, "fig17_elevation_pairs_vs_bounce.png",
+                 "Pairs and bounce agree for Cam dx, rx and ry. Cam dy: the FAM bounce "
+                 "gives +250 to +420 µm at 40 deg, the pairs +60 µm; the in-focus CWFS "
+                 "bounce lies between.",
+                 "Pairs: v23 post elevation chain (solid, band ±1 sigma) and the joint "
+                 "model at rotator 0 (dashed). Bounce: T720 per night and leg, FAM "
+                 "(d14s-batoid-22_12) and in-focus CWFS (d14s-cwfs-22_12), all at rotator "
+                 "0. The bounce nights are in v23 pre (April, May) and v23 post (July); "
+                 "the pairs are v23 post. Cam dz is left out: in 22/12 it is not "
+                 "separable from M2 dz. Source: make_figures.py fig17.",
+                 title="Bounce vs. Science Pairs: Elevation", width_in=9.4, top_in=1.05)
+
+
+def slide_18_rot_vs_bounce(slide):
+    figure_slide(slide, "fig18_rotator_pairs_vs_bounce.png",
+                 "The in-focus CWFS bounce matches the pairs; the FAM bounce is smaller "
+                 "at large angles (Cam dx at −60 deg: pairs −1746 ± 90 µm, CWFS −1745, "
+                 "FAM −1206 µm).",
+                 "Pairs: v23 post rotator chain, Camera 5/5 (solid) and the 22/12 joint "
+                 "model at elevation 70 deg (dashed). Bounce: T724 per night and leg, FAM "
+                 "and in-focus CWFS, Camera 5/5; 2026-04-20 and 2026-05-13 at +60 deg, "
+                 "2026-12-05/06 at -60, -30, +30, +60 deg. CWFS/FAM: Cam dx 1.24, Cam dy "
+                 "1.54. The pairs use the corner sensors too, which supports a FAM versus "
+                 "corner-sensor difference rather than a bounce versus pairs one. Source: "
+                 "make_figures.py fig18.", title="Bounce vs. Science Pairs: Rotator",
+                 width_in=9.4, top_in=1.05)
+
+
+def slide_19_proposed(slide):
+    figure_slide(slide, "fig19_proposed_lut.png",
+                 "Draft: add the v23 post joint model to the v23 Camera hexapod LUT, "
+                 "zero at 70 deg elevation and 0 deg rotator. Cam dx and Cam dy change "
+                 "by up to ±2 mm at rotator ±90 deg.",
+                 "Δ(e, t) = model(e, t) - model(70, 0) for Cam dx, dy, rx, ry, from the "
+                 "joint fit of slide 16; new LUT = v23 LUT + Δ, since the pairs measure the "
+                 "DOF needed beyond the LUT. Not included: Cam dz (degenerate with M2 dz in "
+                 "22/12; focus is set by the thermal LUT and the M2 dz + Cam dz sum), the "
+                 "M2 hexapod and the mirror modes. The pairs fix only changes, so the "
+                 "constant is free; the closed loop absorbs it. Beyond ±70 deg rotator and "
+                 "below 25 deg elevation the model is an extrapolation. Source: "
+                 "make_figures.py fig19.", title="Proposed LUT: Camera Hexapod",
+                 width_in=9.4, top_in=1.05)
+
+
+def slide_20_coefficients(slide):
+    set_title(slide, "Proposed LUT: Coefficients")
+    set_body(slide, [
+        (0, "Δ(e, t) = p1 sin e + p2 cos e + q1 cos t + q2 sin t + cos e (r1 cos t + r2 "
+            "sin t), minus its value at (70, 0)"),
+        (0, "e: elevation, t: camera rotator angle; fit to 137,643 v23 post pairs"),
+    ], size_pt={0: 13, 1: 12})
+    fit_body(slide, 0.28, 1.0, 9.4, 1.0)
+    rows = [["DOF", "p1", "p2", "q1", "q2", "r1", "r2"],
+            ["Cam dx (µm)", "+532 ± 128", "−666 ± 192", "+235 ± 139", "+1947 ± 56",
+             "+143 ± 234", "−933 ± 69"],
+            ["Cam dy (µm)", "−168 ± 128", "−629 ± 154", "−1559 ± 107", "+256 ± 48",
+             "+792 ± 165", "−249 ± 57"],
+            ["Cam rx (10⁻³ deg)", "+3.31 ± 0.88", "+4.12 ± 0.70", "+1.70 ± 0.39",
+             "−2.61 ± 0.25", "−7.51 ± 0.79", "+2.47 ± 0.26"],
+            ["Cam ry (10⁻³ deg)", "−5.91 ± 1.08", "−5.43 ± 0.76", "+0.18 ± 0.37",
+             "−1.14 ± 0.22", "+3.45 ± 0.76", "−3.14 ± 0.27"]]
+    remove_named(slide, "table")
+    t = add_table(slide, rows, 0.45, 2.25, [1.55, 1.25, 1.25, 1.25, 1.25, 1.25, 1.25],
+                  size_pt=11)
+    add_caption(slide, "Errors are night-clustered and correlated between terms (full "
+                "covariance in the cross_term run). Cam dz, the M2 hexapod and the "
+                "mirror modes are not changed.", top_in=4.05, left_in=0.45, width_in=9.1,
+                size_pt=12)
+    add_notes(slide, (
+        "Joint fit, v23 post, 22/12, from aos/rotator_pairs run 20261213_cross_term_22_12 "
+        "coefficients.csv (fit = joint). Correlations between p1, p2 and r1 are large "
+        "(the sin e, cos e and cos e cos t terms are close over 25-75 deg), so the "
+        "individual coefficients are less meaningful than the curves. A second harmonic "
+        "in rotator is significant (slide 16 notes); whether to add it is open. Check "
+        "the MTHexapod compensation form: if it is a sum of separate elevation and "
+        "rotation polynomials, the cos e x rotator cross term needs a new term or a "
+        "per-elevation rotator table."))
+
+
+def slide_21_installation(slide):
+    set_body(slide, [
+        (0, "Express Δ in the Camera hexapod LUT form; check that the elevation × "
+            "rotator cross term can be represented"),
+        (0, "Install as a new ts_config_mttcs LUT version; keep v23 for fallback"),
+        (0, "Test on sky:"),
+        (1, "BLOCK-T720 and T724 bounces, with in-focus CWFS and FAM"),
+        (1, "Science pairs after install: the needed DOF should be flat within errors"),
+        (1, "Closed-loop Trim at the start of each block should shrink"),
+        (0, "Open: Cam dy pre/post 2026-04-19 split; FAM vs. CWFS on the rotator "
+            "bounce; whether to add the second rotator harmonic"),
+    ], size_pt={0: 14, 1: 12})
+    add_notes(slide, (
+        "Draft by Claude for Aaron to rewrite. The LUT form and the release steps are "
+        "not checked: the MTHexapod compensation inputs (elevation, azimuth, rotation, "
+        "temperature) and how they combine need to be read from ts_config_mttcs before "
+        "this slide is final. Test metrics: post-install pairs with need slope "
+        "consistent with zero per bin; bounce A-B-A ΔDOF consistent with zero; Trim "
+        "Camera DOF at block start compared with the v23 epoch."))
+
+
 def insert_slide_after(prs, number, brief):
     """New slide after slide ``number``, same layout, with ``brief`` in its notes."""
     layout = prs.slides[number - 1].slide_layout
@@ -467,7 +715,10 @@ def slide_08_state_recovery(slide):
 DRAFTED = {2: slide_02_introduction, 3: slide_03_bounce_samples,
            4: slide_04_donuts_to_dz, 5: slide_05_dz_sequence, 6: slide_06_aba,
            7: slide_07_aba_dz17, 8: slide_08_state_recovery, 9: slide_09_bounce_dof,
-           10: slide_10_bounce_fwhm}
+           10: slide_10_bounce_fwhm, 11: slide_11_pairs_method, 12: slide_12_pairs_state,
+           13: slide_13_elev_pairs, 14: slide_14_rot_pairs, 15: slide_15_by_epoch,
+           16: slide_16_cross, 17: slide_17_elev_vs_bounce, 18: slide_18_rot_vs_bounce,
+           19: slide_19_proposed, 20: slide_20_coefficients, 21: slide_21_installation}
 
 
 def main():
