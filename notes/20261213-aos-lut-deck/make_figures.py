@@ -63,7 +63,7 @@ def fig04():
 
     fig = plt.figure(figsize=(9.4, 3.9), dpi=200)
     gs = fig.add_gridspec(2, 5, width_ratios=[1, 1, 0.05, 0.42, 1.9], wspace=0.08,
-                          hspace=0.18, left=0.075, right=0.905, top=0.89, bottom=0.10)
+                          hspace=0.18, left=0.085, right=0.895, top=0.88, bottom=0.115)
     grid = np.linspace(-0.032, 0.032, 241)
     gx, gy = np.meshgrid(grid, grid)
     # Clip the map to the field the donuts cover, so both panels show the same area.
@@ -82,51 +82,50 @@ def fig04():
         resid = zk - dz_field(fits.loc[seq], j_show)(d.thx_OCS.values, d.thy_OCS.values)
         nmad = 1.4826 * np.median(np.abs(resid - np.median(resid)))
         ax2.text(0.985, 0.985, f"donut − fit\nσ = {nmad:.3f} µm",
-                 transform=ax2.transAxes, fontsize=5, ha="right", va="top")
+                 transform=ax2.transAxes, fontsize=6.5, ha="right", va="top")
         print(f"seq {seq}: DZ(1,{j_show}) = {dz[0, jj]:+.3f} um, nMAD {nmad:.3f} um, "
               f"{len(d)} donuts")
         for ax in (ax1, ax2):
             ax.set_aspect("equal")
             ax.set_xlim(-2.05, 2.05)
             ax.set_ylim(-2.05, 2.05)
-            ax.tick_params(labelsize=6, length=2)
+            ax.tick_params(labelsize=8, length=2)
             if i == 0:
                 ax.set_xticklabels([])
         ax2.set_yticklabels([])
         ax1.set_ylabel(f"{'AB'[i]}: elev. {elev:.0f} deg, seq {seq}\nthy OCS (deg)",
-                       fontsize=7)
+                       fontsize=9)
         if i == 1:
-            ax1.set_xlabel("thx OCS (deg)", fontsize=7)
-            ax2.set_xlabel("thx OCS (deg)", fontsize=7)
+            ax1.set_xlabel("thx OCS (deg)", fontsize=9)
+            ax2.set_xlabel("thx OCS (deg)", fontsize=9)
         else:
-            ax1.set_title(f"1. Z{j_show} per donut (Danish)", fontsize=8)
-            ax2.set_title(f"2. Z{j_show} from DZ fit, k = 1–6", fontsize=8)
+            ax1.set_title(f"1. Z{j_show} per donut", fontsize=10)
+            ax2.set_title(f"2. Z{j_show} DZ fit, k = 1–6", fontsize=10)
 
         ax3 = fig.add_subplot(gs[i, 4])
         im = ax3.imshow(dz, cmap="RdBu_r", vmin=-dzmax, vmax=dzmax, aspect="auto")
-        ax3.set_yticks(range(len(K_FIELD)), [str(k) for k in K_FIELD], fontsize=6)
-        ax3.set_xticks(range(len(NOLL)), [str(j) for j in NOLL], fontsize=6)
+        ax3.set_yticks(range(len(K_FIELD)), [str(k) for k in K_FIELD], fontsize=8)
+        ax3.set_xticks(range(len(NOLL)), [str(j) for j in NOLL], fontsize=8)
         ax3.tick_params(length=2)
-        ax3.set_ylabel("field k", fontsize=7)
-        ax3.text(1.0, 1.02, f"{'AB'[i]}: elev. {elev:.0f} deg, seq {seq}", fontsize=7,
-                 ha="right", va="bottom", transform=ax3.transAxes)
+        ax3.set_ylabel("field k", fontsize=9)
+        ax3.set_title(f"{'AB'[i]}: elev. {elev:.0f} deg", fontsize=9, loc="right")
         ax3.add_patch(plt.Rectangle((jj - 0.5, -0.5), 1, len(K_FIELD), fill=False,
                                     lw=1.0, ec="k"))
         if i == 0:
-            ax3.set_title("3. Double Zernike DZ(k, j) (µm)", fontsize=8, loc="left")
+            ax3.set_title("3. Double Zernikes DZ(k, j)", fontsize=10, loc="left")
             ax3.set_xticklabels([])
         else:
-            ax3.set_xlabel("pupil Noll j", fontsize=7)
+            ax3.set_xlabel("pupil Noll j", fontsize=9)
 
     cax = fig.add_subplot(gs[:, 2])
     cb = fig.colorbar(sc, cax=cax)
-    cb.ax.tick_params(labelsize=6)
-    cb.set_label(f"Z{j_show} deviation (µm of wavefront)", fontsize=7)
-    cax2 = fig.add_axes([0.92, 0.10, 0.012, 0.79])
+    cb.ax.tick_params(labelsize=8)
+    cb.set_label(f"Z{j_show} deviation (µm of wavefront)", fontsize=9)
+    cax2 = fig.add_axes([0.905, 0.115, 0.012, 0.765])
     cb2 = fig.colorbar(im, cax=cax2)
-    cb2.ax.tick_params(labelsize=6)
-    cb2.set_label("DZ(k, j) (µm of wavefront)", fontsize=7)
-    fig.suptitle(f"BLOCK-T720 {NIGHT}: Z{j_show} per donut, its DZ fit, and all DZ terms; "
+    cb2.ax.tick_params(labelsize=8)
+    cb2.set_label("DZ(k, j) (µm of wavefront)", fontsize=9)
+    fig.suptitle(f"BLOCK-T720 {NIGHT}: Z{j_show} per donut (Danish), its DZ fit, and all DZ terms; "
                  "Danish 1.4 sparse, batoid intrinsic subtracted", fontsize=8.5)
     OUT.mkdir(exist_ok=True)
     out = OUT / "fig04_donuts_to_dz.png"
