@@ -16,6 +16,8 @@ from pptx.dml.color import RGBColor
 from pptx.util import Emu, Inches, Pt
 
 DECK = pathlib.Path(__file__).resolve().parent / "aos_lut_deck.pptx"
+FIGURES = pathlib.Path(
+    "/sdf/group/rubin/u/roodman/LSST/rubin-work/notes/20261213-aos-lut-deck/figures")
 
 # Indents and spacing copied from Aaron's draft slides (EMU and 1/100 pt).
 LEVEL_MARGIN = {0: 285750, 1: 742950, 2: 1200150}
@@ -106,6 +108,23 @@ def add_table(slide, rows, left_in, top_in, col_widths_in, size_pt=10, title=Non
     return table
 
 
+def keep_brief_and_drop_body(slide):
+    """Move the brief to the notes and remove the body placeholder (figure slides)."""
+    set_body(slide, [(0, "")])
+    shape = body_placeholder(slide)
+    shape._element.getparent().remove(shape._element)
+
+
+def add_figure(slide, name, left_in=0.3, top_in=1.0, width_in=9.4):
+    for shape in list(slide.shapes):
+        if shape.shape_type == 13 and shape.name == name:  # 13: picture; redraft
+            shape._element.getparent().remove(shape._element)
+    pic = slide.shapes.add_picture(str(FIGURES / name), Inches(left_in), Inches(top_in),
+                                   width=Inches(width_in))
+    pic.name = name
+    return pic
+
+
 def add_notes(slide, text):
     notes = slide.notes_slide.notes_text_frame
     notes.text = notes.text + "\n\n" + text if notes.text else text
@@ -170,7 +189,23 @@ def slide_03_bounce_samples(slide):
         "comes from 2026-12-06. BLOCK-T767 (thermal initial alignment) is not used as A."))
 
 
-DRAFTED = {2: slide_02_introduction, 3: slide_03_bounce_samples}
+def slide_04_donuts_to_dz(slide):
+    keep_brief_and_drop_body(slide)
+    add_figure(slide, "fig04_donuts_to_dz.png")
+    add_notes(slide, (
+        "One BLOCK-T720 70 to 40 deg step, 2026-04-19: A = seq 323 (70 deg), B = seq 326 "
+        "(40 deg), filter i. 1: Danish fits each donut (unpaired) for 15 pupil Zernikes; "
+        "shown is Z4 with the batoid v3.14 intrinsic subtracted, OCS, about 3,100 to "
+        "3,400 donuts per visit. 2: per visit, each pupil Zernike j is fit over the field "
+        "with field Zernikes k = 1 to 6 (field radius 0.0364 rad); the donut minus fit "
+        "nMAD is 0.040 µm for Z4. 3: the DZ(k, j) coefficients, 6 by 15, are what the "
+        "bounce analysis uses; the box marks j = 4. Z4 at the field centre moves from "
+        "about -0.25 to -0.40 µm between 70 and 40 deg. Source: fam_tables d14-sparse; "
+        "notes/20261213-aos-lut-deck/make_figures.py fig04."))
+
+
+DRAFTED = {2: slide_02_introduction, 3: slide_03_bounce_samples,
+           4: slide_04_donuts_to_dz}
 
 
 def main():
