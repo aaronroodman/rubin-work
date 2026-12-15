@@ -238,16 +238,40 @@ def slide_05_dz_sequence(slide):
     add_notes(slide, (
         "BLOCK-T720 2026-04-19, all 24 visits (seq 273 to 356), filter i, alternating "
         "70 deg (A) and 40 deg (B) about every 2.8 min, with a 20 min gap after seq 306. "
-        "DZ per visit from the fam_tables d14-sparse k = 1 to 6 fit; fit errors are "
-        "about 0.001 µm, smaller than the markers. B - neighbouring A is each B visit "
-        "minus the mean of the A visits before and after it; sigma is the nMAD of the 11 "
-        "steps. A range over the night: DZ(1,4) 0.714 µm, DZ(1,7) 0.177 µm, DZ(2,5) "
-        "0.066 µm. The A-B-A method (slide 6) interpolates the A visits in time to each "
-        "B. Source: notes/20261213-aos-lut-deck/make_figures.py fig05."))
+        "Hollow: seq 276 (158 CCDs with enough donuts, cut at 160) and seq 294 (blur "
+        "1.214 arcsec, cut at 1.2), dropped by bounce_aba. DZ per visit from the "
+        "fam_tables d14-sparse k = 1 to 6 fit; fit errors are about 0.001 µm, smaller "
+        "than the markers. B - A interpolated: each B minus the A visits before and "
+        "after it, interpolated linearly in time, as in bounce_aba; 9 steps (seq 356 "
+        "has no A after it); sigma is the nMAD of the steps. A range over the night: "
+        "DZ(1,4) 0.714 µm, DZ(1,7) 0.177 µm, DZ(2,5) 0.066 µm. Source: "
+        "notes/20261213-aos-lut-deck/make_figures.py fig05."))
+
+
+def slide_06_aba(slide):
+    set_title(slide, "Bounce Test Analysis: A–B–A Differences")
+    keep_brief_and_drop_body(slide)
+    add_figure(slide, "fig06_aba.png", left_in=0.7, top_in=0.98, width_in=8.6)
+    add_caption(slide, "Each B minus the A visits interpolated to its time; the leg value "
+                "is the median over its B visits, with Monte Carlo errors",
+                top_in=4.52, left_in=0.7, width_in=8.6, size_pt=14)
+    add_notes(slide, (
+        "Same 2026-04-19 sequence as slide 5. Top left: DZ(1,4) per visit; the dashed "
+        "line joins the A visits, which are interpolated linearly in time to each B; "
+        "the orange bars are B minus that interpolated A. Seq 306 interpolates across "
+        "the 20 min gap. Bottom left: the 9 differences; the leg value is their median, "
+        "-0.118 ± 0.024 µm. The error is the standard deviation over Monte Carlo draws "
+        "pushed through the same median: white noise on every DZ term from the B - A "
+        "pairs (Ledoit-Wolf correlated), plus a red-noise (power-law drift) term on "
+        "DZ(1,4). Right: the leg median for all 90 DZ(k, j) terms, box at DZ(1,4); the "
+        "largest are DZ(3,6) +0.180, DZ(2,5) -0.166, DZ(1,5) -0.157 and DZ(1,9) +0.145 "
+        "µm. This ΔDZ is "
+        "what is recovered into DOF (slide 7). Source: bounce_aba d14s-batoid-22_12 "
+        "aba_dz; notes/20261213-aos-lut-deck/make_figures.py fig06."))
 
 
 DRAFTED = {2: slide_02_introduction, 3: slide_03_bounce_samples,
-           4: slide_04_donuts_to_dz, 5: slide_05_dz_sequence}
+           4: slide_04_donuts_to_dz, 5: slide_05_dz_sequence, 6: slide_06_aba}
 
 
 def main():

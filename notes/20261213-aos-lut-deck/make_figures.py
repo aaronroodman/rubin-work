@@ -136,20 +136,60 @@ def fig04():
 COLOR_A, COLOR_B = "#0097A7", "#E8710A"
 
 
-def aba_steps(values, is_b):
-    """B minus the mean of its two neighbouring A visits, for each isolated B."""
-    return np.array([values[i] - 0.5 * (values[i - 1] + values[i + 1])
-                     for i in range(1, len(values) - 1)
-                     if is_b[i] and not is_b[i - 1] and not is_b[i + 1]])
+BOUNCE_VARIANT = "d14s-batoid-22_12"
+
+
+def bounce_leg(night):
+    """The night's T720 visits as `bounce_aba` selects them, with their DZ fits.
+
+    Returns all T720 fits rows with ``setting`` 'A', 'B' or 'cut' (fails the product's
+    visit cuts), ``t_min`` from the first visit, and the A–B–A weight matrix over the
+    A and B rows in sequence order.
+    """
+    from rubinwork.bounce import aba, analysis, legs
+    from rubinwork.common.utils import repo_root
+    from rubinwork.products.bounce_aba import reader
+
+    vc = reader.variant_config(BOUNCE_VARIANT)
+    cfg = legs.resolve_config(*reader.mi_keys(BOUNCE_VARIANT),
+                              analysis_config=repo_root() / "aos" / "analysis_config.yaml")
+    prod, pvar = reader.fits_input(BOUNCE_VARIANT)
+    ft = analysis.load_fit_table(catalog.path(prod, pvar) / "fits.parquet", cfg,
+                                 min_detectors=int(vc["min_detectors"]))
+    bounce = next(x for x in cfg["bounces"] if x["name"] == vc["bounce"])
+    vis = aba.leg_tables(ft, bounce, cfg["fit_prefix"], [night])[0]
+    vis = vis[vis.setting.isin(["A", "B"])].drop_duplicates("seq_num")
+
+    path = catalog.path("fam_tables", "d14-sparse")
+    fits = pd.read_parquet(path / "fits.parquet", filters=[("day_obs", "=", night)])
+    fits = fits[fits.science_program.str.contains("T720")].sort_values("seq_num")
+    fits["t_min"] = (fits.mjd - fits.mjd.min()) * 1440.0
+    fits["setting"] = fits.seq_num.map(dict(zip(vis.seq_num, vis.setting))).fillna("cut")
+    used = fits[fits.setting != "cut"]
+    M = aba.aba_matrix(used[["setting", "t_min"]])
+    return fits.reset_index(drop=True), used.reset_index(drop=True), M
+
+
+def leg_delta(night):
+    d = pd.read_parquet(catalog.path("bounce_aba", BOUNCE_VARIANT) / "aba_dz.parquet")
+    return d[d.night == night]
+
+
+def plot_settings(ax, t_min, y, setting, size=16):
+    """A, B and cut visits with one marker style each."""
+    for key, kw in (("A", dict(marker="o", color=COLOR_A, label="A: elevation 70 deg")),
+                    ("B", dict(marker="s", color=COLOR_B, label="B: elevation 40 deg")),
+                    ("cut", dict(marker="s", facecolors="none", edgecolors="0.55",
+                                 label="B failing the visit cuts"))):
+        m = setting == key
+        if m.any():
+            ax.scatter(t_min[m], y[m], s=size, zorder=3, linewidths=0.9, **kw)
 
 
 def fig05():
-    path = catalog.path("fam_tables", "d14-sparse")
-    fits = pd.read_parquet(path / "fits.parquet", filters=[("day_obs", "=", NIGHT)])
-    fits = fits[fits.science_program.str.contains("T720")].sort_values("mjd")
-    t_min = (fits.mjd.values - fits.mjd.values[0]) * 1440.0
-    elev = np.rad2deg(fits.alt.values)
-    is_b = elev < 55.0
+    fits, used, M = bounce_leg(NIGHT)
+    t_min = fits.t_min.values
+    setting = fits.setting.values
     terms = [(1, 4), (1, 7), (2, 5)]
 
     fig, axes = plt.subplots(len(terms), 1, figsize=(9.4, 3.9), dpi=200, sharex=True)
@@ -159,15 +199,12 @@ def fig05():
         gap = np.argmax(np.diff(t_min))
         for seg in (slice(0, gap + 1), slice(gap + 1, None)):
             ax.plot(t_min[seg], y[seg], color="0.75", lw=0.8, zorder=1)
-        ax.scatter(t_min[~is_b], y[~is_b], s=16, marker="o", color=COLOR_A, zorder=2,
-                   label="A: elevation 70 deg")
-        ax.scatter(t_min[is_b], y[is_b], s=16, marker="s", color=COLOR_B, zorder=2,
-                   label="B: elevation 40 deg")
-        steps = aba_steps(y, is_b)
+        plot_settings(ax, t_min, y, setting)
+        steps = M @ used[f"{PREFIX}_z{j}_c{k}"].values
         sig = 1.4826 * np.median(np.abs(steps - np.median(steps)))
         # The sequence has a gap with no T720 visits; the label sits in it.
         x_gap = 0.5 * (t_min[gap] + t_min[gap + 1])
-        ax.text(x_gap, 0.5, f"B − neighbouring A\nmedian {np.median(steps):+.3f} µm\n"
+        ax.text(x_gap, 0.5, f"B − A interpolated\nmedian {np.median(steps):+.3f} µm\n"
                 f"σ = {sig:.3f} µm, {len(steps)} steps",
                 transform=ax.get_xaxis_transform(), ha="center", va="center",
                 fontsize=6.5, bbox=dict(fc="white", ec="none", pad=1.0))
@@ -176,10 +213,10 @@ def fig05():
         ax.set_ylabel(f"DZ({k},{j}) (µm)", fontsize=9)
         ax.tick_params(labelsize=8, length=2)
         ax.grid(axis="y", color="0.92", lw=0.5)
-        print(f"DZ({k},{j}): A range {np.ptp(y[~is_b]):.3f} um, median step "
+        print(f"DZ({k},{j}): A range {np.ptp(y[setting == 'A']):.3f} um, median step "
               f"{np.median(steps):+.3f} um, sigma {sig:.3f} um, n {len(steps)}")
     handles, labels = axes[0].get_legend_handles_labels()
-    fig.legend(handles, labels, fontsize=7, loc="upper center", ncol=2, frameon=False,
+    fig.legend(handles, labels, fontsize=7, loc="upper center", ncol=3, frameon=False,
                bbox_to_anchor=(0.5, 0.955))
     axes[-1].set_xlabel("time since first visit (min)", fontsize=9)
     fig.suptitle(f"BLOCK-T720 {NIGHT}: DZ(1,4), DZ(1,7) and DZ(2,5) per visit through one "
@@ -188,6 +225,79 @@ def fig05():
     out = OUT / "fig05_dz_sequence.png"
     fig.savefig(out)
     print(out)
+
+
+def fig06():
+    fits, used, M = bounce_leg(NIGHT)
+    delta = leg_delta(NIGHT)
+    k, j = 1, 4
+    col = f"{PREFIX}_z{j}_c{k}"
+    y, t = used[col].values, used.t_min.values
+    steps = M @ y
+    b_rows = np.argmax(M > 0, axis=1)
+    row = delta[(delta.k == k) & (delta.j == j)].iloc[0]
+
+    fig = plt.figure(figsize=(9.4, 3.9), dpi=200)
+    gs = fig.add_gridspec(2, 3, width_ratios=[1.75, 0.08, 1.0], height_ratios=[1.3, 1],
+                          left=0.075, right=0.915, top=0.86, bottom=0.12, hspace=0.1,
+                          wspace=0.05)
+    ax1 = fig.add_subplot(gs[0, 0])
+    ax2 = fig.add_subplot(gs[1, 0], sharex=ax1)
+    a_m = used.setting.values == "A"
+    gap = np.argmax(np.diff(t[a_m]))
+    ax1.plot(t[a_m], y[a_m], color=COLOR_A, lw=0.9, ls="--", zorder=1,
+             label="A interpolated in time")
+    for i, b in enumerate(b_rows):
+        y_a = y[b] - steps[i]
+        ax1.plot([t[b], t[b]], [y_a, y[b]], color=COLOR_B, lw=1.2, zorder=2)
+    plot_settings(ax1, fits.t_min.values, fits[col].values, fits.setting.values)
+    ax1.set_ylabel(f"DZ({k},{j}) (µm)", fontsize=9)
+    ax1.tick_params(labelsize=8, length=2, labelbottom=False)
+    ax1.grid(axis="y", color="0.92", lw=0.5)
+
+    ax2.axhspan(row.delta - row.err, row.delta + row.err, color=COLOR_B, alpha=0.15, lw=0)
+    ax2.axhline(row.delta, color=COLOR_B, lw=1.0)
+    ax2.axhline(0, color="0.6", lw=0.6)
+    ax2.scatter(t[b_rows], steps, s=18, marker="s", color=COLOR_B, zorder=3)
+    ax2.text(0.5, 0.92, f"median {row.delta:+.3f} ± {row.err:.3f} µm, {len(steps)} steps",
+             transform=ax2.transAxes, ha="center", va="top", fontsize=8,
+             bbox=dict(fc="white", ec="none", pad=1.0))
+    ax2.set_ylabel(f"ΔDZ({k},{j}) (µm)", fontsize=9)
+    ax2.set_xlabel("time since first visit (min)", fontsize=9)
+    ax2.tick_params(labelsize=8, length=2)
+    ax2.grid(axis="y", color="0.92", lw=0.5)
+    ax1.set_title(f"DZ({k},{j}) per visit, and B − A with A interpolated to each B",
+                  fontsize=9, loc="left")
+    lo = min(steps.min(), row.delta - row.err)
+    hi = max(steps.max(), row.delta + row.err, 0)
+    ax2.set_ylim(lo - 0.15 * (hi - lo), hi + 0.45 * (hi - lo))
+
+    ax3 = fig.add_subplot(gs[:, 2])
+    grid = delta.pivot(index="k", columns="j", values="delta").loc[list(K_FIELD), NOLL]
+    vmax = np.abs(grid.values).max()
+    im = ax3.imshow(grid.values, cmap="RdBu_r", vmin=-vmax, vmax=vmax, aspect="auto")
+    ax3.set_yticks(range(len(K_FIELD)), [str(x) for x in K_FIELD], fontsize=8)
+    ax3.set_xticks(range(len(NOLL)), [str(x) for x in NOLL], fontsize=7)
+    ax3.tick_params(length=2)
+    ax3.add_patch(plt.Rectangle((NOLL.index(j) - 0.5, k - 1.5), 1, 1, fill=False,
+                                lw=1.2, ec="k"))
+    ax3.set_xlabel("pupil Noll j", fontsize=9)
+    ax3.set_ylabel("field k", fontsize=9)
+    ax3.set_title("Leg ΔDZ(k, j): median B − A", fontsize=9, loc="left")
+    cax = fig.add_axes([0.925, 0.12, 0.012, 0.74])
+    cb = fig.colorbar(im, cax=cax)
+    cb.ax.tick_params(labelsize=8)
+    cb.set_label("ΔDZ(k, j) (µm of wavefront)", fontsize=9)
+
+    handles, labels = ax1.get_legend_handles_labels()
+    fig.legend(handles, labels, fontsize=7.5, loc="upper center", ncol=4, frameon=False,
+               bbox_to_anchor=(0.5, 0.955))
+    fig.suptitle(f"BLOCK-T720 {NIGHT}, 40 deg against 70 deg: A–B–A difference; "
+                 "Danish 1.4 sparse, batoid intrinsic subtracted", fontsize=8.5, y=0.995)
+    out = OUT / "fig06_aba.png"
+    fig.savefig(out)
+    print(out, f"delta {row.delta:+.4f} err {row.err:.4f} n {len(steps)}",
+          f"median of steps {np.median(steps):+.4f}")
 
 
 if __name__ == "__main__":
