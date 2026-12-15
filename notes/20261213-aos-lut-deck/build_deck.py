@@ -142,6 +142,14 @@ def add_caption(slide, text, top_in, left_in=0.45, width_in=9.1, size_pt=12):
     return box
 
 
+def prune_images(slide):
+    """Drop image relationships the slide no longer references (left by redrafts)."""
+    xml = slide._element.xml
+    for r_id, rel in list(slide.part.rels.items()):
+        if rel.reltype.endswith("/image") and f'"{r_id}"' not in xml:
+            slide.part.drop_rel(r_id)
+
+
 def add_notes(slide, text):
     """Set the notes to the brief (kept from the first draft) followed by ``text``."""
     notes = slide.notes_slide.notes_text_frame
@@ -283,6 +291,8 @@ def main():
     prs = Presentation(args.deck)
     for number in args.slides:
         DRAFTED[number](prs.slides[number - 1])
+    for slide in prs.slides:
+        prune_images(slide)
     prs.save(args.deck)
     print(f"Drafted slides {args.slides} in {args.deck}")
 
