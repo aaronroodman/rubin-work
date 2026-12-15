@@ -72,7 +72,7 @@ def fig04():
     for i, (seq, d, zk, dz) in enumerate(rows):
         elev = np.rad2deg(visits.loc[seq, "alt"])
         ax1 = fig.add_subplot(gs[i, 0])
-        sc = ax1.scatter(np.rad2deg(d.thx_OCS), np.rad2deg(d.thy_OCS), c=zk, s=0.6,
+        sc = ax1.scatter(np.rad2deg(d.thx_OCS), np.rad2deg(d.thy_OCS), c=zk, s=2.0,
                          cmap="viridis", vmin=zlo, vmax=zhi, rasterized=True,
                          linewidths=0)
         ax2 = fig.add_subplot(gs[i, 1])
@@ -81,15 +81,14 @@ def fig04():
                        vmin=zlo, vmax=zhi, shading="auto", rasterized=True)
         resid = zk - dz_field(fits.loc[seq], j_show)(d.thx_OCS.values, d.thy_OCS.values)
         nmad = 1.4826 * np.median(np.abs(resid - np.median(resid)))
-        ax2.text(0.02, 0.02, f"donut − fit: nMAD {nmad:.3f} µm",
-                 transform=ax2.transAxes, fontsize=5.5, va="bottom",
-                 bbox=dict(fc="white", ec="none", pad=1.0))
+        ax2.text(0.985, 0.985, f"donut − fit\nσ = {nmad:.3f} µm",
+                 transform=ax2.transAxes, fontsize=5, ha="right", va="top")
         print(f"seq {seq}: DZ(1,{j_show}) = {dz[0, jj]:+.3f} um, nMAD {nmad:.3f} um, "
               f"{len(d)} donuts")
         for ax in (ax1, ax2):
             ax.set_aspect("equal")
-            ax.set_xlim(-1.85, 1.85)
-            ax.set_ylim(-1.85, 1.85)
+            ax.set_xlim(-2.05, 2.05)
+            ax.set_ylim(-2.05, 2.05)
             ax.tick_params(labelsize=6, length=2)
             if i == 0:
                 ax.set_xticklabels([])

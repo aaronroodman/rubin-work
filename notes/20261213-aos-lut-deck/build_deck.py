@@ -193,7 +193,12 @@ def slide_03_bounce_samples(slide):
         "comes from 2026-12-06. BLOCK-T767 (thermal initial alignment) is not used as A."))
 
 
+def set_title(slide, text):
+    slide.shapes.title.text_frame.paragraphs[0].runs[0].text = text
+
+
 def slide_04_donuts_to_dz(slide):
+    set_title(slide, "Bounce Test Data: Zernike Z7")
     keep_brief_and_drop_body(slide)
     add_figure(slide, "fig04_donuts_to_dz.png")
     add_notes(slide, (
@@ -202,8 +207,8 @@ def slide_04_donuts_to_dz(slide):
         "180 science CCDs. Top row A, bottom row B. 1: Danish fits each donut (unpaired) "
         "for 15 pupil Zernikes; shown is Z7 with the batoid v3.14 intrinsic subtracted, "
         "OCS. 2: per visit, each pupil Zernike j is fit over the field with field "
-        "Zernikes k = 1 to 6; donut minus fit nMAD for Z7 is 0.028 µm (A) and 0.039 µm "
-        "(B). 3: the DZ(k, j) coefficients, 6 by 15, are what the bounce analysis uses; "
+        "Zernikes k = 1 to 6; donut minus fit nMAD (σ on the slide) for Z7 is 0.028 µm "
+        "(A) and 0.039 µm (B). 3: the DZ(k, j) coefficients, 6 by 15, are what the bounce analysis uses; "
         "the box marks j = 7. DZ(1,7) is +0.709 µm at 70 deg and +0.789 µm at 40 deg. "
         "Source: fam_tables d14-sparse; notes/20261213-aos-lut-deck/make_figures.py fig04."))
 
