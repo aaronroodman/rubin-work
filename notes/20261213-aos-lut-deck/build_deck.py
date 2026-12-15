@@ -127,6 +127,21 @@ def add_figure(slide, name, left_in=0.3, top_in=1.0, width_in=9.4):
     return pic
 
 
+def add_caption(slide, text, top_in, left_in=0.45, width_in=9.1, size_pt=12):
+    for shape in list(slide.shapes):
+        if shape.name == "caption":  # redraft
+            shape._element.getparent().remove(shape._element)
+    box = slide.shapes.add_textbox(Inches(left_in), Inches(top_in), Inches(width_in),
+                                   Inches(0.35))
+    box.name = "caption"
+    box.text_frame.word_wrap = True
+    run = box.text_frame.paragraphs[0].add_run()
+    run.text = text
+    run.font.size = Pt(size_pt)
+    run.font.name = FONT
+    return box
+
+
 def add_notes(slide, text):
     """Set the notes to the brief (kept from the first draft) followed by ``text``."""
     notes = slide.notes_slide.notes_text_frame
@@ -213,8 +228,26 @@ def slide_04_donuts_to_dz(slide):
         "Source: fam_tables d14-sparse; notes/20261213-aos-lut-deck/make_figures.py fig04."))
 
 
+def slide_05_dz_sequence(slide):
+    set_title(slide, "Bounce Test Data: Double Zernike Sequence")
+    keep_brief_and_drop_body(slide)
+    add_figure(slide, "fig05_dz_sequence.png", left_in=0.7, top_in=0.98, width_in=8.6)
+    add_caption(slide, "DZ(2,5) steps cleanly; DZ(1,4) drifts 0.7 µm in A over 80 min, so "
+                "each B is compared with its neighbouring A visits",
+                top_in=4.55, left_in=0.7, width_in=8.6, size_pt=11)
+    add_notes(slide, (
+        "BLOCK-T720 2026-04-19, all 24 visits (seq 273 to 356), filter i, alternating "
+        "70 deg (A) and 40 deg (B) about every 2.8 min, with a 20 min gap after seq 306. "
+        "DZ per visit from the fam_tables d14-sparse k = 1 to 6 fit; fit errors are "
+        "about 0.001 µm, smaller than the markers. B - neighbouring A is each B visit "
+        "minus the mean of the A visits before and after it; sigma is the nMAD of the 11 "
+        "steps. A range over the night: DZ(1,4) 0.714 µm, DZ(1,7) 0.177 µm, DZ(2,5) "
+        "0.066 µm. The A-B-A method (slide 6) interpolates the A visits in time to each "
+        "B. Source: notes/20261213-aos-lut-deck/make_figures.py fig05."))
+
+
 DRAFTED = {2: slide_02_introduction, 3: slide_03_bounce_samples,
-           4: slide_04_donuts_to_dz}
+           4: slide_04_donuts_to_dz, 5: slide_05_dz_sequence}
 
 
 def main():

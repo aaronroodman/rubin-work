@@ -134,6 +134,63 @@ def fig04():
     print(out)
 
 
+COLOR_A, COLOR_B = "#0097A7", "#E8710A"
+
+
+def aba_steps(values, is_b):
+    """B minus the mean of its two neighbouring A visits, for each isolated B."""
+    return np.array([values[i] - 0.5 * (values[i - 1] + values[i + 1])
+                     for i in range(1, len(values) - 1)
+                     if is_b[i] and not is_b[i - 1] and not is_b[i + 1]])
+
+
+def fig05():
+    path = catalog.path("fam_tables", "d14-sparse")
+    fits = pd.read_parquet(path / "fits.parquet", filters=[("day_obs", "=", NIGHT)])
+    fits = fits[fits.science_program.str.contains("T720")].sort_values("mjd")
+    t_min = (fits.mjd.values - fits.mjd.values[0]) * 1440.0
+    elev = np.rad2deg(fits.alt.values)
+    is_b = elev < 55.0
+    terms = [(1, 4), (1, 7), (2, 5)]
+
+    fig, axes = plt.subplots(len(terms), 1, figsize=(9.4, 3.9), dpi=200, sharex=True)
+    fig.subplots_adjust(left=0.085, right=0.985, top=0.885, bottom=0.11, hspace=0.12)
+    for ax, (k, j) in zip(axes, terms):
+        y = fits[f"{PREFIX}_z{j}_c{k}"].values
+        gap = np.argmax(np.diff(t_min))
+        for seg in (slice(0, gap + 1), slice(gap + 1, None)):
+            ax.plot(t_min[seg], y[seg], color="0.75", lw=0.8, zorder=1)
+        ax.scatter(t_min[~is_b], y[~is_b], s=16, marker="o", color=COLOR_A, zorder=2,
+                   label="A: elevation 70 deg")
+        ax.scatter(t_min[is_b], y[is_b], s=16, marker="s", color=COLOR_B, zorder=2,
+                   label="B: elevation 40 deg")
+        steps = aba_steps(y, is_b)
+        sig = 1.4826 * np.median(np.abs(steps - np.median(steps)))
+        # The sequence has a gap with no T720 visits; the label sits in it.
+        x_gap = 0.5 * (t_min[gap] + t_min[gap + 1])
+        ax.text(x_gap, 0.5, f"B − neighbouring A\nmedian {np.median(steps):+.3f} µm\n"
+                f"σ = {sig:.3f} µm, {len(steps)} steps",
+                transform=ax.get_xaxis_transform(), ha="center", va="center",
+                fontsize=6.5, bbox=dict(fc="white", ec="none", pad=1.0))
+        lo, hi = y.min(), y.max()
+        ax.set_ylim(lo - 0.1 * (hi - lo), hi + 0.1 * (hi - lo))
+        ax.set_ylabel(f"DZ({k},{j}) (µm)", fontsize=7)
+        ax.tick_params(labelsize=6, length=2)
+        ax.grid(axis="y", color="0.92", lw=0.5)
+        print(f"DZ({k},{j}): A range {np.ptp(y[~is_b]):.3f} um, median step "
+              f"{np.median(steps):+.3f} um, sigma {sig:.3f} um, n {len(steps)}")
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, fontsize=7, loc="upper center", ncol=2, frameon=False,
+               bbox_to_anchor=(0.5, 0.955))
+    axes[-1].set_xlabel("time since first visit (min)", fontsize=7)
+    fig.suptitle(f"BLOCK-T720 {NIGHT}: DZ(1,4), DZ(1,7) and DZ(2,5) per visit through one "
+                 "70/40 deg bounce sequence; Danish 1.4 sparse, batoid intrinsic subtracted",
+                 fontsize=8, y=0.995)
+    out = OUT / "fig05_dz_sequence.png"
+    fig.savefig(out)
+    print(out)
+
+
 if __name__ == "__main__":
     for name in sys.argv[1:]:
         globals()[name]()
