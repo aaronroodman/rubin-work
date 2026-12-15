@@ -1,0 +1,598 @@
+file_name,n_files,size_GB,newest,n_units,units,dirs
+fits.parquet,23,0.091,2026-10-05,17,aos aos/bounce aos/closed_loop aos/coadd aos/correlations aos/cwfs aos/dzfit aos/fam_processing aos/infra aos/lut aos/processing_compare aos/psf aos/smatrix_vmode notes optatmo value_added value_added/.ipynb_checkpoints,archive/fam_danish_1_0_wep17_3_0_bin2x | archive/fam_danish_1_0_wep17_3_0_bin2x/chunks/N_N | archive/fam_danish_1_0_wep17_3_0_bin2x/pathA_50_34_i | archive/fam_danish_1_0_wep17_3_0_bin2x/pathA_50_34_i_5rot | ...
+visits.parquet,24,0.029,2026-10-05,17,aos aos/closed_loop aos/coadd aos/correlations aos/cwfs aos/dzfit aos/fam_processing aos/infra aos/lut aos/processing_compare aos/smatrix_vmode blocks optatmo smatrix/vmode thermal_focus value_added value_added/.ipynb_checkpoints,archive/fam_danish_1_0_wep17_3_0_bin2x | archive/fam_danish_1_0_wep17_3_0_bin2x/chunks/N_N | archive/fam_danish_1_0_wep17_3_0_bin2x/wfs/wep17_3_0 | fam_processing/_timing_probe | ...
+intrinsic_split_maps.parquet,12,0.014,2026-10-07,10,aos aos/closed_loop aos/coadd aos/cwfs aos/miw aos/processing_compare aos/psf aos/static_optics optatmo smatrix,archive/fam_danish_1_0_wep17_3_0_bin2x/pathA_50_34_i | archive/fam_danish_1_0_wep17_3_0_bin2x/pathA_50_34_i_5rot | archive/fam_danish_1_0_wep17_3_0_bin2x/pathA_50_50_i | miw/danish_1_2_A_50_34_i | ...
+donuts.parquet,24,64.093,2026-10-05,9,aos aos/closed_loop aos/coadd aos/correlations aos/cwfs aos/dzfit aos/fam_processing aos/infra aos/processing_compare,archive/fam_danish_1_0_wep17_3_0_bin2x | archive/fam_danish_1_0_wep17_3_0_bin2x/chunks/N_N | archive/fam_danish_1_0_wep17_3_0_bin2x/wfs/wep17_3_0 | fam_processing/_timing_probe | ...
+zk_intrinsic.parquet,15,4.685,2026-09-28,5,aos aos/closed_loop aos/coadd aos/cwfs aos/processing_compare,archive/fam_danish_1_0_wep17_3_0_bin2x/pathA_50_34_i | archive/fam_danish_1_0_wep17_3_0_bin2x/pathA_50_34_i/wfs/wep17_3_0 | archive/fam_danish_1_0_wep17_3_0_bin2x/pathA_50_34_i_5rot | archive/fam_danish_1_0_wep17_3_0_bin2x/pathA_50_34_i_5rot/wfs/wep17_3_0 | ...
+aos_efd.duckdb,1,2.797,2026-10-08,3,aos/bounce value_added value_added/.ipynb_checkpoints,.
+lut.parquet,5,0.0,2026-07-06,3,aos/lut aos/processing_compare aos/smatrix_vmode,archive/fam_danish_1_0_wep17_3_0_bin2x/pathA_50_34_i/lut | archive/fam_danish_1_0_wep17_3_0_bin2x/pathA_50_34_i_5rot/lut | archive/fam_danish_1_0_wep17_3_0_bin2x/pathA_50_50_i/lut | lut/danish_1_2_A_50_34_i | ...
+intrinsic_grid.parquet,72,0.18,2026-10-07,2,aos/miw notes,archive/fam_danish_1_0_wep17_3_0_bin2x/pathA_50_34_i/build/rot_-20_-10 | archive/fam_danish_1_0_wep17_3_0_bin2x/pathA_50_34_i/build/rot_-35_-25 | archive/fam_danish_1_0_wep17_3_0_bin2x/pathA_50_34_i/build/rot_-3_3 | archive/fam_danish_1_0_wep17_3_0_bin2x/pathA_50_34_i/build/rot_-50_-40 | ...
+block_grids.npz,3,0.11,2026-09-14,2,aos aos/coadd,coadd/danish_1_2/50_34 | coadd/danish_1_2/50_34/archive/N_iband | coadd/danish_1_2/50_34_v2/archive/N_iband
+intrinsic_split_decomp.parquet,12,0.087,2026-10-07,2,aos aos/.ipynb_checkpoints,archive/fam_danish_1_0_wep17_3_0_bin2x/pathA_50_34_i | archive/fam_danish_1_0_wep17_3_0_bin2x/pathA_50_34_i_5rot | archive/fam_danish_1_0_wep17_3_0_bin2x/pathA_50_50_i | miw/danish_1_2_A_50_34_i | ...
+thermal_focus.parquet,1,0.025,2026-09-28,2,thermal_focus thermal_focus/.ipynb_checkpoints,.
+wfs_corner_compare.parquet,4,0.008,2026-07-15,2,aos/cwfs optatmo,wfs_corner_compare/danish_1_2/ai_donut | wfs_corner_compare/danish_1_2/paired_3mm | wfs_corner_compare/danish_1_2/refitWcs | wfs_corner_compare/danish_1_2/tarts
+thermal_focus_fam.parquet,1,0.005,2026-09-28,2,thermal_focus thermal_focus/.ipynb_checkpoints,fam_danish_1_2
+tN_closedloop_aos_N_N.parquet,1,0.001,2026-07-27,2,aos blocks,.
+lut_dz.parquet,5,0.0,2026-07-06,2,aos/lut aos/smatrix_vmode,archive/fam_danish_1_0_wep17_3_0_bin2x/pathA_50_34_i/lut | archive/fam_danish_1_0_wep17_3_0_bin2x/pathA_50_34_i_5rot/lut | archive/fam_danish_1_0_wep17_3_0_bin2x/pathA_50_50_i/lut | lut/danish_1_2_A_50_34_i | ...
+lut_by_rotbin.parquet,5,0.0,2026-06-27,2,aos/lut aos/smatrix_vmode,archive/fam_danish_1_0_wep17_3_0_bin2x/pathA_50_34_i/lut | archive/fam_danish_1_0_wep17_3_0_bin2x/pathA_50_34_i_5rot/lut | archive/fam_danish_1_0_wep17_3_0_bin2x/pathA_50_50_i/lut | lut/danish_1_2_A_50_34_i | ...
+bounce_fwhm_metric.parquet,2,0.0,2026-10-01,2,aos/bounce smatrix/regularized_inversion,archive/bounce/danish_1_2_A_50_34_i_5rot | bounce/danish_1_2_A_50_34_i_5rot_july
+bounce_dof_stats.parquet,1,0.0,2026-10-01,2,aos/bounce aos/cwfs_lut,bounce/danish_1_2_A_50_34_i_5rot_july
+thermal_focus_tN.parquet,1,0.0,2026-10-08,2,thermal_focus thermal_focus/.ipynb_checkpoints,.
+aos_fam_danish_triplets_N_N.parquet,2,5.547,2026-05-14,1,aos/processing_compare,aos/output-archive-N-06-11 | aos/output-archive-N-06-11/old
+aos_fam_danish_1_0_wep17_3_0_bin2x_N_N.parquet,3,3.538,2026-06-08,1,aos,aos/output-archive-N-06-11
+aos_fam_danish_v1_triplets_N_N.parquet,2,3.211,2026-05-05,1,aos,aos/output-archive-N-06-11/_archive_v0
+fam_zernikes_wep_v16_8_0_dviz_v3_5_0_N_N.parquet,1,1.292,2026-03-17,1,psf,aos/output-archive-N-06-11/old
+moments.parquet,8011,0.622,2026-08-06,1,guider,old/night_N.3b9df37b-b8cd-N-aba1-Nf94eNf/exposures/N | old/night_N.69eNc2-ac7a-4e72-ba2c-3fb9bf73ccbe/exposures/N | old/night_N.N-N-N-8ecd-0b3cNdce7/exposures/N | old/night_N.cN-2c03-N-N-bNe89e9a/exposures/N | ...
+vmodefit_N.npz,833,0.333,2026-08-15,1,optatmo,runs/famcwfs_prod/N/fits | runs/focus_then_full/N/fits | runs/focus_then_full_migrad/N/fits
+block_grids_ext.npz,3,0.188,2026-09-14,1,aos/coadd,coadd/danish_1_2/50_34 | coadd/danish_1_2/50_34/archive/N_iband | coadd/danish_1_2/50_34_v2/archive/N_iband
+visits_summary_N-N.parquet,4,0.083,2026-07-28,1,blocks,.
+fitprog_N.npz,796,0.074,2026-08-15,1,optatmo,runs/famcwfs_prod/N/fits | runs/focus_then_full/N/fits
+dz_fits.parquet,72,0.034,2026-10-07,1,aos/miw,archive/fam_danish_1_0_wep17_3_0_bin2x/pathA_50_34_i/build/rot_-20_-10 | archive/fam_danish_1_0_wep17_3_0_bin2x/pathA_50_34_i/build/rot_-35_-25 | archive/fam_danish_1_0_wep17_3_0_bin2x/pathA_50_34_i/build/rot_-3_3 | archive/fam_danish_1_0_wep17_3_0_bin2x/pathA_50_34_i/build/rot_-50_-40 | ...
+fits_july.parquet,1,0.023,2026-09-22,1,smatrix/regularized_inversion,miw/danish_1_2_A_50_34_i_5rot
+LSST_FP_cold_b_measurement_4col_bysurface.fits,1,0.016,2026-04-20,1,aos,aos/output-archive-N-06-11
+telemetry.parquet,10,0.011,2026-09-09,1,aos/fam_processing,fam_processing/danish_1_2/chunks/N_N
+guider_psfmoments_N.parquet,9,0.007,2026-08-20,1,guider,night_N
+aos_fam_danish_1_0_wep17_3_0_bin2x_N_N_fits.parquet,3,0.007,2026-06-08,1,aos,aos/output-archive-N-06-11
+dz_fit_check.parquet,2,0.005,2026-09-22,1,aos/dzfit,dzfit/danish_1_2 | dzfit/danish_1_3_test
+aos_fam_danish_v1_triplets_N_N_fits.parquet,2,0.005,2026-05-06,1,aos,aos/output-archive-N-06-11/_archive_v0
+wavefront_outliers.parquet,1,0.004,2026-09-22,1,aos/fam_processing,fam_processing/danish_1_3_test
+thermal_focus_truss_all.parquet,1,0.004,2026-10-01,1,thermal_focus,.
+wfs_mimic_cov_bins.parquet,5,0.003,2026-07-06,1,aos/cwfs,archive/fam_danish_1_0_wep17_3_0_bin2x/pathA_50_34_i/wfs_mimic | archive/fam_danish_1_0_wep17_3_0_bin2x/pathA_50_34_i_5rot/wfs_mimic | archive/fam_danish_1_0_wep17_3_0_bin2x/pathA_50_50_i/wfs_mimic | wfs_mimic/danish_1_2_A_50_34_i | ...
+bending_mode_test_meta.parquet,1,0.003,2026-09-17,1,aos/bounce,bounce
+dz_correlations_optcorr_pairs.parquet,5,0.002,2026-07-06,1,aos/correlations,archive/fam_danish_1_0_wep17_3_0_bin2x/pathA_50_34_i/plots | archive/fam_danish_1_0_wep17_3_0_bin2x/pathA_50_34_i_5rot/plots | archive/fam_danish_1_0_wep17_3_0_bin2x/pathA_50_50_i/plots | correlations/danish_1_2_A_50_34_i | ...
+night_table_N.parquet,1,0.002,2026-07-28,1,blocks,.
+aos_fam_danish_triplets_N_N_visits.parquet,2,0.002,2026-05-14,1,aos/processing_compare,aos/output-archive-N-06-11 | aos/output-archive-N-06-11/old
+aos_fam_danish_v1_triplets_N_N_visits_m1m3.parquet,2,0.002,2026-04-27,1,aos,aos/output-archive-N-06-11/_archive_v0
+miw_cwfs_intrinsic_check.parquet,1,0.001,2026-07-22,1,aos/cwfs,.
+camera_telemetry.parquet,10,0.001,2026-08-25,1,aos/fam_processing,fam_processing/danish_1_2/chunks/N_N
+dz_correlations_pairs.parquet,5,0.001,2026-07-06,1,aos/correlations,archive/fam_danish_1_0_wep17_3_0_bin2x/pathA_50_34_i/plots | archive/fam_danish_1_0_wep17_3_0_bin2x/pathA_50_34_i_5rot/plots | archive/fam_danish_1_0_wep17_3_0_bin2x/pathA_50_50_i/plots | correlations/danish_1_2_A_50_34_i | ...
+intrinsic_cov_edge.parquet,72,0.001,2026-10-07,1,aos,archive/fam_danish_1_0_wep17_3_0_bin2x/pathA_50_34_i/build/rot_-20_-10 | archive/fam_danish_1_0_wep17_3_0_bin2x/pathA_50_34_i/build/rot_-35_-25 | archive/fam_danish_1_0_wep17_3_0_bin2x/pathA_50_34_i/build/rot_-3_3 | archive/fam_danish_1_0_wep17_3_0_bin2x/pathA_50_34_i/build/rot_-50_-40 | ...
+scheme_dof_per_visit.parquet,1,0.001,2026-10-07,1,aos/miw,miw/danish_1_3_vN_schemes
+bounce_kj_stats.parquet,6,0.001,2026-10-01,1,aos/bounce,archive/bounce/danish_1_2_A_50_34_i | archive/bounce/danish_1_2_A_50_34_i_5rot | archive/fam_danish_1_0_wep17_3_0_bin2x/pathA_50_34_i | archive/fam_danish_1_0_wep17_3_0_bin2x/pathA_50_34_i_5rot | ...
+z_gradient_science_acq.parquet,1,0.001,2026-07-08,1,blocks,.
+guider_saturation_N.parquet,7,0.001,2026-09-01,1,guider,.
+aos_fam_danish_v1_triplets_N_N_visits.parquet,2,0.001,2026-05-05,1,aos,aos/output-archive-N-06-11/_archive_v0
+coadd_metrics.parquet,3,0.0,2026-09-14,1,aos/coadd,coadd/danish_1_2/50_34 | coadd/danish_1_2/50_34/archive/N_iband | coadd/danish_1_2/50_34_v2/archive/N_iband
+blocks_summary.parquet,3,0.0,2026-09-14,1,aos/coadd,coadd/danish_1_2/50_34 | coadd/danish_1_2/50_34/archive/N_iband | coadd/danish_1_2/50_34_v2/archive/N_iband
+coadd_metrics_rebin3.parquet,1,0.0,2026-08-25,1,aos/coadd,coadd/danish_1_2/50_34/archive/N_iband
+thermal_join_per_side_cam.parquet,1,0.0,2026-10-06,1,aos/fam_processing,fam_processing/blur_intra_extra
+chunk_status.parquet,1,0.0,2026-09-20,1,aos/fam_processing,fam_processing/danish_1_2
+thermal_correlations_summary.parquet,5,0.0,2026-07-06,1,aos/correlations,archive/fam_danish_1_0_wep17_3_0_bin2x/pathA_50_34_i/plots | archive/fam_danish_1_0_wep17_3_0_bin2x/pathA_50_34_i_5rot/plots | archive/fam_danish_1_0_wep17_3_0_bin2x/pathA_50_50_i/plots | correlations/danish_1_2_A_50_34_i | ...
+dz_explained.parquet,1,0.0,2026-07-29,1,aos/correlations,correlations/danish_1_2_A_50_34_i_5rot
+aberration_pairs_summary.parquet,2,0.0,2026-06-27,1,aos/correlations,archive/fam_danish_1_0_wep17_3_0_bin2x/plots | correlations/danish_1_2
+bounce_compare_elevation_legs.parquet,1,0.0,2026-10-07,1,aos/cwfs_lut,cwfs_lut
+scheme_residual_per_term.parquet,1,0.0,2026-10-07,1,aos/miw,miw/danish_1_3_vN_schemes
+scheme_dof_summary.parquet,1,0.0,2026-10-07,1,aos/miw,miw/danish_1_3_vN_schemes
+scheme_residual_per_visit.parquet,1,0.0,2026-10-07,1,aos/miw,miw/danish_1_3_vN_schemes
+rbr_arms_miw_terms.parquet,1,0.0,2026-10-06,1,aos/miw,miw/danish_1_3_vN_rbr_arms
+rbr_arms_miw_summary.parquet,1,0.0,2026-10-06,1,aos/miw,miw/danish_1_3_vN_rbr_arms
+rbr_arms_vmode.parquet,1,0.0,2026-10-06,1,aos/miw,miw/danish_1_3_vN_rbr_arms
+rbr_arms_residual.parquet,1,0.0,2026-10-06,1,aos/miw,miw/danish_1_3_vN_rbr_arms
+rbr_arms_dof.parquet,1,0.0,2026-10-06,1,aos/miw,miw/danish_1_3_vN_rbr_arms
+build_dof_compare.parquet,1,0.0,2026-10-05,1,aos/miw,miw/danish_1_3_legacy_vs_vN
+build_vmode_compare.parquet,1,0.0,2026-10-05,1,aos/miw,miw/danish_1_3_legacy_vs_vN
+wfs_mimic_cov84.parquet,5,0.0,2026-07-06,1,aos/cwfs,archive/fam_danish_1_0_wep17_3_0_bin2x/pathA_50_34_i/wfs_mimic | archive/fam_danish_1_0_wep17_3_0_bin2x/pathA_50_34_i_5rot/wfs_mimic | archive/fam_danish_1_0_wep17_3_0_bin2x/pathA_50_50_i/wfs_mimic | wfs_mimic/danish_1_2_A_50_34_i | ...
+wfs_mimic_cov21.parquet,5,0.0,2026-07-06,1,aos/cwfs,archive/fam_danish_1_0_wep17_3_0_bin2x/pathA_50_34_i/wfs_mimic | archive/fam_danish_1_0_wep17_3_0_bin2x/pathA_50_34_i_5rot/wfs_mimic | archive/fam_danish_1_0_wep17_3_0_bin2x/pathA_50_50_i/wfs_mimic | wfs_mimic/danish_1_2_A_50_34_i | ...
+wfs_refit_ensemble.parquet,1,0.0,2026-06-25,1,aos/cwfs,archive/fam_danish_1_0_wep17_3_0_bin2x/wfs
+bounce_fwhm_vs_bvalue.parquet,1,0.0,2026-10-01,1,aos/bounce,bounce/danish_1_2_A_50_34_i_5rot_july
+rotator_unrecoverable_science.csv,1,0.0,2026-09-02,1,blocks,.
+guider_atmo_moments.parquet,3,0.0,2026-08-09,1,guider,atmo_sim | atmo_sim_N_N
+guider_atmo_fov_moments.parquet,1,0.0,2026-08-09,1,guider,atmo_sim_N_N
+regularized_inversion_metrics.parquet,1,0.0,2026-09-23,1,smatrix/regularized_inversion,regularized_inversion/danish_1_2_A_50_34_i_5rot_july
+regularized_inversion_dof.parquet,1,0.0,2026-09-23,1,smatrix/regularized_inversion,regularized_inversion/danish_1_2_A_50_34_i_5rot_july
+regularized_inversion_best_feasible.parquet,1,0.0,2026-09-23,1,smatrix/regularized_inversion,regularized_inversion/danish_1_2_A_50_34_i_5rot_july
+oic_rho_scan.parquet,1,0.0,2026-10-01,1,smatrix/regularized_inversion,regularized_inversion/danish_1_2_A_50_34_i_5rot_july
+vmode_zernike_content.parquet,1,0.0,2026-10-07,1,thermal_focus,thermal_vmodes
+channel_prediction.parquet,1,0.0,2026-10-07,1,thermal_focus,thermal_vmodes
+noise_floor.parquet,1,0.0,2026-10-07,1,thermal_focus,thermal_vmodes
+channel_nmad_summary.parquet,1,0.0,2026-10-07,1,thermal_focus,thermal_vmodes
+channel_combined.parquet,1,0.0,2026-10-07,1,thermal_focus,thermal_vmodes
+intrinsic_comparison.parquet,1,0.0,2026-10-07,1,thermal_focus,thermal_vmodes
+channel_expectation.parquet,1,0.0,2026-10-07,1,thermal_focus,thermal_vmodes
+dz_coefficients_22dof_geom_gq_rank10_danish1.0_N-N_rot0_alt70_v1.npy,1,0.0,2026-05-05,1,aos,aos/output-archive-N-06-11/50DOF21vmode_LUT
+dz_residuals_50dof_geom_gq_rank21_danish1.0_N-N_rot0_alt70_v1.npy,1,0.0,2026-05-05,1,aos,aos/output-archive-N-06-11/50DOF21vmode_LUT
+aos_fam_danish_v1_triplets_bin_2x_N_N.parquet,4,3.676,2026-05-14,0,,aos/output-archive-N-06-11 | aos/output-archive-N-06-11/_archive_v0
+aos_fam_danish_v1_triplets_bin_1x_N_N.parquet,4,3.41,2026-05-14,0,,aos/output-archive-N-06-11 | aos/output-archive-N-06-11/_archive_v0
+fam_danish_zernikes_wep_v16_8_0_dviz_v3_5_0_N_N.parquet,4,2.955,2026-04-07,0,,aos/output-archive-N-06-11/old/parquet-saved
+aos_fam_danish_triplets_N_N.hdf5,3,2.641,2026-04-12,0,,aos/output-archive-N-06-11/old/saved-hdf-more
+fam_zernikes_N_N.parquet,1,1.55,2026-03-15,0,,aos/output-archive-N-06-11/old
+N_stars.parquet,4763,1.147,2026-09-01,0,,night_N/seq
+fam_danish_bin1_zernikes_wep_v16_8_0_dviz_v3_5_0_N_N.parquet,2,1.145,2026-04-06,0,,aos/output-archive-N-06-11/old | aos/output-archive-N-06-11/old/parquet-saved
+guider_stars_N.parquet,9,0.96,2026-08-20,0,,night_N
+guider_atmo_stamps_visit00.npy,3,0.576,2026-08-09,0,,atmo_sim | atmo_sim_N_N
+aos_efd_archive_N_pre_vmode_rebuild.duckdb,1,0.537,2026-09-16,0,,.
+N_moments.parquet,4763,0.474,2026-09-01,0,,night_N/seq
+study_danish_v0p6_vs_v1_pairs.parquet,1,0.46,2026-05-18,0,,aos/output-archive-N-06-11/study_danish_v0p6_vs_v1
+telemetry_N_N_05.duckdb,3,0.407,2026-09-22,0,,shards
+telemetry_N_N_04.duckdb,3,0.382,2026-09-22,0,,shards
+telemetry_N_N_06.duckdb,3,0.335,2026-09-22,0,,shards
+study_binning_pairs.parquet,1,0.297,2026-05-11,0,,aos/output-archive-N-06-11/study_binning
+telemetry_N_N_02.duckdb,3,0.284,2026-09-22,0,,shards
+telemetry_N_N_01.duckdb,3,0.264,2026-09-22,0,,shards
+telemetry_N_N_03.duckdb,3,0.263,2026-09-22,0,,shards
+N_metrics.parquet,4763,0.142,2026-09-01,0,,night_N/seq
+telemetry_N_N_07.duckdb,2,0.128,2026-09-22,0,,shards
+fam_danish_zernikes_wep_v16_9_0_dviz_v3_6_0_N_N.parquet,1,0.064,2026-03-26,0,,aos/output-archive-N-06-11/old/parquet-saved
+state_N_N_08.duckdb,2,0.063,2026-10-06,0,,shards
+state_N_N_07.duckdb,2,0.055,2026-10-06,0,,shards
+state_N_N_10.duckdb,1,0.045,2026-10-06,0,,shards
+state_N_N_09.duckdb,2,0.044,2026-10-06,0,,shards
+visits_lsstcam_N_N.parquet,4,0.043,2026-09-02,0,,rotator_survey_cache
+state_N_N_11.duckdb,1,0.043,2026-10-06,0,,shards
+telemetry_N_N_08.duckdb,1,0.04,2026-09-22,0,,shards
+part-0.parquet,11,0.039,2026-08-06,0,,old/night_N.3b9df37b-b8cd-N-aba1-Nf94eNf/moments/dayObs=N | old/night_N.69eNc2-ac7a-4e72-ba2c-3fb9bf73ccbe/moments/dayObs=N | old/night_N.N-N-N-8ecd-0b3cNdce7/moments/dayObs=N | old/night_N.cN-2c03-N-N-bNe89e9a/moments/dayObs=N | ...
+guider_moments_N.parquet,9,0.037,2026-08-20,0,,night_N
+state_N_N_06.duckdb,2,0.037,2026-10-06,0,,shards
+state_N_N_04.duckdb,2,0.032,2026-10-06,0,,shards
+state_N_N_03.duckdb,2,0.031,2026-10-06,0,,shards
+state_N_N_05.duckdb,2,0.029,2026-10-06,0,,shards
+state_N_N_01.duckdb,2,0.025,2026-10-06,0,,shards
+state_N_N_02.duckdb,2,0.022,2026-10-06,0,,shards
+intrinsic_split_decomp.npz,2,0.02,2026-06-20,0,,archive/fam_danish_1_0_wep17_3_0_bin2x/pathA_50_34_i | archive/fam_danish_1_0_wep17_3_0_bin2x/pathA_50_50_i
+state_N_N_12.duckdb,1,0.017,2026-10-06,0,,shards
+aos_fam_danish_triplets_N_N_fits.parquet,5,0.013,2026-05-14,0,,aos/output-archive-N-06-11 | aos/output-archive-N-06-11/old
+measured_intrinsic_nkeep_34_pathA_dz_fits.parquet,9,0.013,2026-06-09,0,,aos/output-archive-N-06-11/build_measured_intrinsic/fam_danish_1_0_wep17_3_0_bin2x/nkeep_34_OCS_riz_alt_35.0_55.0_rot_-65.0_65.0 | aos/output-archive-N-06-11/build_measured_intrinsic/fam_danish_1_0_wep17_3_0_bin2x/nkeep_34_OCS_riz_alt_55.0_75.0_rot_-20.0_-10.0 | aos/output-archive-N-06-11/build_measured_intrinsic/fam_danish_1_0_wep17_3_0_bin2x/nkeep_34_OCS_riz_alt_55.0_75.0_rot_-3.0_3.0 | aos/output-archive-N-06-11/build_measured_intrinsic/fam_danish_1_0_wep17_3_0_bin2x/nkeep_34_OCS_riz_alt_55.0_75.0_rot_-65.0_-55.0 | ...
+efd_lsstcam_N_N.parquet,4,0.011,2026-09-02,0,,rotator_survey_cache
+measured_intrinsic_nkeep_34_pathA_grid.parquet,10,0.009,2026-06-09,0,,aos/output-archive-N-06-11/build_measured_intrinsic | aos/output-archive-N-06-11/build_measured_intrinsic/fam_danish_1_0_wep17_3_0_bin2x/nkeep_34_OCS_riz_alt_35.0_55.0_rot_-65.0_65.0 | aos/output-archive-N-06-11/build_measured_intrinsic/fam_danish_1_0_wep17_3_0_bin2x/nkeep_34_OCS_riz_alt_55.0_75.0_rot_-20.0_-10.0 | aos/output-archive-N-06-11/build_measured_intrinsic/fam_danish_1_0_wep17_3_0_bin2x/nkeep_34_OCS_riz_alt_55.0_75.0_rot_-3.0_3.0 | ...
+aos_fam_danish_v1_triplets_bin_2x_N_N_fits.parquet,4,0.008,2026-05-14,0,,aos/output-archive-N-06-11 | aos/output-archive-N-06-11/_archive_v0
+aos_fam_danish_v1_triplets_bin_1x_N_N_fits.parquet,4,0.007,2026-05-14,0,,aos/output-archive-N-06-11 | aos/output-archive-N-06-11/_archive_v0
+gradretry_N_01.duckdb,1,0.006,2026-09-22,0,,shards
+trace_test.duckdb,1,0.006,2026-09-17,0,,shards
+aos_fam_danish_v1_triplets_N_N_fits_m1m3.parquet,1,0.006,2026-04-28,0,,aos/output-archive-N-06-11/_archive_v0
+measured_intrinsic_bin_2x_nkeep_34_pathA_grid.parquet,7,0.006,2026-06-03,0,,aos/output-archive-N-06-11/build_measured_intrinsic/fam_danish_v1_triplets_bin_2x/bin_2x_nkeep_34_OCS_alt_55.0_75.0_rot_-3.0_3.0 | aos/output-archive-N-06-11/build_measured_intrinsic/fam_danish_v1_triplets_bin_2x/bin_2x_nkeep_34_OCS_riz_alt_55.0_75.0_rot_-20.0_-10.0 | aos/output-archive-N-06-11/build_measured_intrinsic/fam_danish_v1_triplets_bin_2x/bin_2x_nkeep_34_OCS_riz_alt_55.0_75.0_rot_-3.0_3.0 | aos/output-archive-N-06-11/build_measured_intrinsic/fam_danish_v1_triplets_bin_2x/bin_2x_nkeep_34_OCS_riz_alt_55.0_75.0_rot_-65.0_-55.0 | ...
+measured_intrinsic_bin_2x_nkeep_34_pathB_grid.parquet,7,0.006,2026-06-03,0,,aos/output-archive-N-06-11/build_measured_intrinsic/fam_danish_v1_triplets_bin_2x/bin_2x_nkeep_34_OCS_alt_55.0_75.0_rot_-3.0_3.0 | aos/output-archive-N-06-11/build_measured_intrinsic/fam_danish_v1_triplets_bin_2x/bin_2x_nkeep_34_OCS_riz_alt_55.0_75.0_rot_-20.0_-10.0 | aos/output-archive-N-06-11/build_measured_intrinsic/fam_danish_v1_triplets_bin_2x/bin_2x_nkeep_34_OCS_riz_alt_55.0_75.0_rot_-3.0_3.0 | aos/output-archive-N-06-11/build_measured_intrinsic/fam_danish_v1_triplets_bin_2x/bin_2x_nkeep_34_OCS_riz_alt_55.0_75.0_rot_-65.0_-55.0 | ...
+fam_danish_intrinsic_fits_wep_v16_8_0_dviz_v3_5_0_N_N.parquet,6,0.006,2026-04-09,0,,aos/output-archive-N-06-11/old/plots-saved/fam_danish_CCS_wep_v16_8_0_dviz_v3_5_0_N_N | aos/output-archive-N-06-11/old/plots-saved/fam_danish_OCS_wep_v16_8_0_dviz_v3_5_0_N_N
+ensemble_corners_alldays_stage_full.csv,1,0.005,2026-08-27,0,,runs/famcwfs_prod
+measured_intrinsic_bin_2x_nkeep_34_pathA_dz_fits.parquet,7,0.005,2026-06-03,0,,aos/output-archive-N-06-11/build_measured_intrinsic/fam_danish_v1_triplets_bin_2x/bin_2x_nkeep_34_OCS_alt_55.0_75.0_rot_-3.0_3.0 | aos/output-archive-N-06-11/build_measured_intrinsic/fam_danish_v1_triplets_bin_2x/bin_2x_nkeep_34_OCS_riz_alt_55.0_75.0_rot_-20.0_-10.0 | aos/output-archive-N-06-11/build_measured_intrinsic/fam_danish_v1_triplets_bin_2x/bin_2x_nkeep_34_OCS_riz_alt_55.0_75.0_rot_-3.0_3.0 | aos/output-archive-N-06-11/build_measured_intrinsic/fam_danish_v1_triplets_bin_2x/bin_2x_nkeep_34_OCS_riz_alt_55.0_75.0_rot_-65.0_-55.0 | ...
+intrinsic_fits_wep_v16_8_0_dviz_v3_5_0_N_N.parquet,5,0.005,2026-03-30,0,,aos/output-archive-N-06-11/old | aos/output-archive-N-06-11/old/fam_danish_wep_v16_8_0_dviz_v3_5_0_N_N | aos/output-archive-N-06-11/old/fam_danish_wep_v16_8_0_dviz_v3_5_0_N_N_old | aos/output-archive-N-06-11/old/plots-saved/fam_danish_OCS_wep_v16_8_0_dviz_v3_5_0_N_N
+pilot_N.duckdb,1,0.004,2026-09-17,0,,shards
+measured_intrinsic_bin_2x_nkeep_25_pathA_grid.parquet,5,0.004,2026-06-03,0,,aos/output-archive-N-06-11/build_measured_intrinsic/fam_danish_v1_triplets_bin_2x/bin_2x_nkeep_25_OCS_alt_55.0_75.0_rot_-65.0_-55.0 | aos/output-archive-N-06-11/build_measured_intrinsic/fam_danish_v1_triplets_bin_2x/bin_2x_nkeep_25_OCS_alt_55.0_75.0_rot_55.0_65.0 | aos/output-archive-N-06-11/build_measured_intrinsic/fam_danish_v1_triplets_bin_2x/bin_2x_nkeep_25_OCS_riz_alt_35.0_55.0_rot_-65.0_65.0 | aos/output-archive-N-06-11/build_measured_intrinsic/old/bin_2x_nkeep_25_OCS_alt_55.0_75.0_rot_-3.0_3.0 | ...
+measured_intrinsic_bin_2x_nkeep_25_pathB_grid.parquet,5,0.004,2026-06-03,0,,aos/output-archive-N-06-11/build_measured_intrinsic/fam_danish_v1_triplets_bin_2x/bin_2x_nkeep_25_OCS_alt_55.0_75.0_rot_-65.0_-55.0 | aos/output-archive-N-06-11/build_measured_intrinsic/fam_danish_v1_triplets_bin_2x/bin_2x_nkeep_25_OCS_alt_55.0_75.0_rot_55.0_65.0 | aos/output-archive-N-06-11/build_measured_intrinsic/fam_danish_v1_triplets_bin_2x/bin_2x_nkeep_25_OCS_riz_alt_35.0_55.0_rot_-65.0_65.0 | aos/output-archive-N-06-11/build_measured_intrinsic/old/bin_2x_nkeep_25_OCS_alt_55.0_75.0_rot_-3.0_3.0 | ...
+measured_intrinsic_bin_2x_nkeep_25_pathA_dz_fits.parquet,5,0.004,2026-06-03,0,,aos/output-archive-N-06-11/build_measured_intrinsic/fam_danish_v1_triplets_bin_2x/bin_2x_nkeep_25_OCS_alt_55.0_75.0_rot_-65.0_-55.0 | aos/output-archive-N-06-11/build_measured_intrinsic/fam_danish_v1_triplets_bin_2x/bin_2x_nkeep_25_OCS_alt_55.0_75.0_rot_55.0_65.0 | aos/output-archive-N-06-11/build_measured_intrinsic/fam_danish_v1_triplets_bin_2x/bin_2x_nkeep_25_OCS_riz_alt_35.0_55.0_rot_-65.0_65.0 | aos/output-archive-N-06-11/build_measured_intrinsic/old/bin_2x_nkeep_25_OCS_alt_55.0_75.0_rot_-3.0_3.0 | ...
+measured_intrinsic_nkeep_25_pathA_dz_fits.parquet,1,0.004,2026-06-09,0,,aos/output-archive-N-06-11/build_measured_intrinsic/fam_danish_1_0_wep17_3_0_bin2x/nkeep_25_OCS_riz_alt_55.0_75.0_rot_-65.0_65.0
+aos_fam_danish_triplets_N_N_ccs_fits.parquet,3,0.004,2026-04-12,0,,aos/output-archive-N-06-11/old
+wfs_corner_compare_bydonutave.parquet,1,0.003,2026-07-14,0,,wfs_corner_compare/danish_1_2/tarts
+intrinsic_split.parquet,2,0.003,2026-06-20,0,,archive/fam_danish_1_0_wep17_3_0_bin2x/pathA_50_34_i | archive/fam_danish_1_0_wep17_3_0_bin2x/pathA_50_50_i
+guider_atmo_fov_stamps_visit00.npy,1,0.003,2026-08-09,0,,atmo_sim_N_N
+vmodefit_25.npz,7,0.003,2026-08-15,0,,runs/famcwfs_prod/N/fits | runs/focus_then_full/N/fits | runs/focus_then_full_migrad/N/fits
+vmodefit_40.npz,7,0.003,2026-08-15,0,,runs/famcwfs_prod/N/fits | runs/focus_then_full/N/fits | runs/focus_then_full_migrad/N/fits
+vmodefit_43.npz,7,0.003,2026-08-15,0,,runs/famcwfs_prod/N/fits | runs/focus_then_full/N/fits | runs/focus_then_full_migrad/N/fits
+vmodefit_37.npz,7,0.003,2026-08-15,0,,runs/famcwfs_prod/N/fits | runs/focus_then_full/N/fits | runs/focus_then_full_migrad/N/fits
+aos_fam_danish_v1_triplets_bin_2x_N_N_visits.parquet,4,0.003,2026-05-14,0,,aos/output-archive-N-06-11 | aos/output-archive-N-06-11/_archive_v0
+aos_fam_danish_1_0_wep17_3_0_bin2x_N_N_visits.parquet,3,0.003,2026-06-08,0,,aos/output-archive-N-06-11
+guider_metrics_N.parquet,9,0.002,2026-08-20,0,,night_N
+vmodefit_22.npz,5,0.002,2026-08-15,0,,runs/famcwfs_prod/N/fits | runs/focus_then_full/N/fits | runs/focus_then_full_migrad/N/fits
+vmodefit_46.npz,6,0.002,2026-08-15,0,,runs/famcwfs_prod/N/fits | runs/focus_then_full/N/fits | runs/focus_then_full_migrad/N/fits
+vmodefit_82.npz,5,0.002,2026-08-14,0,,runs/famcwfs_prod/N/fits | runs/focus_then_full/N/fits | runs/focus_then_full_migrad/N/fits
+vmodefit_28.npz,6,0.002,2026-08-15,0,,runs/famcwfs_prod/N/fits | runs/focus_then_full/N/fits | runs/focus_then_full_migrad/N/fits
+vmodefit_31.npz,7,0.002,2026-08-15,0,,runs/famcwfs_prod/N/fits | runs/focus_then_full/N/fits | runs/focus_then_full_migrad/N/fits
+vmodefit_49.npz,6,0.002,2026-08-15,0,,runs/famcwfs_prod/N/fits | runs/focus_then_full/N/fits | runs/focus_then_full_migrad/N/fits
+vmodefit_61.npz,6,0.002,2026-08-15,0,,runs/famcwfs_prod/N/fits | runs/focus_then_full/N/fits | runs/focus_then_full_migrad/N/fits
+vmodefit_85.npz,4,0.002,2026-08-14,0,,runs/famcwfs_prod/N/fits | runs/focus_then_full/N/fits | runs/focus_then_full_migrad/N/fits
+vmodefit_88.npz,4,0.002,2026-08-14,0,,runs/famcwfs_prod/N/fits | runs/focus_then_full/N/fits | runs/focus_then_full_migrad/N/fits
+vmodefit_34.npz,7,0.002,2026-08-15,0,,runs/famcwfs_prod/N/fits | runs/focus_then_full/N/fits | runs/focus_then_full_migrad/N/fits
+ensemble_corners_alldays_stage_full.parquet,1,0.002,2026-08-27,0,,runs/famcwfs_prod
+aos_fam_danish_v1_triplets_bin_1x_N_N_visits.parquet,4,0.002,2026-05-14,0,,aos/output-archive-N-06-11 | aos/output-archive-N-06-11/_archive_v0
+intrinsic_split_allz_maps.parquet,1,0.002,2026-06-10,0,,aos/output-archive-N-06-11/intrinsic_split
+measured_intrinsic_grid.parquet,2,0.002,2026-05-06,0,,aos/output-archive-N-06-11/_archive_v0/aos_fam_danish_v1_triplets_N_N_measured_intrinsic_OCS_day_N_N
+measured_intrinsic_dz_fits.parquet,2,0.002,2026-05-06,0,,aos/output-archive-N-06-11/_archive_v0/aos_fam_danish_v1_triplets_N_N_measured_intrinsic_OCS_day_N_N
+aos_fam_danish_triplets_N_N_visits_m1m3.parquet,1,0.002,2026-04-27,0,,aos/output-archive-N-06-11/old
+40_stars.parquet,2,0.001,2026-08-20,0,,night_N/seq
+23_stars.parquet,2,0.001,2026-08-20,0,,night_N/seq
+49_stars.parquet,3,0.001,2026-08-20,0,,night_N/seq
+30_stars.parquet,2,0.001,2026-08-20,0,,night_N/seq
+42_stars.parquet,2,0.001,2026-08-20,0,,night_N/seq
+39_stars.parquet,2,0.001,2026-08-20,0,,night_N/seq
+50_stars.parquet,3,0.001,2026-08-20,0,,night_N/seq
+44_stars.parquet,3,0.001,2026-08-20,0,,night_N/seq
+46_stars.parquet,3,0.001,2026-08-20,0,,night_N/seq
+45_stars.parquet,3,0.001,2026-08-20,0,,night_N/seq
+31_stars.parquet,2,0.001,2026-08-20,0,,night_N/seq
+38_stars.parquet,2,0.001,2026-08-20,0,,night_N/seq
+33_stars.parquet,2,0.001,2026-08-20,0,,night_N/seq
+48_stars.parquet,3,0.001,2026-08-20,0,,night_N/seq
+41_stars.parquet,2,0.001,2026-08-20,0,,night_N/seq
+32_stars.parquet,2,0.001,2026-08-20,0,,night_N/seq
+53_stars.parquet,3,0.001,2026-08-20,0,,night_N/seq
+54_stars.parquet,3,0.001,2026-08-20,0,,night_N/seq
+24_stars.parquet,2,0.001,2026-08-20,0,,night_N/seq
+96_moments.parquet,6,0.001,2026-08-20,0,,night_N/seq
+95_moments.parquet,6,0.001,2026-08-20,0,,night_N/seq
+89_moments.parquet,6,0.001,2026-08-20,0,,night_N/seq
+55_stars.parquet,2,0.001,2026-08-20,0,,night_N/seq
+99_stars.parquet,6,0.001,2026-08-20,0,,night_N/seq
+79_stars.parquet,4,0.001,2026-08-20,0,,night_N/seq
+87_stars.parquet,6,0.001,2026-08-20,0,,night_N/seq
+56_stars.parquet,2,0.001,2026-08-20,0,,night_N/seq
+88_moments.parquet,6,0.001,2026-08-20,0,,night_N/seq
+98_moments.parquet,6,0.001,2026-08-20,0,,night_N/seq
+93_stars.parquet,6,0.001,2026-08-20,0,,night_N/seq
+91_stars.parquet,6,0.001,2026-08-20,0,,night_N/seq
+93_moments.parquet,6,0.001,2026-08-20,0,,night_N/seq
+77_stars.parquet,4,0.001,2026-08-20,0,,night_N/seq
+78_stars.parquet,4,0.001,2026-08-20,0,,night_N/seq
+97_stars.parquet,6,0.001,2026-08-20,0,,night_N/seq
+82_stars.parquet,4,0.001,2026-08-20,0,,night_N/seq
+87_moments.parquet,6,0.001,2026-08-20,0,,night_N/seq
+76_stars.parquet,4,0.001,2026-08-20,0,,night_N/seq
+94_moments.parquet,6,0.001,2026-08-20,0,,night_N/seq
+83_stars.parquet,4,0.001,2026-08-20,0,,night_N/seq
+95_stars.parquet,6,0.001,2026-08-20,0,,night_N/seq
+84_stars.parquet,4,0.001,2026-08-20,0,,night_N/seq
+59_stars.parquet,2,0.001,2026-08-20,0,,night_N/seq
+85_stars.parquet,5,0.001,2026-08-20,0,,night_N/seq
+90_stars.parquet,6,0.001,2026-08-20,0,,night_N/seq
+58_stars.parquet,2,0.001,2026-08-20,0,,night_N/seq
+98_stars.parquet,6,0.001,2026-08-20,0,,night_N/seq
+88_stars.parquet,6,0.001,2026-08-20,0,,night_N/seq
+96_stars.parquet,6,0.001,2026-08-20,0,,night_N/seq
+86_stars.parquet,5,0.001,2026-08-20,0,,night_N/seq
+91_moments.parquet,6,0.001,2026-08-20,0,,night_N/seq
+62_stars.parquet,2,0.001,2026-08-20,0,,night_N/seq
+66_stars.parquet,2,0.001,2026-08-20,0,,night_N/seq
+97_moments.parquet,6,0.001,2026-08-20,0,,night_N/seq
+94_stars.parquet,6,0.001,2026-08-20,0,,night_N/seq
+61_stars.parquet,2,0.001,2026-08-20,0,,night_N/seq
+92_moments.parquet,6,0.001,2026-08-20,0,,night_N/seq
+65_stars.parquet,2,0.001,2026-08-20,0,,night_N/seq
+80_stars.parquet,4,0.001,2026-08-20,0,,night_N/seq
+92_stars.parquet,6,0.001,2026-08-20,0,,night_N/seq
+63_stars.parquet,2,0.001,2026-08-20,0,,night_N/seq
+99_moments.parquet,6,0.001,2026-08-20,0,,night_N/seq
+90_moments.parquet,6,0.001,2026-08-20,0,,night_N/seq
+89_stars.parquet,6,0.001,2026-08-20,0,,night_N/seq
+60_stars.parquet,2,0.001,2026-08-20,0,,night_N/seq
+81_stars.parquet,4,0.001,2026-08-20,0,,night_N/seq
+ensemble_corners_alldays_stage_full_visits.csv,1,0.001,2026-08-27,0,,runs/famcwfs_prod
+vmodefit_63.npz,3,0.001,2026-08-15,0,,runs/famcwfs_prod/N/fits
+vmodefit_84.npz,3,0.001,2026-08-15,0,,runs/famcwfs_prod/N/fits
+vmodefit_75.npz,3,0.001,2026-08-15,0,,runs/famcwfs_prod/N/fits
+vmodefit_66.npz,3,0.001,2026-08-15,0,,runs/famcwfs_prod/N/fits
+vmodefit_51.npz,3,0.001,2026-08-15,0,,runs/famcwfs_prod/N/fits
+vmodefit_57.npz,2,0.001,2026-08-15,0,,runs/famcwfs_prod/N/fits
+vmodefit_81.npz,3,0.001,2026-08-15,0,,runs/famcwfs_prod/N/fits
+vmodefit_60.npz,3,0.001,2026-08-15,0,,runs/famcwfs_prod/N/fits
+vmodefit_69.npz,3,0.001,2026-08-15,0,,runs/famcwfs_prod/N/fits
+vmodefit_54.npz,3,0.001,2026-08-15,0,,runs/famcwfs_prod/N/fits
+vmodefit_64.npz,3,0.001,2026-08-15,0,,runs/famcwfs_prod/N/fits
+fitprog_25.npz,6,0.001,2026-08-15,0,,runs/famcwfs_prod/N/fits | runs/focus_then_full/N/fits
+vmodefit_76.npz,2,0.001,2026-08-14,0,,runs/famcwfs_prod/N/fits
+fitprog_37.npz,6,0.001,2026-08-15,0,,runs/famcwfs_prod/N/fits | runs/focus_then_full/N/fits
+vmodefit_73.npz,2,0.001,2026-08-14,0,,runs/famcwfs_prod/N/fits
+vmodefit_58.npz,3,0.001,2026-08-15,0,,runs/famcwfs_prod/N/fits
+vmodefit_79.npz,2,0.001,2026-08-14,0,,runs/famcwfs_prod/N/fits
+vmodefit_67.npz,2,0.001,2026-08-14,0,,runs/famcwfs_prod/N/fits
+fitprog_34.npz,6,0.001,2026-08-15,0,,runs/famcwfs_prod/N/fits | runs/focus_then_full/N/fits
+vmodefit_55.npz,3,0.001,2026-08-15,0,,runs/famcwfs_prod/N/fits
+vmodefit_70.npz,2,0.001,2026-08-14,0,,runs/famcwfs_prod/N/fits
+fitprog_40.npz,6,0.001,2026-08-15,0,,runs/famcwfs_prod/N/fits | runs/focus_then_full/N/fits
+vmodefit_52.npz,3,0.001,2026-08-15,0,,runs/famcwfs_prod/N/fits
+vmodefit_19.npz,2,0.001,2026-08-15,0,,runs/famcwfs_prod/N/fits
+vmodefit_16.npz,2,0.001,2026-08-15,0,,runs/famcwfs_prod/N/fits
+vmodefit_72.npz,3,0.001,2026-08-15,0,,runs/famcwfs_prod/N/fits
+vmodefit_48.npz,2,0.001,2026-08-15,0,,runs/famcwfs_prod/N/fits
+vmodefit_42.npz,2,0.001,2026-08-15,0,,runs/famcwfs_prod/N/fits
+vmodefit_45.npz,2,0.001,2026-08-15,0,,runs/famcwfs_prod/N/fits
+vmodefit_78.npz,2,0.001,2026-08-15,0,,runs/famcwfs_prod/N/fits
+vmodefit_90.npz,2,0.001,2026-08-15,0,,runs/famcwfs_prod/N/fits
+vmodefit_87.npz,2,0.001,2026-08-15,0,,runs/famcwfs_prod/N/fits
+vmodefit_93.npz,2,0.001,2026-08-15,0,,runs/famcwfs_prod/N/fits
+measured_intrinsic_bin_2x_nkeep_25_pathB_dz_fits.parquet,5,0.001,2026-06-03,0,,aos/output-archive-N-06-11/build_measured_intrinsic/fam_danish_v1_triplets_bin_2x/bin_2x_nkeep_25_OCS_alt_55.0_75.0_rot_-65.0_-55.0 | aos/output-archive-N-06-11/build_measured_intrinsic/fam_danish_v1_triplets_bin_2x/bin_2x_nkeep_25_OCS_alt_55.0_75.0_rot_55.0_65.0 | aos/output-archive-N-06-11/build_measured_intrinsic/fam_danish_v1_triplets_bin_2x/bin_2x_nkeep_25_OCS_riz_alt_35.0_55.0_rot_-65.0_65.0 | aos/output-archive-N-06-11/build_measured_intrinsic/old/bin_2x_nkeep_25_OCS_alt_55.0_75.0_rot_-3.0_3.0 | ...
+measured_intrinsic_nkeep_25_pathA_grid.parquet,1,0.001,2026-06-09,0,,aos/output-archive-N-06-11/build_measured_intrinsic/fam_danish_1_0_wep17_3_0_bin2x/nkeep_25_OCS_riz_alt_55.0_75.0_rot_-65.0_65.0
+measured_intrinsic_bin_2x_nkeep_34_pathB_dz_fits.parquet,7,0.001,2026-06-03,0,,aos/output-archive-N-06-11/build_measured_intrinsic/fam_danish_v1_triplets_bin_2x/bin_2x_nkeep_34_OCS_alt_55.0_75.0_rot_-3.0_3.0 | aos/output-archive-N-06-11/build_measured_intrinsic/fam_danish_v1_triplets_bin_2x/bin_2x_nkeep_34_OCS_riz_alt_55.0_75.0_rot_-20.0_-10.0 | aos/output-archive-N-06-11/build_measured_intrinsic/fam_danish_v1_triplets_bin_2x/bin_2x_nkeep_34_OCS_riz_alt_55.0_75.0_rot_-3.0_3.0 | aos/output-archive-N-06-11/build_measured_intrinsic/fam_danish_v1_triplets_bin_2x/bin_2x_nkeep_34_OCS_riz_alt_55.0_75.0_rot_-65.0_-55.0 | ...
+fam_danish_bin1_intrinsic_fits_wep_v16_8_0_dviz_v3_5_0_N_N.parquet,1,0.001,2026-04-06,0,,aos/output-archive-N-06-11/old/plots-saved/fam_danish_bin1_OCS_wep_v16_8_0_dviz_v3_5_0_N_N
+fam_danish_bin1_intrinsic_fits_thermal_wep_v16_8_0_dviz_v3_5_0_N_N.parquet,1,0.001,2026-04-06,0,,aos/output-archive-N-06-11/old/plots-saved/fam_danish_bin1_OCS_wep_v16_8_0_dviz_v3_5_0_N_N
+thermal_join_per_side.parquet,1,0.0,2026-10-04,0,,fam_processing/blur_intra_extra
+thermal_join.parquet,1,0.0,2026-10-03,0,,fam_processing/blur_intra_extra
+m1m3_thermocouples.parquet,14,0.0,2026-08-21,0,,aos/output-archive-N-06-11 | archive/fam_danish_1_0_wep17_3_0_bin2x/chunks/N_N | fam_processing/danish_1_2/chunks/N_N
+vmode_correlations_summary.parquet,1,0.0,2026-07-29,0,,correlations/danish_1_2_A_50_34_i_5rot
+vmode_correlations_summary_22_12.parquet,1,0.0,2026-07-29,0,,correlations/danish_1_2_A_50_34_i_5rot
+vmode_correlations_summary_50_34.parquet,1,0.0,2026-07-29,0,,correlations/danish_1_2_A_50_34_i_5rot
+dz14_truss_z1toz6_summary.parquet,1,0.0,2026-09-09,0,,correlations/danish_1_2
+bounce_compare_subspace_rotator_angle_deg.parquet,1,0.0,2026-10-07,0,,cwfs_lut
+bounce_comparable_elevation_deg.parquet,1,0.0,2026-10-07,0,,cwfs_lut
+trend_v50_34_rbr__batoid__consdb_v1_rotator_angle_deg.parquet,1,0.0,2026-10-07,0,,cwfs_lut
+trend_v50_34__batoid__consdb_v1_rotator_angle_deg.parquet,1,0.0,2026-10-07,0,,cwfs_lut
+bounce_compare_per_dof_rotator_angle_deg.parquet,1,0.0,2026-10-07,0,,cwfs_lut
+trend_v50_34__miw__consdb_v1_elevation_deg.parquet,1,0.0,2026-10-07,0,,cwfs_lut
+trend_v50_34_rbr__batoid__consdb_v1_elevation_deg.parquet,1,0.0,2026-10-07,0,,cwfs_lut
+bounce_compare_lateral_sum_rotator_angle_deg.parquet,1,0.0,2026-10-07,0,,cwfs_lut
+intrinsic_spread_elevation_deg.parquet,1,0.0,2026-10-07,0,,cwfs_lut
+intrinsic_spread_rotator_angle_deg.parquet,1,0.0,2026-10-07,0,,cwfs_lut
+bounce_compare_vmode_rotator_angle_deg.parquet,1,0.0,2026-10-07,0,,cwfs_lut
+bounce_compare_elevation_fits.parquet,1,0.0,2026-10-07,0,,cwfs_lut
+trend_v50_34__batoid__consdb_v1_elevation_deg.parquet,1,0.0,2026-10-07,0,,cwfs_lut
+trend_v50_34__miw__consdb_v1_rotator_angle_deg.parquet,1,0.0,2026-10-07,0,,cwfs_lut
+bounce_comparable_rotator_angle_deg.parquet,1,0.0,2026-10-07,0,,cwfs_lut
+dof_ranges_danish_1_2_A_50_34_i.parquet,1,0.0,2026-09-28,0,,miw/dof_ranges
+dof_ranges_danish_1_3_test_A_50_34_i.parquet,1,0.0,2026-09-28,0,,miw/dof_ranges
+intrinsic_split_rms.parquet,12,0.0,2026-10-07,0,,archive/fam_danish_1_0_wep17_3_0_bin2x/pathA_50_34_i | archive/fam_danish_1_0_wep17_3_0_bin2x/pathA_50_34_i_5rot | archive/fam_danish_1_0_wep17_3_0_bin2x/pathA_50_50_i | miw/danish_1_2_A_50_34_i | ...
+miw_danish_1_2_vs_1_3_OCS_summary.parquet,1,0.0,2026-09-28,0,,miw/danish_1_2_vs_1_3
+pupil_radial_profile_OCS.parquet,1,0.0,2026-10-05,0,,miw/danish_1_3_legacy_vs_vN
+miw_legacy_vs_vN_OCS_summary.parquet,1,0.0,2026-10-05,0,,miw/danish_1_3_legacy_vs_vN
+pupil_term_share_OCS.parquet,1,0.0,2026-10-05,0,,miw/danish_1_3_legacy_vs_vN
+miw_legacy_vs_vN_CCS_summary.parquet,1,0.0,2026-10-05,0,,miw/danish_1_3_legacy_vs_vN
+intrinsic_split_rms.csv,2,0.0,2026-06-20,0,,archive/fam_danish_1_0_wep17_3_0_bin2x/pathA_50_34_i | archive/fam_danish_1_0_wep17_3_0_bin2x/pathA_50_50_i
+wfs_refit_ensemble_old.parquet,1,0.0,2026-06-26,0,,archive/fam_danish_1_0_wep17_3_0_bin2x/wfs
+dof_normalization_split.parquet,1,0.0,2026-09-22,0,,bounce
+fbs_stability_runs_zenith.csv,1,0.0,2026-08-12,0,,.
+test_N.parquet,1,0.0,2026-07-27,0,,.
+30_moments.parquet,2,0.0,2026-08-20,0,,night_N/seq
+35_metrics.parquet,2,0.0,2026-08-20,0,,night_N/seq
+38_moments.parquet,2,0.0,2026-08-20,0,,night_N/seq
+36_stars.parquet,2,0.0,2026-08-20,0,,night_N/seq
+30_metrics.parquet,2,0.0,2026-08-20,0,,night_N/seq
+36_metrics.parquet,2,0.0,2026-08-20,0,,night_N/seq
+40_moments.parquet,2,0.0,2026-08-20,0,,night_N/seq
+24_metrics.parquet,2,0.0,2026-08-20,0,,night_N/seq
+47_moments.parquet,3,0.0,2026-08-20,0,,night_N/seq
+37_moments.parquet,2,0.0,2026-08-20,0,,night_N/seq
+49_metrics.parquet,3,0.0,2026-08-20,0,,night_N/seq
+48_moments.parquet,3,0.0,2026-08-20,0,,night_N/seq
+33_moments.parquet,2,0.0,2026-08-20,0,,night_N/seq
+21_moments.parquet,1,0.0,2026-08-20,0,,night_N/seq
+28_metrics.parquet,2,0.0,2026-08-20,0,,night_N/seq
+53_moments.parquet,3,0.0,2026-08-20,0,,night_N/seq
+49_moments.parquet,3,0.0,2026-08-20,0,,night_N/seq
+51_moments.parquet,3,0.0,2026-08-20,0,,night_N/seq
+32_moments.parquet,2,0.0,2026-08-20,0,,night_N/seq
+26_stars.parquet,2,0.0,2026-08-20,0,,night_N/seq
+39_metrics.parquet,2,0.0,2026-08-20,0,,night_N/seq
+27_moments.parquet,2,0.0,2026-08-20,0,,night_N/seq
+21_metrics.parquet,1,0.0,2026-08-20,0,,night_N/seq
+40_metrics.parquet,2,0.0,2026-08-20,0,,night_N/seq
+20_stars.parquet,1,0.0,2026-08-20,0,,night_N/seq
+52_metrics.parquet,3,0.0,2026-08-20,0,,night_N/seq
+44_metrics.parquet,3,0.0,2026-08-20,0,,night_N/seq
+32_metrics.parquet,2,0.0,2026-08-20,0,,night_N/seq
+52_stars.parquet,3,0.0,2026-08-20,0,,night_N/seq
+25_moments.parquet,2,0.0,2026-08-20,0,,night_N/seq
+28_moments.parquet,2,0.0,2026-08-20,0,,night_N/seq
+26_metrics.parquet,2,0.0,2026-08-20,0,,night_N/seq
+47_metrics.parquet,3,0.0,2026-08-20,0,,night_N/seq
+25_metrics.parquet,2,0.0,2026-08-20,0,,night_N/seq
+50_metrics.parquet,3,0.0,2026-08-20,0,,night_N/seq
+54_metrics.parquet,3,0.0,2026-08-20,0,,night_N/seq
+45_metrics.parquet,3,0.0,2026-08-20,0,,night_N/seq
+29_moments.parquet,2,0.0,2026-08-20,0,,night_N/seq
+31_metrics.parquet,2,0.0,2026-08-20,0,,night_N/seq
+20_moments.parquet,1,0.0,2026-08-20,0,,night_N/seq
+42_moments.parquet,2,0.0,2026-08-20,0,,night_N/seq
+25_stars.parquet,2,0.0,2026-08-20,0,,night_N/seq
+31_moments.parquet,2,0.0,2026-08-20,0,,night_N/seq
+46_metrics.parquet,3,0.0,2026-08-20,0,,night_N/seq
+34_stars.parquet,2,0.0,2026-08-20,0,,night_N/seq
+50_moments.parquet,3,0.0,2026-08-20,0,,night_N/seq
+20_metrics.parquet,1,0.0,2026-08-20,0,,night_N/seq
+51_stars.parquet,3,0.0,2026-08-20,0,,night_N/seq
+43_moments.parquet,2,0.0,2026-08-20,0,,night_N/seq
+46_moments.parquet,3,0.0,2026-08-20,0,,night_N/seq
+22_metrics.parquet,2,0.0,2026-08-20,0,,night_N/seq
+29_metrics.parquet,2,0.0,2026-08-20,0,,night_N/seq
+34_metrics.parquet,2,0.0,2026-08-20,0,,night_N/seq
+37_metrics.parquet,2,0.0,2026-08-20,0,,night_N/seq
+22_moments.parquet,2,0.0,2026-08-20,0,,night_N/seq
+39_moments.parquet,2,0.0,2026-08-20,0,,night_N/seq
+26_moments.parquet,2,0.0,2026-08-20,0,,night_N/seq
+34_moments.parquet,2,0.0,2026-08-20,0,,night_N/seq
+38_metrics.parquet,2,0.0,2026-08-20,0,,night_N/seq
+53_metrics.parquet,3,0.0,2026-08-20,0,,night_N/seq
+29_stars.parquet,2,0.0,2026-08-20,0,,night_N/seq
+54_moments.parquet,3,0.0,2026-08-20,0,,night_N/seq
+23_metrics.parquet,2,0.0,2026-08-20,0,,night_N/seq
+37_stars.parquet,2,0.0,2026-08-20,0,,night_N/seq
+33_metrics.parquet,2,0.0,2026-08-20,0,,night_N/seq
+51_metrics.parquet,3,0.0,2026-08-20,0,,night_N/seq
+27_metrics.parquet,2,0.0,2026-08-20,0,,night_N/seq
+43_stars.parquet,2,0.0,2026-08-20,0,,night_N/seq
+21_stars.parquet,1,0.0,2026-08-20,0,,night_N/seq
+28_stars.parquet,2,0.0,2026-08-20,0,,night_N/seq
+52_moments.parquet,3,0.0,2026-08-20,0,,night_N/seq
+41_metrics.parquet,2,0.0,2026-08-20,0,,night_N/seq
+23_moments.parquet,2,0.0,2026-08-20,0,,night_N/seq
+22_stars.parquet,2,0.0,2026-08-20,0,,night_N/seq
+24_moments.parquet,2,0.0,2026-08-20,0,,night_N/seq
+42_metrics.parquet,2,0.0,2026-08-20,0,,night_N/seq
+43_metrics.parquet,2,0.0,2026-08-20,0,,night_N/seq
+48_metrics.parquet,3,0.0,2026-08-20,0,,night_N/seq
+35_stars.parquet,2,0.0,2026-08-20,0,,night_N/seq
+27_stars.parquet,2,0.0,2026-08-20,0,,night_N/seq
+47_stars.parquet,3,0.0,2026-08-20,0,,night_N/seq
+41_moments.parquet,2,0.0,2026-08-20,0,,night_N/seq
+36_moments.parquet,2,0.0,2026-08-20,0,,night_N/seq
+44_moments.parquet,3,0.0,2026-08-20,0,,night_N/seq
+35_moments.parquet,2,0.0,2026-08-20,0,,night_N/seq
+45_moments.parquet,3,0.0,2026-08-20,0,,night_N/seq
+61_moments.parquet,2,0.0,2026-08-20,0,,night_N/seq
+89_metrics.parquet,6,0.0,2026-08-20,0,,night_N/seq
+71_stars.parquet,2,0.0,2026-08-20,0,,night_N/seq
+76_moments.parquet,4,0.0,2026-08-20,0,,night_N/seq
+91_metrics.parquet,6,0.0,2026-08-20,0,,night_N/seq
+82_moments.parquet,4,0.0,2026-08-20,0,,night_N/seq
+72_metrics.parquet,2,0.0,2026-08-20,0,,night_N/seq
+97_metrics.parquet,6,0.0,2026-08-20,0,,night_N/seq
+66_metrics.parquet,2,0.0,2026-08-20,0,,night_N/seq
+84_moments.parquet,4,0.0,2026-08-20,0,,night_N/seq
+71_moments.parquet,2,0.0,2026-08-20,0,,night_N/seq
+80_metrics.parquet,4,0.0,2026-08-20,0,,night_N/seq
+85_metrics.parquet,5,0.0,2026-08-20,0,,night_N/seq
+70_stars.parquet,2,0.0,2026-08-20,0,,night_N/seq
+74_metrics.parquet,3,0.0,2026-08-20,0,,night_N/seq
+77_metrics.parquet,4,0.0,2026-08-20,0,,night_N/seq
+58_moments.parquet,2,0.0,2026-08-20,0,,night_N/seq
+62_metrics.parquet,2,0.0,2026-08-20,0,,night_N/seq
+83_moments.parquet,4,0.0,2026-08-20,0,,night_N/seq
+69_moments.parquet,2,0.0,2026-08-20,0,,night_N/seq
+67_moments.parquet,2,0.0,2026-08-20,0,,night_N/seq
+70_moments.parquet,2,0.0,2026-08-20,0,,night_N/seq
+99_metrics.parquet,6,0.0,2026-08-20,0,,night_N/seq
+59_moments.parquet,2,0.0,2026-08-20,0,,night_N/seq
+73_stars.parquet,2,0.0,2026-08-20,0,,night_N/seq
+68_moments.parquet,2,0.0,2026-08-20,0,,night_N/seq
+78_moments.parquet,4,0.0,2026-08-20,0,,night_N/seq
+81_moments.parquet,4,0.0,2026-08-20,0,,night_N/seq
+95_metrics.parquet,6,0.0,2026-08-20,0,,night_N/seq
+61_metrics.parquet,2,0.0,2026-08-20,0,,night_N/seq
+84_metrics.parquet,4,0.0,2026-08-20,0,,night_N/seq
+86_moments.parquet,5,0.0,2026-08-20,0,,night_N/seq
+76_metrics.parquet,4,0.0,2026-08-20,0,,night_N/seq
+77_moments.parquet,4,0.0,2026-08-20,0,,night_N/seq
+68_metrics.parquet,2,0.0,2026-08-20,0,,night_N/seq
+86_metrics.parquet,5,0.0,2026-08-20,0,,night_N/seq
+69_metrics.parquet,2,0.0,2026-08-20,0,,night_N/seq
+57_metrics.parquet,2,0.0,2026-08-20,0,,night_N/seq
+79_metrics.parquet,4,0.0,2026-08-20,0,,night_N/seq
+85_moments.parquet,5,0.0,2026-08-20,0,,night_N/seq
+75_stars.parquet,3,0.0,2026-08-20,0,,night_N/seq
+73_metrics.parquet,2,0.0,2026-08-20,0,,night_N/seq
+56_moments.parquet,2,0.0,2026-08-20,0,,night_N/seq
+66_moments.parquet,2,0.0,2026-08-20,0,,night_N/seq
+57_moments.parquet,2,0.0,2026-08-20,0,,night_N/seq
+78_metrics.parquet,4,0.0,2026-08-20,0,,night_N/seq
+90_metrics.parquet,6,0.0,2026-08-20,0,,night_N/seq
+74_moments.parquet,3,0.0,2026-08-20,0,,night_N/seq
+72_stars.parquet,2,0.0,2026-08-20,0,,night_N/seq
+87_metrics.parquet,6,0.0,2026-08-20,0,,night_N/seq
+83_metrics.parquet,4,0.0,2026-08-20,0,,night_N/seq
+69_stars.parquet,2,0.0,2026-08-20,0,,night_N/seq
+67_metrics.parquet,2,0.0,2026-08-20,0,,night_N/seq
+58_metrics.parquet,2,0.0,2026-08-20,0,,night_N/seq
+64_moments.parquet,2,0.0,2026-08-20,0,,night_N/seq
+59_metrics.parquet,2,0.0,2026-08-20,0,,night_N/seq
+72_moments.parquet,2,0.0,2026-08-20,0,,night_N/seq
+74_stars.parquet,3,0.0,2026-08-20,0,,night_N/seq
+98_metrics.parquet,6,0.0,2026-08-20,0,,night_N/seq
+57_stars.parquet,2,0.0,2026-08-20,0,,night_N/seq
+71_metrics.parquet,2,0.0,2026-08-20,0,,night_N/seq
+75_moments.parquet,3,0.0,2026-08-20,0,,night_N/seq
+82_metrics.parquet,4,0.0,2026-08-20,0,,night_N/seq
+94_metrics.parquet,6,0.0,2026-08-20,0,,night_N/seq
+60_metrics.parquet,2,0.0,2026-08-20,0,,night_N/seq
+75_metrics.parquet,3,0.0,2026-08-20,0,,night_N/seq
+63_metrics.parquet,2,0.0,2026-08-20,0,,night_N/seq
+68_stars.parquet,2,0.0,2026-08-20,0,,night_N/seq
+70_metrics.parquet,2,0.0,2026-08-20,0,,night_N/seq
+63_moments.parquet,2,0.0,2026-08-20,0,,night_N/seq
+93_metrics.parquet,6,0.0,2026-08-20,0,,night_N/seq
+64_metrics.parquet,2,0.0,2026-08-20,0,,night_N/seq
+60_moments.parquet,2,0.0,2026-08-20,0,,night_N/seq
+56_metrics.parquet,2,0.0,2026-08-20,0,,night_N/seq
+92_metrics.parquet,6,0.0,2026-08-20,0,,night_N/seq
+65_moments.parquet,2,0.0,2026-08-20,0,,night_N/seq
+55_moments.parquet,2,0.0,2026-08-20,0,,night_N/seq
+65_metrics.parquet,2,0.0,2026-08-20,0,,night_N/seq
+96_metrics.parquet,6,0.0,2026-08-20,0,,night_N/seq
+79_moments.parquet,4,0.0,2026-08-20,0,,night_N/seq
+64_stars.parquet,2,0.0,2026-08-20,0,,night_N/seq
+55_metrics.parquet,2,0.0,2026-08-20,0,,night_N/seq
+67_stars.parquet,2,0.0,2026-08-20,0,,night_N/seq
+81_metrics.parquet,4,0.0,2026-08-20,0,,night_N/seq
+80_moments.parquet,4,0.0,2026-08-20,0,,night_N/seq
+62_moments.parquet,2,0.0,2026-08-20,0,,night_N/seq
+73_moments.parquet,2,0.0,2026-08-20,0,,night_N/seq
+88_metrics.parquet,6,0.0,2026-08-20,0,,night_N/seq
+ensemble_corners_alldays_stage_full_fits.csv,1,0.0,2026-08-27,0,,runs/famcwfs_prod
+fitprog_57.npz,2,0.0,2026-08-15,0,,runs/famcwfs_prod/N/fits
+fitprog_60.npz,2,0.0,2026-08-15,0,,runs/famcwfs_prod/N/fits
+fitprog_63.npz,3,0.0,2026-08-15,0,,runs/famcwfs_prod/N/fits
+fitprog_51.npz,2,0.0,2026-08-15,0,,runs/famcwfs_prod/N/fits
+fitprog_75.npz,3,0.0,2026-08-15,0,,runs/famcwfs_prod/N/fits
+fitprog_66.npz,3,0.0,2026-08-15,0,,runs/famcwfs_prod/N/fits
+fitprog_81.npz,3,0.0,2026-08-15,0,,runs/famcwfs_prod/N/fits
+fitprog_69.npz,3,0.0,2026-08-15,0,,runs/famcwfs_prod/N/fits
+fitprog_54.npz,2,0.0,2026-08-15,0,,runs/famcwfs_prod/N/fits
+fitprog_79.npz,2,0.0,2026-08-14,0,,runs/famcwfs_prod/N/fits
+fitprog_67.npz,1,0.0,2026-08-14,0,,runs/famcwfs_prod/N/fits
+fitprog_46.npz,5,0.0,2026-08-15,0,,runs/famcwfs_prod/N/fits | runs/focus_then_full/N/fits
+fitprog_76.npz,2,0.0,2026-08-14,0,,runs/famcwfs_prod/N/fits
+fitprog_70.npz,2,0.0,2026-08-14,0,,runs/famcwfs_prod/N/fits
+fitprog_73.npz,2,0.0,2026-08-14,0,,runs/famcwfs_prod/N/fits
+fitprog_85.npz,3,0.0,2026-08-14,0,,runs/famcwfs_prod/N/fits | runs/focus_then_full/N/fits
+fitprog_28.npz,5,0.0,2026-08-15,0,,runs/famcwfs_prod/N/fits | runs/focus_then_full/N/fits
+fitprog_55.npz,3,0.0,2026-08-15,0,,runs/famcwfs_prod/N/fits
+fitprog_52.npz,3,0.0,2026-08-15,0,,runs/famcwfs_prod/N/fits
+fitprog_49.npz,5,0.0,2026-08-15,0,,runs/famcwfs_prod/N/fits | runs/focus_then_full/N/fits
+fitprog_82.npz,4,0.0,2026-08-14,0,,runs/famcwfs_prod/N/fits | runs/focus_then_full/N/fits
+fitprog_31.npz,5,0.0,2026-08-15,0,,runs/famcwfs_prod/N/fits | runs/focus_then_full/N/fits
+fitprog_58.npz,3,0.0,2026-08-15,0,,runs/famcwfs_prod/N/fits
+fitprog_64.npz,3,0.0,2026-08-15,0,,runs/famcwfs_prod/N/fits
+fitprog_43.npz,6,0.0,2026-08-15,0,,runs/famcwfs_prod/N/fits | runs/focus_then_full/N/fits
+fitprog_61.npz,5,0.0,2026-08-15,0,,runs/famcwfs_prod/N/fits | runs/focus_then_full/N/fits
+fitprog_19.npz,2,0.0,2026-08-15,0,,runs/famcwfs_prod/N/fits
+fitprog_16.npz,2,0.0,2026-08-15,0,,runs/famcwfs_prod/N/fits
+fitprog_22.npz,4,0.0,2026-08-15,0,,runs/famcwfs_prod/N/fits | runs/focus_then_full/N/fits
+fitprog_48.npz,2,0.0,2026-08-15,0,,runs/famcwfs_prod/N/fits
+fitprog_97.npz,1,0.0,2026-08-14,0,,runs/famcwfs_prod/N/fits
+vmodefit_94.npz,1,0.0,2026-08-14,0,,runs/famcwfs_prod/N/fits
+fitprog_94.npz,1,0.0,2026-08-14,0,,runs/famcwfs_prod/N/fits
+vmodefit_91.npz,1,0.0,2026-08-14,0,,runs/famcwfs_prod/N/fits
+fitprog_91.npz,1,0.0,2026-08-14,0,,runs/famcwfs_prod/N/fits
+fitprog_88.npz,3,0.0,2026-08-14,0,,runs/famcwfs_prod/N/fits | runs/focus_then_full/N/fits
+vmodefit_97.npz,1,0.0,2026-08-14,0,,runs/famcwfs_prod/N/fits
+fitprog_90.npz,2,0.0,2026-08-15,0,,runs/famcwfs_prod/N/fits
+fitprog_45.npz,1,0.0,2026-08-15,0,,runs/famcwfs_prod/N/fits
+fitprog_93.npz,2,0.0,2026-08-15,0,,runs/famcwfs_prod/N/fits
+fitprog_78.npz,2,0.0,2026-08-15,0,,runs/famcwfs_prod/N/fits
+fitprog_42.npz,1,0.0,2026-08-15,0,,runs/famcwfs_prod/N/fits
+fitprog_87.npz,2,0.0,2026-08-15,0,,runs/famcwfs_prod/N/fits
+fitprog_72.npz,2,0.0,2026-08-15,0,,runs/famcwfs_prod/N/fits
+fitprog_84.npz,2,0.0,2026-08-15,0,,runs/famcwfs_prod/N/fits
+vmodefit_98.npz,1,0.0,2026-08-15,0,,runs/famcwfs_prod/N/fits
+fitprog_92.npz,1,0.0,2026-08-15,0,,runs/famcwfs_prod/N/fits
+vmodefit_95.npz,1,0.0,2026-08-15,0,,runs/famcwfs_prod/N/fits
+vmodefit_92.npz,1,0.0,2026-08-15,0,,runs/famcwfs_prod/N/fits
+fitprog_98.npz,1,0.0,2026-08-15,0,,runs/famcwfs_prod/N/fits
+fitprog_95.npz,1,0.0,2026-08-15,0,,runs/famcwfs_prod/N/fits
+vmodefit_96.npz,1,0.0,2026-08-15,0,,runs/famcwfs_prod/N/fits
+vmodefit_29.npz,1,0.0,2026-08-14,0,,runs/famcwfs_prod/N/fits
+fitprog_35.npz,1,0.0,2026-08-14,0,,runs/famcwfs_prod/N/fits
+vmodefit_23.npz,1,0.0,2026-08-14,0,,runs/famcwfs_prod/N/fits
+fitprog_17.npz,1,0.0,2026-08-14,0,,runs/famcwfs_prod/N/fits
+fitprog_44.npz,1,0.0,2026-08-14,0,,runs/famcwfs_prod/N/fits
+vmodefit_26.npz,1,0.0,2026-08-14,0,,runs/famcwfs_prod/N/fits
+vmodefit_50.npz,1,0.0,2026-08-14,0,,runs/famcwfs_prod/N/fits
+vmodefit_17.npz,1,0.0,2026-08-14,0,,runs/famcwfs_prod/N/fits
+vmodefit_47.npz,1,0.0,2026-08-14,0,,runs/famcwfs_prod/N/fits
+vmodefit_41.npz,1,0.0,2026-08-14,0,,runs/famcwfs_prod/N/fits
+vmodefit_44.npz,1,0.0,2026-08-14,0,,runs/famcwfs_prod/N/fits
+vmodefit_20.npz,1,0.0,2026-08-14,0,,runs/famcwfs_prod/N/fits
+fitprog_32.npz,1,0.0,2026-08-14,0,,runs/famcwfs_prod/N/fits
+fitprog_20.npz,1,0.0,2026-08-14,0,,runs/famcwfs_prod/N/fits
+vmodefit_32.npz,1,0.0,2026-08-14,0,,runs/famcwfs_prod/N/fits
+vmodefit_38.npz,1,0.0,2026-08-14,0,,runs/famcwfs_prod/N/fits
+vmodefit_35.npz,1,0.0,2026-08-14,0,,runs/famcwfs_prod/N/fits
+fitprog_26.npz,1,0.0,2026-08-14,0,,runs/famcwfs_prod/N/fits
+fitprog_23.npz,1,0.0,2026-08-14,0,,runs/famcwfs_prod/N/fits
+fitprog_41.npz,1,0.0,2026-08-14,0,,runs/famcwfs_prod/N/fits
+fitprog_96.npz,1,0.0,2026-08-15,0,,runs/famcwfs_prod/N/fits
+fitprog_50.npz,1,0.0,2026-08-14,0,,runs/famcwfs_prod/N/fits
+fitprog_38.npz,1,0.0,2026-08-14,0,,runs/famcwfs_prod/N/fits
+fitprog_47.npz,1,0.0,2026-08-14,0,,runs/famcwfs_prod/N/fits
+fitprog_29.npz,1,0.0,2026-08-14,0,,runs/famcwfs_prod/N/fits
+ensemble_corners_stage_full_visits.csv,1,0.0,2026-08-13,0,,runs/focus_then_full/N/ensemble
+ensemble_corners_stage_focus.csv,1,0.0,2026-08-13,0,,runs/focus_then_full/N/ensemble
+ensemble_corners_stage_full_fits.csv,1,0.0,2026-08-13,0,,runs/focus_then_full/N/ensemble
+ensemble_corners_stage_full.csv,1,0.0,2026-08-13,0,,runs/focus_then_full/N/ensemble
+ensemble_corners_stage_focus_fits.csv,1,0.0,2026-08-13,0,,runs/focus_then_full/N/ensemble
+wavefront_lambda_scan_N.csv,1,0.0,2026-08-12,0,,old
+ensemble_corners_N.csv,1,0.0,2026-08-11,0,,old
+wavefront_lambda_scan_N_hingep2k2.csv,1,0.0,2026-08-12,0,,old
+ensemble_corners_N_fwhm.csv,1,0.0,2026-08-11,0,,old
+ensemble_vmodes_N_cwfs.csv,1,0.0,2026-08-13,0,,old
+ofc_svd_22_12_k6.npz,1,0.0,2026-07-09,0,,.
+mode_table_v50_34_rbr__batoid__consdb_v1.parquet,1,0.0,2026-10-07,0,,thermal_vmodes
+channel_grid_v50_34_rbr__batoid__consdb_v1.parquet,1,0.0,2026-10-07,0,,thermal_vmodes
+intrinsic_split_allz_rms.csv,1,0.0,2026-06-10,0,,aos/output-archive-N-06-11/intrinsic_split
+study_50dofLUT_dz_table.parquet,1,0.0,2026-05-05,0,,aos/output-archive-N-06-11/study_50dofLUT
+aos_fam_danish_v1_triplets_bin_1x_N_N_visits_m1m3.parquet,1,0.0,2026-04-27,0,,aos/output-archive-N-06-11/_archive_v0
+dz_residuals_22dof_geom_gq_rank12_danish1.0_N-N_rot0_alt70_v1.npy,1,0.0,2026-05-05,0,,aos/output-archive-N-06-11/50DOF21vmode_LUT
+study_bounce_kj_stats.parquet,1,0.0,2026-06-10,0,,aos/output-archive-N-06-11/study_bounce-default_intrinsics
+manifest.parquet,2,0.0,2026-06-09,0,,aos/output-archive-N-06-11/build_measured_intrinsic/fam_danish_1_0_wep17_3_0_bin2x/_runs | aos/output-archive-N-06-11/build_measured_intrinsic/fam_danish_v1_triplets_bin_2x/_runs
+manifest.csv,2,0.0,2026-06-09,0,,aos/output-archive-N-06-11/build_measured_intrinsic/fam_danish_1_0_wep17_3_0_bin2x/_runs | aos/output-archive-N-06-11/build_measured_intrinsic/fam_danish_v1_triplets_bin_2x/_runs
+study_aberrationpairs_summary.parquet,1,0.0,2026-05-11,0,,aos/output-archive-N-06-11/study_aberrationpairs
+fam_zernikes_wep_v16_8_0_dviz_v3_5_0_N_N_visits.parquet,1,0.0,2026-03-17,0,,aos/output-archive-N-06-11/old
+fam_danish_bin1_zernikes_wep_v16_8_0_dviz_v3_5_0_N_N_visits.parquet,2,0.0,2026-04-06,0,,aos/output-archive-N-06-11/old | aos/output-archive-N-06-11/old/parquet-saved
+aos_fam_danish_v1_triplets_N_N.hdf5,1,0.0,2026-04-20,0,,aos/output-archive-N-06-11/old/saved-hdf-more
+intrinsic_fits_wep_v16_9_0_dviz_v3_6_0_N_N.parquet,1,0.0,2026-03-26,0,,aos/output-archive-N-06-11/old/plots-saved/fam_danish_wep_v16_9_0_dviz_v3_6_0_N_N
+fam_danish_zernikes_wep_v16_9_0_dviz_v3_6_0_N_N_visits.parquet,1,0.0,2026-03-26,0,,aos/output-archive-N-06-11/old/parquet-saved
+fam_danish_zernikes_wep_v16_8_0_dviz_v3_5_0_N_N_visits.parquet,4,0.0,2026-04-07,0,,aos/output-archive-N-06-11/old/parquet-saved
