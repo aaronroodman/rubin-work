@@ -1028,6 +1028,143 @@ def fig_rot_by_el():
     finish(fig, axes, "fig_rot_by_el.png")
 
 
+# ---- the ΔLUT in the hexapod polynomial basis (visit_pairs_lut product) ----
+VPL_VARIANT = "v23post-22_12"
+CAM_AXIS = {5: "z", 6: "x", 7: "y", 8: "u", 9: "v"}
+
+
+def vpl_tables():
+    from rubinwork.products import visit_pairs_lut as vpl
+    return (vpl.load_table("delta_coeffs", VPL_VARIANT),
+            vpl.load_table("delta_cov", VPL_VARIANT))
+
+
+def delta_model(co, cv, dof, e, t, e0=70.0, t0=0.0):
+    """ΔLUT(e, t) - ΔLUT(e0, t0) for a Camera DOF, and its error; e, t in deg."""
+    d = co[(co.hexapod == "camera") & (co.axis == CAM_AXIS[dof])]
+    terms = list(zip(d.i, d.j))
+    e, t = np.broadcast_arrays(np.asarray(e, float), np.asarray(t, float))
+    X = np.stack([e ** i * t ** j for i, j in terms], -1)
+    X0 = np.array([e0 ** i * t0 ** j for i, j in terms])
+    C = cv[(cv.hexapod == "camera") & (cv.axis == CAM_AXIS[dof])].pivot_table(
+        index=["i_a", "j_a"], columns=["i_b", "j_b"], values="cov").loc[terms, terms].values
+    D = X - X0
+    return D @ d.coeff.values, np.sqrt(np.einsum("...i,ij,...j->...", D, C, D))
+
+
+def fig_poly_maps():
+    co, cv = vpl_tables()
+    e = np.linspace(25, 85, 121)
+    t = np.linspace(-90, 90, 181)
+    E, T = np.meshgrid(e, t, indexing="ij")
+    fig, axes = plt.subplots(1, 2, figsize=(9.4, 3.5), dpi=200)
+    for ax, dof in zip(axes, (6, 9)):
+        lab, unit, scale, name = dof_info(dof)
+        v = delta_model(co, cv, dof, E, T)[0] * scale
+        vmax = np.abs(v).max()
+        im = ax.pcolormesh(T, E, v, cmap="RdBu_r", vmin=-vmax, vmax=vmax, shading="auto",
+                           rasterized=True)
+        cs = ax.contour(T, E, v, levels=9, colors="k", linewidths=0.5)
+        ax.clabel(cs, fontsize=6.5, fmt="%.0f" if scale == 1.0 else "%.1f")
+        ax.plot([0, 0], [30, 75], color=COLOR_B, lw=2.2, label="elevation bounce")
+        ax.plot([-60, 60], [70, 70], color=COLOR_A, lw=2.2, label="rotator bounce")
+        ax.set_xlabel("camera rotator angle (deg)", fontsize=9)
+        ax.set_ylabel("elevation (deg)", fontsize=9)
+        ax.set_xticks([-90, -60, -30, 0, 30, 60, 90])
+        ax.tick_params(labelsize=8, length=2)
+        cb = fig.colorbar(im, ax=ax, pad=0.02)
+        cb.set_label(f"Δ{lab} ({unit})", fontsize=8.5)
+        cb.ax.tick_params(labelsize=7.5)
+        ax.set_title(f"{lab}", fontsize=11, fontweight="bold")
+    axes[0].legend(fontsize=7.5, loc="lower left", frameon=True, framealpha=0.85)
+    fig.tight_layout()
+    fig.savefig(OUT / "fig_poly_maps.png")
+    print(OUT / "fig_poly_maps.png")
+
+
+def fig_poly_proj():
+    import statsmodels.api as sm
+    from rubinwork.products import visit_pairs_lut as vpl
+
+    co, cv = vpl_tables()
+    pairs = vpl.load_table("pairs", VPL_VARIANT)
+    pairs = pairs[(pairs.kind == "rotator") | pairs.in_both]
+    pairs = pairs.assign(rmid=0.5 * (pairs.rot_1_deg + pairs.rot_2_deg),
+                         emid=0.5 * (pairs.el_1_deg + pairs.el_2_deg))
+    bands = EL_BINS[1:]
+    colors = BIN_COLORS[1:]
+    fig, axes = plt.subplots(1, 5, figsize=(9.4, 3.1), dpi=200)
+    t = np.linspace(-75, 75, 151)
+    for ax, dof in zip(axes, CAM_AXIS):
+        lab, unit, scale, name = dof_info(dof)
+        for (lo, hi), color in zip(bands, colors):
+            rows = []
+            for r0 in range(-75, 75, 15):
+                c = pairs[(pairs.emid >= lo) & (pairs.emid < hi) & (pairs.rmid >= r0)
+                          & (pairs.rmid < r0 + 15)]
+                y = c[f"d_need_dof{dof}"].to_numpy()
+                ok = np.isfinite(y)
+                if ok.sum() < 100:
+                    continue
+                X = sm.add_constant(np.column_stack([c.d_rot_deg[ok], c.d_el_deg[ok]]))
+                f = sm.RLM(y[ok], X, M=sm.robust.norms.HuberT()).fit()
+                rows.append({"quantity": "q", "lo": r0, "hi": r0 + 15,
+                             "slope": f.params[1], "err": f.bse[1]})
+            sl = pd.DataFrame(rows)
+            if len(sl) < 3 or not ((sl.lo <= 0) & (sl.hi >= 0)).any():
+                continue
+            tt = t[(t >= sl.lo.min()) & (t <= sl.hi.max())]
+            v, err = chain_curve(sl, "q", tt, 0.0)
+            mid = 0.5 * (sl.lo + sl.hi)
+            vm, em = chain_curve(sl, "q", mid.to_numpy(), 0.0)
+            ax.errorbar(mid, vm * scale, em * scale, fmt="o", ms=3, color=color, lw=0.8,
+                        label=f"pairs, elevation {lo}–{hi} deg" if dof == 5 else None)
+            m = delta_model(co, cv, dof, 0.5 * (lo + hi), tt, e0=0.5 * (lo + hi), t0=0.0)[0]
+            ax.plot(tt, m * scale, color=color, lw=1.4)
+        style_panel(ax, lab, unit, "camera rotator angle (deg)")
+        ax.set_xticks([-60, 0, 60])
+    from matplotlib.lines import Line2D
+    fig.tight_layout(rect=(0, 0, 1, 0.84), w_pad=0.6)
+    handles, labels = axes[0].get_legend_handles_labels()
+    handles.append(Line2D([], [], color="0.3", lw=1.4))
+    labels.append("2D polynomial fit at the band centre")
+    fig.legend(handles, labels, fontsize=8, loc="upper center", ncol=3, frameon=False,
+               bbox_to_anchor=(0.5, 1.0))
+    fig.savefig(OUT / "fig_poly_proj.png")
+    print(OUT / "fig_poly_proj.png")
+
+
+def fig_lut_v24():
+    from numpy.polynomial.polynomial import polyval2d
+    from rubinwork.common import hexapod_lut
+
+    co, cv = vpl_tables()
+    base = hexapod_lut.load_config()["camera_config"]["elevation_rotation_coeffs"]
+    e = np.linspace(25, 85, 121)
+    t = np.linspace(-90, 90, 181)
+    fig, axes = plt.subplots(2, 5, figsize=(9.4, 3.9), dpi=200)
+    for c, dof in enumerate(CAM_AXIS):
+        lab, unit, scale, name = dof_info(dof)
+        c0 = np.asarray(base[hexapod_lut.AXES.index(CAM_AXIS[dof])], float)
+        for row, (x, ee, tt, xlabel) in enumerate((
+                (e, e, np.zeros_like(e), "elevation (deg), rotator 0"),
+                (t, np.full_like(t, 70.0), t, "rotator (deg), elevation 70"))):
+            ax = axes[row, c]
+            v23 = polyval2d(ee, tt, c0)
+            d, err = delta_model(co, cv, dof, ee, tt)
+            ax.plot(x, v23 * scale, color="0.45", lw=1.4, label="v23 LUT")
+            ax.fill_between(x, (v23 + d - err) * scale, (v23 + d + err) * scale,
+                            color="#7B3FA0", alpha=0.2, lw=0)
+            ax.plot(x, (v23 + d) * scale, color="#7B3FA0", lw=1.4,
+                    label="v23 + ΔLUT (v23 post pairs)")
+            style_panel(ax, lab, unit, xlabel)
+            ax.axhline(0, color="0.85", lw=0.5)
+            if row == 1:
+                ax.set_xticks([-90, 0, 90])
+    fig.tight_layout(rect=(0, 0, 1, 0.92), h_pad=0.6, w_pad=0.6)
+    finish(fig, list(axes.ravel()), "fig_lut_v24.png")
+
+
 if __name__ == "__main__":
     for name in sys.argv[1:]:
         globals()[name]()
