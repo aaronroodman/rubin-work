@@ -234,7 +234,7 @@ def slide_05_dz_sequence(slide):
     add_figure(slide, "fig05_dz_sequence.png", left_in=0.7, top_in=0.98, width_in=8.6)
     add_caption(slide, "DZ(2,5) steps cleanly; DZ(1,4) drifts 0.7 µm in A over 80 min, so "
                 "each B is compared with its neighbouring A visits",
-                top_in=4.55, left_in=0.7, width_in=8.6, size_pt=11)
+                top_in=4.52, left_in=0.7, width_in=8.6, size_pt=14)
     add_notes(slide, (
         "BLOCK-T720 2026-04-19, all 24 visits (seq 273 to 356), filter i, alternating "
         "70 deg (A) and 40 deg (B) about every 2.8 min, with a 20 min gap after seq 306. "

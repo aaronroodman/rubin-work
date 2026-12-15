@@ -154,7 +154,7 @@ def fig05():
     terms = [(1, 4), (1, 7), (2, 5)]
 
     fig, axes = plt.subplots(len(terms), 1, figsize=(9.4, 3.9), dpi=200, sharex=True)
-    fig.subplots_adjust(left=0.085, right=0.985, top=0.885, bottom=0.11, hspace=0.12)
+    fig.subplots_adjust(left=0.09, right=0.985, top=0.885, bottom=0.12, hspace=0.12)
     for ax, (k, j) in zip(axes, terms):
         y = fits[f"{PREFIX}_z{j}_c{k}"].values
         gap = np.argmax(np.diff(t_min))
@@ -174,15 +174,15 @@ def fig05():
                 fontsize=6.5, bbox=dict(fc="white", ec="none", pad=1.0))
         lo, hi = y.min(), y.max()
         ax.set_ylim(lo - 0.1 * (hi - lo), hi + 0.1 * (hi - lo))
-        ax.set_ylabel(f"DZ({k},{j}) (µm)", fontsize=7)
-        ax.tick_params(labelsize=6, length=2)
+        ax.set_ylabel(f"DZ({k},{j}) (µm)", fontsize=9)
+        ax.tick_params(labelsize=8, length=2)
         ax.grid(axis="y", color="0.92", lw=0.5)
         print(f"DZ({k},{j}): A range {np.ptp(y[~is_b]):.3f} um, median step "
               f"{np.median(steps):+.3f} um, sigma {sig:.3f} um, n {len(steps)}")
     handles, labels = axes[0].get_legend_handles_labels()
     fig.legend(handles, labels, fontsize=7, loc="upper center", ncol=2, frameon=False,
                bbox_to_anchor=(0.5, 0.955))
-    axes[-1].set_xlabel("time since first visit (min)", fontsize=7)
+    axes[-1].set_xlabel("time since first visit (min)", fontsize=9)
     fig.suptitle(f"BLOCK-T720 {NIGHT}: DZ(1,4), DZ(1,7) and DZ(2,5) per visit through one "
                  "70/40 deg bounce sequence; Danish 1.4 sparse, batoid intrinsic subtracted",
                  fontsize=8, y=0.995)
