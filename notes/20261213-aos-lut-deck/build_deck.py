@@ -13,6 +13,8 @@ import pathlib
 from pptx import Presentation
 from pptx.oxml.ns import qn
 from pptx.dml.color import RGBColor
+from pptx.enum.shapes import MSO_SHAPE
+from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
 from pptx.util import Emu, Inches, Pt
 
 DECK = pathlib.Path(__file__).resolve().parent / "aos_lut_deck.pptx"
@@ -140,6 +142,53 @@ def add_caption(slide, text, top_in, left_in=0.45, width_in=9.1, size_pt=12):
     run.font.size = Pt(size_pt)
     run.font.name = FONT
     return box
+
+
+def remove_named(slide, prefix):
+    for shape in list(slide.shapes):
+        if shape.name.startswith(prefix):
+            shape._element.getparent().remove(shape._element)
+
+
+def add_flow(slide, labels, top_in, left_in=0.45, width_in=9.1, height_in=0.62,
+             gap_in=0.32, size_pt=12):
+    """A row of boxes joined by arrows; names start with 'flow' so a redraft replaces it."""
+    remove_named(slide, "flow")
+    n = len(labels)
+    box_w = (width_in - gap_in * (n - 1)) / n
+    for i, text in enumerate(labels):
+        x = left_in + i * (box_w + gap_in)
+        box = slide.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(x), Inches(top_in),
+                                     Inches(box_w), Inches(height_in))
+        box.name = f"flow_box{i}"
+        box.fill.solid()
+        box.fill.fore_color.rgb = ROW_SHADE
+        box.line.color.rgb = RUBIN_TEAL
+        box.line.width = Pt(1.25)
+        box.shadow.inherit = False
+        tf = box.text_frame
+        tf.word_wrap = True
+        tf.vertical_anchor = MSO_ANCHOR.MIDDLE
+        for m in ("margin_left", "margin_right", "margin_top", "margin_bottom"):
+            setattr(tf, m, Pt(3))
+        for li, line in enumerate(text.split("\n")):
+            para = tf.paragraphs[0] if li == 0 else tf.add_paragraph()
+            para.alignment = PP_ALIGN.CENTER
+            run = para.add_run()
+            run.text = line
+            run.font.size = Pt(size_pt)
+            run.font.name = FONT
+            run.font.bold = li == 0
+            run.font.color.rgb = RGBColor(0x21, 0x21, 0x21)
+        if i < n - 1:
+            arrow = slide.shapes.add_shape(
+                MSO_SHAPE.RIGHT_ARROW, Inches(x + box_w + 0.05),
+                Inches(top_in + height_in / 2 - 0.1), Inches(gap_in - 0.1), Inches(0.2))
+            arrow.name = f"flow_arrow{i}"
+            arrow.fill.solid()
+            arrow.fill.fore_color.rgb = RUBIN_TEAL
+            arrow.line.fill.background()
+            arrow.shadow.inherit = False
 
 
 def prune_images(slide):
@@ -278,8 +327,48 @@ def slide_06_aba(slide):
         "aba_dz; notes/20261213-aos-lut-deck/make_figures.py fig06."))
 
 
+def slide_07_state_recovery(slide):
+    set_title(slide, "Bounce Test Optical State and DOF")
+    add_flow(slide, ["ΔDZ(k, j)\n90 terms, µm",
+                     "Sensitivity matrix\nΔDZ per unit DOF",
+                     "SVD\nkeep 12 modes",
+                     "ΔDOF\n22 values"], top_in=1.08)
+    set_body(slide, [
+        (0, "22 DOF: M2 and Camera hexapods (5 each), 7 M1M3 and 5 M2 bending modes"),
+        (0, "Sensitivity matrix: ray-traced donuts for each DOF, fit by Danish like the "
+            "data"),
+        (0, "Some DOF combinations give nearly the same wavefront, e.g. M2 dz and "
+            "Camera dz"),
+        (0, "SVD ranks the combinations (v-modes) by wavefront response; keep 12, set "
+            "the weak 10 to zero"),
+        (0, "Rotator bounce: Camera hexapod only, 5 DOF with all 5 modes kept"),
+    ], size_pt={0: 14, 1: 12})
+    body = body_placeholder(slide)
+    body.left, body.top = Inches(0.28), Inches(1.9)
+    body.width, body.height = Inches(5.15), Inches(3.1)
+    add_figure(slide, "fig07_singular_values.png", left_in=5.55, top_in=1.88,
+               width_in=4.1)
+    add_notes(slide, (
+        "Recovery used for the elevation bounce (bounce_aba d14s-batoid-22_12). The "
+        "ΔDZ of one leg is 6 field terms k times 15 pupil terms j = 90 numbers. The "
+        "sensitivity matrix gives the ΔDZ per unit change of each DOF; it comes from "
+        "Danish fits, with the same sparse Zernike set, of batoid ray-traced donuts for "
+        "each DOF (fitted_smatrix sparse_with22@20261114). Each DOF is first scaled by its normalization weight "
+        "(range0.5_fwhm), so hexapod µm and deg and bending-mode µm are comparable. The "
+        "SVD of the scaled 90 x 22 matrix gives 22 v-modes, DOF combinations ordered by "
+        "how strongly they change the wavefront. Singular values (normalized, "
+        "dimensionless): kept 17.4 down to 0.166; dropped 0.033 down to 0.002. A "
+        "dropped mode would amplify ΔDZ noise by 1/singular value, up to 10^4 times "
+        "mode 1. ΔDOF = sum over the 12 kept modes; the 10 others are set to zero, so "
+        "near-degenerate pairs such as M2 dz and Camera dz (MC correlation about -0.99) "
+        "are split by the minimum-norm rule, and only their sum is measured. The "
+        "rotator bounce uses the 5 Camera hexapod DOF with all 5 modes (singular values "
+        "13.5, 4.08, 4.08, 1.45, 1.45). Source: make_figures.py fig07."))
+
+
 DRAFTED = {2: slide_02_introduction, 3: slide_03_bounce_samples,
-           4: slide_04_donuts_to_dz, 5: slide_05_dz_sequence, 6: slide_06_aba}
+           4: slide_04_donuts_to_dz, 5: slide_05_dz_sequence, 6: slide_06_aba,
+           7: slide_07_state_recovery}
 
 
 def main():

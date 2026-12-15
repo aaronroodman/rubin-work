@@ -300,6 +300,41 @@ def fig06():
           f"median of steps {np.median(steps):+.4f}")
 
 
+def fig07():
+    from rubinwork.bounce import aba, legs
+    from rubinwork.common.utils import repo_root
+    from rubinwork.products.bounce_aba import reader
+    from rubinwork.products.fitted_smatrix import reader as fsm_reader
+
+    cfg = legs.resolve_config(*reader.mi_keys(BOUNCE_VARIANT),
+                              analysis_config=repo_root() / "aos" / "analysis_config.yaml")
+    ofc_dir = fsm_reader.ofc_config_dir(*reader.fitted_smatrix(BOUNCE_VARIANT))
+    svd = aba.make_recovery("22_12", cfg, ofc_config_dir=ofc_dir).svd
+    sig = np.asarray(svd.Sigma, float).ravel()
+    n_keep = int(svd.n_keep_eff)
+    mode = np.arange(1, len(sig) + 1)
+
+    fig, ax = plt.subplots(figsize=(4.1, 3.0), dpi=200)
+    fig.subplots_adjust(left=0.17, right=0.97, top=0.88, bottom=0.16)
+    ax.axvspan(0.5, n_keep + 0.5, color=COLOR_A, alpha=0.08, lw=0)
+    ax.scatter(mode[:n_keep], sig[:n_keep], s=26, color=COLOR_A, zorder=3,
+               label=f"kept: {n_keep} modes")
+    ax.scatter(mode[n_keep:], sig[n_keep:], s=26, facecolors="none", edgecolors="0.45",
+               linewidths=1.0, zorder=3, label=f"set to zero: {len(sig) - n_keep} modes")
+    ax.set_yscale("log")
+    ax.set_xlim(0.3, len(sig) + 0.7)
+    ax.set_xticks([1, 5, 10, 12, 15, 20, 22])
+    ax.set_xlabel("v-mode (DOF combination)", fontsize=10)
+    ax.set_ylabel("singular value (normalized)", fontsize=10)
+    ax.tick_params(labelsize=9, length=2)
+    ax.grid(axis="y", which="major", color="0.92", lw=0.5)
+    ax.legend(fontsize=9, loc="upper right", frameon=False)
+    ax.set_title("Singular values of the 22-DOF sensitivity matrix", fontsize=10)
+    out = OUT / "fig07_singular_values.png"
+    fig.savefig(out)
+    print(out, np.round(sig, 3).tolist())
+
+
 if __name__ == "__main__":
     for name in sys.argv[1:]:
         globals()[name]()
