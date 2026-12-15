@@ -12,7 +12,8 @@ import pathlib
 
 from pptx import Presentation
 from pptx.oxml.ns import qn
-from pptx.util import Pt
+from pptx.dml.color import RGBColor
+from pptx.util import Emu, Inches, Pt
 
 DECK = pathlib.Path(__file__).resolve().parent / "aos_lut_deck.pptx"
 
@@ -20,7 +21,10 @@ DECK = pathlib.Path(__file__).resolve().parent / "aos_lut_deck.pptx"
 LEVEL_MARGIN = {0: 285750, 1: 742950, 2: 1200150}
 LEVEL_INDENT = -285750
 SPACE_AFTER = 400
-LEVEL_SIZE_PT = {0: 18, 1: 14, 2: 12}
+LEVEL_SIZE_PT = {0: 16, 1: 13, 2: 12}
+RUBIN_TEAL = RGBColor(0x00, 0x97, 0xA7)
+ROW_SHADE = RGBColor(0xEE, 0xF6, 0xF7)
+FONT = "Source Sans Pro"
 
 
 def body_placeholder(slide):
@@ -60,6 +64,48 @@ def set_body(slide, items, size_pt=None):
         run.font.size = Pt(sizes[level])
 
 
+def set_body_height(slide, height_in):
+    body_placeholder(slide).height = Inches(height_in)
+
+
+def add_table(slide, rows, left_in, top_in, col_widths_in, size_pt=10, title=None):
+    """Table with a teal header row; ``rows[0]`` is the header."""
+    shapes = slide.shapes
+    if title:
+        box = shapes.add_textbox(Inches(left_in), Inches(top_in - 0.32),
+                                 Inches(sum(col_widths_in) + 1.0), Inches(0.3))
+        box.text_frame.word_wrap = False
+        box.text_frame.margin_left = Pt(0)
+        run = box.text_frame.paragraphs[0].add_run()
+        run.text = title
+        run.font.size = Pt(size_pt + 1)
+        run.font.bold = True
+        run.font.name = FONT
+    row_h = Pt(size_pt * 1.55)
+    frame = shapes.add_table(len(rows), len(rows[0]), Inches(left_in), Inches(top_in),
+                             Inches(sum(col_widths_in)), Emu(row_h * len(rows)))
+    table = frame.table
+    for j, w in enumerate(col_widths_in):
+        table.columns[j].width = Inches(w)
+    for i, row in enumerate(rows):
+        table.rows[i].height = Emu(row_h)
+        for j, value in enumerate(row):
+            cell = table.cell(i, j)
+            cell.margin_top = cell.margin_bottom = Pt(1)
+            cell.margin_left = cell.margin_right = Pt(4)
+            cell.fill.solid()
+            cell.fill.fore_color.rgb = (RUBIN_TEAL if i == 0 else
+                                        ROW_SHADE if i % 2 == 0 else RGBColor(255, 255, 255))
+            para = cell.text_frame.paragraphs[0]
+            para.text = str(value)
+            run = para.runs[0]
+            run.font.size = Pt(size_pt)
+            run.font.bold = i == 0
+            run.font.name = FONT
+            run.font.color.rgb = RGBColor(255, 255, 255) if i == 0 else RGBColor(0, 0, 0)
+    return table
+
+
 def add_notes(slide, text):
     notes = slide.notes_slide.notes_text_frame
     notes.text = notes.text + "\n\n" + text if notes.text else text
@@ -87,7 +133,44 @@ def slide_02_introduction(slide):
         "over all epochs; rotator pairs: 88,793 in v23."))
 
 
-DRAFTED = {2: slide_02_introduction}
+def slide_03_bounce_samples(slide):
+    set_body(slide, [
+        (0, "FAM triplets (extra-, intra-focal, in-focus), each B between two A's"),
+        (0, "Donuts fit by Danish, unpaired, over the full focal plane"),
+        (1, "Danish 1.3: dense Zernikes, Noll 4–19 and 22–26"),
+        (1, "Danish 1.4: sparse Zernikes, Noll 4–11, 14, 15, 20–22, 27, 28 (results here)"),
+    ])
+    set_body_height(slide, 1.5)
+    head = ["Night", "B", "n A", "n B", "n A–B–A"]
+    t720 = [head,
+            ["2026-04-18", "40 deg", 6, 6, 5],
+            ["2026-04-19", "40 deg", 12, 10, 9],
+            ["2026-05-13", "40 deg", 8, 8, 7],
+            ["2026-07-09", "60 deg", 6, 4, 3],
+            ["2026-07-11", "50 deg", 6, 6, 5],
+            ["2026-07-13", "30 deg", 12, 5, 5],
+            ["2026-07-13", "75 deg", 12, 6, 6]]
+    t724 = [head,
+            ["2026-04-20", "+60 deg", 12, 12, 11],
+            ["2026-05-13", "+60 deg", 20, 19, 18],
+            ["2026-12-05", "−60 deg", 19, 5, 5],
+            ["2026-12-05", "−30 deg", 19, 6, 6],
+            ["2026-12-05", "+30 deg", 19, 6, 6],
+            ["2026-12-06", "+60 deg", 6, 6, 5]]
+    widths = [1.0, 0.8, 0.55, 0.55, 0.8]
+    add_table(slide, t720, 0.55, 2.95, widths,
+              title="BLOCK-T720 elevation: A = 70 deg, rotator 0 deg")
+    add_table(slide, t724, 5.15, 2.95, widths,
+              title="BLOCK-T724 rotator: A = 0 deg, elevation 70 deg")
+    add_notes(slide, (
+        "Counts are visits passing the PSF blur cut (1.2 arcsec), from bounce_aba "
+        "d14s-batoid-22_12, d14s-batoid-T724-cam_5_5 and d14sr-batoid-T724multi-cam_5_5 "
+        "(aba_legs). On 2026-12-05 the 19 A visits are shared by the three legs. The "
+        "2026-12-05 +60 deg visits fail the blur cut (1.27 to 1.51 arcsec), so +60 deg "
+        "comes from 2026-12-06. BLOCK-T767 (thermal initial alignment) is not used as A."))
+
+
+DRAFTED = {2: slide_02_introduction, 3: slide_03_bounce_samples}
 
 
 def main():
