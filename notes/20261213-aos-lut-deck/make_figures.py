@@ -388,49 +388,6 @@ SOURCE_STYLE = {"FAM": dict(marker="o", color=COLOR_A, dx=-1.0),
                 "in-focus CWFS": dict(marker="s", color=COLOR_B, dx=1.0)}
 
 
-def fig09():
-    fig, axes = plt.subplots(2, 4, figsize=(9.4, 3.9), dpi=200)
-    fig.subplots_adjust(left=0.10, right=0.99, top=0.86, bottom=0.12, wspace=0.45,
-                        hspace=0.42)
-    for row, (variants, xcol, xlabel, ref) in enumerate((
-            (ELEV_VARIANTS, "b_elev_deg", "elevation (deg)", 70.0),
-            (ROT_VARIANTS, "b_rot_deg", "camera rotator angle (deg)", 0.0))):
-        for src, names in variants.items():
-            st = pd.concat([bounce_state(v) for v in names])
-            sty = SOURCE_STYLE[src]
-            for c, (dof, label, scale) in enumerate(CAM_DOF):
-                ax = axes[row, c]
-                d = st[st.name == dof]
-                ax.errorbar(d[xcol] + sty["dx"], d.delta * scale, d.err * scale,
-                            fmt=sty["marker"], ms=3.5, color=sty["color"], lw=0.8,
-                            capsize=0, label=src if (row, c) == (0, 0) else None)
-        for c, (dof, label, scale) in enumerate(CAM_DOF):
-            ax = axes[row, c]
-            ax.scatter([ref], [0], marker="o", s=22, facecolors="none", edgecolors="k",
-                       zorder=4, label="A: reference" if (row, c) == (0, 0) else None)
-            ax.axhline(0, color="0.75", lw=0.6)
-            ax.set_ylabel(label, fontsize=8.5)
-            ax.set_xlabel(xlabel, fontsize=8.5)
-            ax.tick_params(labelsize=7.5, length=2)
-            ax.grid(color="0.93", lw=0.5)
-            if row == 0:
-                ax.set_xlim(25, 80)
-            else:
-                ax.set_xlim(-72, 72)
-                ax.set_xticks([-60, -30, 0, 30, 60])
-    for row, text in enumerate(("Elevation (T720)", "Rotator (T724)")):
-        box = axes[row, 0].get_position()
-        fig.text(0.012, 0.5 * (box.y0 + box.y1), text, fontsize=9, ha="left",
-                 va="center", rotation=90, fontweight="bold")
-    handles, labels = axes[0, 0].get_legend_handles_labels()
-    fig.legend(handles, labels, fontsize=8, loc="upper center", ncol=3, frameon=False,
-               bbox_to_anchor=(0.5, 0.95))
-    fig.suptitle("Camera hexapod ΔDOF, B against A, per night and leg: FAM and in-focus "
-                 "CWFS; elevation 22/12, rotator Camera 5/5", fontsize=8.5, y=0.995)
-    out = OUT / "fig09_bounce_dof.png"
-    fig.savefig(out)
-    print(out)
-
 
 def leg_fwhm(variant):
     """FWHM (arcsec, median over the focal plane) of each leg's ΔDZ, its fit and residual."""
@@ -568,100 +525,7 @@ def pair_hexbin(ax, x, y, slope, intercept, xlabel, ylabel, scale):
     return hb
 
 
-def fig13():
-    pairs = pd.read_parquet(STUDY / EL_RUN.format("v23post") / "pairs_bins.parquet")
-    pairs["el_mid"] = 0.5 * (pairs.el_1_deg + pairs.el_2_deg)
-    lo, hi = 45, 55
-    sel = pairs[(pairs.el_mid >= lo) & (pairs.el_mid < hi)]
-    sl = bin_slopes("v23post", "elevation")
-    sl = sl[(sl.lo == lo)]
-    fig, axes = plt.subplots(1, 3, figsize=(9.4, 3.2), dpi=200)
-    fig.subplots_adjust(left=0.08, right=0.92, top=0.82, bottom=0.17, wspace=0.42)
-    for ax, (dof, label, unit, scale) in zip(axes, [CAM[1], CAM[2], CAM[4]]):
-        r = sl[sl.quantity == f"dof{dof}"].iloc[0]
-        hb = pair_hexbin(ax, sel.d_el_deg, sel[f"d_need_dof{dof}"], r.slope, r.intercept,
-                         "Δ elevation within the pair (deg)", f"Δ {label} needed ({unit})",
-                         scale)
-        ax.set_title(f"{label}: {r.slope * scale:+.3g} ± {r.err * scale:.2g} {unit}/deg",
-                     fontsize=9, loc="left")
-    cax = fig.add_axes([0.935, 0.17, 0.012, 0.65])
-    cb = fig.colorbar(hb, cax=cax)
-    cb.set_label("pairs per cell", fontsize=8.5)
-    cb.ax.tick_params(labelsize=7.5)
-    fig.suptitle(f"Elevation pairs, v23 post 2026-04-19, midpoint elevation {lo}–{hi} deg: "
-                 f"{len(sel):,} pairs; line = Huber fit", fontsize=9)
-    out = OUT / "fig13_elevation_pairs.png"
-    fig.savefig(out)
-    print(out, len(sel), sel.day_obs.nunique())
 
-
-def fig14():
-    pairs = pd.read_parquet(STUDY / ROT_RUN.format("v23post") / "pairs.parquet")
-    pairs["rot_mid"] = 0.5 * (pairs.rot_1_deg + pairs.rot_2_deg)
-    lo, hi = -5, 20
-    sel = pairs[(pairs.rot_mid >= lo) & (pairs.rot_mid < hi)]
-    sl = bin_slopes("v23post", "rotator")
-    sl = sl[sl.lo == lo]
-    fig, axes = plt.subplots(1, 2, figsize=(9.4, 3.2), dpi=200)
-    fig.subplots_adjust(left=0.08, right=0.92, top=0.82, bottom=0.17, wspace=0.3)
-    for ax, (dof, label, unit, scale) in zip(axes, [CAM[1], CAM[2]]):
-        r = sl[sl.quantity == f"dof{dof}"].iloc[0]
-        hb = pair_hexbin(ax, sel.d_rot_deg, sel[f"d_need_dof{dof}"], r.slope, r.intercept,
-                         "Δ camera rotator angle within the pair (deg)",
-                         f"Δ {label} needed ({unit})", scale)
-        ax.set_title(f"{label}: {r.slope * scale:+.3g} ± {r.err * scale:.2g} {unit}/deg",
-                     fontsize=9, loc="left")
-    cax = fig.add_axes([0.935, 0.17, 0.012, 0.65])
-    cb = fig.colorbar(hb, cax=cax)
-    cb.set_label("pairs per cell", fontsize=8.5)
-    cb.ax.tick_params(labelsize=7.5)
-    fig.suptitle(f"Rotator pairs, v23 post 2026-04-19, midpoint rotator {lo} to +{hi} deg: "
-                 f"{len(sel):,} pairs; line = Huber fit", fontsize=9)
-    out = OUT / "fig14_rotator_pairs.png"
-    fig.savefig(out)
-    print(out, len(sel), sel.day_obs.nunique())
-
-
-def fig15():
-    e = np.linspace(25, 75, 101)
-    t = np.linspace(-70, 70, 141)
-    dofs = CAM[1:]
-    fig, axes = plt.subplots(2, 4, figsize=(9.4, 3.9), dpi=200)
-    fig.subplots_adjust(left=0.10, right=0.99, top=0.86, bottom=0.12, wspace=0.45,
-                        hspace=0.45)
-    for epoch, elabel, color in EPOCHS:
-        sl_e = bin_slopes(epoch, "elevation")
-        sl_r = bin_slopes(epoch, "rotator")
-        for c, (dof, label, unit, scale) in enumerate(dofs):
-            for row, (sl, x, x0) in enumerate(((sl_e, e, 70.0), (sl_r, t, 0.0))):
-                v, err = chain_curve(sl, f"dof{dof}", x, x0)
-                ax = axes[row, c]
-                ax.fill_between(x, (v - err) * scale, (v + err) * scale, color=color,
-                                alpha=0.18, lw=0)
-                ax.plot(x, v * scale, color=color, lw=1.4,
-                        label=elabel if (row, c) == (0, 0) else None)
-    for c, (dof, label, unit, scale) in enumerate(dofs):
-        for row, xlabel in enumerate(("elevation (deg)", "camera rotator angle (deg)")):
-            ax = axes[row, c]
-            ax.axhline(0, color="0.75", lw=0.6)
-            ax.set_ylabel(f"{label} ({unit})", fontsize=8.5)
-            ax.set_xlabel(xlabel, fontsize=8.5)
-            ax.tick_params(labelsize=7.5, length=2)
-            ax.grid(color="0.93", lw=0.5)
-        axes[1, c].set_xticks([-60, -30, 0, 30, 60])
-    for row, text in enumerate(("Elevation pairs", "Rotator pairs")):
-        box = axes[row, 0].get_position()
-        fig.text(0.012, 0.5 * (box.y0 + box.y1), text, fontsize=9, ha="left",
-                 va="center", rotation=90, fontweight="bold")
-    handles, labels = axes[0, 0].get_legend_handles_labels()
-    fig.legend(handles, labels, fontsize=8, loc="upper center", ncol=3, frameon=False,
-               bbox_to_anchor=(0.5, 0.95))
-    fig.suptitle("Camera hexapod DOF needed beyond the LUT, pair slopes chained from 0 at "
-                 "70 deg elevation or 0 deg rotator; band ±1σ (night-clustered)",
-                 fontsize=8.5, y=0.995)
-    out = OUT / "fig15_pairs_by_epoch.png"
-    fig.savefig(out)
-    print(out)
 
 
 def fig16():
@@ -788,6 +652,380 @@ def fig19():
     out = OUT / "fig19_proposed_lut.png"
     fig.savefig(out)
     print(out)
+
+
+# ---- 22-DOF groups (round 2 of the deck, 2026-12-15) ----
+def dof_info(i):
+    """(label, unit, scale, bounce name) of DOF index i."""
+    hexa = {0: "dz", 1: "dx", 2: "dy", 3: "rx", 4: "ry"}
+    if i < 10:
+        who, k = ("M2", i) if i < 5 else ("Cam", i - 5)
+        tilt = hexa[k] in ("rx", "ry")
+        return (f"{who} {hexa[k]}", "10⁻³ deg" if tilt else "µm", 1e3 if tilt else 1.0,
+                f"{who}_{hexa[k]}")
+    if i <= 16:
+        return f"M1M3 mode {i - 9}", "µm", 1.0, f"B1_{i - 9}"
+    return f"M2 mode {i - 29}", "µm", 1.0, f"B2_{i - 29}"
+
+
+GROUPS = {"cam": [5, 6, 7, 8, 9], "m2hex": [0, 1, 2, 3, 4],
+          "m1m3": list(range(10, 17)), "m2modes": list(range(30, 35))}
+BIN_COLORS = ["#2A6FDB", "#E8710A", "#1B9E77", "#C2185B", "#7B3FA0"]
+ROT_ROW = {"FAM": ["d14s-batoid-T724-cam_5_5", "d14sr-batoid-T724multi-cam_5_5"],
+           "in-focus CWFS": ["d14s-cwfs-T724-cam_5_5", "d14sr-cwfs-T724multi-cam_5_5"]}
+
+
+def panel_grid(n_panels, n_rows_extra=0, height=3.9):
+    ncol = 5 if n_panels in (5, 10) else 4
+    nrow = int(np.ceil(n_panels / ncol))
+    fig, axes = plt.subplots(nrow, ncol, figsize=(9.4, height), dpi=200, squeeze=False)
+    for ax in axes.ravel()[n_panels:]:
+        ax.set_visible(False)
+    return fig, axes.ravel()[:n_panels]
+
+
+def style_panel(ax, title, unit, xlabel):
+    ax.axhline(0, color="0.75", lw=0.6)
+    ax.set_title(title, fontsize=11, fontweight="bold")
+    ax.set_ylabel(unit, fontsize=8.5)
+    ax.set_xlabel(xlabel, fontsize=8.5)
+    ax.tick_params(labelsize=7.5, length=2)
+    ax.grid(color="0.93", lw=0.5)
+
+
+def plot_bounce(ax, variants, dof, xcol, sources=("FAM", "in-focus CWFS"), label=True):
+    lab, unit, scale, name = dof_info(dof)
+    for src in sources:
+        st = pd.concat([bounce_state(v) for v in variants[src]])
+        d = st[st.name == name]
+        sty = SOURCE_STYLE[src]
+        ax.errorbar(d[xcol] + sty["dx"], d.delta * scale, d.err * scale, fmt=sty["marker"],
+                    ms=3.5, color=sty["color"], lw=0.8, label=f"bounce, {src}" if label
+                    else None)
+
+
+def finish(fig, axes, out, ref_x=None, top=0.86, legend_y=0.985):
+    handles, labels = [], []
+    for ax in axes:
+        for h, l in zip(*ax.get_legend_handles_labels()):
+            if l not in labels:
+                handles.append(h)
+                labels.append(l)
+    fig.legend(handles, labels, fontsize=8.5, loc="upper center", ncol=len(labels),
+               frameon=False, bbox_to_anchor=(0.5, legend_y))
+    fig.savefig(OUT / out)
+    print(OUT / out)
+
+
+def fig_bounce_group(group, out, rotator_row=False):
+    dofs = GROUPS[group]
+    n = len(dofs) * (2 if rotator_row else 1)
+    fig, axes = panel_grid(n, height=3.9 if (rotator_row or len(dofs) > 5) else 2.6)
+    for i, dof in enumerate(dofs):
+        lab, unit, scale, name = dof_info(dof)
+        ax = axes[i]
+        plot_bounce(ax, ELEV_VARIANTS, dof, "b_elev_deg", label=(i == 0))
+        ax.scatter([70], [0], s=22, facecolors="none", edgecolors="k", zorder=4,
+                   label="A: reference" if i == 0 else None)
+        style_panel(ax, lab, unit, "elevation (deg)")
+        ax.set_xlim(25, 80)
+        if rotator_row:
+            ax = axes[len(dofs) + i]
+            plot_bounce(ax, ROT_ROW, dof, "b_rot_deg", label=False)
+            ax.scatter([0], [0], s=22, facecolors="none", edgecolors="k", zorder=4)
+            style_panel(ax, lab, unit, "camera rotator angle (deg)")
+            ax.set_xlim(-72, 72)
+            ax.set_xticks([-60, 0, 60])
+    fig.tight_layout(rect=(0, 0, 1, 0.92), h_pad=0.6, w_pad=0.8)
+    finish(fig, axes, out)
+
+
+def fig09():
+    fig_bounce_group("cam", "fig09_bounce_dof.png", rotator_row=True)
+
+
+def fig_bounce_m2hex():
+    fig_bounce_group("m2hex", "fig_bounce_m2hex.png")
+
+
+def fig_bounce_m1m3():
+    fig_bounce_group("m1m3", "fig_bounce_m1m3.png")
+
+
+def fig_bounce_m2modes():
+    fig_bounce_group("m2modes", "fig_bounce_m2modes.png")
+
+
+def fig_bounce_dz():
+    fig, axes = plt.subplots(1, 3, figsize=(9.4, 3.0), dpi=200)
+    for ax, dof in zip(axes[:2], (0, 5)):
+        lab, unit, scale, name = dof_info(dof)
+        plot_bounce(ax, ELEV_VARIANTS, dof, "b_elev_deg", label=(dof == 0))
+        ax.scatter([70], [0], s=22, facecolors="none", edgecolors="k", zorder=4,
+                   label="A: reference" if dof == 0 else None)
+        style_panel(ax, f"{lab} vs. elevation", unit, "elevation (deg)")
+        ax.set_xlim(25, 80)
+    ax = axes[2]
+    plot_bounce(ax, ROT_ROW, 5, "b_rot_deg", label=False)
+    ax.scatter([0], [0], s=22, facecolors="none", edgecolors="k", zorder=4)
+    style_panel(ax, "Cam dz vs. rotator", "µm", "camera rotator angle (deg)")
+    ax.set_xticks([-60, -30, 0, 30, 60])
+    fig.tight_layout(rect=(0, 0, 1, 0.88), w_pad=1.5)
+    finish(fig, axes, "fig_bounce_dz.png")
+
+
+def median_dots(ax, x, y, scale, edges):
+    ok = np.isfinite(x) & np.isfinite(y)
+    x, y = x[ok], y[ok]
+    idx = np.digitize(x, edges)
+    xs, ys, es = [], [], []
+    for b in range(1, len(edges)):
+        m = idx == b
+        if m.sum() < 30:
+            continue
+        v = y[m] * scale
+        med = np.median(v)
+        xs.append(np.median(x[m]))
+        ys.append(med)
+        es.append(1.4826 * np.median(np.abs(v - med)) / np.sqrt(m.sum()) * 1.2533)
+    ax.errorbar(xs, ys, es, fmt="o", ms=3.5, color="k", lw=0.8, zorder=5,
+                label="median per Δ bin")
+
+
+def pair_fit_figure(kind, lo, hi, dofs, out):
+    if kind == "elevation":
+        pairs = pd.read_parquet(STUDY / EL_RUN.format("v23post") / "pairs_bins.parquet")
+        pairs["mid"] = 0.5 * (pairs.el_1_deg + pairs.el_2_deg)
+        xcol, xlabel = "d_el_deg", "Δ elevation within the pair (deg)"
+        edges = np.arange(-27, 28, 2.0)
+    else:
+        pairs = pd.read_parquet(STUDY / ROT_RUN.format("v23post") / "pairs.parquet")
+        pairs["mid"] = 0.5 * (pairs.rot_1_deg + pairs.rot_2_deg)
+        xcol, xlabel = "d_rot_deg", "Δ camera rotator angle within the pair (deg)"
+        edges = np.arange(-15, 16, 1.5)
+    sel = pairs[(pairs.mid >= lo) & (pairs.mid < hi)]
+    sl = bin_slopes("v23post", kind)
+    sl = sl[sl.lo == lo]
+    fig, axes = plt.subplots(1, len(dofs), figsize=(9.4, 3.3), dpi=200)
+    for ax, dof in zip(axes, dofs):
+        lab, unit, scale, name = dof_info(dof)
+        r = sl[sl.quantity == f"dof{dof}"].iloc[0]
+        x = sel[xcol].values
+        y = sel[f"d_need_dof{dof}"].values
+        hb = pair_hexbin(ax, x, y, r.slope, r.intercept, xlabel, f"Δ {lab} ({unit})",
+                         scale)
+        median_dots(ax, x, y, scale, edges)
+        su = "10⁻³ deg/deg" if scale != 1.0 else "µm/deg"
+        ax.set_title(f"{lab}\n{r.slope * scale:+.3g} ± {r.err * scale:.2g} {su}",
+                     fontsize=10.5, fontweight="bold")
+    fig.tight_layout(rect=(0, 0, 0.92, 0.9), w_pad=1.2)
+    cax = fig.add_axes([0.94, 0.17, 0.012, 0.65])
+    cb = fig.colorbar(hb, cax=cax)
+    cb.set_label("pairs per cell", fontsize=8.5)
+    cb.ax.tick_params(labelsize=7.5)
+    handles, labels = axes[0].get_legend_handles_labels()
+    from matplotlib.lines import Line2D
+    handles.append(Line2D([], [], color=COLOR_B, lw=1.6))
+    labels.append("robust linear fit (Huber)")
+    fig.legend(handles, labels, fontsize=8.5, loc="upper center", ncol=2, frameon=False,
+               bbox_to_anchor=(0.47, 1.0))
+    fig.savefig(OUT / out)
+    print(OUT / out, len(sel), sel.day_obs.nunique())
+
+
+def fig13():
+    pair_fit_figure("elevation", 45, 55, [6, 7, 9], "fig13_elevation_pairs.png")
+
+
+def fig14():
+    pair_fit_figure("rotator", -5, 20, [6, 7], "fig14_rotator_pairs.png")
+
+
+def fig_chain_demo():
+    dof = 6
+    lab, unit, scale, name = dof_info(dof)
+    pairs = pd.read_parquet(STUDY / EL_RUN.format("v23post") / "pairs_bins.parquet")
+    pairs["mid"] = 0.5 * (pairs.el_1_deg + pairs.el_2_deg)
+    sl = bin_slopes("v23post", "elevation")
+    sl = sl[sl.quantity == f"dof{dof}"].sort_values("lo")
+    fig = plt.figure(figsize=(9.4, 3.9), dpi=200)
+    gs = fig.add_gridspec(2, 5, width_ratios=[1, 1, 1, 0.15, 2.4], left=0.06, right=0.98,
+                          top=0.83, bottom=0.12, wspace=0.35, hspace=0.75)
+    slots = [(0, 0), (0, 1), (0, 2), (1, 0), (1, 1)]
+    for (lo, hi), color, slot in zip(EL_BINS, BIN_COLORS, slots):
+        ax = fig.add_subplot(gs[slot])
+        sel = pairs[(pairs.mid >= lo) & (pairs.mid < hi)]
+        r = sl[sl.lo == lo].iloc[0]
+        x, y = sel.d_el_deg.values, sel[f"d_need_dof{dof}"].values * scale
+        ok = np.isfinite(y)
+        x, y = x[ok], y[ok]
+        ylo, yhi = np.percentile(y, [1, 99])
+        ax.hexbin(x, y, gridsize=25, extent=(-25, 25, ylo, yhi), bins="log", cmap="Greys",
+                  mincnt=1, linewidths=0)
+        xx = np.array([-25, 25])
+        ax.plot(xx, (r.intercept + r.slope * xx) * scale, color=color, lw=2)
+        ax.set_title(f"{lo}–{hi} deg\n{r.slope:+.1f} µm/deg", fontsize=8.5, color=color,
+                     fontweight="bold")
+        ax.tick_params(labelsize=6.5, length=2)
+        if slot[1] == 0:
+            ax.set_ylabel(f"Δ {lab} ({unit})", fontsize=7.5)
+        if slot[0] == 1:
+            ax.set_xlabel("Δ elevation (deg)", fontsize=7.5)
+    ax = fig.add_subplot(gs[:, 4])
+    ax.set_position([0.62, 0.12, 0.36, 0.76])
+    e = np.linspace(25, 75, 201)
+    v, err = chain_curve(sl, f"dof{dof}", e, 70.0)
+    ax.fill_between(e, v - err, v + err, color="0.85", lw=0)
+    for (lo, hi), color in zip(EL_BINS, BIN_COLORS):
+        m = (e >= lo) & (e <= hi)
+        ax.plot(e[m], v[m], color=color, lw=3)
+    ax.scatter([70], [0], s=60, facecolors="white", edgecolors="k", zorder=5,
+               label="anchor: 0 at 70 deg")
+    for edge in (35, 45, 55, 65):
+        ax.axvline(edge, color="0.85", lw=0.6, ls=":")
+    ax.axhline(0, color="0.75", lw=0.6)
+    ax.set_xlabel("elevation (deg)", fontsize=9)
+    ax.set_ylabel(f"{lab} needed, relative to 70 deg ({unit})", fontsize=9)
+    ax.tick_params(labelsize=8, length=2)
+    ax.legend(fontsize=8, loc="lower right", frameon=False)
+    ax.set_title("Bin slopes joined head to tail", fontsize=11, fontweight="bold")
+    fig.text(0.24, 0.955, f"Fit per elevation bin, {lab}, v23 post", fontsize=11,
+             fontweight="bold", ha="center")
+    fig.savefig(OUT / "fig_chain_demo.png")
+    print(OUT / "fig_chain_demo.png")
+
+
+def fig_epochs_group(group, out, rotator_row=False):
+    dofs = GROUPS[group]
+    n = len(dofs) * (2 if rotator_row else 1)
+    fig, axes = panel_grid(n, height=3.9 if (rotator_row or len(dofs) > 5) else 2.6)
+    e = np.linspace(25, 75, 101)
+    t = np.linspace(-70, 70, 141)
+    for epoch, elabel, color in EPOCHS:
+        sl_e = bin_slopes(epoch, "elevation")
+        sl_r = bin_slopes(epoch, "rotator") if rotator_row else None
+        for i, dof in enumerate(dofs):
+            lab, unit, scale, name = dof_info(dof)
+            rows = [(axes[i], sl_e, e, 70.0)]
+            if rotator_row:
+                rows.append((axes[len(dofs) + i], sl_r, t, 0.0))
+            for ax, sl, x, x0 in rows:
+                v, err = chain_curve(sl, f"dof{dof}", x, x0)
+                ax.fill_between(x, (v - err) * scale, (v + err) * scale, color=color,
+                                alpha=0.18, lw=0)
+                ax.plot(x, v * scale, color=color, lw=1.4, label=elabel if i == 0 else None)
+    for i, dof in enumerate(dofs):
+        lab, unit, scale, name = dof_info(dof)
+        style_panel(axes[i], lab, unit, "elevation (deg)")
+        if rotator_row:
+            style_panel(axes[len(dofs) + i], lab, unit, "camera rotator angle (deg)")
+            axes[len(dofs) + i].set_xticks([-60, 0, 60])
+    fig.tight_layout(rect=(0, 0, 1, 0.92), h_pad=0.6, w_pad=0.8)
+    finish(fig, axes, out)
+
+
+def fig15():
+    fig_epochs_group("cam", "fig15_pairs_by_epoch.png", rotator_row=True)
+
+
+def fig_epochs_m2hex():
+    fig_epochs_group("m2hex", "fig_epochs_m2hex.png")
+
+
+def fig_epochs_m1m3():
+    fig_epochs_group("m1m3", "fig_epochs_m1m3.png")
+
+
+def fig_epochs_m2modes():
+    fig_epochs_group("m2modes", "fig_epochs_m2modes.png")
+
+
+def fig_cmp_group(group, out, rotator_row=False):
+    dofs = GROUPS[group]
+    n = len(dofs) * (2 if rotator_row else 1)
+    fig, axes = panel_grid(n, height=3.9 if (rotator_row or len(dofs) > 5) else 2.6)
+    e = np.linspace(25, 78, 107)
+    t = np.linspace(-70, 70, 141)
+    sl_e = bin_slopes("v23post", "elevation")
+    sl_r = bin_slopes("v23post", "rotator")
+    for i, dof in enumerate(dofs):
+        lab, unit, scale, name = dof_info(dof)
+        rows = [(axes[i], sl_e, e, 70.0, ELEV_VARIANTS, "b_elev_deg", "elevation (deg)")]
+        if rotator_row:
+            rows.append((axes[len(dofs) + i], sl_r, t, 0.0, ROT_ROW, "b_rot_deg",
+                         "camera rotator angle (deg)"))
+        for ax, sl, x, x0, variants, xcol, xlabel in rows:
+            v, err = chain_curve(sl, f"dof{dof}", x, x0)
+            ax.fill_between(x, (v - err) * scale, (v + err) * scale, color="#7B3FA0",
+                            alpha=0.18, lw=0)
+            ax.plot(x, v * scale, color="#7B3FA0", lw=1.4,
+                    label="visit pairs, v23 post" if i == 0 else None)
+            plot_bounce(ax, variants, dof, xcol, sources=("FAM",), label=(i == 0))
+            style_panel(ax, lab, unit, xlabel)
+            if x0 == 0.0:
+                ax.set_xticks([-60, 0, 60])
+    fig.tight_layout(rect=(0, 0, 1, 0.92), h_pad=0.6, w_pad=0.8)
+    finish(fig, axes, out)
+
+
+def fig_cmp_cam():
+    fig_cmp_group("cam", "fig_cmp_cam.png", rotator_row=True)
+
+
+def fig_cmp_m2hex():
+    fig_cmp_group("m2hex", "fig_cmp_m2hex.png")
+
+
+def fig_cmp_m1m3():
+    fig_cmp_group("m1m3", "fig_cmp_m1m3.png")
+
+
+def fig_cmp_m2modes():
+    fig_cmp_group("m2modes", "fig_cmp_m2modes.png")
+
+
+def fig_rot_by_el():
+    """Cam dx and Cam rx against rotator angle, chained per elevation band.
+
+    Rotator pairs (22/12, v23 post) in 15 deg rotator x 10 deg elevation cells; per cell a
+    Huber fit of d(need) on dRot and dEl (formal errors).
+    """
+    import statsmodels.api as sm
+
+    pairs = pd.read_parquet(CROSS_RUN / "pairs_v23post.parquet")
+    pairs = pairs[(pairs.kind == "rotator") | pairs.in_both]
+    pairs = pairs.assign(rmid=0.5 * (pairs.rot_1_deg + pairs.rot_2_deg),
+                         emid=0.5 * (pairs.el_1_deg + pairs.el_2_deg))
+    fig, axes = plt.subplots(1, 2, figsize=(9.4, 3.4), dpi=200)
+    t = np.linspace(-75, 75, 151)
+    for ax, dof in zip(axes, (6, 8)):
+        lab, unit, scale, name = dof_info(dof)
+        for (lo, hi), color in zip(EL_BINS, BIN_COLORS):
+            rows = []
+            for r0 in range(-75, 75, 15):
+                c = pairs[(pairs.emid >= lo) & (pairs.emid < hi) & (pairs.rmid >= r0)
+                          & (pairs.rmid < r0 + 15)]
+                y = c[f"d_need_dof{dof}"].to_numpy()
+                ok = np.isfinite(y)
+                if ok.sum() < 100:
+                    continue
+                X = sm.add_constant(np.column_stack([c.d_rot_deg[ok], c.d_el_deg[ok]]))
+                fit = sm.RLM(y[ok], X, M=sm.robust.norms.HuberT()).fit()
+                rows.append({"quantity": "q", "lo": r0, "hi": r0 + 15,
+                             "slope": fit.params[1], "err": fit.bse[1]})
+            sl = pd.DataFrame(rows)
+            if len(sl) < 3 or not ((sl.lo <= 0) & (sl.hi >= 0)).any():
+                continue
+            tt = t[(t >= sl.lo.min()) & (t <= sl.hi.max())]
+            v, err = chain_curve(sl, "q", tt, 0.0)
+            ax.fill_between(tt, (v - err) * scale, (v + err) * scale, color=color,
+                            alpha=0.15, lw=0)
+            ax.plot(tt, v * scale, color=color, lw=1.8, label=f"elevation {lo}–{hi} deg")
+        style_panel(ax, f"{lab} vs. rotator, by elevation", unit,
+                    "camera rotator angle (deg)")
+        ax.set_xticks([-60, -30, 0, 30, 60])
+    fig.tight_layout(rect=(0, 0, 1, 0.88), w_pad=2)
+    finish(fig, axes, "fig_rot_by_el.png")
 
 
 if __name__ == "__main__":

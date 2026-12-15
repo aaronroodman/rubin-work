@@ -4,14 +4,18 @@ The deck goes back and forth with Aaron through git, so this edits it in place a
 the slides named on the command line. Each drafted slide gets its body text replaced;
 Aaron's brief for that slide moves to the speaker notes.
 
-Run: ``python notes/20261213-aos-lut-deck/build_deck.py 3 4``
+Run: ``python notes/20261213-aos-lut-deck/build_deck.py bounce_cam pairs_chain`` (tags in
+``ORDER``; ``all`` redrafts every slide). Each slide carries ``[slide: <tag>]`` in its notes,
+so slides keep their identity when slides are added, removed or reordered.
 """
 
 import argparse
 import copy
+import re
 import pathlib
 
 from pptx import Presentation
+from pptx.opc.packuri import PackURI
 from pptx.oxml.ns import qn
 from pptx.dml.color import RGBColor
 from pptx.enum.shapes import MSO_SHAPE
@@ -45,7 +49,7 @@ def set_body(slide, items, size_pt=None):
     brief = "\n".join(("    " * p.level) + p.text for p in shape.text_frame.paragraphs
                       if p.text.strip())
     notes = slide.notes_slide.notes_text_frame
-    if brief and "Brief:" not in notes.text:
+    if brief and "Brief:" not in notes.text and not brief.startswith("To draft"):
         notes.text = "Brief: " + brief + ("\n\n" + notes.text if notes.text else "")
 
     tf = shape.text_frame
@@ -203,11 +207,30 @@ def prune_images(slide):
             slide.part.drop_rel(r_id)
 
 
-def add_notes(slide, text):
-    """Set the notes to the brief (kept from the first draft) followed by ``text``."""
+TAG_RE = re.compile(r"\[slide: ([a-z0-9_]+)\]")
+
+
+def slide_tag(slide):
+    if not slide.has_notes_slide:
+        return None
+    m = TAG_RE.search(slide.notes_slide.notes_text_frame.text)
+    return m.group(1) if m else None
+
+
+def set_tag(slide, tag):
     notes = slide.notes_slide.notes_text_frame
+    text = TAG_RE.sub("", notes.text).rstrip()
+    notes.text = (text + "\n\n" if text else "") + f"[slide: {tag}]"
+
+
+def add_notes(slide, text):
+    """Notes = the brief (kept from the first draft), ``text``, then the slide tag."""
+    notes = slide.notes_slide.notes_text_frame
+    tag = slide_tag(slide)
     brief = notes.text.split("\n\n")[0] if notes.text.startswith("Brief:") else ""
     notes.text = brief + "\n\n" + text if brief else text
+    if tag:
+        set_tag(slide, tag)
 
 
 def slide_02_introduction(slide):
@@ -417,14 +440,17 @@ def fit_body(slide, left, top, width, height):
 
 
 def figure_slide(slide, fig, caption, notes, title=None, width_in=8.6, top_in=0.98,
-                 caption_top=None, size_pt=13):
+                 caption_top=None, size_pt=13, max_bottom_in=4.5):
+    """Figure centred under the title, caption below; shrunk to end by max_bottom_in."""
+    from PIL import Image
+
     if title:
         set_title(slide, title)
     keep_brief_and_drop_body(slide)
+    w, h = Image.open(FIGURES / fig).size
+    width_in = min(width_in, (max_bottom_in - top_in) * w / h)
     add_figure(slide, fig, left_in=(10.0 - width_in) / 2, top_in=top_in, width_in=width_in)
     if caption_top is None:
-        from PIL import Image
-        w, h = Image.open(FIGURES / fig).size
         caption_top = top_in + width_in * h / w + 0.06
     add_caption(slide, caption, top_in=caption_top, left_in=0.7, width_in=8.6,
                 size_pt=size_pt)
@@ -712,34 +738,412 @@ def slide_08_state_recovery(slide):
         "13.5, 4.08, 4.08, 1.45, 1.45). Source: make_figures.py fig07."))
 
 
-DRAFTED = {2: slide_02_introduction, 3: slide_03_bounce_samples,
-           4: slide_04_donuts_to_dz, 5: slide_05_dz_sequence, 6: slide_06_aba,
-           7: slide_07_aba_dz17, 8: slide_08_state_recovery, 9: slide_09_bounce_dof,
-           10: slide_10_bounce_fwhm, 11: slide_11_pairs_method, 12: slide_12_pairs_state,
-           13: slide_13_elev_pairs, 14: slide_14_rot_pairs, 15: slide_15_by_epoch,
-           16: slide_16_cross, 17: slide_17_elev_vs_bounce, 18: slide_18_rot_vs_bounce,
-           19: slide_19_proposed, 20: slide_20_coefficients, 21: slide_21_installation}
+SUBTITLE = "Compare FAM and in-focus CWFS results"
+
+
+def add_subtitle(slide, text, top_in=0.95, size_pt=16):
+    remove_named(slide, "subtitle")
+    box = slide.shapes.add_textbox(Inches(0.45), Inches(top_in), Inches(9.1), Inches(0.35))
+    box.name = "subtitle"
+    run = box.text_frame.paragraphs[0].add_run()
+    run.text = text
+    run.font.size = Pt(size_pt)
+    run.font.name = FONT
+    run.font.color.rgb = RUBIN_TEAL
+    return box
+
+
+def bounce_group_slide(slide, fig, title, caption, notes):
+    set_title(slide, title)
+    keep_brief_and_drop_body(slide)
+    add_subtitle(slide, SUBTITLE)
+    figure_slide(slide, fig, caption, notes, top_in=1.35)
+
+
+BOUNCE_NOTES = ("Each point is one (night, B position): the A-B-A ΔDZ recovered into DOF, B "
+                "against A, error from the Monte Carlo. Elevation: bounce_aba "
+                "d14s-batoid-22_12 (FAM) and d14s-cwfs-22_12 (in-focus CWFS: the corner "
+                "sensors of the same visits), 22 DOF / 12 modes. ")
+
+
+def s_bounce_cam(slide):
+    bounce_group_slide(
+        slide, "fig09_bounce_dof.png", "Bounce Test Results: Camera Hexapod",
+        "Top: elevation bounce (A = 70 deg). Bottom: rotator bounce (A = 0 deg). Elevation "
+        "CWFS/FAM: Cam dx 0.94, Cam dy 0.62. Rotator: CWFS larger, Cam dx 1.24, Cam dy 1.54.",
+        BOUNCE_NOTES + "Rotator: d14s-batoid-T724-cam_5_5 and d14sr-batoid-T724multi-cam_5_5 "
+        "with their cwfs variants, Camera hexapod 5 DOF / 5 modes. CWFS/FAM is the median "
+        "ratio over legs with both above 3 sigma (dimensionless; aos/bounce run "
+        "20261213_bounce_report_fam_cwfs): elevation Cam dz 1.06, Cam dx 0.94, Cam dy 0.62, "
+        "Cam rx 0.74, Cam ry 0.67; rotator Cam dz 0.69, Cam dx 1.24, Cam dy 1.54, Cam rx "
+        "1.88 (2 legs), Cam ry 0.83. Source: make_figures.py fig09.")
+
+
+def s_bounce_m2hex(slide):
+    bounce_group_slide(
+        slide, "fig_bounce_m2hex.png", "Bounce Test Results: M2 Hexapod",
+        "Elevation bounce, A = 70 deg. CWFS/FAM: M2 dz 1.09, dx 0.90, dy 0.78, rx 1.20, "
+        "ry 1.00.", BOUNCE_NOTES + "The rotator bounce moves only the Camera hexapod LUT, so "
+        "M2 is shown against elevation only. Source: make_figures.py fig_bounce_m2hex.")
+
+
+def s_bounce_dz(slide):
+    bounce_group_slide(
+        slide, "fig_bounce_dz.png", "Bounce Test Results: M2 dz and Camera dz",
+        "M2 dz and Cam dz move in opposite directions with elevation; the 22/12 fit "
+        "cannot separate them (correlation −0.99), only their sum. Cam dz changes by "
+        "< 15 µm with rotator.",
+        BOUNCE_NOTES + "Rotator Cam dz: Camera 5/5, where it is separable (no M2 DOF). The "
+        "40 deg nights disagree beyond errors in both dz. Source: make_figures.py "
+        "fig_bounce_dz.")
+
+
+def s_bounce_m1m3(slide):
+    bounce_group_slide(
+        slide, "fig_bounce_m1m3.png", "Bounce Test Results: M1M3 Bending Modes",
+        "Elevation bounce, A = 70 deg, the 7 M1M3 modes in the 22-DOF set; changes are "
+        "below 0.07 µm.", BOUNCE_NOTES + "Mode amplitudes in µm. Source: make_figures.py "
+        "fig_bounce_m1m3.")
+
+
+def s_bounce_m2modes(slide):
+    bounce_group_slide(
+        slide, "fig_bounce_m2modes.png", "Bounce Test Results: M2 Bending Modes",
+        "Elevation bounce, A = 70 deg, the 5 M2 modes in the 22-DOF set; changes are "
+        "below 0.15 µm.", BOUNCE_NOTES + "Mode amplitudes in µm. Source: make_figures.py "
+        "fig_bounce_m2modes.")
+
+
+def s_pairs_method(slide):
+    set_title(slide, "Science Visit Pairs: Method")
+    set_body(slide, [
+        (0, "Pair visits close in time where only elevation or camera rotator angle "
+            "changes; bin the visit pairs by mean elevation or mean rotator angle"),
+        (1, "Visits at most 5 min apart, in the same filter"),
+        (1, "Elevation pairs: elevation changes by ≥ 2.5 deg; 5 bins of mean elevation, "
+            "25 to 75 deg"),
+        (1, "Rotator pairs: rotator changes by 2 to 15 deg, elevation by < 5 deg; 4 bins "
+            "of mean rotator angle, edges −90, −30, −5, +20, +90 deg"),
+        (0, "In each bin, fit the change in DOF vs. ΔEl or ΔRot"),
+    ], size_pt={0: 16, 1: 14})
+    fit_body(slide, 0.28, 1.0, 9.4, 2.35)
+    remove_named(slide, "caption")
+    rows = [["Epoch", "Why this epoch", "Dates", "Elevation pairs", "Rotator pairs"],
+            ["old LUT", "LUT before the laser-tracker LUT", "Apr–Dec 2025",
+             "63,019 on 102 nights", "39,597 on 114 nights"],
+            ["v23 pre", "v23 LUT, before the S-matrix normalization change",
+             "Dec 2025–Apr 2026", "69,006 on 59 nights", "38,846 on 71 nights"],
+            ["v23 post", "v23 LUT, after the S-matrix normalization change",
+             "Apr–Nov 2026", "106,907 on 61 nights", "49,947 on 60 nights"]]
+    remove_named(slide, "table")
+    add_table(slide, rows, 0.45, 3.55, [0.8, 3.15, 1.45, 1.85, 1.85], size_pt=10.5)
+    add_notes(slide, (
+        "Pairs from the cwfs_science d14-sparse_rso1224 corner visits, same band, "
+        "Δt ≤ 5 min, no azimuth cut. Elevation pairs: runs "
+        "20261209_bins5_d14s_22_12_dt5min_del2p5_noaz_<epoch>_proj, 22/12. Rotator "
+        "pairs: runs 20261209_bins4_d14s_cam_5_5_dt5min_drot2to15_del5_<epoch>, Camera "
+        "hexapod 5/5, the fit also has a ΔEl term. Rotator bins chosen for equal "
+        "statistics with round edges. Epoch dates: old 2025-04-15 to 2025-12-08; v23 pre "
+        "2025-12-09 to 2026-04-18 (less the LUT-offset nights); v23 post 2026-04-19 to "
+        "2026-11-14. The S-matrix normalization change (2026-04-19 19:20 UTC) changed the "
+        "OFC subspace the Trim lives in. Counts are pairs in the bins and the nights they "
+        "come from."))
+
+
+def s_pairs_state(slide):
+    set_title(slide, "Science Visit Pairs: Optical State Determination")
+    add_flow(slide, ["v23 LUT", "+ ΔLUT\nLUT used − v23", "+ Trim\nclosed-loop offset",
+                     "+ R(Wavefront Deviation)\n4 corner sensors"], top_in=1.05,
+             size_pt=11)
+    set_body(slide, [
+        (0, "The DOF for a visit is a combination of:"),
+        (1, "the measured wavefront from the 4 corner wavefront sensors, converted to DOF: "
+            "R(Wavefront Deviation)"),
+        (1, "the DOF Trim (offset): the accumulated difference from the LUT, built up by "
+            "the AOS closed loop"),
+        (1, "the difference between the LUT used and the v23 LUT (ΔLUT)"),
+        (0, "R: the SVD recovery of slide 8, 22 DOF with 12 modes kept, applied to the "
+            "corner-sensor Zernikes of each visit"),
+        (0, "Trim + ΔLUT are projected onto the same 12 modes, so all three terms are "
+            "measured the same way"),
+        (0, "The pair difference cancels anything constant over 5 min"),
+    ], size_pt={0: 14, 1: 12.5})
+    fit_body(slide, 0.28, 1.75, 9.4, 2.95)
+    add_caption(slide, "For experts: the stored sensitivity matrix has the opposite sign "
+                "to the true one, so the needed DOF is + R(Wavefront Deviation), not "
+                "− R(Wavefront Deviation).", top_in=4.68, left_in=0.45, width_in=9.1,
+                size_pt=9)
+    for shape in slide.shapes:
+        if shape.name == "caption":
+            shape.top = Inches(4.8)
+    add_notes(slide, (
+        "need = R(Dev) + Π(Trim + ΔLUT), the 'proj' form (aos/elevation_pairs/"
+        "elevation_pairs_equations.md section 2.3). Π = R S over the 22 Trim DOF. A Trim "
+        "step d changes the wavefront by -S d with the stored S (all 84 S-matrix ladders "
+        "give gain -1), so ideal DOF = LUT + Trim + R(Dev). ΔLUT is value_added "
+        "dlut_dof0..9, hexapod only; zero from 2026-01; mm-size x, y terms on old-LUT "
+        "nights. The mirror LUT has not changed."))
+
+
+PAIR_FIT_CAPTION = ("Each visit pair is one entry. The data is fit to a robust linear fit "
+                    "(Huber). These pairs have {what} midpoint in the {bin} bin.")
+
+
+def s_pairs_elev_fit(slide):
+    figure_slide(slide, "fig13_elevation_pairs.png",
+                 PAIR_FIT_CAPTION.format(what="elevation", bin="45–55 deg"),
+                 "v23 post: 27,034 pairs on 61 nights. Black dots: median Δ(DOF) in 2 deg "
+                 "bins of ΔEl, error 1.25 nMAD/sqrt(n). Hexbin counts on a log scale, y "
+                 "range 1-99 percentile; the gap at |ΔEl| < 2.5 deg is the pair cut. "
+                 "Source: make_figures.py fig13.",
+                 title="Science Visit Pairs: Elevation Results")
+
+
+def s_pairs_rot_fit(slide):
+    figure_slide(slide, "fig14_rotator_pairs.png",
+                 PAIR_FIT_CAPTION.format(what="rotator angle", bin="−5 to +20 deg"),
+                 "v23 post: 9,070 pairs on 55 nights, Camera 5/5. Dots: medians in 1.5 deg "
+                 "bins of ΔRot. The fit also has a ΔEl term (|ΔEl| < 5 deg); the line is "
+                 "the ΔRot slope with the intercept. Source: make_figures.py fig14.",
+                 title="Science Visit Pairs: Camera Rotator Angle Results")
+
+
+def s_pairs_chain(slide):
+    figure_slide(slide, "fig_chain_demo.png",
+                 "Each elevation bin gives a slope (left). Starting from 0 at 70 deg, the "
+                 "slopes are joined head to tail to give the DOF needed vs. elevation "
+                 "(right). Errors come from the night-to-night scatter of the pairs.",
+                 "Cam dx, v23 post elevation pairs. Fit per bin: Huber robust linear fit of "
+                 "Δ(need) on ΔEl. Errors: sandwich covariance clustered by night, so pairs "
+                 "from one night count as one sample of the noise; a bootstrap over nights "
+                 "gives 0.86 to 1.24 times these. Chain: the 65-75 deg slope runs from 70 "
+                 "deg up to 75 and down to 65, each lower bin continues from the end of the "
+                 "one above; the band adds the bin errors in quadrature. The rotator pairs "
+                 "are chained the same way from 0 at rotator 0 deg. Source: make_figures.py "
+                 "fig_chain_demo.", title="Science Visit Pairs: From Slopes to a Curve")
+
+
+def epochs_slide(slide, fig, title, caption, notes):
+    figure_slide(slide, fig, caption, notes, title=title)
+
+
+def s_pairs_cam_epochs(slide):
+    epochs_slide(slide, "fig15_pairs_by_epoch.png",
+                 "Science Visit Pairs: Camera Hexapod DOF by Epoch",
+                 "Top: elevation pairs. Bottom: rotator pairs. Epochs agree except Cam dy "
+                 "below 45 deg (v23 pre +370 µm at 25 deg, post +75 µm) and the rotator "
+                 "curves beyond ±30 deg.",
+                 "Chained bin slopes, band ±1 sigma. Rotator Cam dz is Camera 5/5, so it is "
+                 "separable there. Source: make_figures.py fig15.")
+
+
+def s_pairs_m2hex_epochs(slide):
+    epochs_slide(slide, "fig_epochs_m2hex.png", "Science Visit Pairs: M2 Hexapod DOF by Epoch",
+                 "Elevation pairs (the rotator pairs use the Camera hexapod only). The "
+                 "epochs differ most below 45 deg elevation.",
+                 "22/12, chained from 0 at 70 deg. Source: make_figures.py fig_epochs_m2hex.")
+
+
+def s_pairs_m1m3_epochs(slide):
+    epochs_slide(slide, "fig_epochs_m1m3.png",
+                 "Science Visit Pairs: M1M3 Modes by Epoch",
+                 "Elevation pairs. Modes 4 and 6 agree across epochs; modes 1, 3, 5 and 7 "
+                 "differ between v23 pre and post.",
+                 "22/12, chained from 0 at 70 deg. Source: make_figures.py fig_epochs_m1m3.")
+
+
+def s_pairs_m2modes_epochs(slide):
+    epochs_slide(slide, "fig_epochs_m2modes.png",
+                 "Science Visit Pairs: M2 Modes by Epoch",
+                 "Elevation pairs. Mode 4 agrees across epochs; mode 2 and 3 differ "
+                 "between v23 pre and post.",
+                 "22/12, chained from 0 at 70 deg. Source: make_figures.py "
+                 "fig_epochs_m2modes.")
+
+
+CMP_NOTES = ("Line: v23 post visit pairs chained from 0 at 70 deg elevation (22/12) or 0 "
+             "deg rotator (Camera 5/5), band ±1 sigma. Points: FAM bounce per night and "
+             "leg, B against A. The bounce nights are in v23 pre (April, May) and v23 post "
+             "(July, December). Source: make_figures.py {}.")
+
+
+def s_cmp_cam(slide):
+    figure_slide(slide, "fig_cmp_cam.png",
+                 "Visit pairs (v23 post) and FAM bounce. Top: elevation. Bottom: rotator. "
+                 "Agreement for Cam dx, rx, ry in elevation; Cam dy bounce is larger.",
+                 CMP_NOTES.format("fig_cmp_cam"),
+                 title="Visit Pairs vs. Bounce: Camera Hexapod")
+
+
+def s_cmp_m2hex(slide):
+    figure_slide(slide, "fig_cmp_m2hex.png",
+                 "Visit pairs (v23 post) and FAM bounce against elevation. M2 dz and dx "
+                 "agree; the bounce M2 dy is larger.",
+                 CMP_NOTES.format("fig_cmp_m2hex"), title="Visit Pairs vs. Bounce: M2 Hexapod")
+
+
+def s_cmp_m1m3(slide):
+    figure_slide(slide, "fig_cmp_m1m3.png",
+                 "Visit pairs (v23 post) and FAM bounce against elevation, M1M3 modes. "
+                 "Modes 3, 4 and 6 agree.", CMP_NOTES.format("fig_cmp_m1m3"),
+                 title="Visit Pairs vs. Bounce: M1M3 Bending Modes")
+
+
+def s_cmp_m2modes(slide):
+    figure_slide(slide, "fig_cmp_m2modes.png",
+                 "Visit pairs (v23 post) and FAM bounce against elevation, M2 modes. "
+                 "Modes 4 and 5 agree.", CMP_NOTES.format("fig_cmp_m2modes"),
+                 title="Visit Pairs vs. Bounce: M2 Bending Modes")
+
+
+def s_pairs_rot_by_el(slide):
+    figure_slide(slide, "fig_rot_by_el.png",
+                 "Cam dx and Cam rx vs. rotator angle change with elevation: the LUT needs "
+                 "a 2D form in elevation and rotator angle.",
+                 "v23 post rotator pairs, 22/12, from the cross_term pair set (rotator pairs "
+                 "and pairs in both sets). Cells: 15 deg of mean rotator x 10 deg of mean "
+                 "elevation, at least 100 pairs; per cell a Huber fit of Δ(need) on ΔRot and "
+                 "ΔEl, formal (not night-clustered) errors; chained from 0 at rotator 0 deg "
+                 "within each elevation band. The 25-35 deg band has too few rotator pairs. "
+                 "Source: make_figures.py fig_rot_by_el.",
+                 title="Visit Pairs: Rotator Curves by Elevation")
+
+
+def s_model_2d(slide):
+    slide_16_cross(slide)
+    add_subtitle(slide, "Draft: to be redone in the MTHexapod LUT polynomial form",
+                 top_in=4.85, size_pt=11)
+
+
+def placeholder(slide, title, text):
+    set_title(slide, title)
+    body = body_placeholder(slide)
+    if body is not None:
+        body.text_frame.text = text
+
+
+def s_model_2d_proj(slide):
+    placeholder(slide, "Elevation × Rotator Fit: Camera Hexapod",
+                "To draft: the 5 Camera DOF vs. rotator angle in elevation bins, with the "
+                "2D fit (MTHexapod polynomial form) overlaid. Needs the LUT study.")
+
+
+def s_lut_v24(slide):
+    placeholder(slide, "Proposed LUT: v23 and New ΔLUT",
+                "To draft: the v23 Camera hexapod LUT and the new ΔLUT from v23 post pairs, "
+                "5 DOF across and 2 rows. Needs the LUT study.")
+
+
+ORDER = ["title", "intro", "bounce_samples", "bounce_z7", "bounce_dz_sequence",
+         "bounce_aba", "bounce_dz17", "bounce_state", "bounce_cam", "bounce_m2hex",
+         "bounce_dz", "bounce_m1m3", "bounce_m2modes", "bounce_fwhm", "pairs_method",
+         "pairs_state", "pairs_elev_fit", "pairs_rot_fit", "pairs_chain",
+         "pairs_cam_epochs", "pairs_m2hex_epochs", "pairs_m1m3_epochs",
+         "pairs_m2modes_epochs", "cmp_cam", "cmp_m2hex", "cmp_m1m3", "cmp_m2modes",
+         "pairs_rot_by_el", "model_2d", "model_2d_proj", "lut_v24", "installation"]
+OBSOLETE = ["old_elev_vs_bounce", "old_rot_vs_bounce", "old_proposed", "old_coeffs"]
+# Tags for the 21-slide deck of 2026-12-15, applied once to an untagged deck.
+FIRST_TAGS = ["title", "intro", "bounce_samples", "bounce_z7", "bounce_dz_sequence",
+              "bounce_aba", "bounce_dz17", "bounce_state", "bounce_cam", "bounce_fwhm",
+              "pairs_method", "pairs_state", "pairs_elev_fit", "pairs_rot_fit",
+              "pairs_cam_epochs", "model_2d", "old_elev_vs_bounce", "old_rot_vs_bounce",
+              "old_proposed", "old_coeffs", "installation"]
+
+DRAFTED = {"intro": slide_02_introduction, "bounce_samples": slide_03_bounce_samples,
+           "bounce_z7": slide_04_donuts_to_dz, "bounce_dz_sequence": slide_05_dz_sequence,
+           "bounce_aba": slide_06_aba, "bounce_dz17": slide_07_aba_dz17,
+           "bounce_state": slide_08_state_recovery, "bounce_cam": s_bounce_cam,
+           "bounce_m2hex": s_bounce_m2hex, "bounce_dz": s_bounce_dz,
+           "bounce_m1m3": s_bounce_m1m3, "bounce_m2modes": s_bounce_m2modes,
+           "bounce_fwhm": slide_10_bounce_fwhm, "pairs_method": s_pairs_method,
+           "pairs_state": s_pairs_state, "pairs_elev_fit": s_pairs_elev_fit,
+           "pairs_rot_fit": s_pairs_rot_fit, "pairs_chain": s_pairs_chain,
+           "pairs_cam_epochs": s_pairs_cam_epochs, "pairs_m2hex_epochs": s_pairs_m2hex_epochs,
+           "pairs_m1m3_epochs": s_pairs_m1m3_epochs,
+           "pairs_m2modes_epochs": s_pairs_m2modes_epochs, "cmp_cam": s_cmp_cam,
+           "cmp_m2hex": s_cmp_m2hex, "cmp_m1m3": s_cmp_m1m3, "cmp_m2modes": s_cmp_m2modes,
+           "pairs_rot_by_el": s_pairs_rot_by_el, "model_2d": s_model_2d,
+           "model_2d_proj": s_model_2d_proj, "lut_v24": s_lut_v24,
+           "installation": slide_21_installation}
+
+
+def delete_slide(prs, slide):
+    ids = prs.slides._sldIdLst
+    for sld in list(ids):
+        if prs.part.related_part(sld.rId) is slide.part:
+            prs.part.drop_rel(sld.rId)
+            ids.remove(sld)
+            return
+
+
+def sync_structure(prs):
+    """Tag an untagged deck, add missing slides, drop obsolete ones, order by ORDER.
+
+    Slides without a tag (added by hand) stay after the tagged slide they follow.
+    """
+    if not any(slide_tag(s) for s in prs.slides):
+        assert len(prs.slides) == len(FIRST_TAGS), "untagged deck of unexpected length"
+        for sl, tag in zip(prs.slides, FIRST_TAGS):
+            set_tag(sl, tag)
+    for sl in list(prs.slides):
+        if slide_tag(sl) in OBSOLETE:
+            delete_slide(prs, sl)
+    present = {slide_tag(s) for s in prs.slides}
+    layout = next(s for s in prs.slides if slide_tag(s) == "intro").slide_layout
+    number_src = next(s for s in prs.slides if slide_tag(s) == "intro")
+    for tag in ORDER:
+        if tag not in present:
+            sl = prs.slides.add_slide(layout)
+            for shape in number_src.placeholders:
+                if shape.placeholder_format.type == 13:  # SLIDE_NUMBER
+                    sl.shapes._spTree.append(copy.deepcopy(shape._element))
+            sl.notes_slide.notes_text_frame.text = "Brief: added in round 2 (2026-12-15)"
+            set_tag(sl, tag)
+    ids = prs.slides._sldIdLst
+    entries = list(ids)
+    groups, current = {}, None
+    for sld, sl in zip(entries, prs.slides):
+        tag = slide_tag(sl)
+        if tag:
+            current = tag
+            groups[tag] = [sld]
+        else:
+            groups.setdefault(current, []).append(sld)
+    for sld in entries:
+        ids.remove(sld)
+    for tag in ORDER:
+        for sld in groups.get(tag, []):
+            ids.append(sld)
+    for tag, members in groups.items():
+        if tag not in ORDER:
+            for sld in members:
+                ids.append(sld)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("slides", type=int, nargs="+", help="slide numbers to draft")
+    parser.add_argument("slides", nargs="*", help="slide tags to draft, or 'all'")
     parser.add_argument("--deck", type=pathlib.Path, default=DECK)
-    parser.add_argument("--insert-after", type=int, default=None,
-                        help="first insert a new slide after this one (renumbers later "
-                             "slides; update DRAFTED to match)")
-    parser.add_argument("--brief", default="", help="brief for the inserted slide")
     args = parser.parse_args()
 
     prs = Presentation(args.deck)
-    if args.insert_after:
-        insert_slide_after(prs, args.insert_after, args.brief)
-    for number in args.slides:
-        DRAFTED[number](prs.slides[number - 1])
+    sync_structure(prs)
+    tags = list(DRAFTED) if args.slides == ["all"] else args.slides
+    by_tag = {slide_tag(s): s for s in prs.slides}
+    for tag in tags:
+        DRAFTED[tag](by_tag[tag])
     for slide in prs.slides:
         prune_images(slide)
+    # Added slides are named slide<N+1>.xml, which can collide with an existing part after
+    # a deletion; renumber every slide part in deck order (temporary names first).
+    for n, slide in enumerate(prs.slides, 1):
+        slide.part.partname = PackURI(f"/ppt/slides/tmp_slide{n}.xml")
+    for n, slide in enumerate(prs.slides, 1):
+        slide.part.partname = PackURI(f"/ppt/slides/slide{n}.xml")
     prs.save(args.deck)
-    print(f"Drafted slides {args.slides} in {args.deck}")
+    print(f"Drafted {tags} in {args.deck}; {len(prs.slides)} slides")
+    for n, sl in enumerate(prs.slides, 1):
+        print(n, slide_tag(sl), sl.shapes.title.text if sl.shapes.title else "")
 
 
 if __name__ == "__main__":
