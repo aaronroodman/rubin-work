@@ -1,11 +1,10 @@
-"""Build the AOS LUT slide deck from Aaron's Rubin-template draft.
+"""Draft slides into the AOS LUT deck, ``aos_lut_deck.pptx`` beside this script.
 
-Reads ``AOS LUT.pptx`` (Aaron's slide briefs) from the deck folder under the data root
-and writes ``aos_lut_deck_vNN.pptx`` beside it. Each drafted slide gets its body text
-replaced; Aaron's brief for that slide moves to the speaker notes. Slides not yet
-drafted are left as they are.
+The deck goes back and forth with Aaron through git, so this edits it in place and only
+the slides named on the command line. Each drafted slide gets its body text replaced;
+Aaron's brief for that slide moves to the speaker notes.
 
-Run: ``python notes/20261213-aos-lut-deck/build_deck.py --version 1``
+Run: ``python notes/20261213-aos-lut-deck/build_deck.py 3 4``
 """
 
 import argparse
@@ -15,9 +14,7 @@ from pptx import Presentation
 from pptx.oxml.ns import qn
 from pptx.util import Pt
 
-DECK_DIR = pathlib.Path(
-    "/sdf/group/rubin/u/roodman/LSST/rubin-work/notes/20261213-aos-lut-deck")
-TEMPLATE = DECK_DIR / "AOS LUT.pptx"
+DECK = pathlib.Path(__file__).resolve().parent / "aos_lut_deck.pptx"
 
 # Indents and spacing copied from Aaron's draft slides (EMU and 1/100 pt).
 LEVEL_MARGIN = {0: 285750, 1: 742950, 2: 1200150}
@@ -51,6 +48,10 @@ def set_body(slide, items, size_pt=None):
         ppr = para._p.get_or_add_pPr()
         ppr.set("marL", str(LEVEL_MARGIN[level]))
         ppr.set("indent", str(LEVEL_INDENT))
+        # tf.clear() keeps the first paragraph's pPr; a second spcAft makes PowerPoint
+        # ask for a repair.
+        for old in ppr.findall(qn("a:spcAft")):
+            ppr.remove(old)
         spc = ppr.makeelement(qn("a:spcAft"), {})
         spc.append(spc.makeelement(qn("a:spcPts"), {"val": str(SPACE_AFTER)}))
         ppr.insert(0, spc)
@@ -91,16 +92,15 @@ DRAFTED = {2: slide_02_introduction}
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--version", type=int, required=True)
-    parser.add_argument("--template", type=pathlib.Path, default=TEMPLATE)
+    parser.add_argument("slides", type=int, nargs="+", help="slide numbers to draft")
+    parser.add_argument("--deck", type=pathlib.Path, default=DECK)
     args = parser.parse_args()
 
-    prs = Presentation(args.template)
-    for number, draft in DRAFTED.items():
-        draft(prs.slides[number - 1])
-    out = DECK_DIR / f"aos_lut_deck_v{args.version:02d}.pptx"
-    prs.save(out)
-    print(f"Wrote {out}")
+    prs = Presentation(args.deck)
+    for number in args.slides:
+        DRAFTED[number](prs.slides[number - 1])
+    prs.save(args.deck)
+    print(f"Drafted slides {args.slides} in {args.deck}")
 
 
 if __name__ == "__main__":
