@@ -358,6 +358,54 @@ def slide_07_aba_dz17(slide):
         "make_figures.py fig06b."))
 
 
+def slide_09_bounce_dof(slide):
+    set_title(slide, "Bounce Test Results: Camera Hexapod DOF")
+    keep_brief_and_drop_body(slide)
+    add_figure(slide, "fig09_bounce_dof.png", left_in=0.9, top_in=0.98, width_in=8.2)
+    add_caption(slide, "FAM and in-focus CWFS agree in trend. Elevation: CWFS/FAM 0.94 "
+                "for Cam dx, 0.62 to 0.74 for Cam dy, rx, ry. Rotator: CWFS is larger, "
+                "1.24 for Cam dx and 1.54 for Cam dy.",
+                top_in=4.42, left_in=0.7, width_in=8.6, size_pt=13)
+    add_notes(slide, (
+        "Each point is one (night, B position): the A-B-A ΔDZ of slide 6 recovered into "
+        "DOF, B against A. Elevation: bounce_aba d14s-batoid-22_12 (FAM) and "
+        "d14s-cwfs-22_12 (in-focus CWFS, corner sensors of the same FAM visits, linear "
+        "corner recovery), 22 DOF / 12 modes. Rotator: d14s-batoid-T724-cam_5_5 and "
+        "d14sr-batoid-T724multi-cam_5_5 (FAM) and their cwfs variants, Camera hexapod "
+        "5 DOF / 5 modes; older nights 2026-04-20 and 2026-05-13 at +60 deg, multi-angle "
+        "2026-12-05/06. Errors are the Monte Carlo errors of slide 6. CWFS/FAM is the "
+        "median ratio over legs where both are above 3 sigma (dimensionless; "
+        "aos/bounce run 20261213_bounce_report_fam_cwfs): elevation M2 dz 1.09, Cam dz "
+        "1.06, Cam dx 0.94, Cam dy 0.62, Cam rx 0.74, Cam ry 0.67; rotator (5/5) Cam dx "
+        "1.24, Cam dy 1.54, Cam ry 0.83. At 70 to 30 deg the FAM gives Cam dx -379 ± 42 "
+        "µm and Cam ry +0.0019 deg; at 0 to +60 deg rotator Cam dx about +1050 µm. "
+        "Tilts are plotted in 10^-3 deg. M2 dz and Cam dz are not separately measured "
+        "(MC correlation about -0.99); only their sum is. Source: make_figures.py "
+        "fig09."))
+
+
+def slide_10_bounce_fwhm(slide):
+    keep_brief_and_drop_body(slide)
+    add_figure(slide, "fig10_bounce_fwhm.png", left_in=0.6, top_in=1.0, width_in=8.8)
+    add_caption(slide, "Left uncorrected, the 70 to 30 deg change alone has a 0.29 arcsec "
+                "AOS FWHM, widening a 0.70 arcsec PSF to 0.76 arcsec. All but 0.03 to "
+                "0.07 arcsec of it is in DOF a LUT can set.",
+                top_in=4.18, left_in=0.7, width_in=8.6, size_pt=14)
+    add_notes(slide, (
+        "AOS FWHM: the PSF FWHM the wavefront change alone would add, from the ΔDZ "
+        "evaluated on a focal-plane grid (0.35 deg steps), converted per point with "
+        "ts_wep convertZernikesToPsfWidth and summed in quadrature over Zernikes, median "
+        "over the field (aos/code/aos_fwhm.py, the repo's one definition). Filled: the "
+        "measured A-B-A ΔDZ; hollow: the residual after the DOF fit (22/12 for "
+        "elevation, Camera 5/5 for rotator). Elevation (arcsec): 30 deg 0.288, 40 deg "
+        "0.134 / 0.144 / 0.136, 50 deg 0.184, 60 deg 0.075, 75 deg 0.048; residual "
+        "0.009 to 0.055. Rotator: ±30 deg 0.157, -60 deg 0.229, +60 deg 0.231 to 0.260; "
+        "residual 0.034 to 0.067. Quadrature with a 0.70 arcsec PSF: sqrt(0.70^2 + "
+        "0.29^2) = 0.76 arcsec. The measured ΔDZ includes its noise, so small changes "
+        "are biased up. In operations the closed loop removes much of this after the "
+        "first visit; the LUT sets the open-loop start. Source: make_figures.py fig10."))
+
+
 def insert_slide_after(prs, number, brief):
     """New slide after slide ``number``, same layout, with ``brief`` in its notes."""
     layout = prs.slides[number - 1].slide_layout
@@ -418,7 +466,8 @@ def slide_08_state_recovery(slide):
 
 DRAFTED = {2: slide_02_introduction, 3: slide_03_bounce_samples,
            4: slide_04_donuts_to_dz, 5: slide_05_dz_sequence, 6: slide_06_aba,
-           7: slide_07_aba_dz17, 8: slide_08_state_recovery}
+           7: slide_07_aba_dz17, 8: slide_08_state_recovery, 9: slide_09_bounce_dof,
+           10: slide_10_bounce_fwhm}
 
 
 def main():

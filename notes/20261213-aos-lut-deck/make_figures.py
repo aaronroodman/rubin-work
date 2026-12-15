@@ -374,6 +374,126 @@ def fig07():
     print(out, np.round(sig, 3).tolist())
 
 
+def bounce_state(variant):
+    st = pd.read_parquet(catalog.path("bounce_aba", variant) / "aba_state.parquet")
+    return st[st.kind == "dof"]
+
+
+CAM_DOF = [("Cam_dx", "Cam dx (µm)", 1.0), ("Cam_dy", "Cam dy (µm)", 1.0),
+           ("Cam_rx", "Cam rx (10⁻³ deg)", 1e3), ("Cam_ry", "Cam ry (10⁻³ deg)", 1e3)]
+ELEV_VARIANTS = {"FAM": ["d14s-batoid-22_12"], "in-focus CWFS": ["d14s-cwfs-22_12"]}
+ROT_VARIANTS = {"FAM": ["d14s-batoid-T724-cam_5_5", "d14sr-batoid-T724multi-cam_5_5"],
+                "in-focus CWFS": ["d14s-cwfs-T724-cam_5_5", "d14sr-cwfs-T724multi-cam_5_5"]}
+SOURCE_STYLE = {"FAM": dict(marker="o", color=COLOR_A, dx=-1.0),
+                "in-focus CWFS": dict(marker="s", color=COLOR_B, dx=1.0)}
+
+
+def fig09():
+    fig, axes = plt.subplots(2, 4, figsize=(9.4, 3.9), dpi=200)
+    fig.subplots_adjust(left=0.10, right=0.99, top=0.86, bottom=0.12, wspace=0.45,
+                        hspace=0.42)
+    for row, (variants, xcol, xlabel, ref) in enumerate((
+            (ELEV_VARIANTS, "b_elev_deg", "elevation (deg)", 70.0),
+            (ROT_VARIANTS, "b_rot_deg", "camera rotator angle (deg)", 0.0))):
+        for src, names in variants.items():
+            st = pd.concat([bounce_state(v) for v in names])
+            sty = SOURCE_STYLE[src]
+            for c, (dof, label, scale) in enumerate(CAM_DOF):
+                ax = axes[row, c]
+                d = st[st.name == dof]
+                ax.errorbar(d[xcol] + sty["dx"], d.delta * scale, d.err * scale,
+                            fmt=sty["marker"], ms=3.5, color=sty["color"], lw=0.8,
+                            capsize=0, label=src if (row, c) == (0, 0) else None)
+        for c, (dof, label, scale) in enumerate(CAM_DOF):
+            ax = axes[row, c]
+            ax.scatter([ref], [0], marker="o", s=22, facecolors="none", edgecolors="k",
+                       zorder=4, label="A: reference" if (row, c) == (0, 0) else None)
+            ax.axhline(0, color="0.75", lw=0.6)
+            ax.set_ylabel(label, fontsize=8.5)
+            ax.set_xlabel(xlabel, fontsize=8.5)
+            ax.tick_params(labelsize=7.5, length=2)
+            ax.grid(color="0.93", lw=0.5)
+            if row == 0:
+                ax.set_xlim(25, 80)
+            else:
+                ax.set_xlim(-72, 72)
+                ax.set_xticks([-60, -30, 0, 30, 60])
+    for row, text in enumerate(("Elevation (T720)", "Rotator (T724)")):
+        box = axes[row, 0].get_position()
+        fig.text(0.012, 0.5 * (box.y0 + box.y1), text, fontsize=9, ha="left",
+                 va="center", rotation=90, fontweight="bold")
+    handles, labels = axes[0, 0].get_legend_handles_labels()
+    fig.legend(handles, labels, fontsize=8, loc="upper center", ncol=3, frameon=False,
+               bbox_to_anchor=(0.5, 0.95))
+    fig.suptitle("Camera hexapod ΔDOF, B against A, per night and leg: FAM and in-focus "
+                 "CWFS; elevation 22/12, rotator Camera 5/5", fontsize=8.5, y=0.995)
+    out = OUT / "fig09_bounce_dof.png"
+    fig.savefig(out)
+    print(out)
+
+
+def leg_fwhm(variant):
+    """FWHM (arcsec, median over the focal plane) of each leg's ΔDZ, its fit and residual."""
+    from lsst.ts.wep.utils import convertZernikesToPsfWidth
+    from rubinwork.bounce import aba, analysis, legs
+    from rubinwork.common.utils import repo_root
+    from rubinwork.products.bounce_aba import reader
+    from rubinwork.products.fitted_smatrix import reader as fsm_reader
+
+    afw = analysis._aos_fwhm()
+    grid = afw.fp_grid()
+    vc = reader.variant_config(variant)
+    cfg = legs.resolve_config(*reader.mi_keys(variant),
+                              analysis_config=repo_root() / "aos" / "analysis_config.yaml")
+    rec = aba.make_recovery(vc["scheme"], cfg, ofc_config_dir=fsm_reader.ofc_config_dir(
+        *reader.fitted_smatrix(variant)))
+    d = pd.read_parquet(catalog.path("bounce_aba", variant) / "aba_dz.parquet")
+    xcol = "b_elev_deg" if "b_elev_deg" in d else "b_rot_deg"
+    rows = []
+    for (night, leg), g in d.groupby(["night", "leg"]):
+        x = g[xcol].iloc[0]
+        g = g.set_index(["k", "j"]).reindex(rec.svd.kj_grid)
+        f = {c: afw.fp_fwhm(rec.svd, rec.svd.iZs, g[c].values, grid,
+                            convertZernikesToPsfWidth) for c in ("delta", "resid")}
+        rows.append({"night": night, "leg": leg, "b_deg": x, **f})
+    return pd.DataFrame(rows)
+
+
+def fig10():
+    elev = leg_fwhm("d14s-batoid-22_12")
+    rot = pd.concat([leg_fwhm(v) for v in ROT_VARIANTS["FAM"]])
+    fig, axes = plt.subplots(1, 2, figsize=(9.4, 3.3), dpi=200, sharey=True)
+    fig.subplots_adjust(left=0.08, right=0.99, top=0.83, bottom=0.15, wspace=0.08)
+    for ax, t, ref, xlabel in ((axes[0], elev, 70.0, "elevation of B (deg); A = 70 deg"),
+                               (axes[1], rot, 0.0, "camera rotator angle of B (deg); "
+                                                   "A = 0 deg")):
+        ax.scatter(t.b_deg, t.delta, s=30, color=COLOR_B, marker="s", zorder=3,
+                   label="ΔDZ measured")
+        ax.scatter(t.b_deg, t.resid, s=30, facecolors="none", edgecolors="0.4",
+                   marker="s", zorder=3, label="residual after the DOF fit")
+        ax.scatter([ref], [0], s=30, facecolors="none", edgecolors="k", zorder=4,
+                   label="A: reference")
+        ax.set_xlabel(xlabel, fontsize=9.5)
+        ax.tick_params(labelsize=8.5, length=2)
+        ax.grid(color="0.93", lw=0.5)
+        ax.set_ylim(0, 0.32)
+    axes[0].set_xlim(25, 80)
+    axes[1].set_xlim(-72, 72)
+    axes[1].set_xticks([-60, -30, 0, 30, 60])
+    axes[0].set_ylabel("AOS FWHM of the change (arcsec)", fontsize=9.5)
+    axes[0].set_title("Elevation bounce (T720), 22 DOF / 12 modes", fontsize=9.5,
+                      loc="left")
+    axes[1].set_title("Rotator bounce (T724), Camera hexapod 5 DOF / 5 modes",
+                      fontsize=9.5, loc="left")
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, fontsize=8.5, loc="upper center", ncol=3, frameon=False,
+               bbox_to_anchor=(0.5, 0.985))
+    out = OUT / "fig10_bounce_fwhm.png"
+    fig.savefig(out)
+    print(out)
+    print(pd.concat([elev, rot]).round(3).to_string())
+
+
 if __name__ == "__main__":
     for name in sys.argv[1:]:
         globals()[name]()
