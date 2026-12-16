@@ -85,15 +85,19 @@ def compute(variant):
             for k in ("el_cuts", "rot_cuts")}
     args = (float(vc["max_dt_min"]), cuts["el_cuts"], cuts["rot_cuts"], list(vc["zk_noll"]))
     el_s, rot_s = vc["elevation_scheme"], vc["rotator_scheme"]
-    se_el = estimator(el_s)
-    p_el = VP.need_pairs(sci, ccd, se_el, int(el_s["n_modes"]), el_s["dof_set"], *args,
-                         list(range(10)))
-    if rot_s == el_s:
-        p_rot = p_el
-    else:
-        p_rot = VP.need_pairs(sci, ccd, estimator(rot_s), int(rot_s["n_modes"]),
-                              rot_s["dof_set"], *args, list(range(5, 10)),
-                              source_estimator=se_el, source_dof_set=el_s["dof_set"])
+    # The Trim is on the 22 DOF; a reduced scheme gets it projected into its kept DOF.
+    src = vc["trim_source"]
+    se_src = estimator(src)
+
+    def pairs_for(scheme, dofs):
+        same = scheme["dof_set"] == src["dof_set"]
+        return VP.need_pairs(sci, ccd, se_src if same else estimator(scheme),
+                             int(scheme["n_modes"]), scheme["dof_set"], *args, dofs,
+                             source_estimator=None if same else se_src,
+                             source_dof_set=src["dof_set"])
+
+    p_el = pairs_for(el_s, list(range(10)))
+    p_rot = p_el if rot_s == el_s else pairs_for(rot_s, list(range(5, 10)))
     # A pair in both sets is kept once, as an elevation pair (need_pairs keeps the first).
     pairs = pd.concat([p_el[p_el.kind == "elevation"].assign(scheme=el_s["dof_set"]),
                        p_rot[p_rot.kind == "rotator"].assign(scheme=rot_s["dof_set"])],

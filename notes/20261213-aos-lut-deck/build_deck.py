@@ -239,7 +239,8 @@ def slide_02_introduction(slide):
         (1, "Hexapod LUT: M2 and Camera positions vs. elevation, rotator angle, temperature"),
         (1, "M1M3 and M2 force LUTs: mirror figure vs. elevation, unchanged since LSSTCam began"),
         (1, "Closed-loop AOS (Trim) corrects what the LUT misses"),
-        (1, "Hexapod LUT history: 2025 from on-sky data; Dec 2025 (v23) from laser tracking"),
+        (1, "Hexapod LUT history: 2025 from on-sky data; Dec 2025 (v23) from laser tracking + "
+            "Camera optical alignment + on-sky rotator and elevation scans"),
         (0, "Bounce Tests: BLOCK-T720 and BLOCK-T724"),
         (1, "FAM triplets alternate A and B: elevation 70 vs. 60–30 deg; rotator 0 vs. ±30, ±60 deg"),
         (1, "Controlled, but few nights and few angles"),
@@ -257,8 +258,9 @@ def slide_02_introduction(slide):
 
 def slide_03_bounce_samples(slide):
     set_body(slide, [
-        (0, "FAM triplets (extra-, intra-focal, in-focus), each B between two A's"),
-        (0, "Donuts fit by Danish, unpaired, over the full focal plane"),
+        (0, "FAM triplets (extra-focal, intra-focal, in-focus), each B between two A's"),
+        (0, "Donuts fit by Danish, unpaired, sparse or dense mode, over the full focal "
+            "plane"),
         (1, "Danish 1.3: dense Zernikes, Noll 4–19 and 22–26"),
         (1, "Danish 1.4: sparse Zernikes, Noll 4–11, 14, 15, 20–22, 27, 28 (results here)"),
     ])
@@ -323,7 +325,7 @@ def slide_05_dz_sequence(slide):
     keep_brief_and_drop_body(slide)
     add_figure(slide, "fig05_dz_sequence.png", left_in=0.7, top_in=0.98, width_in=8.6)
     add_caption(slide, "DZ(2,5) steps cleanly; DZ(1,4) drifts 0.7 µm in A over 80 min, so "
-                "each B is compared with its neighbouring A visits",
+                "each B is compared with its neighboring A visits",
                 top_in=4.52, left_in=0.7, width_in=8.6, size_pt=14)
     add_notes(slide, (
         "BLOCK-T720 2026-04-19, all 24 visits (seq 273 to 356), filter i, alternating "
@@ -452,8 +454,10 @@ def figure_slide(slide, fig, caption, notes, title=None, width_in=8.6, top_in=0.
     add_figure(slide, fig, left_in=(10.0 - width_in) / 2, top_in=top_in, width_in=width_in)
     if caption_top is None:
         caption_top = top_in + width_in * h / w + 0.06
-    add_caption(slide, caption, top_in=caption_top, left_in=0.7, width_in=8.6,
-                size_pt=size_pt)
+    remove_named(slide, "caption")
+    if caption:
+        add_caption(slide, caption, top_in=caption_top, left_in=0.7, width_in=8.6,
+                    size_pt=size_pt)
     add_notes(slide, notes)
 
 
@@ -754,10 +758,12 @@ def add_subtitle(slide, text, top_in=0.95, size_pt=16):
 
 
 def bounce_group_slide(slide, fig, title, caption, notes):
+    """Figure as large as the slide allows; the caption goes to the notes."""
     set_title(slide, title)
     keep_brief_and_drop_body(slide)
-    add_subtitle(slide, SUBTITLE)
-    figure_slide(slide, fig, caption, notes, top_in=1.35)
+    remove_named(slide, "subtitle")
+    figure_slide(slide, fig, None, caption + "\n\n" + notes, top_in=0.98, width_in=9.6,
+                 max_bottom_in=5.12)
 
 
 BOUNCE_NOTES = ("Each point is one (night, B position): the A-B-A ΔDZ recovered into DOF, B "
@@ -820,15 +826,15 @@ def s_pairs_method(slide):
         (0, "Pair visits close in time where only elevation or camera rotator angle "
             "changes; bin the visit pairs by mean elevation or mean rotator angle"),
         (1, "Visits at most 5 min apart, in the same filter"),
-        (1, "Elevation pairs: elevation changes by ≥ 2.5 deg; 5 bins of mean elevation, "
-            "25 to 75 deg"),
+        (1, "Elevation pairs: elevation changes by ≥ 2.5 deg, rotator by < 5 deg; 5 bins "
+            "of mean elevation, 25 to 75 deg"),
         (1, "Rotator pairs: rotator changes by 2 to 15 deg, elevation by < 5 deg; 4 bins "
             "of mean rotator angle, edges −90, −30, −5, +20, +90 deg"),
         (0, "In each bin, fit the change in DOF vs. ΔEl or ΔRot"),
     ], size_pt={0: 16, 1: 14})
     fit_body(slide, 0.28, 1.0, 9.4, 2.35)
     remove_named(slide, "caption")
-    rows = [["Epoch", "Why this epoch", "Dates", "Elevation pairs", "Rotator pairs"],
+    rows = [["Epoch", "Conditions", "Dates", "Elevation pairs", "Rotator pairs"],
             ["old LUT", "LUT before the laser-tracker LUT", "Apr–Dec 2025",
              "63,019 on 102 nights", "39,597 on 114 nights"],
             ["v23 pre", "v23 LUT, before the S-matrix normalization change",
@@ -852,17 +858,17 @@ def s_pairs_method(slide):
 
 def s_pairs_state(slide):
     set_title(slide, "Science Visit Pairs: Optical State Determination")
-    add_flow(slide, ["v23 LUT", "+ ΔLUT\nLUT used − v23", "+ Trim\nclosed-loop offset",
-                     "+ R(Wavefront Deviation)\n4 corner sensors"], top_in=1.05,
+    add_flow(slide, ["v23 LUT", "+ ΔLUT\nLUT used − v23 LUT", "+ Trim\nclosed-loop offset",
+                     "+ SVD(Wavefront Deviation)\n4 corner sensors"], top_in=1.05,
              size_pt=11)
     set_body(slide, [
         (0, "The DOF for a visit is a combination of:"),
         (1, "the measured wavefront from the 4 corner wavefront sensors, converted to DOF: "
-            "R(Wavefront Deviation)"),
+            "SVD(Wavefront Deviation)"),
         (1, "the DOF Trim (offset): the accumulated difference from the LUT, built up by "
             "the AOS closed loop"),
         (1, "the difference between the LUT used and the v23 LUT (ΔLUT)"),
-        (0, "R: the SVD recovery of slide 8, 22 DOF with 12 modes kept, applied to the "
+        (0, "SVD(): the recovery of slide 8, 22 DOF with 12 v-modes kept, applied to the "
             "corner-sensor Zernikes of each visit"),
         (0, "Trim + ΔLUT are projected onto the same 12 modes, so all three terms are "
             "measured the same way"),
@@ -870,8 +876,8 @@ def s_pairs_state(slide):
     ], size_pt={0: 14, 1: 12.5})
     fit_body(slide, 0.28, 1.75, 9.4, 2.95)
     add_caption(slide, "For experts: the stored sensitivity matrix has the opposite sign "
-                "to the true one, so the needed DOF is + R(Wavefront Deviation), not "
-                "− R(Wavefront Deviation).", top_in=4.68, left_in=0.45, width_in=9.1,
+                "to the true one, so the needed DOF is + SVD(Wavefront Deviation), not "
+                "− SVD(Wavefront Deviation).", top_in=4.68, left_in=0.45, width_in=9.1,
                 size_pt=9)
     for shape in slide.shapes:
         if shape.name == "caption":
@@ -1021,9 +1027,9 @@ VPL_NOTE = ("ΔLUT from the visit_pairs_lut product, variant v23post-el22_12-rot
 def s_model_2d(slide):
     remove_named(slide, "subtitle")
     figure_slide(slide, "fig_poly_maps.png",
-                 "ΔLUT fit in the MTHexapod LUT polynomial (elevation × rotator), shown "
-                 "relative to 70 deg elevation and 0 deg rotator. Lines: where the bounces "
-                 "sample it.",
+                 "ΔLUT(e, t) = Σ c_ij e^i t^j, elevation e and rotator angle t in deg, over "
+                 "the (i, j) terms of each v23 axis (Cam dz: elevation only), with "
+                 "ΔLUT(70, 0) = 0. Lines: where the bounces sample it.",
                  VPL_NOTE + "Cam dx and Cam ry shown; all five on the next slides. Source: "
                  "make_figures.py fig_poly_maps.",
                  title="Visit Pairs: Elevation × Rotator ΔLUT")
@@ -1046,7 +1052,7 @@ def s_model_2d_proj(slide):
 def s_lut_v24(slide):
     keep_brief_and_drop_body(slide)
     figure_slide(slide, "fig_lut_v24.png",
-                 "v23 Camera hexapod LUT (grey) and v23 + ΔLUT (purple), anchored at 70 deg "
+                 "v23 Camera hexapod LUT (blue) and v23 + ΔLUT (orange), anchored at 70 deg "
                  "elevation, 0 deg rotator. Top: vs. elevation at rotator 0. Bottom: vs. "
                  "rotator at elevation 70 deg.",
                  VPL_NOTE + "v23: ts_config_mttcs v0.24.2 camera elevation_rotation_coeffs, "
@@ -1056,13 +1062,73 @@ def s_lut_v24(slide):
                  "sum is well measured. Source: make_figures.py fig_lut_v24.", title="Proposed LUT: v23 and v23 + ΔLUT")
 
 
+def s_bounce_modes_iq(slide):
+    set_title(slide, "Bounce Test Results: Mirror-Mode FWHM")
+    set_body(slide, [
+        (0, "Largest change in each bending mode over the 7 elevation bounce legs, B "
+            "against A = 70 deg, and the AOS FWHM of the wavefront it makes"),
+        (0, "All bending modes together: 0.03 to 0.09 arcsec AOS FWHM per leg"),
+        (1, "The hexapods cannot remove it, except the focus-like M1M3 B3 and M2 B5"),
+        (1, "Left out of a hexapod LUT, it adds in quadrature: 0.70 arcsec becomes "
+            "0.706 arcsec"),
+    ], size_pt={0: 13, 1: 12})
+    fit_body(slide, 0.28, 0.92, 9.4, 1.45)
+    remove_named(slide, "caption")
+    import re
+
+    import pandas as pd
+    t = pd.read_csv(FIGURES / "mode_iq_modes.csv")
+    t = t[~t["mode"].isin(["M1M3 B6", "M1M3 B7"])]
+    rows = [["Mode", "Largest change (µm)", "B elevation (deg)", "Night",
+             "Largest DZ terms, |DZ(k,j)| (µm)", "AOS FWHM (arcsec)"]]
+    for _, r in t.iterrows():
+        terms = [(k, abs(float(v))) for k, v in
+                 re.findall(r"(DZ\(\d+,\d+\)) ([+-][\d.]+)", r.dz_top)]
+        big = [x for x in terms if x[1] >= 0.005] or terms[:1]
+        dz = ", ".join(f"{k} {v:.3f}" for k, v in big)
+        rows.append([r["mode"], f"{r.delta_um:+.3f} ± {r.err_um:.3f}",
+                     r.leg.split("=")[1], str(r.night), dz, f"{r.fwhm_arcsec:.3f}"])
+    remove_named(slide, "table")
+    add_table(slide, rows, 0.45, 2.42, [0.95, 1.55, 1.05, 0.95, 3.7, 1.2], size_pt=9.5)
+    add_notes(slide, (
+        "bounce_aba d14s-batoid-22_12, aba_state: each mode's largest |change| over the "
+        "(night, leg) values, with its Monte Carlo error. DZ terms: the fitted sensitivity "
+        "matrix (fitted_smatrix sparse_with22) column times the change, the terms above "
+        "0.005 µm; magnitudes, since the stored S carries the opposite sign. AOS FWHM: "
+        "aos/code/aos_fwhm.py, median over the focal plane within 1.75 deg, ts_wep "
+        "convertZernikesToPsfWidth. M2 B4 (0.067 µm, 20260418) is DZ(1,9), field-constant "
+        "trefoil, 0.083 µm, 0.033 arcsec. M2 B2 is larger on one night (20260711). Per "
+        "leg, all 12 bending modes: 0.030 to 0.086 arcsec; after the best 10-DOF hexapod "
+        "correction the same to 0.001 arcsec. M1M3 B6 and B7 are below 0.001 µm and not "
+        "listed. Source: mode_iq.py."))
+
+
+def s_pairs_10_vs_22(slide):
+    keep_brief_and_drop_body(slide)
+    figure_slide(
+        slide, "fig_pairs_10_vs_22.png",
+        "10/10 and 22/12 ΔLUTs differ by 0.06 arcsec AOS FWHM (median, elevation 30–80 "
+        "deg, |rotator| ≤ 60 deg), the size of the 10/10 statistical error, 0.08 arcsec; "
+        "22/12 error 0.03 arcsec. Rotator pairs: Camera 5/5 in both.",
+        VPL_NOTE + "Compared with visit_pairs_lut v23post-el10_10-rot5_5@20261216. AOS "
+        "FWHM of the hexapod-DOF wavefront (fitted sensitivity matrix) of each ΔLUT, of "
+        "their difference, and of each fit's statistical error (rms over 40 draws from the "
+        "night-clustered covariance), zero at the anchor (70 deg, 0 deg). Elevation-pair "
+        "residual scatter, nMAD: M2 dx 860 µm (10/10) against 40 µm (22/12); Cam dx 629 "
+        "against 200 µm. 10/10 keeps every hexapod mode, including the weak decenter and "
+        "tilt combinations. Max on that grid: difference 0.23, 10/10 error 0.18, 22/12 "
+        "error 0.08 arcsec. Source: mode_iq.py.",
+        title="Elevation Pairs: 10/10 against 22/12", max_bottom_in=4.3)
+
+
 ORDER = ["title", "intro", "bounce_samples", "bounce_z7", "bounce_dz_sequence",
          "bounce_aba", "bounce_dz17", "bounce_state", "bounce_cam", "bounce_m2hex",
-         "bounce_dz", "bounce_m1m3", "bounce_m2modes", "bounce_fwhm", "pairs_method",
-         "pairs_state", "pairs_elev_fit", "pairs_rot_fit", "pairs_chain",
+         "bounce_dz", "bounce_m1m3", "bounce_m2modes", "bounce_modes_iq", "bounce_fwhm",
+         "pairs_method", "pairs_state", "pairs_elev_fit", "pairs_rot_fit", "pairs_chain",
          "pairs_cam_epochs", "pairs_m2hex_epochs", "pairs_m1m3_epochs",
          "pairs_m2modes_epochs", "cmp_cam", "cmp_m2hex", "cmp_m1m3", "cmp_m2modes",
-         "pairs_rot_by_el", "model_2d", "model_2d_proj", "lut_v24", "installation"]
+         "pairs_rot_by_el", "model_2d", "model_2d_proj", "lut_v24", "pairs_10_vs_22",
+         "installation"]
 OBSOLETE = ["old_elev_vs_bounce", "old_rot_vs_bounce", "old_proposed", "old_coeffs"]
 # Tags for the 21-slide deck of 2026-12-15, applied once to an untagged deck.
 FIRST_TAGS = ["title", "intro", "bounce_samples", "bounce_z7", "bounce_dz_sequence",
@@ -1086,6 +1152,7 @@ DRAFTED = {"intro": slide_02_introduction, "bounce_samples": slide_03_bounce_sam
            "cmp_m2hex": s_cmp_m2hex, "cmp_m1m3": s_cmp_m1m3, "cmp_m2modes": s_cmp_m2modes,
            "pairs_rot_by_el": s_pairs_rot_by_el, "model_2d": s_model_2d,
            "model_2d_proj": s_model_2d_proj, "lut_v24": s_lut_v24,
+           "bounce_modes_iq": s_bounce_modes_iq, "pairs_10_vs_22": s_pairs_10_vs_22,
            "installation": slide_21_installation}
 
 

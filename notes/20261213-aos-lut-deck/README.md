@@ -1,6 +1,6 @@
 # AOS LUT slide deck
 
-> **Status:** draft, round 2 (32 slides); only `installation` is left to revamp · **Last updated:** 2026-12-15
+> **Status:** draft, round 3 (34 slides); only `installation` is left to revamp · **Last updated:** 2026-12-15
 
 The deck proposing a new Camera hexapod look-up table (LUT) from the bounce tests and the
 science-visit pairs. `aos_lut_deck.pptx` is on Aaron's Rubin template; his slide briefs
@@ -11,12 +11,16 @@ numbers behind the slide.
 
 - `aos_lut_deck.pptx` — the deck, passed between s3df and the laptop through git.
 - `build_deck.py` — drafts slides in place by tag: `python notes/20261213-aos-lut-deck/build_deck.py bounce_cam pairs_chain`
-  (`all` redrafts every slide). Each slide carries `[slide: <tag>]` in its notes; the
+  (`all` redrafts every slide: do not use it once Aaron has edited slides by hand; it
+  overwrote his slide 2 and 3 wording on 2026-12-15, restored the same day). Each slide carries `[slide: <tag>]` in its notes; the
   script adds slides missing from `ORDER`, deletes `OBSOLETE` ones and orders the rest,
   keeping untagged (hand-added) slides after the slide they follow. Only the slides named
   are redrafted, so Aaron's edits elsewhere survive.
 - `make_figures.py` — the figures, `python notes/20261213-aos-lut-deck/make_figures.py fig06 fig09`.
   PNGs go to `figures/` in the deck folder under the data root, not git.
+- `mode_iq.py` — the numbers for `bounce_modes_iq` and `pairs_10_vs_22`: each bending
+  mode's largest bounce change, its DZ terms and AOS FWHM; the 10/10 against 22/12 ΔLUT
+  as an AOS FWHM, with each fit's statistical error. CSVs and the figure go to `figures/`.
 - `render_deck.py` — renders slides to `/tmp/claude_lo2/slideNN.png` for a fit check, with
   LibreOffice in `/sdf/group/rubin/u/roodman/envs/libreoffice_sif/libreoffice.sif`
   (conda-forge has no linux-64 LibreOffice). LibreOffice substitutes a wider font.
@@ -37,11 +41,13 @@ Order and tags: `ORDER` in `build_deck.py`.
 | bounce_aba, bounce_dz17 | A–B–A on DZ(2,5); DZ(1,7) repeatability | `bounce_aba d14s-batoid-22_12` |
 | bounce_state | DZ to DOF, singular values | 22/12 on `fitted_smatrix sparse_with22` |
 | bounce_cam, _m2hex, _dz, _m1m3, _m2modes | bounce DOF, FAM and in-focus CWFS | `bounce_aba` FAM and cwfs variants |
+| bounce_modes_iq | largest change of each bending mode, its DZ terms and AOS FWHM | `mode_iq.py` on `bounce_aba d14s-batoid-22_12` |
 | bounce_fwhm | AOS FWHM of the change | `aos/code/aos_fwhm.py` |
 | pairs_method … pairs_m2modes_epochs | pairs method, need, per-bin fits, chaining, epochs | elevation_pairs and rotator_pairs runs of 20261209 |
 | cmp_cam, _m2hex, _m1m3, _m2modes | v23 post pairs against the FAM bounce, all 22 DOF | as above, plus `bounce_aba` |
 | pairs_rot_by_el | Cam dx, Cam rx vs. rotator by elevation band | cross_term run 20261213 pair set |
 | model_2d, model_2d_proj, lut_v24 | polynomial ΔLUT maps, rotator projections by elevation band, v23 against v23 + ΔLUT | `visit_pairs_lut v23post-el22_12-rot5_5` |
+| pairs_10_vs_22 | ΔLUT from 10/10 elevation pairs against 22/12, as AOS FWHM | both `visit_pairs_lut` variants, `mode_iq.py` |
 
 ## Decisions
 
@@ -65,11 +71,21 @@ Order and tags: `ORDER` in `build_deck.py`.
   `v23post-22_12` (builds 20261215: both sets in 22/12, no constant; 20261216: as now) is
   retired.
 - M2 hexapod and mirror modes: the bounce vs. pairs slides (cmp_*) are enough (Aaron).
-- Aaron may switch the elevation pairs to 10/10 (a new `visit_pairs_lut` variant).
+- Aaron to choose 10/10 or 22/12 elevation pairs. Built: `visit_pairs_lut
+  v23post-el10_10-rot5_5@20261216`. Over elevation 30–80 deg, |rotator| ≤ 60 deg, the two
+  ΔLUTs differ by 0.058 arcsec AOS FWHM (median; max 0.23), about the 10/10 statistical
+  error (median 0.078, max 0.18 arcsec); 22/12 error median 0.030, max 0.084 arcsec.
+  10/10 elevation-pair residual nMAD: M2 dx 860 µm against 40 µm (22/12), Cam dx 629
+  against 200 µm, because 10/10 keeps the weak hexapod modes. A 10-DOF scheme with fewer
+  modes (e.g. 10/8) was not built.
 
 The v23 evaluation is validated in `aos/hexapod_lut_check` (answered 2026-12-15).
 
 ## Open, for Aaron
+
+- Mirror modes (slide 14): Aaron named M2 B4 (0.067 µm, DZ(1,9) 0.083 µm, 0.033
+  arcsec) as the largest; by amplitude and FWHM M2 B2 is larger on one night (20260711,
+  0.120 µm, DZ(1,5) 0.170 µm, 0.047 arcsec).
 
 - Check the LUT history line on slide 2 and slide 21 as a whole: the MTHexapod
   compensation form (whether a cos e × rotator cross term can be represented) and the
@@ -86,6 +102,9 @@ The v23 evaluation is validated in `aos/hexapod_lut_check` (answered 2026-12-15)
   hide the point; replaced by the night-to-night panels.
 - Donut stamps on slide 4: the d14 sparse processing stores no stamps
   (`donutBlitzFamResults` tables only).
+- Drawing the ΔLUT statistical error with `multivariate_normal` on the native-unit
+  covariance (diagonal spans ~12 decades) gave absurd FWHM; `mode_iq.py` samples in
+  correlation form.
 - Redrafting used to leave orphan images (deck grew to 2.3 MB) and duplicate table titles;
   `prune_images` and named shapes fix both.
 - Deleting then adding slides with python-pptx gives duplicate part names (a corrupt

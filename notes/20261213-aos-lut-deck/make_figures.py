@@ -456,8 +456,11 @@ STUDY = pathlib.Path("/sdf/group/rubin/u/roodman/LSST/rubin-work/studies/aos")
 EL_RUN = "elevation_pairs/20261209_bins5_d14s_22_12_dt5min_del2p5_noaz_{}_proj"
 ROT_RUN = "rotator_pairs/20261209_bins4_d14s_cam_5_5_dt5min_drot2to15_del5_{}"
 CROSS_RUN = STUDY / "rotator_pairs/20261213_cross_term_22_12"
-EPOCHS = [("old", "old LUT", "#7F7F7F"), ("v23pre", "v23, pre 2026-04-19", "#6C8EBF"),
-          ("v23post", "v23, post 2026-04-19", "#7B3FA0")]
+# Epoch colours, the same on every slide (validated for colour-vision deficiency).
+EPOCH_COLOR = {"old": "#2A6FDB", "v23pre": "#E8710A", "v23post": "#C2185B"}
+EPOCHS = [("old", "old LUT", EPOCH_COLOR["old"]),
+          ("v23pre", "v23, pre 2026-04-19", EPOCH_COLOR["v23pre"]),
+          ("v23post", "v23, post 2026-04-19", EPOCH_COLOR["v23post"])]
 EL_BINS = [(25, 35), (35, 45), (45, 55), (55, 65), (65, 75)]
 ROT_BINS = [(-90, -30), (-30, -5), (-5, 20), (20, 90)]
 CAM = [(5, "Cam dz", "µm", 1.0), (6, "Cam dx", "µm", 1.0), (7, "Cam dy", "µm", 1.0),
@@ -590,11 +593,11 @@ def fig_pairs_vs_bounce(kind, out_name):
         xlabel, title = "camera rotator angle (deg)", "Rotator: pairs and bounce"
     for ax, (dof, label, unit, scale) in zip(axes, dofs):
         v, err = chain_curve(sl, f"dof{dof}", x, x0)
-        ax.fill_between(x, (v - err) * scale, (v + err) * scale, color="#7B3FA0",
+        ax.fill_between(x, (v - err) * scale, (v + err) * scale, color=EPOCH_COLOR["v23post"],
                         alpha=0.18, lw=0)
-        ax.plot(x, v * scale, color="#7B3FA0", lw=1.4, label="pairs, chained (v23 post)")
+        ax.plot(x, v * scale, color=EPOCH_COLOR["v23post"], lw=1.4, label="pairs, chained (v23 post)")
         m = cross_model("v23post", dof, *model_args(x))[0]
-        ax.plot(x, m * scale, color="#7B3FA0", lw=1.0, ls="--",
+        ax.plot(x, m * scale, color=EPOCH_COLOR["v23post"], lw=1.0, ls="--",
                 label="pairs, joint El × Rot model")
         for src, names in variants.items():
             st = pd.concat([bounce_state(vv) for vv in names])
@@ -676,7 +679,7 @@ ROT_ROW = {"FAM": ["d14s-batoid-T724-cam_5_5", "d14sr-batoid-T724multi-cam_5_5"]
 
 
 def panel_grid(n_panels, n_rows_extra=0, height=3.9):
-    ncol = 5 if n_panels in (5, 10) else 4
+    ncol = {5: 3, 10: 5, 7: 4, 8: 4, 4: 2}.get(n_panels, 4)
     nrow = int(np.ceil(n_panels / ncol))
     fig, axes = plt.subplots(nrow, ncol, figsize=(9.4, height), dpi=200, squeeze=False)
     for ax in axes.ravel()[n_panels:]:
@@ -720,7 +723,7 @@ def finish(fig, axes, out, ref_x=None, top=0.86, legend_y=0.985):
 def fig_bounce_group(group, out, rotator_row=False):
     dofs = GROUPS[group]
     n = len(dofs) * (2 if rotator_row else 1)
-    fig, axes = panel_grid(n, height=3.9 if (rotator_row or len(dofs) > 5) else 2.6)
+    fig, axes = panel_grid(n, height=4.4)
     for i, dof in enumerate(dofs):
         lab, unit, scale, name = dof_info(dof)
         ax = axes[i]
@@ -757,7 +760,7 @@ def fig_bounce_m2modes():
 
 
 def fig_bounce_dz():
-    fig, axes = plt.subplots(1, 3, figsize=(9.4, 3.0), dpi=200)
+    fig, axes = plt.subplots(1, 3, figsize=(9.6, 4.0), dpi=200)
     for ax, dof in zip(axes[:2], (0, 5)):
         lab, unit, scale, name = dof_info(dof)
         plot_bounce(ax, ELEV_VARIANTS, dof, "b_elev_deg", label=(dof == 0))
@@ -898,7 +901,7 @@ def fig_chain_demo():
 def fig_epochs_group(group, out, rotator_row=False):
     dofs = GROUPS[group]
     n = len(dofs) * (2 if rotator_row else 1)
-    fig, axes = panel_grid(n, height=3.9 if (rotator_row or len(dofs) > 5) else 2.6)
+    fig, axes = panel_grid(n, height=4.4)
     e = np.linspace(25, 75, 101)
     t = np.linspace(-70, 70, 141)
     for epoch, elabel, color in EPOCHS:
@@ -943,7 +946,7 @@ def fig_epochs_m2modes():
 def fig_cmp_group(group, out, rotator_row=False):
     dofs = GROUPS[group]
     n = len(dofs) * (2 if rotator_row else 1)
-    fig, axes = panel_grid(n, height=3.9 if (rotator_row or len(dofs) > 5) else 2.6)
+    fig, axes = panel_grid(n, height=4.4)
     e = np.linspace(25, 78, 107)
     t = np.linspace(-70, 70, 141)
     sl_e = bin_slopes("v23post", "elevation")
@@ -956,9 +959,9 @@ def fig_cmp_group(group, out, rotator_row=False):
                          "camera rotator angle (deg)"))
         for ax, sl, x, x0, variants, xcol, xlabel in rows:
             v, err = chain_curve(sl, f"dof{dof}", x, x0)
-            ax.fill_between(x, (v - err) * scale, (v + err) * scale, color="#7B3FA0",
+            ax.fill_between(x, (v - err) * scale, (v + err) * scale, color=EPOCH_COLOR["v23post"],
                             alpha=0.18, lw=0)
-            ax.plot(x, v * scale, color="#7B3FA0", lw=1.4,
+            ax.plot(x, v * scale, color=EPOCH_COLOR["v23post"], lw=1.4,
                     label="visit pairs, v23 post" if i == 0 else None)
             plot_bounce(ax, variants, dof, xcol, sources=("FAM",), label=(i == 0))
             style_panel(ax, lab, unit, xlabel)
@@ -1152,10 +1155,10 @@ def fig_lut_v24():
             ax = axes[row, c]
             v23 = polyval2d(ee, tt, c0)
             d, err = delta_model(co, cv, dof, ee, tt)
-            ax.plot(x, v23 * scale, color="0.45", lw=1.4, label="v23 LUT")
+            ax.plot(x, v23 * scale, color="#2A6FDB", lw=1.6, label="v23 LUT")
             ax.fill_between(x, (v23 + d - err) * scale, (v23 + d + err) * scale,
-                            color="#7B3FA0", alpha=0.2, lw=0)
-            ax.plot(x, (v23 + d) * scale, color="#7B3FA0", lw=1.4,
+                            color="#E8710A", alpha=0.25, lw=0)
+            ax.plot(x, (v23 + d) * scale, color="#E8710A", lw=1.6,
                     label="v23 + ΔLUT (v23 post pairs)")
             style_panel(ax, lab, unit, xlabel)
             ax.axhline(0, color="0.85", lw=0.5)
