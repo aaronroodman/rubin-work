@@ -34,3 +34,11 @@ variants:
     day_obs: [20260420, 20261114]
     elevation_scheme: {dof_set: hexapod_10, n_modes: 10}
     rotator_scheme: {dof_set: camera_hexapod_5, n_modes: 5}
+
+  v23post-el10_8-rot5_5:
+    description: >-
+      As v23post-el10_10-rot5_5, but 8 modes of the 10 hexapod DOF: the two weakest modes,
+      the nearly degenerate decenter and tilt combinations, are dropped.
+    day_obs: [20260420, 20261114]
+    elevation_scheme: {dof_set: hexapod_10, n_modes: 8}
+    rotator_scheme: {dof_set: camera_hexapod_5, n_modes: 5}

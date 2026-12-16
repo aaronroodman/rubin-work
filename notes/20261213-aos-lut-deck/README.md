@@ -1,6 +1,6 @@
 # AOS LUT slide deck
 
-> **Status:** draft, round 3 (34 slides); only `installation` is left to revamp · **Last updated:** 2026-12-15
+> **Status:** draft, round 3 (35 slides); only `installation` is left to revamp · **Last updated:** 2026-12-15
 
 The deck proposing a new Camera hexapod look-up table (LUT) from the bounce tests and the
 science-visit pairs. `aos_lut_deck.pptx` is on Aaron's Rubin template; his slide briefs
@@ -19,8 +19,8 @@ numbers behind the slide.
 - `make_figures.py` — the figures, `python notes/20261213-aos-lut-deck/make_figures.py fig06 fig09`.
   PNGs go to `figures/` in the deck folder under the data root, not git.
 - `mode_iq.py` — the numbers for `bounce_modes_iq` and `pairs_10_vs_22`: each bending
-  mode's largest bounce change, its DZ terms and AOS FWHM; the 10/10 against 22/12 ΔLUT
-  as an AOS FWHM, with each fit's statistical error. CSVs and the figure go to `figures/`.
+  mode's largest bounce change, its DZ terms and AOS FWHM; the 10/10 and 10/8 ΔLUTs against
+  22/12 as an AOS FWHM, with each fit's statistical error. CSVs and the figure go to `figures/`.
 - `render_deck.py` — renders slides to `/tmp/claude_lo2/slideNN.png` for a fit check, with
   LibreOffice in `/sdf/group/rubin/u/roodman/envs/libreoffice_sif/libreoffice.sif`
   (conda-forge has no linux-64 LibreOffice). LibreOffice substitutes a wider font.
@@ -47,7 +47,8 @@ Order and tags: `ORDER` in `build_deck.py`.
 | cmp_cam, _m2hex, _m1m3, _m2modes | v23 post pairs against the FAM bounce, all 22 DOF | as above, plus `bounce_aba` |
 | pairs_rot_by_el | Cam dx, Cam rx vs. rotator by elevation band | cross_term run 20261213 pair set |
 | model_2d, model_2d_proj, lut_v24 | polynomial ΔLUT maps, rotator projections by elevation band, v23 against v23 + ΔLUT | `visit_pairs_lut v23post-el22_12-rot5_5` |
-| pairs_10_vs_22 | ΔLUT from 10/10 elevation pairs against 22/12, as AOS FWHM | both `visit_pairs_lut` variants, `mode_iq.py` |
+| pairs_10_8 | the 10 hexapod DOF / 8 modes recovery, its singular values | `fitted_smatrix sparse_with22`, `visit_pairs_lut v23post-el10_8-rot5_5` |
+| pairs_10_vs_22 | ΔLUT from 10/10 and 10/8 elevation pairs against 22/12, as AOS FWHM | the three `visit_pairs_lut` variants, `mode_iq.py` |
 
 ## Decisions
 
@@ -71,13 +72,15 @@ Order and tags: `ORDER` in `build_deck.py`.
   `v23post-22_12` (builds 20261215: both sets in 22/12, no constant; 20261216: as now) is
   retired.
 - M2 hexapod and mirror modes: the bounce vs. pairs slides (cmp_*) are enough (Aaron).
-- Aaron to choose 10/10 or 22/12 elevation pairs. Built: `visit_pairs_lut
-  v23post-el10_10-rot5_5@20261216`. Over elevation 30–80 deg, |rotator| ≤ 60 deg, the two
-  ΔLUTs differ by 0.058 arcsec AOS FWHM (median; max 0.23), about the 10/10 statistical
-  error (median 0.078, max 0.18 arcsec); 22/12 error median 0.030, max 0.084 arcsec.
-  10/10 elevation-pair residual nMAD: M2 dx 860 µm against 40 µm (22/12), Cam dx 629
-  against 200 µm, because 10/10 keeps the weak hexapod modes. A 10-DOF scheme with fewer
-  modes (e.g. 10/8) was not built.
+- Aaron to choose the elevation-pair scheme for the proposed ΔLUT; the slides still use
+  22/12. Over elevation 30–80 deg, |rotator| ≤ 60 deg (AOS FWHM, arcsec, median / max):
+  10/10 − 22/12 0.058 / 0.23, about the 10/10 statistical error 0.078 / 0.18; 10/8 −
+  22/12 0.004 / 0.012; errors 22/12 0.030 / 0.084, 10/8 0.036 / 0.089. 10/10 keeps
+  v-modes 9 and 10 (singular value 0.050, M2 and Camera sideways together with M2 tilt),
+  which noise drives: elevation-pair nMAD M2 dx 860 µm against 40 µm (10/8 and 22/12).
+  Builds: `visit_pairs_lut v23post-el10_10-rot5_5@20261216`, `v23post-el10_8-rot5_5@20261216`.
+- `visit_pairs_lut/v23post-22_12` (retired name) still on disk: the delete was blocked by
+  the permission system; Aaron to remove it.
 
 The v23 evaluation is validated in `aos/hexapod_lut_check` (answered 2026-12-15).
 

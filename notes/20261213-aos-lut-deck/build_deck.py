@@ -1103,22 +1103,58 @@ def s_bounce_modes_iq(slide):
         "listed. Source: mode_iq.py."))
 
 
+def s_pairs_10_8(slide):
+    set_title(slide, "Elevation Pairs: 10 Hexapod DOF, 8 Modes")
+    set_body(slide, [
+        (0, "Recover the elevation pairs with the hexapods only: 10 DOF, no mirror "
+            "bending modes"),
+        (0, "Keep 8 of the 10 v-modes"),
+        (1, "Modes 9 and 10 move M2 and the Camera sideways together, with M2 tilt: "
+            "almost no wavefront change, so noise drives them"),
+        (1, "Mode 8, M2 dz against Cam dz, is kept, as in 22/12"),
+        (0, "Same scatter as 22/12: M2 dx 40 µm nMAD of the pair fit (10/10: 860 µm)"),
+        (0, "ΔLUT the same as 22/12 to 0.004 arcsec AOS FWHM (median)"),
+    ], size_pt={0: 14, 1: 12})
+    body = body_placeholder(slide)
+    body.left, body.top = Inches(0.28), Inches(1.0)
+    body.width, body.height = Inches(5.2), Inches(4.0)
+    remove_named(slide, "caption")
+    add_figure(slide, "fig_sv_hex10.png", left_in=5.55, top_in=1.15, width_in=4.2)
+    add_notes(slide, (
+        "visit_pairs_lut v23post-el10_8-rot5_5@20261216: elevation pairs recovered with "
+        "dof_set hexapod_10 and 8 v-modes (the Trim on the 22 DOF projected into them); "
+        "rotator pairs in Camera 5/5, as in the other variants. Singular values "
+        "(normalized, dimensionless; fitted_smatrix sparse_with22@20261114, range0.5_fwhm "
+        "normalization): 17.4, 6.17, 6.16, 3.50, 3.50, 1.54, 1.54, 0.160 kept; 0.050, "
+        "0.050 dropped. Elevation-pair residual nMAD (µm): M2 dx 40 (10/8), 40 (22/12), "
+        "860 (10/10); Cam dx 200, 200, 629. ΔLUT minus the 22/12 ΔLUT over elevation "
+        "30-80 deg, |rotator| <= 60 deg: AOS FWHM median 0.004, max 0.012 arcsec; largest "
+        "DOF differences Cam dy 5.9 µm, M2 dz 3.4 µm. Source: make_figures.py fig_sv_hex10, "
+        "mode_iq.py."))
+
+
 def s_pairs_10_vs_22(slide):
+    set_title(slide, "Elevation Pairs: 10/10, 10/8 vs. 22/12")
     keep_brief_and_drop_body(slide)
-    figure_slide(
-        slide, "fig_pairs_10_vs_22.png",
-        "10/10 and 22/12 ΔLUTs differ by 0.06 arcsec AOS FWHM (median, elevation 30–80 "
-        "deg, |rotator| ≤ 60 deg), the size of the 10/10 statistical error, 0.08 arcsec; "
-        "22/12 error 0.03 arcsec. Rotator pairs: Camera 5/5 in both.",
-        VPL_NOTE + "Compared with visit_pairs_lut v23post-el10_10-rot5_5@20261216. AOS "
-        "FWHM of the hexapod-DOF wavefront (fitted sensitivity matrix) of each ΔLUT, of "
-        "their difference, and of each fit's statistical error (rms over 40 draws from the "
-        "night-clustered covariance), zero at the anchor (70 deg, 0 deg). Elevation-pair "
-        "residual scatter, nMAD: M2 dx 860 µm (10/10) against 40 µm (22/12); Cam dx 629 "
-        "against 200 µm. 10/10 keeps every hexapod mode, including the weak decenter and "
-        "tilt combinations. Max on that grid: difference 0.23, 10/10 error 0.18, 22/12 "
-        "error 0.08 arcsec. Source: mode_iq.py.",
-        title="Elevation Pairs: 10/10 against 22/12", max_bottom_in=4.3)
+    remove_named(slide, "caption")
+    add_figure(slide, "fig_pairs_10_vs_22.png", left_in=0.2, top_in=0.98, width_in=7.0)
+    add_caption(slide, (
+        "AOS FWHM of the ΔLUT from each recovery of the elevation pairs, and of its "
+        "statistical error (top); of each hexapod-only ΔLUT minus the 22/12 one "
+        "(bottom).\n\nElevation 30–80 deg, |rotator| ≤ 60 deg, medians:\n"
+        "10/10 − 22/12: 0.058 arcsec, near the 10/10 error of 0.078 arcsec\n"
+        "10/8 − 22/12: 0.004 arcsec\n"
+        "Errors: 22/12 0.030, 10/8 0.036 arcsec\n\n"
+        "Rotator pairs: Camera 5/5 in all three."), top_in=1.1, left_in=7.3, width_in=2.5,
+        size_pt=11)
+    add_notes(slide, VPL_NOTE + (
+        "Compared with v23post-el10_10-rot5_5@20261216 and v23post-el10_8-rot5_5@20261216. "
+        "AOS FWHM of the hexapod-DOF wavefront (fitted sensitivity matrix) of each ΔLUT, "
+        "of the differences, and of each fit's statistical error (rms over 40 draws from "
+        "the night-clustered covariance), zero at the anchor (70 deg, 0 deg). Maxima over "
+        "that grid (arcsec): 10/10 − 22/12 0.23, 10/8 − 22/12 0.012; errors 22/12 0.084, "
+        "10/8 0.089, 10/10 0.18. The 10/10 noise is in modes 9 and 10 (see the previous "
+        "slide). Source: mode_iq.py."))
 
 
 ORDER = ["title", "intro", "bounce_samples", "bounce_z7", "bounce_dz_sequence",
@@ -1127,7 +1163,7 @@ ORDER = ["title", "intro", "bounce_samples", "bounce_z7", "bounce_dz_sequence",
          "pairs_method", "pairs_state", "pairs_elev_fit", "pairs_rot_fit", "pairs_chain",
          "pairs_cam_epochs", "pairs_m2hex_epochs", "pairs_m1m3_epochs",
          "pairs_m2modes_epochs", "cmp_cam", "cmp_m2hex", "cmp_m1m3", "cmp_m2modes",
-         "pairs_rot_by_el", "model_2d", "model_2d_proj", "lut_v24", "pairs_10_vs_22",
+         "pairs_rot_by_el", "model_2d", "model_2d_proj", "lut_v24", "pairs_10_8", "pairs_10_vs_22",
          "installation"]
 OBSOLETE = ["old_elev_vs_bounce", "old_rot_vs_bounce", "old_proposed", "old_coeffs"]
 # Tags for the 21-slide deck of 2026-12-15, applied once to an untagged deck.
@@ -1152,7 +1188,7 @@ DRAFTED = {"intro": slide_02_introduction, "bounce_samples": slide_03_bounce_sam
            "cmp_m2hex": s_cmp_m2hex, "cmp_m1m3": s_cmp_m1m3, "cmp_m2modes": s_cmp_m2modes,
            "pairs_rot_by_el": s_pairs_rot_by_el, "model_2d": s_model_2d,
            "model_2d_proj": s_model_2d_proj, "lut_v24": s_lut_v24,
-           "bounce_modes_iq": s_bounce_modes_iq, "pairs_10_vs_22": s_pairs_10_vs_22,
+           "bounce_modes_iq": s_bounce_modes_iq, "pairs_10_8": s_pairs_10_8, "pairs_10_vs_22": s_pairs_10_vs_22,
            "installation": slide_21_installation}
 
 

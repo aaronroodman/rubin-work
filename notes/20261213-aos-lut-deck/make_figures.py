@@ -374,6 +374,41 @@ def fig07():
     print(out, np.round(sig, 3).tolist())
 
 
+def fig_sv_hex10():
+    """Singular values of the 10 hexapod DOF, as the visit_pairs_lut 10/8 recovery uses."""
+    from rubinwork.products.fitted_smatrix import reader as fsm_reader
+
+    se = fsm_reader.state_estimator("sparse_with22", "20261114", dof_set="hexapod_10",
+                                    n_modes=8)
+    sig = np.asarray(se.S, float).ravel()
+    n_keep = 8
+    mode = np.arange(1, len(sig) + 1)
+    fig, ax = plt.subplots(figsize=(5.0, 3.6), dpi=200)
+    fig.subplots_adjust(left=0.15, right=0.97, top=0.90, bottom=0.14)
+    ax.axvspan(0.5, n_keep + 0.5, color=COLOR_A, alpha=0.08, lw=0)
+    ax.scatter(mode[:n_keep], sig[:n_keep], s=34, color=COLOR_A, zorder=3,
+               label=f"kept: {n_keep} modes")
+    ax.scatter(mode[n_keep:], sig[n_keep:], s=34, facecolors="none", edgecolors="0.45",
+               linewidths=1.2, zorder=3, label=f"set to zero: {len(sig) - n_keep} modes")
+    ax.annotate("M2 dz against Cam dz", (8, sig[7]), (4.2, 0.075), fontsize=9.5,
+                arrowprops=dict(arrowstyle="-", color="0.5", lw=0.7))
+    ax.text(9.55, sig[8] * 0.72, "M2 dx, dy, tilt\nagainst\nCam dx, dy", fontsize=9,
+            ha="center", va="top")
+    ax.set_yscale("log")
+    ax.set_ylim(0.008, 40)
+    ax.set_xlim(0.3, len(sig) + 0.7)
+    ax.set_xticks(mode)
+    ax.set_xlabel("v-mode (DOF combination)", fontsize=11)
+    ax.set_ylabel("singular value (normalized)", fontsize=11)
+    ax.tick_params(labelsize=10, length=2)
+    ax.grid(axis="y", which="major", color="0.92", lw=0.5)
+    ax.legend(fontsize=10, loc="upper right", frameon=False)
+    ax.set_title("Singular values of the 10 hexapod DOF", fontsize=12)
+    out = OUT / "fig_sv_hex10.png"
+    fig.savefig(out)
+    print(out, np.round(sig, 4).tolist())
+
+
 def bounce_state(variant):
     st = pd.read_parquet(catalog.path("bounce_aba", variant) / "aba_state.parquet")
     return st[st.kind == "dof"]

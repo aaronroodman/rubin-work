@@ -23,7 +23,8 @@ BOUNCE = "d14s-batoid-22_12"
 DOF22 = list(range(0, 17)) + list(range(30, 35))
 HEX = list(range(10))
 MIRROR = list(range(10, 17)) + list(range(30, 35))
-VARIANTS = {"22/12": "v23post-el22_12-rot5_5", "10/10": "v23post-el10_10-rot5_5"}
+VARIANTS = {"22/12": "v23post-el22_12-rot5_5", "10/10": "v23post-el10_10-rot5_5",
+            "10/8": "v23post-el10_8-rot5_5"}
 
 
 def mode_name(d):
@@ -132,10 +133,14 @@ def main():
             f = np.array([[fwhm(Shex @ dr[k, q]) for q in range(len(el))]
                           for k in range(n_draw)])
             t[f"fwhm_stat_{key}_arcsec"] = np.sqrt(np.mean(f ** 2, axis=0))
-        diff = D["10/10"] - D["22/12"]
-        t["fwhm_diff_arcsec"] = [fwhm(Shex @ x) for x in diff]
-        for d in HEX:
-            t[f"diff_dof{d}"] = diff[:, d]
+        for n in VARIANTS:
+            if n == "22/12":
+                continue
+            key = n.replace("/", "_")
+            diff = D[n] - D["22/12"]
+            t[f"fwhm_diff_{key}_arcsec"] = [fwhm(Shex @ x) for x in diff]
+            for d in HEX:
+                t[f"diff_{key}_dof{d}"] = diff[:, d]
         return t
 
     el, rot = np.meshgrid(np.arange(30, 81, 5.0), np.arange(-60, 61, 15.0))
@@ -152,37 +157,49 @@ def main():
     print("AOS FWHM over el 30-80 deg, |rot| <= 60 deg (arcsec): median / max")
     for c in [c for c in g if c.startswith("fwhm")]:
         print(f"  {c}: {g[c].median():.4f} / {g[c].max():.4f}")
-    print("10/10 - 22/12 ΔLUT, max |diff| on that grid (µm or deg):")
-    print(g[[f"diff_dof{d}" for d in HEX]].abs().max().round(5).to_string())
+    print("ΔLUT minus 22/12 ΔLUT, max |diff| on that grid (µm or deg):")
+    print(g[[c for c in g if c.startswith("diff_")]].abs().max().round(5).to_string())
     for name, t in (("modes", modes), ("legs", legs_t), ("dlut_grid", grid_t),
                     ("cut_el", cut_el), ("cut_rot", cut_rot)):
         t.to_csv(OUT / f"mode_iq_{name}.csv", index=False)
 
 
 def plot_cuts(cut_el, cut_rot, out):
-    """AOS FWHM of each ΔLUT, their difference and their statistical errors, on two cuts."""
-    fig, axes = plt.subplots(1, 2, figsize=(9.6, 3.9), dpi=200, sharey=True)
-    fig.subplots_adjust(left=0.08, right=0.99, top=0.80, bottom=0.14, wspace=0.06)
-    lines = [("fwhm_dlut_22_12_arcsec", "ΔLUT, 22/12 elevation pairs", "#2A6FDB", "-"),
-             ("fwhm_dlut_10_10_arcsec", "ΔLUT, 10/10 elevation pairs", "#E8710A", "-"),
-             ("fwhm_diff_arcsec", "ΔLUT 10/10 − ΔLUT 22/12", "#7B3FA0", "-"),
-             ("fwhm_stat_22_12_arcsec", "statistical error, 22/12", "#2A6FDB", "--"),
-             ("fwhm_stat_10_10_arcsec", "statistical error, 10/10", "#E8710A", "--")]
-    for ax, t, x, xlabel, title in (
-            (axes[0], cut_el, "el_deg", "elevation (deg)", "Camera rotator angle 0 deg"),
-            (axes[1], cut_rot, "rot_deg", "camera rotator angle (deg)", "Elevation 50 deg")):
-        for c, lab, color, ls in lines:
-            ax.plot(t[x], t[c], color=color, ls=ls, lw=2, label=lab)
-        ax.set_xlabel(xlabel, fontsize=11)
-        ax.set_title(title, fontsize=13)
-        ax.tick_params(labelsize=10, length=2)
-        ax.grid(color="0.93", lw=0.5)
-    axes[0].axvline(70, color="0.6", lw=0.8, ls=":")
-    axes[0].set_ylabel("AOS FWHM (arcsec)", fontsize=11)
-    axes[0].set_ylim(0, 0.5)
-    handles, labels = axes[0].get_legend_handles_labels()
-    fig.legend(handles, labels, fontsize=9.5, loc="upper center", ncol=3, frameon=False,
-               bbox_to_anchor=(0.5, 0.995))
+    """AOS FWHM on two cuts. Top: each ΔLUT and its statistical error. Bottom: each
+    hexapod-only ΔLUT minus the 22/12 one."""
+    schemes = [("22_12", "22/12", "#2A6FDB"), ("10_10", "10/10", "#E8710A"),
+               ("10_8", "10/8", "#1B9E77")]
+    fig, axes = plt.subplots(2, 2, figsize=(9.6, 5.2), dpi=200, sharex="col", sharey="row")
+    fig.subplots_adjust(left=0.08, right=0.99, top=0.86, bottom=0.10, wspace=0.05,
+                        hspace=0.12)
+    for col, (t, x, xlabel, title) in enumerate((
+            (cut_el, "el_deg", "elevation (deg)", "Camera rotator angle 0 deg"),
+            (cut_rot, "rot_deg", "camera rotator angle (deg)", "Elevation 50 deg"))):
+        top, bot = axes[0, col], axes[1, col]
+        for key, lab, color in schemes:
+            top.plot(t[x], t[f"fwhm_dlut_{key}_arcsec"], color=color, lw=2,
+                     label=f"ΔLUT, {lab} elevation pairs")
+            top.plot(t[x], t[f"fwhm_stat_{key}_arcsec"], color=color, lw=2, ls="--",
+                     label=f"statistical error, {lab}")
+            if key != "22_12":
+                bot.plot(t[x], t[f"fwhm_diff_{key}_arcsec"], color=color, lw=2,
+                         label=f"ΔLUT {lab} − ΔLUT 22/12")
+        top.set_title(title, fontsize=13)
+        bot.set_xlabel(xlabel, fontsize=11)
+        for ax in (top, bot):
+            ax.tick_params(labelsize=10, length=2)
+            ax.grid(color="0.93", lw=0.5)
+            if col == 0:
+                ax.axvline(70, color="0.6", lw=0.8, ls=":")
+    axes[0, 0].set_ylabel("AOS FWHM (arcsec)", fontsize=11)
+    axes[1, 0].set_ylabel("AOS FWHM of the\ndifference (arcsec)", fontsize=11)
+    axes[0, 0].set_ylim(0, 0.5)
+    axes[1, 0].set_ylim(0, 0.3)
+    h, lab = axes[0, 0].get_legend_handles_labels()
+    order = range(6)  # legend fills by column: one column per scheme
+    fig.legend([h[i] for i in order], [lab[i] for i in order], fontsize=9, loc="upper center",
+               ncol=3, frameon=False, bbox_to_anchor=(0.5, 1.0))
+    axes[1, 1].legend(fontsize=9, loc="upper center", frameon=False)
     fig.savefig(out)
     plt.close(fig)
     print(out)
