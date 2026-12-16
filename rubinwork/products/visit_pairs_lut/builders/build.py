@@ -70,6 +70,97 @@ def fit_axis(pairs, terms, y_col):
     return coef, cov_n, summary
 
 
+def wavefront_metric(se, n_modes):
+    """M = Gᵀ G for the hexapod DOF 0-9, G mapping a DOF change to the wavefront amplitudes
+    of the kept modes (singular value times v-mode amplitude), so rᵀ M r is the squared
+    wavefront of a DOF residual r in the fit's mode space [µm of wavefront per µm or deg]."""
+    G = np.zeros((n_modes, 10))
+    for d in range(10):
+        e = np.zeros(50)
+        e[d] = 1.0
+        G[:, d] = se.S[:n_modes] * se.get_vmodes_from_dofs(e)[:n_modes]
+    return G.T @ G
+
+
+def fit_joint_wavefront(pairs, terms_by_dof, M, norm_weights, ridge=1e-6, n_iter=15):
+    """One robust fit of every hexapod axis at once, weighted by the wavefront.
+
+    Each pair's residual is the 10-DOF vector r = Δneed − ΔLUT_model, and its size is
+    sqrt(rᵀ M r), the wavefront it leaves in the fit's modes. Huber weights per pair (on
+    that size, cut at 2 × its median), iterated. Directions M does not see (dropped modes)
+    get a small ridge on the coefficients in normalized DOF units (divided by
+    ``norm_weights``, the estimator's normalization of DOF 0-9), scaled to ``ridge`` × the
+    mean normalized diagonal, so the solution there is the smallest normalized motion.
+    Night-clustered sandwich covariance.
+
+    Returns ``{dof: (coef_native, cov_native, summary)}`` with the terms of
+    ``terms_by_dof[dof]`` (an intercept per DOF is fit and dropped).
+    """
+    y = pairs[[f"d_need_dof{d}" for d in range(10)]].to_numpy(float)
+    ok = np.isfinite(y).all(axis=1)
+    p, y = pairs[ok], y[ok]
+    e1, r1 = p.el_1_deg.to_numpy(), p.rot_1_deg.to_numpy()
+    e2, r2 = e1 + p.d_el_deg.to_numpy(), r1 + p.d_rot_deg.to_numpy()
+    D, idx, start = {}, {}, 0
+    for d in range(10):
+        terms = terms_by_dof[d]
+        D[d] = np.column_stack([np.ones(len(p)),
+                                hexapod_lut.poly_design(e2, r2, terms)
+                                - hexapod_lut.poly_design(e1, r1, terms)])
+        idx[d] = slice(start, start + D[d].shape[1])
+        start += D[d].shape[1]
+    n_par = start
+    w = np.ones(len(p))
+
+    def normal(w):
+        A = np.zeros((n_par, n_par))
+        for a in range(10):
+            Dw = D[a] * w[:, None]
+            for b in range(10):
+                if M[a, b] != 0:
+                    A[idx[a], idx[b]] = M[a, b] * (Dw.T @ D[b])
+        b_vec = np.concatenate([D[a].T @ (w * (y @ M[:, a])) for a in range(10)])
+        return A, b_vec
+
+    lam = None
+    for _ in range(n_iter):
+        A, b_vec = normal(w)
+        if lam is None:
+            nw2 = np.concatenate([np.full(D[d].shape[1], norm_weights[d] ** 2)
+                                  for d in range(10)])
+            lam = ridge * np.mean(np.diag(A) * nw2)
+            R = np.diag(lam / nw2)
+            for d in range(10):  # intercepts are not penalized
+                R[idx[d].start, idx[d].start] = 0.0
+        theta = np.linalg.solve(A + R, b_vec)
+        pred = np.column_stack([D[d] @ theta[idx[d]] for d in range(10)])
+        res = y - pred
+        rho = np.sqrt(np.einsum("ni,ij,nj->n", res, M, res))
+        cut = 2.0 * np.median(rho)
+        w_new = np.minimum(1.0, cut / np.maximum(rho, 1e-12))
+        if np.max(np.abs(w_new - w)) < 1e-4:
+            w = w_new
+            break
+        w = w_new
+    A, _ = normal(w)
+    Ainv = np.linalg.inv(A + R)
+    Mr = res @ M
+    score = np.concatenate([D[d] * (w * Mr[:, d])[:, None] for d in range(10)], axis=1)
+    g = pd.DataFrame(score).groupby(p.day_obs.to_numpy()).sum().to_numpy()
+    cov = Ainv @ (g.T @ g) @ Ainv
+    out = {}
+    for d in range(10):
+        sl = slice(idx[d].start + 1, idx[d].stop)
+        coef, cov_n = hexapod_lut.scaled_to_native(theta[sl], cov[sl, sl], terms_by_dof[d])
+        r = res[:, d]
+        out[d] = (coef, cov_n, {
+            "n_pairs": int(len(p)), "n_nights": int(p.day_obs.nunique()),
+            "n_terms": len(terms_by_dof[d]), "intercept": float(theta[idx[d].start]),
+            "huber_scale": float(cut),
+            "nmad_resid": float(1.4826 * np.median(np.abs(r - np.median(r))))})
+    return out
+
+
 def compute(variant):
     vc = reader.variant_config(variant)
     fsm_name, _, fsm_build = vc["fitted_smatrix"].partition("@")
@@ -104,6 +195,28 @@ def compute(variant):
                       ignore_index=True)
 
     base = hexapod_lut.load_config(tag=vc["base_lut_tag"])
+
+    def axis_terms(hexa, axis, c0):
+        if hexa == "camera":
+            return hexapod_lut.poly_terms(
+                c0.shape, rotation=axis not in vc["camera_elevation_only_axes"])
+        return [(i, 0) for i in range(1, int(vc["m2_elevation_degree"]) + 1)]
+
+    joint = None
+    if vc.get("fit_space", "dof") == "wavefront":
+        # Both hexapods in one fit to the wavefront of the elevation scheme's kept modes;
+        # every pair is used for every axis.
+        terms_by_dof = {}
+        for hexa in ("camera", "m2"):
+            sub = base[SUBCONFIG[hexa]]
+            for ai, axis in enumerate(hexapod_lut.AXES):
+                if axis in AXIS_DOF[hexa]:
+                    c0 = np.asarray(sub["elevation_rotation_coeffs"][ai], float)
+                    terms_by_dof[AXIS_DOF[hexa][axis]] = axis_terms(hexa, axis, c0)
+        se_el = estimator(el_s)
+        M = wavefront_metric(se_el, int(el_s["n_modes"]))
+        nw = np.asarray(se_el.normalization_weights, float)[:10]
+        joint = fit_joint_wavefront(pairs, terms_by_dof, M, nw, ridge=float(vc["ridge"]))
     coef_rows, cov_rows, summ_rows = [], [], []
     candidate = {}
     for hexa in ("camera", "m2"):
@@ -119,12 +232,11 @@ def compute(variant):
                 new_coeffs.append(c0.tolist())
                 continue
             dof = AXIS_DOF[hexa][axis]
-            if hexa == "camera":
-                terms = hexapod_lut.poly_terms(
-                    c0.shape, rotation=axis not in vc["camera_elevation_only_axes"])
+            terms = axis_terms(hexa, axis, c0)
+            if joint is None:
+                coef, cov, summary = fit_axis(use, terms, f"d_need_dof{dof}")
             else:
-                terms = [(i, 0) for i in range(1, int(vc["m2_elevation_degree"]) + 1)]
-            coef, cov, summary = fit_axis(use, terms, f"d_need_dof{dof}")
+                coef, cov, summary = joint[dof]
             # Constant: Δ = 0 at the anchor (elevation, rotator), since pairs fix only
             # differences.
             e0, t0 = (float(x) for x in vc["anchor"])

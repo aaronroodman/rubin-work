@@ -16,6 +16,10 @@ defaults:
   anchor: [70.0, 0.0]
   # The Trim covers these DOF; a scheme with fewer gets it projected into its kept DOF.
   trim_source: {dof_set: standard_22, n_modes: 12}
+  # How the ΔLUT is fit: "dof", each axis alone to its needed DOF; "wavefront", every axis
+  # of both hexapods in one fit, weighted by the wavefront of the kept modes.
+  fit_space: dof
+  ridge: 1.0e-6   # wavefront fit: penalty on directions the kept modes do not see
 
 variants:
   v23post-el22_12-rot5_5:
@@ -42,3 +46,13 @@ variants:
     day_obs: [20260420, 20261114]
     elevation_scheme: {dof_set: hexapod_10, n_modes: 8}
     rotator_scheme: {dof_set: camera_hexapod_5, n_modes: 5}
+
+  v23post-wf10_8:
+    description: >-
+      Both pair sets recovered in the 10 hexapod DOF / 8 modes (the Trim on the 22 DOF
+      projected), and both hexapods fit in one fit to the wavefront of those 8 modes, so
+      the M2 / Camera split of near-degenerate motion does not matter.
+    day_obs: [20260420, 20261114]
+    elevation_scheme: {dof_set: hexapod_10, n_modes: 8}
+    rotator_scheme: {dof_set: hexapod_10, n_modes: 8}
+    fit_space: wavefront

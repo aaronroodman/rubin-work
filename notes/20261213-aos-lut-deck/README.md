@@ -80,6 +80,19 @@ Order and tags: `ORDER` in `build_deck.py`.
   matches (Cam dy 71, Cam dx −522 µm). Not tension with the rotator pairs (an
   elevation-pairs-only 2D fit gives the same gap). Worth 0.007 arcsec AOS FWHM. Binned
   OLS against Huber differs by 20 µm for Cam dy at 30-40 deg (heavy tails).
+- Wavefront-space ΔLUT fit (2026-12-16, `visit_pairs_lut v23post-wf10_8`, builder
+  `fit_space: wavefront`): both pair sets in 10/8, all hexapod coefficients in one Huber
+  fit weighted by the 8-mode wavefront (M = GᵀG), ridge in normalized DOF on the dropped
+  directions. Scored by `wf_score.py` (AOS FWHM left after each ΔLUT, binned and chained
+  like the data, measurement = 10/8 needs of every pair). Median left over all rows:
+  0.064 (22/12 + 5/5), 0.065 (10/8 + 5/5), 0.059 arcsec (wavefront fit). Per rotator band
+  at 30-40 deg: 0.05-0.10 left for all three. Floor with an El-only M2 LUT and a free
+  Camera: 0.005-0.045 arcsec (elevation pairs), 0.03-0.14 (rotator pairs at ±60 deg), so
+  M2 elevation-only is not the limit; the Camera polynomial or the fit weighting is. In
+  10/8 the rotator pairs carry 1.5-3 arcsec of M2 motion that the Camera cancels.
+  Next: fit the polynomial to binned cell values in wavefront space (each cell weighted
+  equally); try more Camera cross terms with night-wise cross-validation; check the
+  35-45 deg band (0.33-0.45 arcsec left at ±60 deg rotator, few pairs).
 - M2 vs rotator (round 7): in 22/12 the M2 hexapod DOF from the elevation pairs depend on
   rotator band (M2 dx at 30 deg −150 to −30 µm), though the M2 ΔLUT is elevation-only.
   Possible M2/Camera decenter-tilt aliasing; not tested.
