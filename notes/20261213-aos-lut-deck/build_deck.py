@@ -1009,7 +1009,7 @@ def s_pairs_rot_by_el(slide):
                  title="Visit Pairs: Rotator Curves by Elevation")
 
 
-VPL_NOTE = ("ΔLUT from the visit_pairs_lut product, variant v23post-22_12@20261216: v23 post "
+VPL_NOTE = ("ΔLUT from the visit_pairs_lut product, variant v23post-el22_12-rot5_5@20261216: v23 post "
             "elevation pairs in 22/12 and rotator pairs in Camera 5/5 (Trim on the 22 DOF "
             "projected), 60 nights, Huber with night-clustered errors, in the MTHexapod "
             "polynomial basis c_ij e^i t^j with the same (i, j) terms as each v23 axis (Cam "

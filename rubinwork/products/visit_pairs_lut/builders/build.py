@@ -1,6 +1,6 @@
 """Build one ``visit_pairs_lut`` variant: pairs, the ΔLUT fit, a candidate LUT, manifest.
 
-Run: ``python -m rubinwork.products.visit_pairs_lut.builders.build --variant v23post-22_12``
+Run: ``python -m rubinwork.products.visit_pairs_lut.builders.build --variant v23post-el22_12-rot5_5``
 """
 import argparse
 import datetime

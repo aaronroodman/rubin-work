@@ -41,7 +41,7 @@ Order and tags: `ORDER` in `build_deck.py`.
 | pairs_method … pairs_m2modes_epochs | pairs method, need, per-bin fits, chaining, epochs | elevation_pairs and rotator_pairs runs of 20261209 |
 | cmp_cam, _m2hex, _m1m3, _m2modes | v23 post pairs against the FAM bounce, all 22 DOF | as above, plus `bounce_aba` |
 | pairs_rot_by_el | Cam dx, Cam rx vs. rotator by elevation band | cross_term run 20261213 pair set |
-| model_2d, model_2d_proj, lut_v24 | polynomial ΔLUT maps, rotator projections by elevation band, v23 against v23 + ΔLUT | `visit_pairs_lut v23post-22_12` |
+| model_2d, model_2d_proj, lut_v24 | polynomial ΔLUT maps, rotator projections by elevation band, v23 against v23 + ΔLUT | `visit_pairs_lut v23post-el22_12-rot5_5` |
 
 ## Decisions
 
@@ -61,8 +61,9 @@ Order and tags: `ORDER` in `build_deck.py`.
 - Revamp slide `installation` (Aaron's item 16).
 - ΔLUT anchored at (70 deg, 0 deg) (Aaron, 2026-12-15); rotator pairs in Camera 5/5, the
   elevation pairs in 22/12; Cam dz elevation terms only (5/5 rotator pairs: < 25 µm).
-  `visit_pairs_lut v23post-22_12@20261216` (20261215 superseded: both sets in 22/12, no
-  constant).
+  `visit_pairs_lut v23post-el22_12-rot5_5@20261216`. The earlier variant name
+  `v23post-22_12` (builds 20261215: both sets in 22/12, no constant; 20261216: as now) is
+  retired.
 - M2 hexapod and mirror modes: the bounce vs. pairs slides (cmp_*) are enough (Aaron).
 - Aaron may switch the elevation pairs to 10/10 (a new `visit_pairs_lut` variant).
 

@@ -1029,7 +1029,7 @@ def fig_rot_by_el():
 
 
 # ---- the ΔLUT in the hexapod polynomial basis (visit_pairs_lut product) ----
-VPL_VARIANT = "v23post-22_12"
+VPL_VARIANT = "v23post-el22_12-rot5_5"
 CAM_AXIS = {5: "z", 6: "x", 7: "y", 8: "u", 9: "v"}
 
 

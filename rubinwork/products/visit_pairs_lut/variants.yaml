@@ -16,7 +16,7 @@ defaults:
   anchor: [70.0, 0.0]
 
 variants:
-  v23post-22_12:
+  v23post-el22_12-rot5_5:
     description: >-
       v23 LUT after the S-matrix normalization change, 20260420-20261114 (less the
       LUT-offset nights); elevation pairs in 22 DOF / 12 modes, rotator pairs in the Camera
