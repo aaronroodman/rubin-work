@@ -93,3 +93,22 @@ variants:
       # rotator cells per elevation band, keyed by the band's lowest elevation: edges or width
       rotator_rot_cells: {25: [-80, -40, 0, 80], 35: 20, 45: 10}
       min_pairs: 50
+
+  v23post-cells-m2cam:
+    description: >-
+      As v23post-cells, but M2's leftover is handed to the Camera: M2 (elevation-only) is
+      fit first; then for each elevation pair the Camera change plus the Camera 5/5
+      recovery of the corner wavefront that M2 makes beyond its ΔLUT, so the Camera ΔLUT
+      absorbs the rotator dependence the 22/12 recovery puts on M2.
+    day_obs: [20260420, 20261114]
+    elevation_scheme: {dof_set: standard_22, n_modes: 12}
+    rotator_scheme: {dof_set: camera_hexapod_5, n_modes: 5}
+    fit_space: cells
+    m2_to_camera: true
+    camera_extra_terms: {z: [[0, 1]]}
+    cells:   # [deg]; as v23post-cells
+      el_edges: [25, 35, 45, 55, 65, 75, 85]
+      rot_range: [-80, 80]
+      elevation_rot_cell_deg: 20
+      rotator_rot_cells: {25: [-80, -40, 0, 80], 35: 20, 45: 10}
+      min_pairs: 50

@@ -250,18 +250,51 @@ def compute(variant):
             VP.cell_slopes(pairs[pairs.kind == "rotator"], "rotator", range(5, 10), el_edges,
                            rot_edges_rotator, n_min)], ignore_index=True)
         joint = {}
-        for hexa in ("camera", "m2"):
+
+        def fit_hexapod(hexa, cells):
+            out = {}
             for ai, axis in enumerate(hexapod_lut.AXES):
                 if axis not in AXIS_DOF[hexa]:
                     continue
                 dof = AXIS_DOF[hexa][axis]
                 c0 = np.asarray(base[SUBCONFIG[hexa]]["elevation_rotation_coeffs"][ai], float)
                 terms = axis_terms(hexa, axis, c0)
-                use = cell_table[cell_table.dof == dof]
-                theta, cov, summary = VP.fit_cell_slopes(use, terms,
+                theta, cov, summary = VP.fit_cell_slopes(cells[cells.dof == dof], terms,
                                                          hexapod_lut.POLY_SCALE_DEG)
                 coef, cov_n = hexapod_lut.scaled_to_native(theta, cov, terms)
-                joint[dof] = (coef, cov_n, summary)
+                out[dof] = (coef, cov_n, summary, terms, theta)
+            return out
+
+        m2_fit = fit_hexapod("m2", cell_table[cell_table.kind == "elevation"])
+        if vc.get("m2_to_camera"):
+            # The M2 ΔLUT is elevation-only, so what the 22/12 elevation pairs put on M2
+            # beyond it (its rotator dependence) is handed to the Camera: per elevation
+            # pair, the Camera change plus the Camera 5/5 recovery of the corner wavefront
+            # that M2's leftover makes, the same projection through which the rotator pairs
+            # see M2. Camera elevation cells are refit to that sum.
+            ep = pairs[pairs.kind == "elevation"]
+            e1, r1 = ep.el_1_deg.to_numpy(), ep.rot_1_deg.to_numpy()
+            e2, r2 = ep.el_2_deg.to_numpy(), ep.rot_2_deg.to_numpy()
+            m2_left = np.zeros((len(ep), 50))
+            for dof, (_, _, _, terms, theta) in m2_fit.items():
+                model = (hexapod_lut.poly_design(e2, r2, terms)
+                         - hexapod_lut.poly_design(e1, r1, terms)) @ theta
+                m2_left[:, dof] = ep[f"d_need_dof{dof}"].to_numpy() - model
+            m2_left = np.nan_to_num(m2_left)
+            to_cam = VP.project_dofs(m2_left, estimator(rot_s), int(rot_s["n_modes"]),
+                                     source_estimator=se_src)
+            xfer = ep.assign(**{f"d_need_dof{d}": ep[f"d_need_dof{d}"].to_numpy()
+                                + to_cam[:, d] for d in range(5, 10)})
+            for d in range(5, 10):
+                pairs.loc[pairs.kind == "elevation", f"d_m2_to_cam_dof{d}"] = to_cam[:, d]
+            el_cam = VP.cell_slopes(xfer, "elevation", range(5, 10), el_edges,
+                                    lambda lo: edges(cc["elevation_rot_cell_deg"]), n_min)
+            raw = (cell_table.kind == "elevation") & (cell_table.dof >= 5)
+            cell_table.loc[raw, "kind"] = "elevation_before_m2_to_camera"
+            cell_table = pd.concat([cell_table, el_cam], ignore_index=True)
+        cam_fit = fit_hexapod("camera", cell_table[cell_table.kind.isin(
+            ["elevation", "rotator"])])
+        joint = {dof: v[:3] for dof, v in {**cam_fit, **m2_fit}.items()}
     if vc.get("fit_space", "dof") == "two_step":
         # Step 1: the Camera axes alone, to the Camera 5/5 recovery of every pair (the
         # elevation scheme, which must be camera_hexapod_5). Step 2: the M2 axes, to the
