@@ -28,6 +28,27 @@ arcsec for an elevation-only M2 with a free Camera.
 
 ## Log
 
+### 2026-12-16 — analysis 2: more M2 terms in the two-step fit
+
+Two-step ΔLUT with more M2 elevation terms (run `20261216_m2_terms`, `m2_terms.py`): the
+Camera ΔLUT of `v23post-2step` kept, M2 refit to the stored step-2 data.
+
+| option | median AOS FWHM left (arcsec) | elevation pairs, all rotator, at 30 / 40 deg |
+|---|---|---|
+| current per-axis (22/12 + 5/5) | 0.064 | 0.018 / 0.022 |
+| two-step, M2 linear | 0.069 | 0.049 / 0.034 |
+| two-step, M2 dz cubic, others linear | 0.069 | 0.049 / 0.034 |
+| two-step, M2 quadratic | 0.068 | 0.037 / 0.034 |
+| two-step, M2 quartic | 0.068 | 0.036 / 0.035 |
+
+The M2 dz explanation is rejected: a cubic M2 dz changes nothing. The loss is the method:
+one pass of Camera then M2 is not the least-squares answer when the Camera and M2
+wavefronts overlap, because the Camera never re-adjusts to the M2 correction.
+
+Next:
+- Iterate the two steps (Camera, M2, Camera, ...) on the stored recoveries; the projections
+  Π_cam(M2 change) and Π_M2(Camera change) are fixed linear maps, so no new pair recovery.
+
 ### 2026-12-16 — analysis 1: four ΔLUT fit methods scored
 
 Moved the ΔLUT method scoring here from the AOS LUT deck (`59f1399`): `mode_iq.py`,
