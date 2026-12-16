@@ -1,10 +1,13 @@
-"""Evaluation PDF for one visit_pairs_lut variant, against the current deck variant.
+"""Evaluate ΔLUT fit methods: scores and plots for visit_pairs_lut variants, one PDF.
 
-Reuses the deck's figure functions pointed at ``VARIANT``, adds a ΔLUT comparison and the
-wf_score.py scores, and writes one PDF with a text page before each group of plots.
+For each variant named: its fit summary, its ΔLUT against the current deck variant, its
+binned fits against the fit, its ΔLUT maps and the proposed Camera LUT; first, the scores
+of every candidate (score.py). Reuses the deck's figure functions in
+``notes/20261213-aos-lut-deck/make_figures.py``, pointed at each variant in turn.
 
-Run: ``python notes/20261213-aos-lut-deck/wf_eval.py [VARIANT]`` (after wf_score.py); writes
-``<variant>_evaluation.pdf`` to the deck figures directory.
+Run from the repo root: ``python aos/dlut_fit_method/code/evaluate.py [VARIANT ...]``;
+writes ``score.csv`` and ``dlut_fit_method_evaluation.pdf`` into an ``evaluation`` run
+directory.
 """
 import pathlib
 import sys
@@ -15,14 +18,17 @@ import numpy as np
 import pandas as pd
 from matplotlib.backends.backend_pdf import PdfPages
 
-sys.path.insert(0, str(pathlib.Path(__file__).parent))
+HERE = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(HERE.parents[2] / "notes" / "20261213-aos-lut-deck"))
 import make_figures as M  # noqa: E402
+import score as SC  # noqa: E402
+from rubinwork.common import study_run  # noqa: E402
 from rubinwork.products import catalog  # noqa: E402
 from rubinwork.products import visit_pairs_lut as vpl  # noqa: E402
 
-VARIANT = sys.argv[1] if len(sys.argv) > 1 else "v23post-wf10_8"
+VARIANTS = sys.argv[1:] or ["v23post-wf10_8", "v23post-2step"]
 REFERENCE = "v23post-el22_12-rot5_5"
-FIGDIR = M.OUT
 # Variant-specific notes for the summary page and the binned-fit section.
 NOTES = {
     "v23post-wf10_8": {
@@ -62,11 +68,11 @@ def image_page(pdf, png, title):
     plt.close(fig)
 
 
-def compare_figure(out):
+def compare_figure(variant, out):
     """Both ΔLUTs, all 10 hexapod DOF: vs. elevation at rotator 0, vs. rotator at 50 deg."""
     tabs = {v: (vpl.load_table("delta_coeffs", v), vpl.load_table("delta_cov", v))
-            for v in (REFERENCE, VARIANT)}
-    colors = {REFERENCE: "#2A6FDB", VARIANT: "#D62728"}
+            for v in (REFERENCE, variant)}
+    colors = {REFERENCE: "#2A6FDB", variant: "#D62728"}
     e = np.linspace(25, 85, 121)
     t = np.linspace(-80, 80, 161)
     fig, axes = plt.subplots(4, 5, figsize=(11, 8.0), dpi=150)
@@ -91,17 +97,17 @@ def compare_figure(out):
     plt.close(fig)
 
 
-def score_figure(out):
-    s = pd.read_csv(FIGDIR / "wf_score.csv")
+def score_figure(s, out):
     cands = [c for c in s.columns if c.startswith("v23post")]
-    colors = ["#2A6FDB", "#1B9E77", "#D62728", "#7B3FA0"]
+    colors = ["#2A6FDB", "#1B9E77", "#D62728", "#7B3FA0", "#B8860B"]
     fig, axes = plt.subplots(1, 2, figsize=(11, 4.6), dpi=150, sharey=True)
     for ax, kind in zip(axes, ("elevation", "rotator")):
         t = s[s.pairs == kind].reset_index(drop=True)
         x = np.arange(len(t))
         ax.bar(x, t.needed, color="0.85", label="needed")
         for k, (c, col) in enumerate(zip(cands, colors)):
-            ax.plot(x + (k - 1.5) * 0.18, t[c], "o", color=col, ms=4, label=f"left after {c}")
+            ax.plot(x + (k - (len(cands) - 1) / 2) * 0.16, t[c], "o", color=col, ms=4,
+                    label=f"left after {c}")
         ax.set_xticks(x)
         ax.set_xticklabels([f"{b.replace(' deg', '')}\n{a:+.0f}" for b, a in
                             zip(t.band, t.at_deg)], fontsize=5.5, rotation=90)
@@ -116,69 +122,72 @@ def score_figure(out):
     plt.close(fig)
 
 
-def main():
-    summ = vpl.load_table("fit_summary", VARIANT)
-    ref = vpl.load_table("fit_summary", REFERENCE)
-    build = catalog.manifest("visit_pairs_lut", VARIANT)["build"]
-    score = pd.read_csv(FIGDIR / "wf_score.csv")
-    cands = [c for c in score.columns if c.startswith("v23post")]
-    tmp = pathlib.Path(tempfile.mkdtemp(prefix="wf_eval_", dir="/tmp/claude_lo2"))
-    M.OUT = tmp
-    M.VPL_VARIANT = VARIANT
+def variant_pages(pdf, variant, tmp):
+    """The pages of one variant, figures drawn into ``tmp``."""
+    summ = vpl.load_table("fit_summary", variant)
+    build = catalog.manifest("visit_pairs_lut", variant)["build"]
+    d = tmp / variant
+    d.mkdir()
+    M.OUT = d
+    M.VPL_VARIANT = variant
     M.fig_poly_maps()
     M.fig_poly_proj()
     M.fig_m2_by_rot()
     M.fig_lut_v24()
-    compare_figure(tmp / "compare.png")
-    score_figure(tmp / "score.png")
-    out = FIGDIR / f"{VARIANT}_evaluation.pdf"
+    compare_figure(variant, d / "compare.png")
+    cols = ["hexapod", "axis", "n_pairs", "n_terms", "constant", "nmad_resid"]
+    text_page(pdf, f"{variant}@{build}", [
+        "Method: " + " ".join(vpl.variant_config(variant)["description"].split()),
+        "Night-clustered errors. Anchor (70, 0) deg.",
+        NOTES.get(variant, {}).get("summary", ""),
+        "Pages: ΔLUT against the reference; binned fits against the fit (Camera, then M2 "
+        "by rotator band); ΔLUT maps; proposed Camera LUT.",
+        NOTES.get(variant, {}).get("binned", ""),
+        "Along near-degenerate directions M2 and Camera may trade motion with little "
+        "optical effect; compare with the scores, not DOF alone.",
+    ], mono="Fit summary (µm or deg):\n" + summ[cols].to_string(index=False))
+    image_page(pdf, d / "compare.png", f"ΔLUT: {REFERENCE} (blue), {variant} (red)")
+    image_page(pdf, d / "fig_poly_proj.png", f"{variant}: Camera, binned fits and the fit")
+    image_page(pdf, d / "fig_m2_by_rot.png", f"{variant}: M2, binned fits by rotator band")
+    for name in M.POLY_MAP_PAIRS:
+        image_page(pdf, d / name, f"{variant}: " + name.replace(".png", ""))
+    image_page(pdf, d / "fig_lut_v24.png", f"{variant}: v23 (blue) and v23 + ΔLUT (orange)")
+
+
+def main():
+    run = study_run("aos/dlut_fit_method", "evaluation")
+    score = SC.score_table()
+    score.to_csv(run.path / "score.csv", index=False)
+    cands = [c for c in score.columns if c.startswith("v23post")]
+    tmp = pathlib.Path(tempfile.mkdtemp(prefix="dlut_eval_"))
+    score_figure(score, tmp / "score.png")
+    ref = vpl.load_table("fit_summary", REFERENCE)
+    cols = ["hexapod", "axis", "n_pairs", "n_terms", "constant", "nmad_resid"]
+    out = run.path / "dlut_fit_method_evaluation.pdf"
     with PdfPages(out) as pdf:
-        text_page(pdf, f"visit_pairs_lut {VARIANT}@{build}: evaluation", [
-            "Method: " + " ".join(vpl.variant_config(VARIANT)["description"].split()),
-            "Night-clustered errors. Anchor (70, 0) deg.",
-            f"Reference for comparison: {REFERENCE} (each axis fit alone to its needed DOF; "
-            "elevation pairs 22/12, rotator pairs Camera 5/5).",
-            "Score (wf_score.py): AOS FWHM left after each ΔLUT, measurement and prediction "
-            "binned and chained the same way; measurement = 10/8 needs of every pair.",
-            "Median left over all scored points (arcsec): " + ", ".join(
+        text_page(pdf, "ΔLUT fit methods: evaluation", [
+            "Question: which way of fitting the hexapod ΔLUT to the visit pairs leaves the "
+            "least wavefront?",
+            "Score (score.py): AOS FWHM left after each candidate ΔLUT, per rotator band for "
+            "the elevation pairs (at 30, 40, 50, 60 deg) and per elevation band for the "
+            "rotator pairs (at -60, -30, +30, +60 deg). The measurement is the 10/8 needed "
+            f"DOF of every pair ({SC.MEASURE}); measurement and prediction are binned and "
+            "chained the same way; the wavefront uses the fitted sensitivity matrix.",
+            "Median AOS FWHM left over all scored points (arcsec): " + ", ".join(
                 f"{c} {score[c].median():.3f}" for c in cands) +
             f"; needed {score.needed.median():.3f}.",
-            NOTES.get(VARIANT, {}).get("summary", ""),
-        ], mono="Fit summary, this variant (µm or deg):\n" + summ[
-            ["hexapod", "axis", "n_pairs", "n_terms", "constant", "nmad_resid"]].to_string(
-            index=False) + "\n\nReference:\n" + ref[
-            ["hexapod", "axis", "n_pairs", "n_terms", "constant", "nmad_resid"]].to_string(
-            index=False))
-        text_page(pdf, "1. Scores", [
-            "AOS FWHM needed (grey bars) and left after each candidate ΔLUT (points), per "
-            "rotator band for the elevation pairs (at 30, 40, 50, 60 deg elevation) and per "
-            "elevation band for the rotator pairs (at -60, -30, +30, +60 deg rotator)."])
+            "Candidates: " + "; ".join(
+                f"{c}: " + " ".join(vpl.variant_config(c)["description"].split())
+                for c in cands),
+        ], mono=f"Reference fit summary, {REFERENCE} (µm or deg):\n" +
+           ref[cols].to_string(index=False))
+        text_page(pdf, "Scores", [
+            "AOS FWHM needed (grey bars) and left after each candidate ΔLUT (points)."])
         image_page(pdf, tmp / "score.png", "AOS FWHM needed and left after each ΔLUT")
-        text_page(pdf, "2. ΔLUT against the reference", [
-            "Both ΔLUTs with 1-sigma bands, zero at (70, 0) deg. Rows: Camera vs. elevation "
-            "at rotator 0; Camera vs. rotator at 50 deg; M2 vs. elevation; M2 vs. rotator "
-            "(flat: elevation terms only).",
-            "M2 and Camera may trade motion along near-degenerate directions with little "
-            "optical effect; compare with the scores, not DOF alone."])
-        image_page(pdf, tmp / "compare.png", f"ΔLUT: {REFERENCE} (blue), {VARIANT} (red)")
-        text_page(pdf, "3. Binned fits against the simultaneous fit", [
-            "Camera: top, elevation pairs in bins of mean elevation, the fit's predictions "
-            "binned the same way; bottom, rotator pairs in cells of mean elevation x mean "
-            "rotator, the fit at each band centre. The recovery of each pair set is in the "
-            "panel titles.",
-            NOTES.get(VARIANT, {}).get("binned", ""),
-            "M2: elevation pairs by rotator band, with the fit binned the same way."])
-        image_page(pdf, tmp / "fig_poly_proj.png", "Camera: binned fits and the fit")
-        image_page(pdf, tmp / "fig_m2_by_rot.png", "M2: binned fits by rotator band and the fit")
-        text_page(pdf, "4. ΔLUT maps", [
-            "ΔLUT over elevation and camera rotator angle, + at the anchor; grey beyond "
-            "79.5 deg rotator, the largest of any science visit."])
-        for name in M.POLY_MAP_PAIRS:
-            image_page(pdf, tmp / name, name.replace(".png", ""))
-        text_page(pdf, "5. Proposed Camera LUT", [
-            "v23 Camera hexapod LUT and v23 + ΔLUT of this variant, vs. elevation at rotator "
-            "0 and vs. rotator at elevation 70 deg."])
-        image_page(pdf, tmp / "fig_lut_v24.png", "v23 (blue) and v23 + ΔLUT (orange)")
+        for v in VARIANTS:
+            variant_pages(pdf, v, tmp)
+    pd.set_option("display.width", 220)
+    print(score.round(3).to_string(index=False))
     print(out)
 
 

@@ -6,16 +6,19 @@ For each candidate, the ΔLUT change between the two visits of every pair is put
 same binning and head-to-tail chaining as the measurement; what is left, as a wavefront
 through the fitted sensitivity matrix, is given as an AOS FWHM [arcsec].
 
-Run: ``python notes/20261213-aos-lut-deck/wf_score.py``; writes ``wf_score.csv`` to the
-deck figures directory.
+Run from the repo root: ``python aos/dlut_fit_method/code/score.py``; writes
+``score.csv`` into a ``score`` run directory. Reuses the deck's binning helpers in
+``notes/20261213-aos-lut-deck/make_figures.py``.
 """
 import sys
 
 import numpy as np
 import pandas as pd
 
-sys.path.insert(0, str(__import__("pathlib").Path(__file__).parent))
+sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[3]
+                       / "notes" / "20261213-aos-lut-deck"))
 import make_figures as M  # noqa: E402
+from rubinwork.common import study_run  # noqa: E402
 from rubinwork.products import visit_pairs_lut as vpl  # noqa: E402
 
 MEASURE = "v23post-wf10_8"
@@ -51,7 +54,8 @@ def rot_curve(sub, col, lo, hi):
     return out
 
 
-def main():
+def score_table():
+    """AOS FWHM [arcsec] needed and left after each candidate, one row per band and angle."""
     tools = M.scheme_fwhm_tools()
     S, fwhm = tools["S"], tools["fwhm"]
     hexc = [M.DOF22.index(d) for d in range(10)]
@@ -91,8 +95,13 @@ def main():
             for c in CANDIDATES:
                 row[c] = f(need[k] - preds[c][k])
             rows.append(row)
-    t = pd.DataFrame(rows)
-    t.to_csv(M.OUT / "wf_score.csv", index=False)
+    return pd.DataFrame(rows)
+
+
+def main():
+    run = study_run("aos/dlut_fit_method", "score")
+    t = score_table()
+    t.to_csv(run.path / "score.csv", index=False)
     pd.set_option("display.width", 220)
     print("AOS FWHM (arcsec): needed, and left after each candidate ΔLUT")
     print(t.round(3).to_string(index=False))

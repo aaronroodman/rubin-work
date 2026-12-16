@@ -25,6 +25,16 @@ from pptx.util import Emu, Inches, Pt
 DECK = pathlib.Path(__file__).resolve().parent / "aos_lut_deck.pptx"
 FIGURES = pathlib.Path(
     "/sdf/group/rubin/u/roodman/LSST/rubin-work/notes/20261213-aos-lut-deck/figures")
+# Numbers and figures made by the aos/dlut_fit_method study (mode_iq.py): its newest run.
+STUDY_OUT = pathlib.Path(__file__).resolve().parents[2] / "aos" / "dlut_fit_method" / "output"
+
+
+def study_file(label, name):
+    """``name`` in the newest ``<date>_<label>`` run of aos/dlut_fit_method."""
+    runs = sorted(STUDY_OUT.glob(f"*_{label}"))
+    if not runs:
+        raise FileNotFoundError(f"no {label} run in {STUDY_OUT}")
+    return runs[-1] / name
 
 # Indents and spacing copied from Aaron's draft slides (EMU and 1/100 pt).
 LEVEL_MARGIN = {0: 285750, 1: 742950, 2: 1200150}
@@ -134,7 +144,7 @@ def add_figure(slide, name, left_in=0.3, top_in=1.0, width_in=9.4, replace=True)
             shape._element.getparent().remove(shape._element)
     pic = slide.shapes.add_picture(str(FIGURES / name), Inches(left_in), Inches(top_in),
                                    width=Inches(width_in))
-    pic.name = name
+    pic.name = pathlib.Path(name).name
     return pic
 
 
@@ -1333,7 +1343,7 @@ def s_bounce_modes_iq(slide):
     import re
 
     import pandas as pd
-    t = pd.read_csv(FIGURES / "mode_iq_modes.csv")
+    t = pd.read_csv(study_file("mode_iq", "mode_iq_modes.csv"))
     rows = [["Mode", "Largest change (µm)", "B elevation (deg)", "Night",
              "Largest DZ terms, |DZ(k,j)| (µm)", "AOS FWHM (arcsec)"]]
     for _, r in t.iterrows():
@@ -1358,7 +1368,7 @@ def s_bounce_modes_iq(slide):
         "trefoil, 0.083 µm, 0.033 arcsec. M2 B2 is larger on one night (20260711). Per "
         "leg, all 12 bending modes: 0.030 to 0.086 arcsec; after the best 10-DOF hexapod "
         "correction the same to 0.001 arcsec. M1M3 B6 and B7 change by less than 0.001 "
-        "µm. Source: mode_iq.py."))
+        "µm. Source: aos/dlut_fit_method/code/mode_iq.py."))
 
 
 def s_pairs_10_8(slide):
@@ -1388,14 +1398,15 @@ def s_pairs_10_8(slide):
         "860 (10/10); Cam dx 200, 200, 629. ΔLUT minus the 22/12 ΔLUT over elevation "
         "30-80 deg, |rotator| <= 60 deg: AOS FWHM median 0.004, max 0.012 arcsec; largest "
         "DOF differences Cam dy 5.9 µm, M2 dz 3.4 µm. Source: make_figures.py fig_sv_hex10, "
-        "mode_iq.py."))
+        "aos/dlut_fit_method/code/mode_iq.py."))
 
 
 def s_pairs_10_vs_22(slide):
     set_title(slide, "Elevation Pairs: 10/10, 10/8 vs. 22/12")
     keep_brief_and_drop_body(slide)
     remove_named(slide, "caption")
-    add_figure(slide, "fig_pairs_10_vs_22.png", left_in=0.2, top_in=0.98, width_in=7.0)
+    add_figure(slide, study_file("mode_iq", "fig_pairs_10_vs_22.png"), left_in=0.2,
+               top_in=0.98, width_in=7.0)
     add_caption(slide, (
         "Top: AOS FWHM of the wavefront each ΔLUT corrects (zero at 70 deg, 0 deg), and "
         "of its statistical error. Bottom: AOS FWHM of the difference between two "
@@ -1412,7 +1423,7 @@ def s_pairs_10_vs_22(slide):
         "the night-clustered covariance), zero at the anchor (70 deg, 0 deg). Maxima over "
         "that grid (arcsec): 10/10 − 22/12 0.23, 10/8 − 22/12 0.012; errors 22/12 0.084, "
         "10/8 0.089, 10/10 0.18. The 10/10 noise is in modes 9 and 10 (see the previous "
-        "slide). Source: mode_iq.py."))
+        "slide). Source: aos/dlut_fit_method/code/mode_iq.py."))
 
 
 ORDER = ["title", "intro", "bounce_samples", "bounce_z7", "bounce_dz_sequence",

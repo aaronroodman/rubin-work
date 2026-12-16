@@ -18,12 +18,11 @@ numbers behind the slide.
   are redrafted, so Aaron's edits elsewhere survive.
 - `make_figures.py` — the figures, `python notes/20261213-aos-lut-deck/make_figures.py fig06 fig09`.
   PNGs go to `figures/` in the deck folder under the data root, not git.
-- `mode_iq.py` — the numbers for `bounce_modes_iq` and `pairs_10_vs_22`: each bending
-  mode's largest bounce change, its DZ terms and AOS FWHM; the 10/10 and 10/8 ΔLUTs against
-  22/12 as an AOS FWHM, with each fit's statistical error. CSVs and the figure go to `figures/`.
-- `wf_score.py`, `wf_eval.py` — score ΔLUT candidates by the AOS FWHM they leave, and
-  write `<variant>_evaluation.pdf` (scores, ΔLUT against the deck variant, binned fits
-  against the fit, maps, proposed LUT) to `figures/`.
+- The ΔLUT method numbers come from the study `aos/dlut_fit_method` (its `code/mode_iq.py`,
+  `score.py`, `evaluate.py`; outputs in its dated run directories). `build_deck.py` reads
+  the newest `mode_iq` run for slides `bounce_modes_iq` and `pairs_10_vs_22`. Files from
+  before the move (`mode_iq_*.csv`, `wf_score.csv`, `*_evaluation.pdf`, `logs/`) are still
+  in `figures/` and `logs/` under the data root; superseded, not read.
 - `render_deck.py` — renders slides to `/tmp/claude_lo2/slideNN.png` for a fit check, with
   LibreOffice in `/sdf/group/rubin/u/roodman/envs/libreoffice_sif/libreoffice.sif`
   (conda-forge has no linux-64 LibreOffice). LibreOffice substitutes a wider font.

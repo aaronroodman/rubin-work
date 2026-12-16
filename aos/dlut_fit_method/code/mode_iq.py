@@ -1,8 +1,9 @@
-"""Mirror-mode IQ numbers for the deck: the bounce mirror-mode changes, their DZ terms
-and AOS FWHM, and the 10/10 against 22/12 ΔLUT difference as an AOS FWHM.
+"""Mirror-mode AOS FWHM and the ΔLUT of each elevation-pair scheme as AOS FWHM.
 
-Run: ``python notes/20261213-aos-lut-deck/mode_iq.py``; prints tables, writes
-``mode_iq_*.csv`` to the deck figures directory.
+The bounce mirror-mode changes, their DZ terms and AOS FWHM; the 10/10 and 10/8 ΔLUTs
+against 22/12, with each fit's statistical error. Run from the repo root:
+``python aos/dlut_fit_method/code/mode_iq.py``; writes ``mode_iq_*.csv`` and
+``fig_pairs_10_vs_22.png`` into a ``mode_iq`` run directory.
 """
 import pathlib
 
@@ -11,14 +12,13 @@ import numpy as np
 import pandas as pd
 
 from rubinwork.bounce import legs
+from rubinwork.common import study_run
 from rubinwork.common.utils import repo_root
 from rubinwork.products import catalog
 from rubinwork.products.bounce_aba import reader as aba_reader
 from rubinwork.products.fitted_smatrix import reader as fsm_reader
 from rubinwork.products.visit_pairs_lut import reader as vpl_reader
 
-OUT = pathlib.Path(
-    "/sdf/group/rubin/u/roodman/LSST/rubin-work/notes/20261213-aos-lut-deck/figures")
 BOUNCE = "d14s-batoid-22_12"
 DOF22 = list(range(0, 17)) + list(range(30, 35))
 HEX = list(range(10))
@@ -33,6 +33,7 @@ def mode_name(d):
 
 def main():
     import sys
+    out = study_run("aos/dlut_fit_method", "mode_iq").path
     sys.path.insert(0, str(repo_root() / "aos" / "code"))
     import aos_fwhm as afw
     from lsst.ts.intrinsic.wavefront.ofc_svd import build_ofc_svd
@@ -149,7 +150,7 @@ def main():
     r1 = np.arange(-90, 91, 5.0)
     cut_el = dlut_table(e1, np.zeros_like(e1))
     cut_rot = dlut_table(np.full_like(r1, 50.0), r1)
-    plot_cuts(cut_el, cut_rot, OUT / "fig_pairs_10_vs_22.png")
+    plot_cuts(cut_el, cut_rot, out / "fig_pairs_10_vs_22.png")
     pd.set_option("display.width", 250)
     print(modes.round(4).to_string(index=False))
     print(legs_t.round(4).to_string(index=False))
@@ -161,7 +162,7 @@ def main():
     print(g[[c for c in g if c.startswith("diff_")]].abs().max().round(5).to_string())
     for name, t in (("modes", modes), ("legs", legs_t), ("dlut_grid", grid_t),
                     ("cut_el", cut_el), ("cut_rot", cut_rot)):
-        t.to_csv(OUT / f"mode_iq_{name}.csv", index=False)
+        t.to_csv(out / f"mode_iq_{name}.csv", index=False)
 
 
 def plot_cuts(cut_el, cut_rot, out):
