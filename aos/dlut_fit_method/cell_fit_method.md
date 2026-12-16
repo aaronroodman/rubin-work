@@ -64,6 +64,34 @@ Floors (µm per deg): Cam dx 0 (El) and 4.1 (RotAng), Cam dy 0 and 6.8, Cam dz 1
 0.3, M2 dx 2.4, M2 dy 1.3, M2 dz 0.9. The tilt axes need floors of 10⁻⁵ deg per deg or
 less.
 
+## M2's leftover to the Camera (`v23post-cells-m2cam`)
+
+In 22/12 the M2 decenter and tilt from the elevation pairs depend on rotator angle, and
+the Camera's depend on it in the opposite way; the two cancel in the wavefront. The M2
+ΔLUT has elevation terms only, so it drops its part, while the Camera polynomial follows
+its part. The variant hands M2's part to the Camera in two steps:
+
+1. Fit M2, elevation terms only, to the M2 slopes of the elevation cells, as above.
+2. For each elevation pair, form ΔDOF_Cam + Π(ΔDOF_M2 − ΔF_M2), where ΔF_M2 is the change
+   in the M2 ΔLUT between the two visits and Π the Camera 5/5 recovery of the corner
+   wavefront an M2 offset makes (`rubinwork.visit_pairs.project_dofs`). That is the same
+   projection through which the rotator pairs see M2. The Camera elevation cells are the
+   robust slopes of this sum; the rotator cells are unchanged. Fit the Camera as above.
+
+The transfer is done pair by pair, not on the cell slopes, so the night-clustered errors
+cover the strong M2/Camera correlation within a cell.
+
+Result (`code/m2_to_camera.py`, run `20261216_m2_to_camera`; AOS FWHM left, arcsec): the
+corner projection of all five M2 DOF, as built in `v23post-cells-m2cam`, makes things
+worse. The median for the elevation pairs goes from 0.044 to 0.048, with up to 0.125 left
+at 30 deg in the −5 to 20 deg rotator band, from 0.095. The M2 dz transfer causes it:
+43 µm nMAD per pair goes onto a Cam dz with only cubic elevation terms. Transferring
+decenter and tilt alone through the field-Zernike projection helps a little. The
+elevation-pair median goes from 0.044 to 0.043, and 0.021 to 0.014 at 30 deg over all
+rotator angles. Within rotator bands at 30-40 deg it is 0.002-0.010 better. The
+leftover within bands, 0.04-0.09, stays well above the 0.005-0.045 that a Camera free in
+each band reaches.
+
 ## Against fitting every pair
 
 The per-pair fits put each pair into one equation over the whole polynomial,

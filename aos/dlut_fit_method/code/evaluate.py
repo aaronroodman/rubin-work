@@ -27,7 +27,7 @@ from rubinwork.common import study_run  # noqa: E402
 from rubinwork.products import catalog  # noqa: E402
 from rubinwork.products import visit_pairs_lut as vpl  # noqa: E402
 
-VARIANTS = sys.argv[1:] or ["v23post-cells"]
+VARIANTS = sys.argv[1:] or ["v23post-cells-m2cam", "v23post-cells"]
 REFERENCE = "v23post-el22_12-rot5_5"
 # Variant-specific notes for the summary page and the binned-fit section.
 NOTES = {
@@ -45,6 +45,12 @@ NOTES = {
                    "derivatives fit to the slopes, weights 1/(σ² + floor²).",
         "binned": "The binned fits here are the deck's (chained bins and cells); the fit used "
                   "its own cells (product table cells)."},
+    "v23post-cells-m2cam": {
+        "summary": "As v23post-cells, but M2 (elevation-only) is fit first and, per elevation "
+                   "pair, the Camera 5/5 recovery of the corner wavefront M2 makes beyond its "
+                   "ΔLUT is added to the Camera change before the Camera cells are fit.",
+        "binned": "Camera elevation points here are the 22/12 Camera DOF alone, before the M2 "
+                  "transfer; the fit follows the transferred cells."},
     "v23post-2step": {
         "summary": "The M2 DOF shown for the pairs are the step-2 data: the M2 5/5 recovery "
                    "less the M2 projection of the fitted Camera ΔLUT change.",
@@ -105,14 +111,14 @@ def compare_figure(variant, out):
 
 def score_figure(s, out):
     cands = [c for c in s.columns if c.startswith("v23post")]
-    colors = ["#2A6FDB", "#1B9E77", "#D62728", "#7B3FA0", "#B8860B"]
+    colors = ["#2A6FDB", "#1B9E77", "#D62728", "#7B3FA0", "#B8860B", "#111111"]
     fig, axes = plt.subplots(1, 2, figsize=(11, 4.6), dpi=150, sharey=True)
     for ax, kind in zip(axes, ("elevation", "rotator")):
         t = s[s.pairs == kind].reset_index(drop=True)
         x = np.arange(len(t))
         ax.bar(x, t.needed, color="0.85", label="needed")
         for k, (c, col) in enumerate(zip(cands, colors)):
-            ax.plot(x + (k - (len(cands) - 1) / 2) * 0.16, t[c], "o", color=col, ms=4,
+            ax.plot(x + (k - (len(cands) - 1) / 2) * 0.13, t[c], "o", color=col, ms=3.5,
                     label=f"left after {c}")
         ax.set_xticks(x)
         ax.set_xticklabels([f"{b.replace(' deg', '')}\n{a:+.0f}" for b, a in
