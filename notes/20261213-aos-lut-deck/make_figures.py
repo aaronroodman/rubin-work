@@ -1047,6 +1047,15 @@ def fig_cmp_m2modes():
     fig_cmp_group("m2modes", "fig_cmp_m2modes.png")
 
 
+def scheme_label(kind):
+    """'22/12', '10/8', 'Camera 5/5': the recovery of a pair kind in VPL_VARIANT."""
+    from rubinwork.products import visit_pairs_lut as vpl
+
+    sc = vpl.variant_config(VPL_VARIANT)[f"{kind}_scheme"]
+    n_dof = {"standard_22": "22", "hexapod_10": "10", "camera_hexapod_5": "Camera 5"}
+    return f"{n_dof.get(sc['dof_set'], sc['dof_set'])}/{sc['n_modes']}"
+
+
 ROT_CELL_DEG = 10
 ROT_VISIT_MAX_DEG = 79.5  # largest |camera rotator angle| of any pair visit
 
@@ -1130,8 +1139,8 @@ def rot_by_el_figure(dofs, out):
         ax.set_xlim(-90, 90)
         ax.set_xticks([-90, -60, -30, 0, 30, 60, 90])
     fig.tight_layout(rect=(0, 0, 1, 0.82), w_pad=2)
-    fig.text(0.5, 0.995, "Binned fits: rotator pairs (Camera 5/5) in cells of mean elevation "
-             "× mean rotator angle, chained from 0 deg", ha="center", va="top", fontsize=10,
+    fig.text(0.5, 0.995, f"Binned fits: rotator pairs ({scheme_label('rotator')}) in cells "
+             "of mean elevation × mean rotator angle, chained from 0 deg", ha="center", va="top", fontsize=10,
              weight="bold")
     finish(fig, axes, out, legend_y=0.93)
 
@@ -1423,8 +1432,8 @@ def fig_m2_by_rot():
         style_panel(ax, lab, unit, "elevation (deg)")
         ax.set_xticks([30, 50, 70])
     fig.tight_layout(rect=(0, 0, 1, 0.74), w_pad=0.8)
-    fig.text(0.5, 0.995, "Binned fits: elevation pairs (22/12) in bins of mean elevation, "
-             "chained from 70 deg, by mean rotator angle", ha="center", va="top", fontsize=10,
+    fig.text(0.5, 0.995, f"Binned fits: elevation pairs ({scheme_label('elevation')}) in bins "
+             "of mean elevation, chained from 70 deg, by mean rotator angle", ha="center", va="top", fontsize=10,
              weight="bold")
     handles, labels = axes[0].get_legend_handles_labels()
     fig.legend(handles, labels, fontsize=8.5, loc="upper center", ncol=3, frameon=False,
@@ -1534,11 +1543,12 @@ def fig_poly_proj():
                      "simultaneous fit, binned the same way"],
                fontsize=8.5, loc="upper center", ncol=2, frameon=False,
                bbox_to_anchor=(0.5, 0.965))
-    fig.text(0.5, 0.995, "Elevation pairs (22/12), bins of mean elevation", ha="center",
+    fig.text(0.5, 0.995, f"Elevation pairs ({scheme_label('elevation')}), bins of mean "
+             "elevation", ha="center",
              va="top", fontsize=10.5, weight="bold")
     y_mid = 0.5 * (axes[0, 0].get_position().y0 + axes[1, 0].get_position().y1)
-    fig.text(0.5, y_mid + 0.03, "Rotator pairs (Camera 5/5), cells of mean elevation × "
-             "mean rotator angle", ha="center", va="center", fontsize=10.5, weight="bold")
+    fig.text(0.5, y_mid + 0.03, f"Rotator pairs ({scheme_label('rotator')}), cells of mean "
+             "elevation × mean rotator angle", ha="center", va="center", fontsize=10.5, weight="bold")
     handles, labels = axes[1, 0].get_legend_handles_labels()
     handles += [Line2D([], [], color="0.3", lw=1.4), Line2D([], [], color="0.3", lw=1.2,
                                                              ls="--")]

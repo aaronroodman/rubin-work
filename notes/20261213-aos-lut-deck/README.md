@@ -21,6 +21,9 @@ numbers behind the slide.
 - `mode_iq.py` — the numbers for `bounce_modes_iq` and `pairs_10_vs_22`: each bending
   mode's largest bounce change, its DZ terms and AOS FWHM; the 10/10 and 10/8 ΔLUTs against
   22/12 as an AOS FWHM, with each fit's statistical error. CSVs and the figure go to `figures/`.
+- `wf_score.py`, `wf_eval.py` — score ΔLUT candidates by the AOS FWHM they leave, and
+  write `<variant>_evaluation.pdf` (scores, ΔLUT against the deck variant, binned fits
+  against the fit, maps, proposed LUT) to `figures/`.
 - `render_deck.py` — renders slides to `/tmp/claude_lo2/slideNN.png` for a fit check, with
   LibreOffice in `/sdf/group/rubin/u/roodman/envs/libreoffice_sif/libreoffice.sif`
   (conda-forge has no linux-64 LibreOffice). LibreOffice substitutes a wider font.
