@@ -69,8 +69,13 @@ Order and tags: `ORDER` in `build_deck.py`.
   (I − U Uᵀ) ΔDZ, which reproduces the stored 22/12 residual exactly.
 - Rotator curves by elevation (`pairs_rot_by_el`, `_el2`, `model_2d_proj`) use the
   product's own Camera 5/5 rotator pairs (round 5; before, the 22/12 cross_term pair
-  set), 10 deg cells with at least 100 pairs, per-cell Huber fits with formal errors. The
-  25-35 and 35-45 deg bands drop out at that cell size.
+  set). The 14,615 pairs passing both cuts are stored as elevation pairs, recovered in
+  22/12, so they are left out of these plots (the Camera fit uses them). Cells 10 deg (20
+  deg for 35-45 deg elevation), at least 50 pairs, chained only over cells contiguous with
+  rotator 0: a gap would count as zero slope. 25-35 deg has 9 to 15 pairs per cell next
+  to 0 and is not shown. The 35-45 deg band departs from the others (Cam dy −400 µm at
+  rotator +20 to +60 deg where the others rise to +300 to +900 µm); the fit follows the
+  higher bands.
 - Rotator coverage: pair visits reach |rotator| 79.5 deg (pair means ±78 deg; 70-80 deg
   cells 25 to 246 pairs per band). MTHexapod evaluates elevation × rotation as plain
   polyval2d (only temperature is a RangedPolynomial), so the fit's turn-over beyond 80 deg

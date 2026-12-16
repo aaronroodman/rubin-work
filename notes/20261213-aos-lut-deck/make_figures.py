@@ -1061,25 +1061,45 @@ def rotator_pairs():
                     emid=0.5 * (p.el_1_deg + p.el_2_deg))
 
 
-def rot_cells(pairs, dof, lo, hi, min_pairs=100):
-    """Per 10 deg rotator cell in one elevation band: Huber slope of Δneed on ΔRot (with
-    ΔEl), formal errors."""
+def rot_cell_width(lo):
+    """Rotator cell width (deg) for an elevation band: 20 below 45 deg, where Camera 5/5
+    rotator pairs are few, else ROT_CELL_DEG."""
+    return 20 if lo < 45 else ROT_CELL_DEG
+
+
+def rot_cells(pairs, dof, lo, hi, min_pairs=50):
+    """Per rotator cell in one elevation band: Huber slope of Δneed on ΔRot (with ΔEl),
+    formal errors. Only cells contiguous with rotator 0 are kept, since chaining across a
+    missing cell would count it as zero slope."""
     import statsmodels.api as sm
 
+    w = rot_cell_width(lo)
     rows = []
-    for r0 in range(-80, 80, ROT_CELL_DEG):
+    for r0 in range(-80, 80, w):
         c = pairs[(pairs.emid >= lo) & (pairs.emid < hi) & (pairs.rmid >= r0)
-                  & (pairs.rmid < r0 + ROT_CELL_DEG)]
+                  & (pairs.rmid < r0 + w)]
         y = c[f"d_need_dof{dof}"].to_numpy()
         ok = np.isfinite(y)
         if ok.sum() < min_pairs:
             continue
         X = sm.add_constant(np.column_stack([c.d_rot_deg[ok], c.d_el_deg[ok]]))
         f = sm.RLM(y[ok], X, M=sm.robust.norms.HuberT()).fit()
-        rows.append({"quantity": "q", "lo": r0, "hi": r0 + ROT_CELL_DEG,
+        rows.append({"quantity": "q", "lo": r0, "hi": r0 + w,
                      "slope": f.params[1], "err": f.bse[1], "n": int(ok.sum())})
     sl = pd.DataFrame(rows)
-    if len(sl) < 3 or not ((sl.lo <= 0) & (sl.hi >= 0)).any():
+    if sl.empty:
+        return None
+    keep = []
+    edge = 0
+    while not (r := sl[sl.hi == edge]).empty:  # down from rotator 0
+        edge = int(r.lo.iloc[0])
+        keep.append(edge)
+    edge = 0
+    while not (r := sl[sl.lo == edge]).empty:  # up from rotator 0
+        keep.append(edge)
+        edge = int(r.hi.iloc[0])
+    sl = sl[sl.lo.isin(keep)].sort_values("lo").reset_index(drop=True)
+    if len(sl) < 3:
         return None
     return sl
 

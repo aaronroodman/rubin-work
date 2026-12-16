@@ -1007,10 +1007,13 @@ def s_cmp_m2modes(slide):
 
 ROT_BY_EL_NOTE = (
     "visit_pairs_lut v23post-el22_12-rot5_5@20261216 rotator pairs (Camera 5/5, the pairs "
-    "the ΔLUT is fit to). Cells: 10 deg of mean rotator x 10 deg of mean elevation, at "
-    "least 100 pairs; per cell a Huber fit of Δ(need) on ΔRot and ΔEl, formal (not "
-    "night-clustered) errors; chained from 0 at rotator 0 deg within each band. The 25-35 "
-    "and 35-45 deg bands have too few pairs per cell near rotator 0. Mean rotator angles "
+    "the ΔLUT is fit to). Only the Camera 5/5 rotator pairs: the 14,615 pairs passing "
+    "both the elevation and rotator cuts are stored as elevation pairs, recovered in "
+    "22/12, and are left out here (the Camera fit uses them). Cells: 10 deg of mean "
+    "rotator (20 deg for the 35-45 deg band) x 10 deg of mean elevation, at least 50 "
+    "pairs; per cell a Huber fit of Δ(need) on ΔRot and ΔEl, formal (not night-clustered) "
+    "errors; chained from 0 at rotator 0 deg within each band, over cells contiguous "
+    "with 0 only. The 25-35 deg band has 9 to 15 pairs per cell next to 0. Mean rotator angles "
     "of the pairs reach ±78 deg; the 70-80 deg cells hold 25 to 246 pairs per band. Grey: "
     "|rotator| > 79.5 deg, beyond every science visit. ")
 
