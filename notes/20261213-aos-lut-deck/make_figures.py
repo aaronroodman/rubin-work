@@ -1230,6 +1230,161 @@ def fig_pair_equation():
     Image.open(png).convert("L").convert("P", palette=Image.ADAPTIVE).save(out)
     print(out)
 
+def scheme_fwhm_tools():
+    """22/12, 10/10 and 10/8 SVDs on the bounce DZ grid, the 22-DOF sensitivity (µm of
+    wavefront per µm or deg) and an AOS FWHM function (arcsec, median over the field)."""
+    from lsst.ts.intrinsic.wavefront.ofc_svd import build_ofc_svd
+    from lsst.ts.wep.utils import convertZernikesToPsfWidth
+    from rubinwork.bounce import analysis, legs
+    from rubinwork.common.utils import repo_root
+    from rubinwork.products.bounce_aba import reader
+    from rubinwork.products.fitted_smatrix import reader as fsm_reader
+
+    variant = "d14s-batoid-22_12"
+    afw = analysis._aos_fwhm()
+    cfg = legs.resolve_config(*reader.mi_keys(variant),
+                              analysis_config=repo_root() / "aos" / "analysis_config.yaml")
+    cdir = str(fsm_reader.ofc_config_dir(*reader.fitted_smatrix(variant)))
+    kr = cfg["focal_k_range"]
+
+    def svd(dofs, n):
+        return build_ofc_svd(list(cfg["pupil_j_range"]), int(min(kr)), int(max(kr)), n,
+                             n_dof=dofs, ofc_normalization_yaml=cfg["ofc_normalization_yaml"],
+                             ofc_config_dir=cdir)
+
+    s22 = svd(DOF22, 12)
+    grid = afw.fp_grid()
+    B = afw.focal_basis(s22, s22.iZs, grid)
+
+    def fwhm(dW):
+        z = (np.asarray(dW, float) @ B.T).reshape(len(grid), len(s22.iZs))
+        return float(np.nanmedian(afw.zj_to_fwhm(z, s22.iZs, convertZernikesToPsfWidth)))
+
+    return {"s22": s22, "s10": svd(list(range(10)), 10), "s8": svd(list(range(10)), 8),
+            "S": s22.estimator.sensitivity(), "fwhm": fwhm, "residual": afw.residual_dW}
+
+
+DOF22 = list(range(17)) + list(range(30, 35))
+
+
+def fig_pairs_scheme_fwhm(n_draw=100):
+    """Elevation pairs: AOS FWHM of the 22/12 ΔDOF as a wavefront, and what is left after
+    the hexapod part of 22/12 and after the best 10/10 and 10/8 hexapod fits."""
+    tools = scheme_fwhm_tools()
+    S, fwhm, resid = tools["S"], tools["fwhm"], tools["residual"]
+    hexa = [DOF22.index(d) for d in range(10)]
+    mirror = [i for i in range(len(DOF22)) if i not in hexa]
+    sl = bin_slopes("v23post", "elevation")
+    e = np.arange(25, 75.01, 2.5)
+    rng = np.random.default_rng(3)
+
+    def curves(table):
+        D = np.column_stack([chain_curve(table, f"dof{d}", e, 70.0)[0] for d in DOF22])
+        out = {"total": [], "hex22": [], "r10": [], "r8": []}
+        for x in D:
+            dW = S @ x
+            out["total"].append(fwhm(dW))
+            out["hex22"].append(fwhm(S[:, mirror] @ x[mirror]))
+            out["r10"].append(fwhm(resid(tools["s10"], dW)))
+            out["r8"].append(fwhm(resid(tools["s8"], dW)))
+        return {k: np.array(v) for k, v in out.items()}
+
+    central = curves(sl)
+    draws = []
+    for _ in range(n_draw):
+        t = sl.copy()
+        t["slope"] = t.slope + rng.standard_normal(len(t)) * t.err
+        draws.append(curves(t))
+    fig, ax = plt.subplots(figsize=(7.4, 3.9), dpi=200)
+    fig.subplots_adjust(left=0.10, right=0.98, top=0.95, bottom=0.13)
+    lines = [("total", "ΔDOF (22/12) as wavefront: the change to correct", COLOR_B, "-"),
+             ("hex22", "left after the hexapod part of 22/12", "0.35", "-"),
+             ("r10", "left after the best 10/10 hexapod fit", "#2A6FDB", "--"),
+             ("r8", "left after the best 10/8 hexapod fit", "#1B9E77", ":")]
+    for key, lab, color, ls in lines:
+        lo, hi = np.percentile([d[key] for d in draws], [16, 84], axis=0)
+        ax.fill_between(e, lo, hi, color=color, alpha=0.15, lw=0)
+        ax.plot(e, central[key], color=color, ls=ls, lw=2.2, label=lab)
+    ax.scatter([70], [0], s=30, facecolors="none", edgecolors="k", zorder=4,
+               label="A: reference, 70 deg")
+    ax.set_xlabel("elevation (deg); A = 70 deg", fontsize=11)
+    ax.set_ylabel("AOS FWHM of the change (arcsec)", fontsize=11)
+    ax.set_xlim(24, 76)
+    ax.set_ylim(0, None)
+    ax.tick_params(labelsize=10, length=2)
+    ax.grid(color="0.93", lw=0.5)
+    ax.legend(fontsize=9.5, loc="upper right", frameon=False)
+    gap = max(np.max(np.abs(central[a] - central[b]))
+              for a, b in (("hex22", "r10"), ("hex22", "r8"), ("r10", "r8")))
+    print(f"largest difference between hexapod-only residuals: {gap:.4f} arcsec")
+    out = OUT / "fig_pairs_scheme_fwhm.png"
+    fig.savefig(out)
+    plt.close(fig)
+    tab = pd.DataFrame({"el_deg": e, **{k: central[k] for k in central}})
+    tab.to_csv(OUT / "pairs_scheme_fwhm.csv", index=False)
+    print(out)
+    print(tab.round(4).to_string(index=False))
+
+
+def fig_pairs_grid():
+    """Left: the rotator-pair cells of the rotator-curve slides, with counts. Right: all
+    pairs of the ΔLUT fit by mean rotator and mean elevation."""
+    from matplotlib.colors import LogNorm
+    from matplotlib.patches import Rectangle
+    from rubinwork.products import visit_pairs_lut as vpl
+
+    rot = rotator_pairs()
+    fig, axes = plt.subplots(1, 2, figsize=(9.6, 4.0), dpi=200)
+    ax = axes[0]
+    norm = LogNorm(10, 2000)
+    cmap = plt.get_cmap("Blues")
+    for lo, hi in EL_BINS:
+        w = rot_cell_width(lo)
+        used = rot_cells(rot, 6, lo, hi)
+        used = set() if used is None else set(used.lo)
+        for r0 in range(-80, 80, w):
+            n = int(((rot.emid >= lo) & (rot.emid < hi) & (rot.rmid >= r0)
+                     & (rot.rmid < r0 + w)).sum())
+            ok = r0 in used
+            ax.add_patch(Rectangle((r0, lo), w, hi - lo, facecolor=cmap(norm(max(n, 10)))
+                                   if ok else "0.93", edgecolor="k" if ok else "0.7",
+                                   lw=0.8 if ok else 0.4))
+            ax.text(r0 + w / 2, (lo + hi) / 2, str(n), ha="center", va="center",
+                    fontsize=6.5, rotation=90 if w == 10 else 0,
+                    color="w" if ok and n > 600 else "k")
+    ax.set_xlim(-90, 90)
+    ax.set_ylim(25, 75)
+    ax.set_xticks([-80, -60, -40, -20, 0, 20, 40, 60, 80])
+    ax.set_yticks([25, 35, 45, 55, 65, 75])
+    ax.set_xlabel("mean camera rotator angle (deg)", fontsize=10)
+    ax.set_ylabel("mean elevation (deg)", fontsize=10)
+    ax.set_title("Rotator-pair cells (Camera 5/5)", fontsize=12)
+    ax.tick_params(labelsize=9, length=2)
+    shade_no_visits(ax)
+    ax = axes[1]
+    p = vpl.load_table("pairs", VPL_VARIANT)
+    rm = 0.5 * (p.rot_1_deg + p.rot_2_deg)
+    em = 0.5 * (p.el_1_deg + p.el_2_deg)
+    hb = ax.hexbin(rm, em, gridsize=(36, 12), extent=(-90, 90, 25, 85), bins="log",
+                   cmap="Blues", mincnt=1)
+    shade_no_visits(ax)
+    ax.plot([0], [70], marker="+", color="k", ms=10, mew=1.6)
+    ax.set_xlim(-90, 90)
+    ax.set_ylim(25, 85)
+    ax.set_xticks([-90, -60, -30, 0, 30, 60, 90])
+    ax.set_xlabel("mean camera rotator angle (deg)", fontsize=10)
+    ax.set_title("All pairs in the ΔLUT fit", fontsize=12)
+    ax.tick_params(labelsize=9, length=2)
+    cb = fig.colorbar(hb, ax=ax, pad=0.02)
+    cb.set_label("pairs per cell", fontsize=9)
+    cb.ax.tick_params(labelsize=8)
+    fig.tight_layout(w_pad=1.5)
+    out = OUT / "fig_pairs_grid.png"
+    fig.savefig(out)
+    plt.close(fig)
+    print(out)
+
+
 def fig_poly_equation():
     """The ΔLUT polynomial as a typeset equation, GIF for the slide."""
     from PIL import Image

@@ -963,6 +963,44 @@ def s_dlut_fit_method(slide):
         "per-deg units."))
 
 
+def s_pairs_scheme_fwhm(slide):
+    keep_brief_and_drop_body(slide)
+    figure_slide(
+        slide, "fig_pairs_scheme_fwhm.png",
+        "Orange: the change with elevation the pairs measure in 22/12, as AOS FWHM. Other "
+        "lines: what is left after each hexapod-only correction, the mirror-mode part. They "
+        "agree within 0.001 arcsec: dropping the mirror modes from 22/12 costs nothing "
+        "against 10/10 or 10/8.", (
+            "v23 post elevation pairs, run "
+            "20261209_bins5_d14s_22_12_dt5min_del2p5_noaz_v23post_proj: per-bin Huber slopes "
+            "of all 22 DOF (night-clustered errors), chained from 0 at 70 deg. ΔDOF to ΔDZ "
+            "with the fitted sensitivity matrix (fitted_smatrix sparse_with22) on the bounce "
+            "DZ grid, AOS FWHM as on slide 15 (median over the focal plane). Residuals: the "
+            "hexapod part of 22/12 leaves S_mirror ΔDOF_mirror; 10/10 and 10/8 leave the "
+            "projection residual (I − U Uᵀ) S ΔDOF, the best hexapod-only fit. 22/12 leaves "
+            "zero by construction. Bands: 16-84 percentile over 100 draws of the bin slopes. "
+            "Values (arcsec) at 30, 40, 50, 60 deg: change 0.145, 0.114, 0.083, 0.042; left "
+            "0.050, 0.037, 0.025, 0.015. The bounce 22-DOF change is about twice as large at "
+            "30 and 50 deg (0.296, 0.175 arcsec; slide 15). Source: make_figures.py "
+            "fig_pairs_scheme_fwhm."),
+        title="Elevation Pairs: Hexapod-Only Schemes", width_in=7.6, max_bottom_in=4.3)
+
+
+def s_pairs_grid(slide):
+    keep_brief_and_drop_body(slide)
+    figure_slide(
+        slide, "fig_pairs_grid.png",
+        "Left: the cells of the next three slides, 10 deg of rotator by 10 deg of elevation "
+        "(20 deg of rotator below 45 deg), with the Camera 5/5 rotator pairs in each; "
+        "outlined cells are used. Right: all 137,643 pairs of the Camera fit. The fit is "
+        "not binned: each pair is one equation.", (
+            ROT_BY_EL_NOTE + "Used cells: at least 50 pairs and contiguous with rotator 0, "
+            "as chained. Right: mean rotator and mean elevation of every pair in "
+            "visit_pairs_lut v23post-el22_12-rot5_5@20261216 (102,311 elevation and 35,332 "
+            "rotator pairs). Source: make_figures.py fig_pairs_grid."),
+        title="ΔLUT Fit: Pair Coverage and Plot Cells", width_in=9.4, max_bottom_in=4.25)
+
+
 PAIR_FIT_CAPTION = ("Each visit pair is one entry. The data is fit to a robust linear fit "
                     "(Huber). These pairs have {what} midpoint in the {bin} bin.")
 
@@ -1082,7 +1120,8 @@ ROT_BY_EL_NOTE = (
     "rotator (20 deg for the 35-45 deg band) x 10 deg of mean elevation, at least 50 "
     "pairs; per cell a Huber fit of Δ(need) on ΔRot and ΔEl, formal (not night-clustered) "
     "errors; chained from 0 at rotator 0 deg within each band, over cells contiguous "
-    "with 0 only. The 25-35 deg band has 9 to 15 pairs per cell next to 0. Mean rotator angles "
+    "with 0 only. The 25-35 deg band has 52 and 23 pairs in the 20 deg cells next to 0, too "
+    "few to chain. Mean rotator angles "
     "of the pairs reach ±78 deg; the 70-80 deg cells hold 25 to 246 pairs per band. Grey: "
     "|rotator| > 79.5 deg, beyond every science visit. ")
 
@@ -1276,9 +1315,9 @@ def s_pairs_10_vs_22(slide):
     remove_named(slide, "caption")
     add_figure(slide, "fig_pairs_10_vs_22.png", left_in=0.2, top_in=0.98, width_in=7.0)
     add_caption(slide, (
-        "AOS FWHM of the ΔLUT from each recovery of the elevation pairs, and of its "
-        "statistical error (top); of each hexapod-only ΔLUT minus the 22/12 one "
-        "(bottom).\n\nElevation 30–80 deg, |rotator| ≤ 60 deg, medians:\n"
+        "Top: AOS FWHM of the wavefront each ΔLUT corrects (zero at 70 deg, 0 deg), and "
+        "of its statistical error. Bottom: AOS FWHM of the difference between two "
+        "ΔLUTs, the cost of installing one if the other is right.\n\nElevation 30–80 deg, |rotator| ≤ 60 deg, medians:\n"
         "10/10 − 22/12: 0.058 arcsec, near the 10/10 error of 0.078 arcsec\n"
         "10/8 − 22/12: 0.004 arcsec\n"
         "Errors: 22/12 0.030, 10/8 0.036 arcsec\n\n"
@@ -1301,7 +1340,7 @@ ORDER = ["title", "intro", "bounce_samples", "bounce_z7", "bounce_dz_sequence",
          "pairs_elev_fit", "pairs_rot_fit", "pairs_chain",
          "pairs_cam_epochs", "pairs_m2hex_epochs", "pairs_m1m3_epochs",
          "pairs_m2modes_epochs", "cmp_cam", "cmp_m2hex", "cmp_m1m3", "cmp_m2modes",
-         "dlut_fit_method", "pairs_rot_by_el", "pairs_rot_by_el2", "model_2d_proj", "model_2d", "model_2d_cam2",
+         "pairs_scheme_fwhm", "dlut_fit_method", "pairs_grid", "pairs_rot_by_el", "pairs_rot_by_el2", "model_2d_proj", "model_2d", "model_2d_cam2",
          "model_2d_m2a", "model_2d_m2b", "lut_v24", "pairs_10_8", "pairs_10_vs_22",
          "installation"]
 OBSOLETE = ["old_elev_vs_bounce", "old_rot_vs_bounce", "old_proposed", "old_coeffs"]
@@ -1327,7 +1366,8 @@ DRAFTED = {"intro": slide_02_introduction, "bounce_samples": slide_03_bounce_sam
            "pairs_m2modes_epochs": s_pairs_m2modes_epochs, "cmp_cam": s_cmp_cam,
            "cmp_m2hex": s_cmp_m2hex, "cmp_m1m3": s_cmp_m1m3, "cmp_m2modes": s_cmp_m2modes,
            "pairs_rot_by_el": s_pairs_rot_by_el, "pairs_schemes": s_pairs_schemes,
-           "dlut_fit_method": s_dlut_fit_method, "pairs_rot_by_el2": s_pairs_rot_by_el2, "model_2d": s_model_2d,
+           "dlut_fit_method": s_dlut_fit_method,
+           "pairs_scheme_fwhm": s_pairs_scheme_fwhm, "pairs_grid": s_pairs_grid, "pairs_rot_by_el2": s_pairs_rot_by_el2, "model_2d": s_model_2d,
            "model_2d_proj": s_model_2d_proj, "model_2d_cam2": s_model_2d_cam2,
            "model_2d_m2a": s_model_2d_m2a, "model_2d_m2b": s_model_2d_m2b, "lut_v24": s_lut_v24,
            "bounce_modes_iq": s_bounce_modes_iq, "pairs_10_8": s_pairs_10_8, "pairs_10_vs_22": s_pairs_10_vs_22,

@@ -1,6 +1,6 @@
 # AOS LUT slide deck
 
-> **Status:** draft, round 5 (41 slides); only `installation` is left to revamp · **Last updated:** 2026-12-15
+> **Status:** draft, round 6 (43 slides); only `installation` is left to revamp · **Last updated:** 2026-12-15
 
 The deck proposing a new Camera hexapod look-up table (LUT) from the bounce tests and the
 science-visit pairs. `aos_lut_deck.pptx` is on Aaron's Rubin template; his slide briefs
@@ -44,7 +44,9 @@ Order and tags: `ORDER` in `build_deck.py`.
 | bounce_modes_iq | largest change of each bending mode, its DZ terms and AOS FWHM | `mode_iq.py` on `bounce_aba d14s-batoid-22_12` |
 | bounce_fwhm | AOS FWHM of the change | `aos/code/aos_fwhm.py` |
 | pairs_schemes | which recovery (22/12, 10/10, 10/8; Camera 5/5) for which pairs, counts in the study runs and the product | `rubinwork.visit_pairs.need_pairs`, `visit_pairs_lut` |
+| pairs_scheme_fwhm | elevation pairs: 22/12 ΔDOF as AOS FWHM and what each hexapod-only correction leaves | elevation_pairs run v23post, `make_figures.py fig_pairs_scheme_fwhm` |
 | dlut_fit_method | how the ΔLUT fit combines elevation and rotator pairs, per axis | `visit_pairs_lut` builder |
+| pairs_grid | rotator-pair cells of the rotator-curve slides, and coverage of all fit pairs | `visit_pairs_lut` pairs |
 | pairs_method … pairs_m2modes_epochs | pairs method, need, per-bin fits, chaining, epochs | elevation_pairs and rotator_pairs runs of 20261209 |
 | cmp_cam, _m2hex, _m1m3, _m2modes | v23 post pairs against the FAM bounce, all 22 DOF | as above, plus `bounce_aba` |
 | pairs_rot_by_el, pairs_rot_by_el2, model_2d_proj | Cam dx, ry and Cam dy, rx vs. rotator by elevation band; then all five with the 2D fit | `visit_pairs_lut` rotator pairs (Camera 5/5), 10 deg cells |
@@ -67,6 +69,11 @@ Order and tags: `ORDER` in `build_deck.py`.
   green #1B9E77, v23 post red #D62728; elevation bins blue, green, red, purple, gold
   (`BIN_COLORS`), validated for colour-vision deficiency over all pairs. A redrawn figure
   reaches the deck only when its slide is redrafted.
+- Scheme choice (round 6, the DOF version): from the elevation pairs, the hexapod part
+  of 22/12, the best 10/10 and the best 10/8 fit leave the same wavefront, within 0.0008
+  arcsec AOS FWHM at every elevation; 22/12 leaves zero by construction there. A
+  corner-wavefront version (real 22/12 residual, FWHM at the 4 corners) is offered, not
+  built.
 - Slide 15: hexapod-only residuals (10/10, 10/8) are the projection residual
   (I − U Uᵀ) ΔDZ, which reproduces the stored 22/12 residual exactly.
 - Rotator curves by elevation (`pairs_rot_by_el`, `_el2`, `model_2d_proj`) use the

@@ -178,9 +178,9 @@ def plot_cuts(cut_el, cut_rot, out):
         top, bot = axes[0, col], axes[1, col]
         for key, lab, color in schemes:
             top.plot(t[x], t[f"fwhm_dlut_{key}_arcsec"], color=color, lw=2,
-                     label=f"ΔLUT, {lab} elevation pairs")
+                     label=f"correction by the {lab} ΔLUT")
             top.plot(t[x], t[f"fwhm_stat_{key}_arcsec"], color=color, lw=2, ls="--",
-                     label=f"statistical error, {lab}")
+                     label=f"its statistical error, {lab}")
             if key != "22_12":
                 bot.plot(t[x], t[f"fwhm_diff_{key}_arcsec"], color=color, lw=2,
                          label=f"ΔLUT {lab} − ΔLUT 22/12")
@@ -191,8 +191,8 @@ def plot_cuts(cut_el, cut_rot, out):
             ax.grid(color="0.93", lw=0.5)
             if col == 0:
                 ax.axvline(70, color="0.6", lw=0.8, ls=":")
-    axes[0, 0].set_ylabel("AOS FWHM (arcsec)", fontsize=11)
-    axes[1, 0].set_ylabel("AOS FWHM of the\ndifference (arcsec)", fontsize=11)
+    axes[0, 0].set_ylabel("AOS FWHM of the\nΔLUT wavefront (arcsec)", fontsize=11)
+    axes[1, 0].set_ylabel("AOS FWHM of the\nΔLUT difference (arcsec)", fontsize=11)
     axes[0, 0].set_ylim(0, 0.5)
     axes[1, 0].set_ylim(0, 0.3)
     h, lab = axes[0, 0].get_legend_handles_labels()
