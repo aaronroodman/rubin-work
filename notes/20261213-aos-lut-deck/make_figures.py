@@ -1129,8 +1129,11 @@ def rot_by_el_figure(dofs, out):
                     "camera rotator angle (deg)")
         ax.set_xlim(-90, 90)
         ax.set_xticks([-90, -60, -30, 0, 30, 60, 90])
-    fig.tight_layout(rect=(0, 0, 1, 0.88), w_pad=2)
-    finish(fig, axes, out)
+    fig.tight_layout(rect=(0, 0, 1, 0.82), w_pad=2)
+    fig.text(0.5, 0.995, "Binned fits: rotator pairs (Camera 5/5) in cells of mean elevation "
+             "× mean rotator angle, chained from 0 deg", ha="center", va="top", fontsize=10,
+             weight="bold")
+    finish(fig, axes, out, legend_y=0.93)
 
 
 def fig_rot_by_el():
@@ -1406,19 +1409,56 @@ def fig_poly_equation():
     print(out)
 
 
+def el_bin_slopes(pairs, y):
+    """Per elevation bin (mean El of the pair): Huber slope of y on ΔEl (with ΔRot),
+    formal errors."""
+    import statsmodels.api as sm
+
+    rows = []
+    for lo, hi in EL_BINS:
+        m = (pairs.emid >= lo) & (pairs.emid < hi) & np.isfinite(y)
+        X = sm.add_constant(np.column_stack([pairs.d_el_deg[m], pairs.d_rot_deg[m]]))
+        f = sm.RLM(y[m], X, M=sm.robust.norms.HuberT()).fit()
+        rows.append({"quantity": "q", "lo": lo, "hi": hi, "slope": f.params[1],
+                     "err": f.bse[1]})
+    return pd.DataFrame(rows)
+
+
 def fig_poly_proj():
+    """Binned fits, chained head to tail, against the simultaneous fit. Top: elevation
+    pairs, the fit's predictions put through the same binning. Bottom: rotator pairs in
+    elevation bands, the fit at each band centre."""
     from matplotlib.lines import Line2D
+    from rubinwork.products import visit_pairs_lut as vpl
 
     co, cv = vpl_tables()
+    pe = vpl.load_table("pairs", VPL_VARIANT)
+    pe = pe[pe.kind == "elevation"]
+    pe = pe.assign(emid=pe.el_1_deg + 0.5 * pe.d_el_deg)
+    e2, r2 = pe.el_1_deg + pe.d_el_deg, pe.rot_1_deg + pe.d_rot_deg
     pairs = rotator_pairs()
     bands = EL_BINS[1:]
     colors = BIN_COLORS[1:]
-    fig, axes = plt.subplots(1, 5, figsize=(9.4, 3.1), dpi=200)
-    t = np.linspace(-90, 90, 181)
-    for ax, dof in zip(axes, CAM_AXIS):
+    fig, axes = plt.subplots(2, 5, figsize=(9.4, 6.2), dpi=200)
+    e = np.linspace(25, 75, 101)
+    centres = np.array([0.5 * (lo + hi) for lo, hi in EL_BINS])
+    for ax, dof in zip(axes[0], CAM_AXIS):
+        lab, unit, scale, name = dof_info(dof)
+        meas = el_bin_slopes(pe, pe[f"d_need_dof{dof}"].to_numpy())
+        pred = (delta_model(co, cv, dof, e2.to_numpy(), r2.to_numpy())[0]
+                - delta_model(co, cv, dof, pe.el_1_deg.to_numpy(), pe.rot_1_deg.to_numpy())[0])
+        fitb = el_bin_slopes(pe, pred)
+        vm, em = chain_curve(meas, "q", centres, 70.0)
+        ax.errorbar(centres, vm * scale, em * scale, fmt="o", ms=4, color="0.15", lw=0.9,
+                    zorder=3)
+        ax.plot(e, chain_curve(fitb, "q", e, 70.0)[0] * scale, color="#2A6FDB", lw=1.6)
+        style_panel(ax, lab, unit, "elevation (deg)")
+        ax.set_xticks([30, 50, 70])
+    for ax, dof in zip(axes[1], CAM_AXIS):
         lab, unit, scale, name = dof_info(dof)
         shade_no_visits(ax)
         yspan = []
+        t = np.linspace(-90, 90, 181)
         for (lo, hi), color in zip(bands, colors):
             sl = rot_cells(pairs, dof, lo, hi)
             if sl is None:
@@ -1426,7 +1466,7 @@ def fig_poly_proj():
             mid = 0.5 * (sl.lo + sl.hi)
             vm, em = chain_curve(sl, "q", mid.to_numpy(), 0.0)
             ax.errorbar(mid, vm * scale, em * scale, fmt="o", ms=3, color=color, lw=0.8,
-                        label=f"pairs, elevation {lo}–{hi} deg" if dof == 5 else None)
+                        label=f"elevation {lo}–{hi} deg" if dof == 5 else None)
             m = delta_model(co, cv, dof, 0.5 * (lo + hi), t, e0=0.5 * (lo + hi), t0=0.0)[0]
             inside = (t >= sl.lo.min()) & (t <= sl.hi.max())
             ax.plot(t[inside], m[inside] * scale, color=color, lw=1.4)
@@ -1441,13 +1481,24 @@ def fig_poly_proj():
             y = np.concatenate(yspan)
             pad = 0.15 * (y.max() - y.min())
             ax.set_ylim(y.min() - pad, y.max() + pad)
-    fig.tight_layout(rect=(0, 0, 1, 0.84), w_pad=0.6)
-    handles, labels = axes[0].get_legend_handles_labels()
+    fig.tight_layout(rect=(0, 0, 1, 0.91), h_pad=8.0, w_pad=0.6)
+    top = [Line2D([], [], color="0.15", marker="o", ls="none", ms=4),
+           Line2D([], [], color="#2A6FDB", lw=1.6)]
+    fig.legend(top, ["binned fits, chained from 70 deg",
+                     "simultaneous fit, binned the same way"],
+               fontsize=8.5, loc="upper center", ncol=2, frameon=False,
+               bbox_to_anchor=(0.5, 0.965))
+    fig.text(0.5, 0.995, "Elevation pairs (22/12), bins of mean elevation", ha="center",
+             va="top", fontsize=10.5, weight="bold")
+    y_mid = 0.5 * (axes[0, 0].get_position().y0 + axes[1, 0].get_position().y1)
+    fig.text(0.5, y_mid + 0.03, "Rotator pairs (Camera 5/5), cells of mean elevation × "
+             "mean rotator angle", ha="center", va="center", fontsize=10.5, weight="bold")
+    handles, labels = axes[1, 0].get_legend_handles_labels()
     handles += [Line2D([], [], color="0.3", lw=1.4), Line2D([], [], color="0.3", lw=1.2,
                                                              ls="--")]
-    labels += ["2D polynomial fit at the band centre", "fit beyond the rotator-pair cells"]
-    fig.legend(handles, labels, fontsize=8, loc="upper center", ncol=3, frameon=False,
-               bbox_to_anchor=(0.5, 1.0))
+    labels += ["simultaneous fit at the band centre", "beyond the rotator-pair cells"]
+    fig.legend(handles, labels, fontsize=8, loc="center", ncol=3, frameon=False,
+               bbox_to_anchor=(0.5, y_mid - 0.012))
     fig.savefig(OUT / "fig_poly_proj.png")
     plt.close(fig)
     print(OUT / "fig_poly_proj.png")
