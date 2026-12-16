@@ -1058,6 +1058,25 @@ def s_lut_decisions(slide):
     add_notes(slide, "Headings only; Aaron adds the decisions. Do not redraft this slide.")
 
 
+def s_m2_by_rot(slide):
+    keep_brief_and_drop_body(slide)
+    figure_slide(
+        slide, "fig_m2_by_rot.png",
+        "Binned fits. M2 hexapod vs. elevation from the elevation pairs, in bands of mean "
+        "rotator angle. The M2 ΔLUT has elevation terms only (dashed), but the 22/12 M2 "
+        "decenter and tilt depend on rotator angle: M2 dx at 30 deg runs from −150 to "
+        "−30 µm across the bands.", (
+            "visit_pairs_lut v23post-el22_12-rot5_5@20261216 elevation pairs (22/12, "
+            "102,311). Per band of mean rotator angle (deg: -90 to -30, -30 to -5, -5 to "
+            "20, 20 to 90), Huber slopes of DOF₂ − DOF₁ on ΔEl (and ΔRot) in bins of mean "
+            "elevation, formal errors, chained from 0 at 70 deg. Black: all rotator angles. "
+            "Dashed: the simultaneous M2 fit (elevation powers 1-4) at each pair's own "
+            "elevations, binned the same way. A possible cause, not tested: the Camera's "
+            "rotator-dependent decenter partly recovered as M2 decenter and tilt in 22/12. "
+            "Source: make_figures.py fig_m2_by_rot."),
+        title="Visit Pairs: M2 Hexapod by Rotator Band", width_in=9.4, max_bottom_in=4.45)
+
+
 PAIR_FIT_CAPTION = ("Each visit pair is one entry. The data is fit to a robust linear fit "
                     "(Huber). These pairs have {what} midpoint in the {bin} bin.")
 
@@ -1278,7 +1297,9 @@ def s_model_2d_proj(slide):
         "same way.\nBottom: rotator pairs in cells of mean elevation × mean rotator angle; "
         "the fit at each band centre.\n\nThey agree, except along elevation for Cam dx "
         "and Cam dy: the fit is 27 µm above the binned curve at 30 deg (Cam dy 95 against "
-        "68 ± 5 µm)."), top_in=1.1, left_in=6.65, width_in=3.15, size_pt=11)
+        "68 ± 5 µm). The 2D polynomial's rotator terms cause it: fit with elevation terms "
+        "only, the elevation pairs match (Cam dy 71 µm). It is 0.007 arcsec AOS FWHM."),
+        top_in=1.1, left_in=6.65, width_in=3.15, size_pt=11)
     add_notes(slide, (
         VPL_NOTE + ROT_BY_EL_NOTE + "Lines: ΔLUT(e_mid, t) - ΔLUT(e_mid, 0). In 22/12 the rotator pairs give "
                  "Cam dz up to +300 µm at ±70 deg, the M2 dz / Cam dz degeneracy; Camera 5/5 "
@@ -1401,7 +1422,7 @@ ORDER = ["title", "intro", "bounce_samples", "bounce_z7", "bounce_dz_sequence",
          "pairs_elev_fit", "pairs_rot_fit", "pairs_chain",
          "pairs_cam_epochs", "pairs_m2hex_epochs", "pairs_m1m3_epochs",
          "pairs_m2modes_epochs", "cmp_cam", "cmp_m2hex", "cmp_m1m3", "cmp_m2modes",
-         "pairs_scheme_fwhm", "lut_decisions", "dlut_fit_method", "fits_compared", "pairs_grid", "pairs_rot_by_el", "pairs_rot_by_el2", "model_2d_proj", "model_2d", "model_2d_cam2",
+         "pairs_scheme_fwhm", "lut_decisions", "dlut_fit_method", "fits_compared", "pairs_grid", "pairs_rot_by_el", "pairs_rot_by_el2", "m2_by_rot", "model_2d_proj", "model_2d", "model_2d_cam2",
          "model_2d_m2a", "model_2d_m2b", "lut_v24", "pairs_10_8", "pairs_10_vs_22",
          "installation"]
 OBSOLETE = ["old_elev_vs_bounce", "old_rot_vs_bounce", "old_proposed", "old_coeffs"]
@@ -1428,7 +1449,7 @@ DRAFTED = {"intro": slide_02_introduction, "bounce_samples": slide_03_bounce_sam
            "cmp_m2hex": s_cmp_m2hex, "cmp_m1m3": s_cmp_m1m3, "cmp_m2modes": s_cmp_m2modes,
            "pairs_rot_by_el": s_pairs_rot_by_el, "pairs_schemes": s_pairs_schemes,
            "dlut_fit_method": s_dlut_fit_method,
-           "pairs_scheme_fwhm": s_pairs_scheme_fwhm, "fits_compared": s_fits_compared, "lut_decisions": s_lut_decisions, "pairs_grid": s_pairs_grid, "pairs_rot_by_el2": s_pairs_rot_by_el2, "model_2d": s_model_2d,
+           "pairs_scheme_fwhm": s_pairs_scheme_fwhm, "fits_compared": s_fits_compared, "lut_decisions": s_lut_decisions, "m2_by_rot": s_m2_by_rot, "pairs_grid": s_pairs_grid, "pairs_rot_by_el2": s_pairs_rot_by_el2, "model_2d": s_model_2d,
            "model_2d_proj": s_model_2d_proj, "model_2d_cam2": s_model_2d_cam2,
            "model_2d_m2a": s_model_2d_m2a, "model_2d_m2b": s_model_2d_m2b, "lut_v24": s_lut_v24,
            "bounce_modes_iq": s_bounce_modes_iq, "pairs_10_8": s_pairs_10_8, "pairs_10_vs_22": s_pairs_10_vs_22,

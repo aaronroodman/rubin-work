@@ -1388,6 +1388,52 @@ def fig_pairs_grid():
     print(out)
 
 
+def fig_m2_by_rot():
+    """Binned fits: M2 dx, ry, dy, rx vs. elevation from the elevation pairs (22/12),
+    chained from 70 deg, in bands of mean rotator angle; the simultaneous fit (elevation
+    terms only) binned the same way."""
+    from matplotlib.lines import Line2D
+    from rubinwork.products import visit_pairs_lut as vpl
+
+    co, cv = vpl_tables()
+    pe = vpl.load_table("pairs", VPL_VARIANT)
+    pe = pe[pe.kind == "elevation"]
+    pe = pe.assign(emid=pe.el_1_deg + 0.5 * pe.d_el_deg,
+                   rmid=pe.rot_1_deg + 0.5 * pe.d_rot_deg)
+    e2, r2 = (pe.el_1_deg + pe.d_el_deg).to_numpy(), (pe.rot_1_deg + pe.d_rot_deg).to_numpy()
+    e = np.linspace(25, 75, 101)
+    fig, axes = plt.subplots(1, 4, figsize=(9.6, 3.4), dpi=200)
+    for ax, dof in zip(axes, (1, 4, 2, 3)):
+        lab, unit, scale, name = dof_info(dof)
+        for (lo, hi), color in zip(ROT_BINS, BIN_COLORS):
+            sub = pe[(pe.rmid >= lo) & (pe.rmid < hi)]
+            sl = el_bin_slopes(sub, sub[f"d_need_dof{dof}"].to_numpy())
+            v, err = chain_curve(sl, "q", e, 70.0)
+            ax.fill_between(e, (v - err) * scale, (v + err) * scale, color=color, alpha=0.15,
+                            lw=0)
+            ax.plot(e, v * scale, color=color, lw=1.5,
+                    label=f"rotator {lo} to {hi} deg" if dof == 1 else None)
+        v = chain_curve(el_bin_slopes(pe, pe[f"d_need_dof{dof}"].to_numpy()), "q", e, 70.0)[0]
+        ax.plot(e, v * scale, color="k", lw=2.0, label="all rotator angles" if dof == 1 else None)
+        pred = (delta_model(co, cv, dof, e2, r2)[0]
+                - delta_model(co, cv, dof, pe.el_1_deg.to_numpy(), pe.rot_1_deg.to_numpy())[0])
+        vf = chain_curve(el_bin_slopes(pe, pred), "q", e, 70.0)[0]
+        ax.plot(e, vf * scale, color="k", lw=1.4, ls="--",
+                label="simultaneous fit, binned the same way" if dof == 1 else None)
+        style_panel(ax, lab, unit, "elevation (deg)")
+        ax.set_xticks([30, 50, 70])
+    fig.tight_layout(rect=(0, 0, 1, 0.74), w_pad=0.8)
+    fig.text(0.5, 0.995, "Binned fits: elevation pairs (22/12) in bins of mean elevation, "
+             "chained from 70 deg, by mean rotator angle", ha="center", va="top", fontsize=10,
+             weight="bold")
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, fontsize=8.5, loc="upper center", ncol=3, frameon=False,
+               bbox_to_anchor=(0.5, 0.93))
+    fig.savefig(OUT / "fig_m2_by_rot.png")
+    plt.close(fig)
+    print(OUT / "fig_m2_by_rot.png")
+
+
 def fig_poly_equation():
     """The ΔLUT polynomial as a typeset equation, GIF for the slide."""
     from PIL import Image

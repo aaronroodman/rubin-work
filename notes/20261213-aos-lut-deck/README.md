@@ -1,6 +1,6 @@
 # AOS LUT slide deck
 
-> **Status:** draft, round 7 (45 slides); only `installation` is left to revamp · **Last updated:** 2026-12-15
+> **Status:** draft, round 7 (46 slides); only `installation` is left to revamp · **Last updated:** 2026-12-15
 
 The deck proposing a new Camera hexapod look-up table (LUT) from the bounce tests and the
 science-visit pairs. `aos_lut_deck.pptx` is on Aaron's Rubin template; his slide briefs
@@ -53,6 +53,7 @@ Order and tags: `ORDER` in `build_deck.py`.
 | cmp_cam, _m2hex, _m1m3, _m2modes | v23 post pairs against the FAM bounce, all 22 DOF | as above, plus `bounce_aba` |
 | pairs_rot_by_el, pairs_rot_by_el2, model_2d_proj | binned fits: Cam dx, ry and Cam dy, rx vs. rotator by elevation band; then binned against simultaneous, elevation (fit predictions binned the same way) and rotator | `visit_pairs_lut` rotator pairs (Camera 5/5), 10 deg cells |
 | model_2d, model_2d_cam2, model_2d_m2a, model_2d_m2b | ΔLUT equation (GIF, matplotlib mathtext: no LaTeX on s3df) and term list; ΔLUT maps, two DOF per slide | `visit_pairs_lut v23post-el22_12-rot5_5` |
+| m2_by_rot | binned fits: M2 dx, ry, dy, rx vs. elevation by rotator band, with the simultaneous fit | `visit_pairs_lut` elevation pairs |
 | lut_v24 | v23 against v23 + ΔLUT | as above |
 | pairs_10_8 | the 10 hexapod DOF / 8 modes recovery, its singular values | `fitted_smatrix sparse_with22`, `visit_pairs_lut v23post-el10_8-rot5_5` |
 | pairs_10_vs_22 | ΔLUT from 10/10 and 10/8 elevation pairs against 22/12, as AOS FWHM | the three `visit_pairs_lut` variants, `mode_iq.py` |
@@ -74,8 +75,14 @@ Order and tags: `ORDER` in `build_deck.py`.
 - Notation (Aaron): DOF₂ − DOF₁ on slides, not Δneed. A single worked pair was dropped
   as not useful; the binned-vs-simultaneous slide replaces it.
 - Binned vs simultaneous, along elevation at 30 deg: Cam dx −518 ± 6 binned against −491
-  µm fit, Cam dy 68 ± 5 against 95 µm (formal errors); Cam dz, rx, ry agree. Not yet
-  explained.
+  µm fit, Cam dy 68 ± 5 against 95 µm (formal errors); Cam dz, rx, ry agree. Cause: the
+  2D polynomial's rotator and cross terms; an elevation-pair fit with El terms only
+  matches (Cam dy 71, Cam dx −522 µm). Not tension with the rotator pairs (an
+  elevation-pairs-only 2D fit gives the same gap). Worth 0.007 arcsec AOS FWHM. Binned
+  OLS against Huber differs by 20 µm for Cam dy at 30-40 deg (heavy tails).
+- M2 vs rotator (round 7): in 22/12 the M2 hexapod DOF from the elevation pairs depend on
+  rotator band (M2 dx at 30 deg −150 to −30 µm), though the M2 ΔLUT is elevation-only.
+  Possible M2/Camera decenter-tilt aliasing; not tested.
 - Scheme choice (round 6, the DOF version): from the elevation pairs, the hexapod part
   of 22/12, the best 10/10 and the best 10/8 fit leave the same wavefront, within 0.0008
   arcsec AOS FWHM at every elevation; 22/12 leaves zero by construction there. A
