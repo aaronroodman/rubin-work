@@ -54,8 +54,14 @@ def rot_curve(sub, col, lo, hi):
     return out
 
 
-def score_table():
-    """AOS FWHM [arcsec] needed and left after each candidate, one row per band and angle."""
+def score_table(tables=None):
+    """AOS FWHM [arcsec] needed and left after each candidate, one row per band and angle.
+
+    ``tables``: ``{name: delta_coeffs table}``; default, the `CANDIDATES` builds.
+    """
+    if tables is None:
+        tables = {c: vpl.load_table("delta_coeffs", c) for c in CANDIDATES}
+    names = list(tables)
     tools = M.scheme_fwhm_tools()
     S, fwhm = tools["S"], tools["fwhm"]
     hexc = [M.DOF22.index(d) for d in range(10)]
@@ -67,8 +73,8 @@ def score_table():
     p = p.assign(emid=p.el_1_deg + 0.5 * p.d_el_deg, rmid=p.rot_1_deg + 0.5 * p.d_rot_deg)
     e1, r1 = p.el_1_deg.to_numpy(), p.rot_1_deg.to_numpy()
     e2, r2 = e1 + p.d_el_deg.to_numpy(), r1 + p.d_rot_deg.to_numpy()
-    for c in CANDIDATES:
-        co = vpl.load_table("delta_coeffs", c)
+    for c in names:
+        co = tables[c]
         for d in range(10):
             p[f"{c}|{d}"] = delta(co, d, e2, r2) - delta(co, d, e1, r1)
     rows = []
@@ -80,7 +86,7 @@ def score_table():
         need = el_curve(sub, "d_need_dof{}")
         for k, x in enumerate(EL_AT):
             row = {"pairs": kind, "band": band, "at_deg": x, "needed": f(need[k])}
-            for c in CANDIDATES:
+            for c in names:
                 row[c] = f(need[k] - el_curve(sub, c + "|{}")[k])
             rows.append(row)
     for lo, hi in M.EL_BINS[1:]:
@@ -88,11 +94,11 @@ def score_table():
         need = rot_curve(sub, "d_need_dof{}", lo, hi)
         if need is None:
             continue
-        preds = {c: rot_curve(sub, c + "|{}", lo, hi) for c in CANDIDATES}
+        preds = {c: rot_curve(sub, c + "|{}", lo, hi) for c in names}
         for k, x in enumerate(ROT_AT):
             row = {"pairs": "rotator", "band": f"elevation {lo} to {hi} deg", "at_deg": x,
                    "needed": f(need[k])}
-            for c in CANDIDATES:
+            for c in names:
                 row[c] = f(need[k] - preds[c][k])
             rows.append(row)
     return pd.DataFrame(rows)
