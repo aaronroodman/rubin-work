@@ -7,7 +7,7 @@ answer: 'Adopted the polynomial fit to binned cell slopes (visit_pairs_lut v23po
 uses:
   bounce_aba: d14s-batoid-22_12@20261206
   fitted_smatrix: sparse_with22@20261114
-  visit_pairs_lut: v23post-2step@20261216, v23post-cells@20261216, v23post-el10_10-rot5_5@20261216, v23post-el10_8-rot5_5@20261216, v23post-el22_12-rot5_5@20261216, v23post-wf10_8@20261216
+  visit_pairs_lut: v23post-2step@20261216, v23post-cells-m2cam@20261216, v23post-cells@20261216, v23post-el10_10-rot5_5@20261216, v23post-el10_8-rot5_5@20261216, v23post-el22_12-rot5_5@20261216, v23post-wf10_8@20261216
 started: 2026-12-16
 ---
 
@@ -28,6 +28,33 @@ check. It loses at 50-60 deg over all rotator angles (0.042 against 0.010 arcsec
 non-repeatability the bounce tests also show.
 
 ## Log
+
+### 2026-12-16 — M2 leftover to the Camera: tested
+
+Aaron asked whether the cell fit misses the rotator dependence that the 22/12 elevation pairs put on M2 (deck slide 37), and proposed letting the Camera ΔLUT absorb it.
+
+- Product option `m2_to_camera` and variant `v23post-cells-m2cam@20261216` (`f14306f`): M2 elevation-only is fit first. Then, per elevation pair, the Camera change plus the Camera 5/5 recovery of the corner wavefront that M2's leftover makes, refit in the Camera elevation cells.
+- `code/m2_to_camera.py`, run `20261216_m2_to_camera` (`9856dc3`): the transfer by M2 DOF and by projection, scored. With no transfer it reproduces `v23post-cells`.
+
+Median AOS FWHM left (arcsec), elevation and rotator pairs:
+
+| transfer | elevation | rotator |
+|---|---|---|
+| none (`v23post-cells`) | 0.044 | 0.125 |
+| all M2, corner (`v23post-cells-m2cam`) | 0.048 | 0.125 |
+| M2 dz only, corner | 0.047 | 0.125 |
+| M2 decenter and tilt, corner | 0.046 | 0.125 |
+| all M2, field | 0.046 | 0.123 |
+| M2 decenter and tilt, field | 0.043 | 0.122 |
+
+- The M2 dz transfer hurts: 43 µm nMAD per pair onto a Cam dz with cubic elevation terms. At 30 deg in the −5 to 20 deg band, 0.125 left against 0.095.
+- Decenter and tilt through the field projection helps a little: 0.021 to 0.014 at 30 deg over all rotator angles, and 0.002-0.010 better within bands at 30-40 deg.
+- The transfer moves the Cam dx elevation slopes by 1.7 µm/deg rms, against cell errors of 3.1 µm/deg.
+- Within bands at 30-40 deg, 0.04-0.09 is left, against 0.005-0.045 for a Camera free in each band. M2's rotator dependence is a small part of that leftover.
+
+Next:
+- Aaron to choose: keep `v23post-cells`, or make the field-projection decenter-and-tilt transfer a product variant.
+- Aaron to describe the slide changes.
 
 ### 2026-12-16 — cell-slope fit adopted: product v23post-cells and deck
 
