@@ -1666,6 +1666,292 @@ def fig_fit_cells():
     print(out)
 
 
+# Panel layout of the five-DOF figures: top dz, dx, dy; bottom rx, ry under dx, dy; the
+# bottom-left slot holds the legend.
+FIVE_SLOTS = {0: (0, 0), 1: (0, 1), 2: (0, 2), 3: (1, 1), 4: (1, 2)}
+
+
+def five_panel_figure(figsize=(9.4, 5.4)):
+    fig, axes = plt.subplots(2, 3, figsize=figsize, dpi=200)
+    axes[1, 0].set_axis_off()
+    return fig, axes
+
+
+def rot_band_colors(n):
+    """Ordered colours for rotator bands, negative blue to positive red, no pale centre."""
+    cmap = plt.get_cmap("RdBu_r")
+    lo = np.linspace(0.02, 0.36, n // 2)
+    return [cmap(x) for x in np.concatenate([lo, 1.0 - lo[::-1]])]
+
+
+def el_band_colors(n):
+    cmap = plt.get_cmap("viridis")
+    return [cmap(x) for x in np.linspace(0.0, 0.88, n)]
+
+
+def chained_cells(c, x0):
+    """Chain one band's cell slopes (columns lo, hi, slope, err) from 0 at x0, at the cell
+    centres reached without a gap; returns centres, values, errors."""
+    sl = c.assign(quantity="q").sort_values("lo")
+    lo, hi = sl.lo.to_numpy(), sl.hi.to_numpy()
+    mid = 0.5 * (lo + hi)
+    keep = []
+    for m in mid:
+        a, b = min(m, x0), max(m, x0)
+        inside = (hi > a) & (lo < b)
+        covered = np.sum(np.minimum(hi[inside], b) - np.maximum(lo[inside], a))
+        keep.append(abs(covered - (b - a)) < 1e-6)
+    mid = mid[np.array(keep, bool)]
+    v, e = chain_curve(sl, "q", mid, x0)
+    return mid, v, e
+
+
+def cells_figure(kind, dofs, out_name, title):
+    """Step 1 and step 2 of the ΔLUT cell fit: the cell slopes chained head to tail per band
+    (points), and the fitted ΔLUT anchored the same way at the band's mean angle (lines)."""
+    from matplotlib.lines import Line2D
+    from rubinwork.products import visit_pairs_lut as vpl
+
+    co, cv = vpl_tables()
+    cells = vpl.load_table("cells", VPL_VARIANT)
+    cells = cells[cells.kind == kind]
+    by_el = kind == "elevation"
+    band_cols = ["rot_lo", "rot_hi"] if by_el else ["el_lo", "el_hi"]
+    bands = sorted({tuple(b) for b in cells[band_cols].to_numpy()})
+    colors = rot_band_colors(len(bands)) if by_el else el_band_colors(len(bands))
+    fig, axes = five_panel_figure()
+    for k, dof in enumerate(dofs):
+        ax = axes[FIVE_SLOTS[k]]
+        lab, unit, scale, _ = dof_info(dof)
+        for b, ((b0, b1), color) in enumerate(zip(bands, colors)):
+            c = cells[(cells.dof == dof) & (cells[band_cols[0]] == b0)]
+            if c.empty:
+                continue
+            if by_el:
+                c = c.rename(columns={"el_lo": "lo", "el_hi": "hi"})
+                x0, mean = 70.0, float(np.average(c.rot, weights=c.n))
+            else:
+                c = c.rename(columns={"rot_lo": "lo", "rot_hi": "hi"})
+                x0, mean = 0.0, float(np.average(c.el, weights=c.n))
+            mid, v, e = chained_cells(c, x0)
+            jitter = (b - (len(bands) - 1) / 2) * (0.5 if by_el else 0.8)
+            ax.errorbar(mid + jitter, v * scale, e * scale, fmt="o", ms=2.8, lw=0.7,
+                        color=color, zorder=3)
+            x = np.linspace(mid.min(), mid.max(), 60) if len(mid) > 1 else mid
+            if by_el:
+                f = delta_model(co, cv, dof, x, np.full_like(x, mean), e0=x0, t0=mean)[0]
+            else:
+                f = delta_model(co, cv, dof, np.full_like(x, mean), x, e0=mean, t0=x0)[0]
+            ax.plot(x, f * scale, color=color, lw=1.2, zorder=2)
+        style_panel(ax, lab, unit, "elevation (deg)" if by_el else
+                    "camera rotator angle (deg)")
+        if not by_el:
+            shade_no_visits(ax)
+            ax.set_xlim(-90, 90)
+            ax.set_xticks([-90, -45, 0, 45, 90])
+    word = "RotAng" if by_el else "El"
+    handles = [Line2D([], [], color=c, marker="o", ms=3, lw=1.2) for c in colors]
+    labels = [f"{word} {b0:g} to {b1:g} deg" for b0, b1 in bands]
+    handles += [Line2D([], [], color="0.3", marker="o", ms=3, ls="none"),
+                Line2D([], [], color="0.3", lw=1.2)]
+    labels += ["cell slopes, chained (step 1)", "ΔLUT fit (step 2)"]
+    axes[1, 0].legend(handles, labels, loc="center", fontsize=7.5, frameon=False,
+                      title=f"bands of mean {word}", title_fontsize=8.5)
+    fig.tight_layout(h_pad=1.2, w_pad=0.8)  # the slide title names the figure
+    fig.savefig(OUT / out_name)
+    plt.close(fig)
+    print(OUT / out_name)
+
+
+def fig_cells_cam_el():
+    cells_figure("elevation", [5, 6, 7, 8, 9], "fig_cells_cam_el.png",
+                 "Camera hexapod vs. elevation, in bands of rotator angle; 0 at 70 deg")
+
+
+def fig_cells_m2_el():
+    cells_figure("elevation", [0, 1, 2, 3, 4], "fig_cells_m2_el.png",
+                 "M2 hexapod vs. elevation, in bands of rotator angle; 0 at 70 deg")
+
+
+def fig_cells_cam_rot():
+    cells_figure("rotator", [5, 6, 7, 8, 9], "fig_cells_cam_rot.png",
+                 "Camera hexapod vs. rotator angle, in bands of elevation; 0 at 0 deg")
+
+
+def lut_map_axes(ax, T, E, v, vmin, vmax, cmap, levels):
+    im = ax.pcolormesh(T, E, v, cmap=cmap, vmin=vmin, vmax=vmax, shading="auto",
+                       rasterized=True)
+    cs = ax.contour(T, E, v, levels=levels, colors="k", linewidths=0.5)
+    ax.clabel(cs, fontsize=6.5, fmt="%g")
+    for x0, x1 in ((-90, -ROT_VISIT_MAX_DEG), (ROT_VISIT_MAX_DEG, 90)):
+        ax.axvspan(x0, x1, color="0.8", alpha=0.8, lw=0, zorder=3)
+    ax.set_xticks([-90, -45, 0, 45, 90])
+    ax.tick_params(labelsize=7.5, length=2)
+    return im
+
+
+def fig_dlut_cam_maps():
+    """The five Camera ΔLUT maps over (rotator angle, elevation), 0 at (0, 70) deg."""
+    from matplotlib.ticker import MaxNLocator
+
+    co, cv = vpl_tables()
+    E, T = np.meshgrid(np.linspace(25, 85, 121), np.linspace(-90, 90, 181), indexing="ij")
+    fig, axes = five_panel_figure((9.4, 5.6))
+    for k, dof in enumerate(CAM_AXIS):
+        ax = axes[FIVE_SLOTS[k]]
+        lab, unit, scale, _ = dof_info(dof)
+        v = delta_model(co, cv, dof, E, T)[0] * scale
+        vmax = np.abs(v[np.abs(T) <= ROT_VISIT_MAX_DEG]).max()
+        levels = MaxNLocator(8, symmetric=True).tick_values(-vmax, vmax)
+        im = lut_map_axes(ax, T, E, v, -vmax, vmax, "RdBu_r", levels[np.abs(levels) < vmax])
+        ax.plot([0], [70], marker="+", color="k", ms=8, mew=1.4)
+        cb = fig.colorbar(im, ax=ax, pad=0.02)
+        cb.set_label(unit, fontsize=8)
+        cb.ax.tick_params(labelsize=7)
+        ax.set_title(f"Δ{lab}", fontsize=11, fontweight="bold")
+        ax.set_xlabel("camera rotator angle (deg)", fontsize=8.5)
+        ax.set_ylabel("elevation (deg)", fontsize=8.5)
+    axes[1, 0].text(0.5, 0.5, "+: ΔLUT = 0 at\nelevation 70 deg,\nrotator 0 deg\n\ngrey: "
+                    "|rotator| > 79.5 deg,\nbeyond every\nscience visit", ha="center",
+                    va="center", fontsize=9, transform=axes[1, 0].transAxes)
+    fig.tight_layout(h_pad=1.0, w_pad=0.6)
+    fig.savefig(OUT / "fig_dlut_cam_maps.png")
+    plt.close(fig)
+    print(OUT / "fig_dlut_cam_maps.png")
+
+
+def m2_lut_figure(out_name, with_v23):
+    """M2 vs. elevation: the ΔLUT (with_v23 False) or v23 and v23 + ΔLUT (True)."""
+    from matplotlib.lines import Line2D
+    from numpy.polynomial.polynomial import polyval2d
+    from rubinwork.common import hexapod_lut
+
+    co, cv = vpl_tables()
+    base = hexapod_lut.load_config()["m2_config"]["elevation_rotation_coeffs"]
+    e = np.linspace(25, 85, 121)
+    z = np.zeros_like(e)
+    fig, axes = five_panel_figure((9.4, 5.0))
+    for k, dof in enumerate(range(5)):
+        ax = axes[FIVE_SLOTS[k]]
+        lab, unit, scale, _ = dof_info(dof)
+        d, err = delta_model(co, cv, dof, e, z)
+        if with_v23:
+            v23 = polyval2d(e, z, np.asarray(base[hexapod_lut.AXES.index(HEX_AXIS[dof])],
+                                             float))
+            ax.plot(e, v23 * scale, color="#2A6FDB", lw=1.6)
+            ax.fill_between(e, (v23 + d - err) * scale, (v23 + d + err) * scale,
+                            color="#E8710A", alpha=0.25, lw=0)
+            ax.plot(e, (v23 + d) * scale, color="#E8710A", lw=1.6)
+        else:
+            ax.fill_between(e, (d - err) * scale, (d + err) * scale, color="#2A6FDB",
+                            alpha=0.25, lw=0)
+            ax.plot(e, d * scale, color="#2A6FDB", lw=1.6)
+            ax.plot([70], [0], marker="+", color="k", ms=8, mew=1.4)
+        style_panel(ax, lab if with_v23 else f"Δ{lab}", unit, "elevation (deg)")
+    if with_v23:
+        handles = [Line2D([], [], color="#2A6FDB", lw=1.6),
+                   Line2D([], [], color="#E8710A", lw=1.6)]
+        labels = ["v23 LUT", "v23 + ΔLUT"]
+    else:
+        handles = [Line2D([], [], color="#2A6FDB", lw=1.6),
+                   Line2D([], [], color="k", marker="+", ls="none", ms=8)]
+        labels = ["ΔLUT, band: ±1σ", "ΔLUT = 0 at 70 deg"]
+    axes[1, 0].legend(handles, labels, loc="center", fontsize=9, frameon=False)
+    fig.tight_layout(h_pad=1.0, w_pad=0.8)
+    fig.savefig(OUT / out_name)
+    plt.close(fig)
+    print(OUT / out_name)
+
+
+def fig_dlut_m2():
+    m2_lut_figure("fig_dlut_m2.png", with_v23=False)
+
+
+def fig_lut_m2():
+    m2_lut_figure("fig_lut_m2.png", with_v23=True)
+
+
+def fig_lut_cam_maps():
+    """Per Camera DOF, maps of the v23 LUT and v23 + ΔLUT on one colour scale."""
+    from matplotlib.ticker import MaxNLocator
+    from numpy.polynomial.polynomial import polyval2d
+    from rubinwork.common import hexapod_lut
+
+    co, cv = vpl_tables()
+    base = hexapod_lut.load_config()["camera_config"]["elevation_rotation_coeffs"]
+    E, T = np.meshgrid(np.linspace(25, 85, 121), np.linspace(-90, 90, 181), indexing="ij")
+    for dof, axis in CAM_AXIS.items():
+        lab, unit, scale, name = dof_info(dof)
+        v23 = polyval2d(E, T, np.asarray(base[hexapod_lut.AXES.index(axis)], float)) * scale
+        new = v23 + delta_model(co, cv, dof, E, T)[0] * scale
+        seen = np.abs(T) <= ROT_VISIT_MAX_DEG
+        vmin = min(v23[seen].min(), new[seen].min())
+        vmax = max(v23[seen].max(), new[seen].max())
+        levels = MaxNLocator(10).tick_values(vmin, vmax)
+        levels = levels[(levels > vmin) & (levels < vmax)]
+        fig, axes = plt.subplots(1, 2, figsize=(9.4, 3.9), dpi=200)
+        for ax, v, title in zip(axes, (v23, new), ("v23 LUT", "v23 + ΔLUT")):
+            im = lut_map_axes(ax, T, E, v, vmin, vmax, "viridis", levels)
+            ax.set_title(f"{lab}: {title}", fontsize=12, fontweight="bold")
+            ax.set_xlabel("camera rotator angle (deg)", fontsize=10)
+            ax.set_ylabel("elevation (deg)", fontsize=10)
+        cb = fig.colorbar(im, ax=axes, pad=0.02, fraction=0.04)
+        cb.set_label(f"{lab} ({unit})", fontsize=10)
+        out = OUT / f"fig_lut_map_{name.lower()}.png"
+        fig.savefig(out, bbox_inches="tight")
+        plt.close(fig)
+        print(out)
+
+
+def fig_cell_method():
+    """Slide 32 body, typeset: the three steps of the cell fit and its equations."""
+    from PIL import Image
+
+    rc = {"mathtext.fontset": "cm", "font.family": "serif", "font.serif": ["cmr10"],
+          "axes.formatter.use_mathtext": True}
+    with plt.rc_context(rc):
+        fig = plt.figure(figsize=(9.4, 3.95), dpi=300)
+        dof, el, rot = r"\mathrm{DOF}_i", r"\mathrm{El}", r"\mathrm{RotAng}"
+        lines = [
+            (0.955, r"$\bullet$  Elevation slopes: bin the elevation pairs in cells $k$ of "
+                    rf"$({el},\,{rot})$. In each, a robust fit of $\Delta{dof}$ against "
+                    rf"$\Delta{el}$ gives"),
+            (0.885, rf"    $(d{dof}/d{el})_k$, with ${dof}$ from Trim $+$ "
+                    r"$\mathrm{SVD}_{22/12}(Z_\mathrm{deviation})$"),
+            (0.795, r"$\bullet$  Rotator slopes: bin the rotator pairs in cells $k$ of "
+                    rf"$({el},\,{rot})$. In each, a robust fit of $\Delta{dof}$ against "
+                    rf"$\Delta{rot}$ gives"),
+            (0.725, rf"    $(d{dof}/d{rot})_k$, with ${dof}$ from Trim $+$ "
+                    r"$\mathrm{SVD}_{5/5}(Z_\mathrm{deviation})$"),
+            (0.635, r"$\bullet$  Fit: $\Delta\mathrm{LUT}$ for each $\mathrm{DOF}_i$ is a "
+                    rf"polynomial $F_i({el},\,{rot})$. Its slopes, at each cell's mean "
+                    rf"$({el},\,{rot})$, are fit to"),
+            (0.565, r"    the slopes above, with error floors $f$ set so "
+                    r"$\chi^2/\mathrm{dof} = 1$:")]
+        for y, text in lines:
+            fig.text(0.01, y, text, fontsize=12.5, ha="left", va="center")
+        eqs = [
+            (0.465, rf"$\Delta\mathrm{{LUT}}_i\;=\;F_i({el},\,{rot})\;=\;\sum_{{m,\,n}}\;"
+                    rf"c_{{mn}}\,{el}^{{\,m}}\,{rot}^{{\,n}}$"),
+            (0.305, rf"$\frac{{\partial F_i}}{{\partial\,{el}}}\;=\;\sum_{{m,\,n}}\;m\,c_{{mn}}\,"
+                    rf"{el}^{{\,m-1}}\,{rot}^{{\,n}}\qquad\qquad"
+                    rf"\frac{{\partial F_i}}{{\partial\,{rot}}}\;=\;\sum_{{m,\,n}}\;n\,c_{{mn}}\,"
+                    rf"{el}^{{\,m}}\,{rot}^{{\,n-1}}$"),
+            (0.105, rf"$\chi^2\;=\sum_{{k\;\in\;\mathrm{{El\;cells}}}}\frac{{\left[\,(d{dof}/d"
+                    rf"{el})_k\,-\,(\partial F_i/\partial{el})_k\,\right]^2}}"
+                    rf"{{\sigma_k^2+f_{{\mathrm{{El}}}}^2}}\;+\sum_{{k\;\in\;\mathrm{{Rot\;cells}}}}"
+                    rf"\frac{{\left[\,(d{dof}/d{rot})_k\,-\,(\partial F_i/\partial{rot})_k\,"
+                    rf"\right]^2}}{{\sigma_k^2+f_{{\mathrm{{Rot}}}}^2}}$")]
+        for y, text in eqs:
+            fig.text(0.5, y, text, fontsize=12.5, ha="center", va="center")
+        png = OUT / "fig_cell_method.png"
+        fig.savefig(png, facecolor="white")
+        plt.close(fig)
+    out = OUT / "fig_cell_method.gif"
+    Image.open(png).convert("L").convert("P", palette=Image.ADAPTIVE).save(out)
+    print(out)
+
+
 if __name__ == "__main__":
     for name in sys.argv[1:]:
         globals()[name]()
