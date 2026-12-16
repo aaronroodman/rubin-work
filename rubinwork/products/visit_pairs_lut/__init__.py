@@ -13,8 +13,12 @@ current coefficients plus the fitted ones:
 - M2 hexapod: elevation powers only, fit to the elevation pairs, since the camera
   rotator does not move M2.
 
-The fit is Huber with night-clustered sandwich errors. Pairs measure differences, so the
-constant term is not determined. Axes are the CSC's (x, y, z in µm; u, v in deg), with
+Each pair set has its own recovery scheme (``elevation_scheme``, ``rotator_scheme``): by
+default the elevation pairs in 22 DOF / 12 modes and the rotator pairs in the Camera
+hexapod 5 DOF / 5 modes. Axes listed in ``camera_elevation_only_axes`` (Cam z) get no
+rotation terms. The fit is Huber with night-clustered sandwich errors. Pairs measure
+differences, so the constant is set to make the change zero at ``anchor`` (70 deg
+elevation, 0 deg rotator). Axes are the CSC's (x, y, z in µm; u, v in deg), with
 the DOF sign of the Trim (value_added ``lut_dof``).
 
 Tables: ``pairs`` (the pair set with need at both ends), ``delta_coeffs`` (one row per

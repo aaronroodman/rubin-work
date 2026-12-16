@@ -10,12 +10,17 @@ defaults:
   # M2: elevation powers 1..4 on every axis. v23 has M2 x and v as constants only, but the
   # pairs show elevation trends in M2 dx and ry.
   m2_elevation_degree: 4
+  # Camera axes fit in elevation only: Camera 5/5 rotator pairs show Cam dz flat in rotator.
+  camera_elevation_only_axes: [z]
+  # Δ is zero here [deg]: elevation, camera rotator angle. Pairs fix only differences.
+  anchor: [70.0, 0.0]
 
 variants:
   v23post-22_12:
     description: >-
       v23 LUT after the S-matrix normalization change, 20260420-20261114 (less the
-      LUT-offset nights); elevation and rotator pairs both recovered in 22 DOF / 12 modes.
+      LUT-offset nights); elevation pairs in 22 DOF / 12 modes, rotator pairs in the Camera
+      hexapod 5 DOF / 5 modes (the Trim on all 22 DOF projected into them).
     day_obs: [20260420, 20261114]
-    dof_set: standard_22
-    n_modes: 12
+    elevation_scheme: {dof_set: standard_22, n_modes: 12}
+    rotator_scheme: {dof_set: camera_hexapod_5, n_modes: 5}

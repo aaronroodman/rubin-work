@@ -115,7 +115,7 @@ Size is the total of the current build's files, or of the latest build when none
 | smatrix_ladders | `d13` | 20261206 | 20261206 | 2026-12-06 | 1 | 7.9 |
 | smatrix_ladders | `d14s` | 20261206 | 20261206 | 2026-12-06 | 1 | 5.8 |
 | value_added | `v1` | snapshots/20261214 | snapshots/20261214 | 2026-12-14 | 14 | 6,129.5 |
-| visit_pairs_lut | `v23post-22_12` | 20261215 | 20261215 | 2026-12-15 | 1 | 32.9 |
+| visit_pairs_lut | `v23post-22_12` | 20261216 | 20261216 | 2026-12-15 | 2 | 30.9 |
 | wfs_corner_compare | `d12-ai_donut` |  | 20261024 | 2026-10-24 | 2 | 2.0 |
 | wfs_corner_compare | `d12-paired_3mm` |  | 20260707 | 2026-10-24 | 2 | 0.2 |
 | wfs_corner_compare | `d12-refitWcs` | 20261024 | 20261024 | 2026-10-24 | 2 | 5.3 |

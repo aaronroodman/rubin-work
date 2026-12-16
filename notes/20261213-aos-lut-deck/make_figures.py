@@ -1041,7 +1041,7 @@ def vpl_tables():
 
 def delta_model(co, cv, dof, e, t, e0=70.0, t0=0.0):
     """ΔLUT(e, t) - ΔLUT(e0, t0) for a Camera DOF, and its error; e, t in deg."""
-    d = co[(co.hexapod == "camera") & (co.axis == CAM_AXIS[dof])]
+    d = co[(co.hexapod == "camera") & (co.axis == CAM_AXIS[dof]) & (co.i + co.j > 0)]
     terms = list(zip(d.i, d.j))
     e, t = np.broadcast_arrays(np.asarray(e, float), np.asarray(t, float))
     X = np.stack([e ** i * t ** j for i, j in terms], -1)
@@ -1088,7 +1088,7 @@ def fig_poly_proj():
 
     co, cv = vpl_tables()
     pairs = vpl.load_table("pairs", VPL_VARIANT)
-    pairs = pairs[(pairs.kind == "rotator") | pairs.in_both]
+    pairs = pairs[pairs.kind == "rotator"]  # Camera 5/5
     pairs = pairs.assign(rmid=0.5 * (pairs.rot_1_deg + pairs.rot_2_deg),
                          emid=0.5 * (pairs.el_1_deg + pairs.el_2_deg))
     bands = EL_BINS[1:]

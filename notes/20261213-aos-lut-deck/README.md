@@ -59,13 +59,11 @@ Order and tags: `ORDER` in `build_deck.py`.
 ## Next
 
 - Revamp slide `installation` (Aaron's item 16).
-- Decide the ΔLUT constant (pairs fix only differences): anchor at (70 deg, 0 deg), or set
-  it from the mean need. `lut_candidate.yaml` in `visit_pairs_lut v23post-22_12@20261215`
-  currently adds Δ with zero constant (Δ = 0 at elevation 0, rotator 0).
-- Cam dz: the 22/12 rotator dependence (+300 µm at ±70 deg) is the M2 dz degeneracy;
-  Camera 5/5 rotator pairs give about −5 µm. A variant with the rotator pairs in Camera
-  5/5, or no rotation terms for Cam dz, is the likely fix.
-- M2 1D ΔLUT is in the product but on no slide yet.
+- ΔLUT anchored at (70 deg, 0 deg) (Aaron, 2026-12-15); rotator pairs in Camera 5/5, the
+  elevation pairs in 22/12; Cam dz elevation terms only (5/5 rotator pairs: < 25 µm).
+  `visit_pairs_lut v23post-22_12@20261216` (20261215 superseded: both sets in 22/12, no
+  constant).
+- M2 hexapod and mirror modes: the bounce vs. pairs slides (cmp_*) are enough (Aaron).
 - Aaron may switch the elevation pairs to 10/10 (a new `visit_pairs_lut` variant).
 
 The v23 evaluation is validated in `aos/hexapod_lut_check` (answered 2026-12-15).

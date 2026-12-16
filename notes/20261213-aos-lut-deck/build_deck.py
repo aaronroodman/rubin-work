@@ -1009,11 +1009,13 @@ def s_pairs_rot_by_el(slide):
                  title="Visit Pairs: Rotator Curves by Elevation")
 
 
-VPL_NOTE = ("ΔLUT from the visit_pairs_lut product, variant v23post-22_12@20261215: v23 post "
-            "elevation and rotator pairs (137,643, 60 nights), 22/12, Huber with "
-            "night-clustered errors, in the MTHexapod polynomial basis c_ij e^i t^j with the "
-            "same (i, j) terms as each v23 axis (Cam x, y 4x6; z 4x4; u 4x7; v 4x5), no "
-            "constant. Validated evaluation: aos/hexapod_lut_check. ")
+VPL_NOTE = ("ΔLUT from the visit_pairs_lut product, variant v23post-22_12@20261216: v23 post "
+            "elevation pairs in 22/12 and rotator pairs in Camera 5/5 (Trim on the 22 DOF "
+            "projected), 60 nights, Huber with night-clustered errors, in the MTHexapod "
+            "polynomial basis c_ij e^i t^j with the same (i, j) terms as each v23 axis (Cam "
+            "x, y 4x6; u 4x7; v 4x5); Cam z elevation terms only, since the 5/5 rotator "
+            "pairs show Cam dz flat in rotator. The constant makes Δ = 0 at 70 deg "
+            "elevation, 0 deg rotator. Validated evaluation: aos/hexapod_lut_check. ")
 
 
 def s_model_2d(slide):
@@ -1030,13 +1032,14 @@ def s_model_2d(slide):
 def s_model_2d_proj(slide):
     keep_brief_and_drop_body(slide)
     figure_slide(slide, "fig_poly_proj.png",
-                 "Camera DOF vs. rotator in elevation bands: pair data (points) and the 2D "
-                 "fit (lines). Cam dz is not reliable here: in 22/12 it trades with M2 dz.",
+                 "Camera DOF vs. rotator in elevation bands: rotator-pair data (points, "
+                 "Camera 5/5) and the 2D fit (lines). Cam dz changes by < 25 µm with "
+                 "rotator, so its ΔLUT has elevation terms only.",
                  VPL_NOTE + "Points: per 15 deg rotator cell and 10 deg elevation band, Huber "
                  "slope of Δneed on ΔRot (and ΔEl), formal errors, chained from 0 at rotator "
-                 "0. Lines: ΔLUT(e_mid, t) - ΔLUT(e_mid, 0). The 22/12 Cam dz rises to about "
-                 "+300 µm at rotator ±70 deg, where the Camera 5/5 rotator pairs give about "
-                 "-5 µm: the M2 dz / Cam dz degeneracy. Source: make_figures.py fig_poly_proj.",
+                 "0. Lines: ΔLUT(e_mid, t) - ΔLUT(e_mid, 0). In 22/12 the rotator pairs give "
+                 "Cam dz up to +300 µm at ±70 deg, the M2 dz / Cam dz degeneracy; Camera 5/5 "
+                 "removes it. Source: make_figures.py fig_poly_proj.",
                  title="Elevation × Rotator Fit: Camera Hexapod")
 
 
@@ -1047,11 +1050,10 @@ def s_lut_v24(slide):
                  "elevation, 0 deg rotator. Top: vs. elevation at rotator 0. Bottom: vs. "
                  "rotator at elevation 70 deg.",
                  VPL_NOTE + "v23: ts_config_mttcs v0.24.2 camera elevation_rotation_coeffs, "
-                 "no filter offset. ΔLUT shifted so that it is 0 at (70, 0) for this plot; "
-                 "the pairs do not fix the constant (open: anchor at (70, 0), or set it from "
-                 "the mean need). Cam dz rotator dependence is the 22/12 degeneracy, not "
-                 "for use. The build's lut_candidate.yaml adds Δ with zero constant. Source: "
-                 "make_figures.py fig_lut_v24.", title="Proposed LUT: v23 and v23 + ΔLUT")
+                 "no filter offset. The build's lut_candidate.yaml holds v23 + Δ with this "
+                 "anchor. M2 dz and Cam dz are split by the 22/12 recovery along the "
+                 "direction the wavefront sees, so the pair is right together; only their "
+                 "sum is well measured. Source: make_figures.py fig_lut_v24.", title="Proposed LUT: v23 and v23 + ΔLUT")
 
 
 ORDER = ["title", "intro", "bounce_samples", "bounce_z7", "bounce_dz_sequence",

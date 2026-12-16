@@ -73,15 +73,31 @@ def fit_axis(pairs, terms, y_col):
 def compute(variant):
     vc = reader.variant_config(variant)
     fsm_name, _, fsm_build = vc["fitted_smatrix"].partition("@")
-    se = fsm_reader.state_estimator(fsm_name, fsm_build or catalog.CURRENT,
-                                    dof_set=vc["dof_set"], n_modes=int(vc["n_modes"]))
+    fsm_build = fsm_build or catalog.CURRENT
+
+    def estimator(scheme):
+        return fsm_reader.state_estimator(fsm_name, fsm_build, dof_set=scheme["dof_set"],
+                                          n_modes=int(scheme["n_modes"]))
+
     sci = science_visits(vc["day_obs"])
     ccd = cwfs_science.load_table("ccd_visits", vc["cwfs_variant"])
     cuts = {k: {kk: tuple(float(x) for x in vv) for kk, vv in vc[k].items()}
             for k in ("el_cuts", "rot_cuts")}
-    pairs = VP.need_pairs(sci, ccd, se, int(vc["n_modes"]), vc["dof_set"],
-                          float(vc["max_dt_min"]), cuts["el_cuts"], cuts["rot_cuts"],
-                          list(vc["zk_noll"]), list(range(10)))
+    args = (float(vc["max_dt_min"]), cuts["el_cuts"], cuts["rot_cuts"], list(vc["zk_noll"]))
+    el_s, rot_s = vc["elevation_scheme"], vc["rotator_scheme"]
+    se_el = estimator(el_s)
+    p_el = VP.need_pairs(sci, ccd, se_el, int(el_s["n_modes"]), el_s["dof_set"], *args,
+                         list(range(10)))
+    if rot_s == el_s:
+        p_rot = p_el
+    else:
+        p_rot = VP.need_pairs(sci, ccd, estimator(rot_s), int(rot_s["n_modes"]),
+                              rot_s["dof_set"], *args, list(range(5, 10)),
+                              source_estimator=se_el, source_dof_set=el_s["dof_set"])
+    # A pair in both sets is kept once, as an elevation pair (need_pairs keeps the first).
+    pairs = pd.concat([p_el[p_el.kind == "elevation"].assign(scheme=el_s["dof_set"]),
+                       p_rot[p_rot.kind == "rotator"].assign(scheme=rot_s["dof_set"])],
+                      ignore_index=True)
 
     base = hexapod_lut.load_config(tag=vc["base_lut_tag"])
     coef_rows, cov_rows, summ_rows = [], [], []
@@ -100,14 +116,26 @@ def compute(variant):
                 continue
             dof = AXIS_DOF[hexa][axis]
             if hexa == "camera":
-                terms = hexapod_lut.poly_terms(c0.shape)
+                terms = hexapod_lut.poly_terms(
+                    c0.shape, rotation=axis not in vc["camera_elevation_only_axes"])
             else:
                 terms = [(i, 0) for i in range(1, int(vc["m2_elevation_degree"]) + 1)]
             coef, cov, summary = fit_axis(use, terms, f"d_need_dof{dof}")
+            # Constant: Δ = 0 at the anchor (elevation, rotator), since pairs fix only
+            # differences.
+            e0, t0 = (float(x) for x in vc["anchor"])
+            x0 = hexapod_lut.poly_design([e0], [t0], terms)[0] * np.array(
+                [hexapod_lut.POLY_SCALE_DEG ** (i + j) for i, j in terms])
+            const = -float(x0 @ coef)
+            const_err = float(np.sqrt(x0 @ cov @ x0))
             shape = (max(c0.shape[0], max(i for i, _ in terms) + 1),
                      max(c0.shape[1], max(j for _, j in terms) + 1))
             c_new = np.zeros(shape)
             c_new[:c0.shape[0], :c0.shape[1]] = c0
+            c_new[0, 0] += const
+            coef_rows.append({"hexapod": hexa, "axis": axis, "dof": dof, "i": 0, "j": 0,
+                              "coeff": const, "err": const_err,
+                              "base_coeff": float(c0[0, 0])})
             for (i, j), c, e in zip(terms, coef, np.sqrt(np.diag(cov))):
                 c_new[i, j] += c
                 coef_rows.append({"hexapod": hexa, "axis": axis, "dof": dof, "i": i, "j": j,
@@ -118,7 +146,8 @@ def compute(variant):
                 for b, tb in enumerate(terms):
                     cov_rows.append({"hexapod": hexa, "axis": axis, "i_a": ta[0], "j_a": ta[1],
                                      "i_b": tb[0], "j_b": tb[1], "cov": cov[a, b]})
-            summ_rows.append({"hexapod": hexa, "axis": axis, "dof": dof, **summary})
+            summ_rows.append({"hexapod": hexa, "axis": axis, "dof": dof,
+                              "constant": const, **summary})
             new_coeffs.append(c_new.tolist())
         candidate[SUBCONFIG[hexa]] = {"elevation_rotation_coeffs": new_coeffs}
 
@@ -146,7 +175,8 @@ def build(variant, build=None, overwrite=False):
     with open(out / "lut_candidate.yaml", "w") as f:
         f.write(f"# {reader.PRODUCT} {variant}@{build}: base LUT "
                 f"(ts_config_mttcs {config['base_lut_tag']}) elevation_rotation_coeffs plus "
-                "the fitted change. Constant terms are the base LUT's.\n")
+                f"the fitted change, which is zero at elevation, rotator = "
+                f"{config['anchor']} deg.\n")
         yaml.safe_dump(candidate, f, default_flow_style=None, width=100)
     manifest.write(out, product=reader.PRODUCT, variant=variant, build=build,
                    config=config, inputs=inputs)

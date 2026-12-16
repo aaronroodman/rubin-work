@@ -458,7 +458,7 @@ def huber_cluster_cov(X, y, clusters, params, scale, t=1.345):
 
 
 def need_pairs(sci, ccd, state_estimator, n_modes, dof_set, max_dt_min, el_cuts, rot_cuts,
-               zk_noll, dofs):
+               zk_noll, dofs, source_estimator=None, source_dof_set='standard_22'):
     """Elevation and rotator pairs with the DOF needed beyond the LUT at both ends.
 
     need = R(Dev) + Π(Trim + ΔLUT): the corner-sensor deviation recovered into DOF plus the
@@ -485,6 +485,11 @@ def need_pairs(sci, ccd, state_estimator, n_modes, dof_set, max_dt_min, el_cuts,
         Corner Zernike Noll indices.
     dofs : `list` [`int`]
         DOF to carry, 50-DOF indices.
+    source_estimator : optional
+        For a reduced scheme (e.g. Camera 5/5): the StateEstimator of ``source_dof_set``,
+        so the Trim on all of those DOF is projected into the kept ones (`project_dofs`).
+    source_dof_set : `str`, optional
+        DOF set of the Trim when ``source_estimator`` is given.
 
     Returns
     -------
@@ -506,8 +511,10 @@ def need_pairs(sci, ccd, state_estimator, n_modes, dof_set, max_dt_min, el_cuts,
     trim50 = np.zeros_like(dev50)
     for k in dof_idx:
         dev50[:, k] = pvis[f'dev_dof{k}']
-    trim50[:, dof_idx] = sci_i.loc[vids, [f'dof{k}' for k in dof_idx]].to_numpy(float)
-    need50 = dev50 + project_dofs(trim50, state_estimator, n_modes)
+    trim_idx = dof_idx if source_estimator is None else aos_state.DOF_SETS[source_dof_set]
+    trim50[:, trim_idx] = sci_i.loc[vids, [f'dof{k}' for k in trim_idx]].to_numpy(float)
+    need50 = dev50 + project_dofs(trim50, state_estimator, n_modes,
+                                  source_estimator=source_estimator)
     per = pd.DataFrame({f'need_dof{k}': need50[:, k] for k in dofs}, index=pvis.index)
     both = pd.concat([pe, pr], ignore_index=True)
     both['in_both'] = both.duplicated(['visit_id_1', 'visit_id_2'], keep=False)
