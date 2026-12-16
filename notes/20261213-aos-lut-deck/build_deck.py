@@ -926,11 +926,11 @@ def s_pairs_schemes(slide):
             ["Recovery, DOF / modes", "22/12 (variants: 10/10, 10/8)", "Camera hexapod 5/5"],
             ["DOF measured", "M2 and Camera hexapods, mirror modes", "Camera hexapod only"],
             ["Per-bin and epoch slides", "106,907 pairs", "49,947 pairs"],
-            ["ΔLUT fit", "102,311 pairs, 14,615 of them in both sets", "35,332 pairs"]]
+            ["ΔLUT fit", "102,311 pairs in 46 cells", "49,947 pairs in 74 cells"]]
     add_table(slide, rows, 0.45, 3.0, [2.1, 3.65, 3.35], size_pt=10.5)
     footnote(slide, "Pairs in both sets (ΔEl 2.5–5 deg and ΔRot 2–5 deg): on the per-bin "
-             "and epoch slides they are counted in both, each with its own recovery; in "
-             "the ΔLUT fit they are kept once, as elevation pairs recovered in 22/12. "
+             "and epoch slides and in the ΔLUT fit they are counted in both, each with its "
+             "own recovery. "
              "v23 post counts; the ΔLUT fit starts 2026-04-20, the per-bin slides "
              "2026-04-19.")
     add_notes(slide, (
@@ -940,79 +940,81 @@ def s_pairs_schemes(slide):
         "Δneed = need(visit 2) − need(visit 1). Per-bin and epoch slides: study runs "
         "20261209 (elevation_pairs 22/12, rotator_pairs cam_5_5), each finding its own "
         "pairs, so a pair passing both cuts is in both. ΔLUT fit: visit_pairs_lut "
-        "v23post-el22_12-rot5_5@20261216, which keeps such a pair once, as an elevation "
-        "pair (49,947 = 35,332 + 14,615)."))
+        "v23post-cells@20261216, which also uses such a pair in both sets (49,947 = 35,332 "
+        "+ 14,615 rotator pairs)."))
 
 
 def s_dlut_fit_method(slide):
-    set_title(slide, "ΔLUT: Simultaneous Fit to Visit Pairs")
+    set_title(slide, "ΔLUT: Polynomial Fit to Binned Slopes")
     set_body(slide, [
-        (0, "One robust fit per hexapod axis, to all its pairs at once. Each pair (visits "
-            "1 and 2) gives one equation, over the (i, j) terms of the v23 LUT:"),
-        (0, "Camera hexapod: elevation pairs (22/12) and rotator pairs (Camera 5/5) "
-            "together; Cam dz El terms only. M2 hexapod: elevation pairs, El terms only"),
-        (0, "c₀₀ cancels in every pair; it is set so ΔLUT(70°, 0°) = 0. Errors clustered "
-            "by night"),
-        (0, "Data: v23 post only, 2026-04-20 to 2026-11-14, less the nights with a "
-            "non-nominal LUT"),
-    ], size_pt={0: 14, 1: 12})
-    fit_body(slide, 0.28, 0.92, 9.4, 3.6)
-    add_figure(slide, "fig_pair_equation.gif", left_in=1.6, top_in=1.58, width_in=6.2)
-    body = body_placeholder(slide)
-    body.text_frame.paragraphs[1].space_before = Pt(66)
+        (0, "Step 1, per cell of mean El × mean RotAng: a robust line through the pairs in "
+            "the cell. Elevation pairs give the El slope b_k, rotator pairs the RotAng slope "
+            "d_k, each with an error σ_k clustered by night"),
+        (0, "Step 2, per hexapod axis: the slopes of the LUT polynomial "
+            "ΔLUT = Σ c_ij Elⁱ RotAngʲ, at each cell's mean El and RotAng, fit to the cell "
+            "slopes. One error floor f per slope kind, set so χ²/dof = 1"),
+        (0, "Camera hexapod: elevation cells (22/12) and rotator cells (Camera 5/5). M2 "
+            "hexapod: elevation cells only, El terms only"),
+        (0, "c₀₀ cancels in every slope; it is set so ΔLUT(70°, 0°) = 0. Data: v23 post, "
+            "2026-04-20 to 2026-11-14, less the nights with a non-nominal LUT"),
+    ], size_pt={0: 13})
+    fit_body(slide, 0.28, 2.42, 9.4, 2.25)
+    add_figure(slide, "fig_cell_equation.gif", left_in=1.2, top_in=0.98, width_in=7.4)
     remove_named(slide, "table")
     remove_named(slide, "table_title")
     remove_named(slide, "caption")
-    footnote(slide, "For experts: the 10/10 and 10/8 variants change only the recovery of "
-             "the elevation pairs; the rotator pairs stay Camera 5/5. Elevation pairs "
-             "change rotator angle by up to 5 deg, so they also inform the RotAng terms, "
-             "in their 22/12 recovery.")
+    footnote(slide, "For experts: floors (µm per deg) Cam dx 0 (El) and 4.1 (Rot), Cam dy 0 "
+             "and 6.8, Cam dz 1.0 and 0.3, M2 dx 2.4, M2 dy 1.3, M2 dz 0.9. A slope needs no "
+             "chaining, so cells need not join up. Simpler than fitting every pair: each "
+             "cell's slope can be plotted and checked.", top_in=4.68)
     add_notes(slide, VPL_NOTE + (
-        "rubinwork/products/visit_pairs_lut/builders/build.py fit_axis: Huber RLM of "
-        "DOF₂ − DOF₁ on [1, B(El₂, RotAng₂) − B(El₁, RotAng₁)], B the polynomial terms "
-        "scaled by 90 deg, night-clustered sandwich covariance, then converted to the CSC's "
-        "per-deg units. The constant 1 absorbs any common offset between the visits "
-        "(-0.6 µm median for Cam dx). DOF here is the needed DOF of each visit, "
-        "SVD(Wavefront Deviation) + projected Trim; its absolute value does not matter, "
-        "only the difference. 10/10 and 10/8 variants change only the recovery of the "
-        "elevation pairs; the rotator pairs stay Camera 5/5. Elevation pairs change "
-        "rotator angle by up to 5 deg, so they also inform the RotAng terms, in their "
-        "22/12 recovery. Single-pair scatter about the fit: Cam dx 200 µm (nMAD)."))
+        "Step 1: rubinwork.visit_pairs.cell_slopes, Huber RLM of DOF₂ − DOF₁ on [1, ΔEl, "
+        "ΔRot] per cell, night-clustered sandwich covariance, at least 50 pairs. Step 2: "
+        "rubinwork.visit_pairs.fit_cell_slopes, weighted least squares of the derivatives "
+        "of the scaled terms (El/90)^i (RotAng/90)^j at the cell's mean (El, RotAng), "
+        "weights 1/(σ² + f²), f iterated per slope kind (elevation, rotator) to chi2/dof = 1 "
+        "(0 where the errors alone give chi2/dof ≤ 1), then converted to the CSC's per-deg "
+        "units. Elevation cells: 46, giving dDOF/dEl for all 10 hexapod DOF. Rotator cells: "
+        "74, giving dDOF/dRotAng for the 5 Camera DOF. Camera axes: 120 cells for 4 to 27 "
+        "terms; M2 axes: 46 cells for 4 terms. Builder: visit_pairs_lut fit_space cells. "
+        "Method study: aos/dlut_fit_method (analysis 3)."))
 
 
 def s_fits_compared(slide):
-    set_title(slide, "Per-Bin Fits and the Simultaneous Fit")
+    set_title(slide, "ΔLUT Fit Methods Compared")
     keep_brief_and_drop_body(slide)
     remove_named(slide, "table")
-    rows = [["Fit", "Per-bin fits", "Simultaneous ΔLUT fit"],
-            ["Question", "How a DOF changes with El or RotAng, bin by bin",
-             "The ΔLUT coefficients c_ij for the hexapod LUT"],
-            ["Pairs", "Those in one bin of mean El (or mean RotAng)",
-             "All at once: 137,643 for the Camera, 102,311 for M2"],
-            ["Equation per pair", "DOF₂ − DOF₁ = a + b (El₂ − El₁)",
-             "DOF₂ − DOF₁ = a + Σ c_ij (El₂ⁱ RotAng₂ʲ − El₁ⁱ RotAng₁ʲ)"],
-            ["Unknowns", "One slope b per bin and DOF", "3 to 27 c_ij per axis"],
-            ["Method", "Robust line, errors clustered by night", "The same, one fit per axis"],
-            ["Result", "Slopes, joined head to tail into curves",
-             "A smooth surface ΔLUT(El, RotAng)"],
-            ["Shown on", "Per-bin, epoch, scheme and rotator-curve slides; points on the "
-             "comparison slide", "Lines on the comparison slide, maps, proposed LUT"]]
-    add_table(slide, rows, 0.4, 1.05, [1.6, 3.6, 4.0], size_pt=12)
-    footnote(slide, "Link between them: for a small step, Σ c_ij (El₂ⁱ RotAng₂ʲ − "
-             "El₁ⁱ RotAng₁ʲ) ≈ (∂ΔLUT/∂El)(El₂ − El₁), the per-bin slope taken from the "
-             "surface at the pair's own El and RotAng. So the ΔLUT fit does the per-bin "
-             "analysis everywhere at once, with all slopes tied to one surface.",
-             top_in=3.95)
+    rows = [["Method", "Fit", "Elevation pairs (arcsec)", "Rotator pairs (arcsec)"],
+            ["Binned slopes (proposed)", "Polynomial slopes to cell slopes", "0.044", "0.125"],
+            ["Every pair, per axis", "One equation per pair, 137,643 pairs", "0.050",
+             "0.134"],
+            ["Every pair, wavefront", "Both hexapods at once, 10/8 wavefront", "0.046",
+             "0.129"],
+            ["Two steps", "Camera 5/5, then M2 to what is left", "0.049", "0.141"],
+            ["No ΔLUT", "The change the pairs measure", "0.104", "0.214"]]
+    add_table(slide, rows, 0.4, 1.05, [2.2, 3.4, 1.8, 1.8], size_pt=12)
+    footnote(slide, "AOS FWHM left after each ΔLUT, median over the scored points: "
+             "elevation pairs at 30, 40, 50, 60 deg from 70 deg, in four rotator bands and "
+             "all together; rotator pairs at ±30, ±60 deg from 0, in four elevation bands. "
+             "The methods differ by 0.01 arcsec or less, within the band-to-band scatter. "
+             "Binned slopes is the simplest to follow and check, and is the proposal.",
+             top_in=2.95)
     for shape in slide.shapes:
         if shape.name == "caption":
             for para in shape.text_frame.paragraphs:
                 for run in para.runs:
-                    run.font.size = Pt(13)
+                    run.font.size = Pt(12)
     add_notes(slide, (
-        "Per-bin fits: aos/elevation_pairs and aos/rotator_pairs study runs (and the "
-        "rotator-curve cells, make_figures.py rot_cells); rotator pairs also carry a ΔEl "
-        "term. ΔLUT fit: visit_pairs_lut builder fit_axis. a absorbs any common offset "
-        "between the two visits."))
+        "aos/dlut_fit_method score.py, run 20261216_evaluation (score.csv). Measurement: the "
+        "10/8 needed DOF of every pair (visit_pairs_lut v23post-wf10_8), binned and chained "
+        "as the per-bin slides; prediction: each ΔLUT through the same binning; wavefront "
+        "with the fitted sensitivity matrix (fitted_smatrix sparse_with22) on the bounce DZ "
+        "grid, AOS FWHM median over the focal plane. Variants: v23post-cells, "
+        "v23post-el22_12-rot5_5, v23post-wf10_8, v23post-2step. Median over all 36 scored "
+        "points: 0.070, 0.064, 0.059, 0.069 arcsec; 0.141 needed. Binned slopes loses at "
+        "50-60 deg over all rotator angles (0.042-0.044 against 0.004-0.010 arcsec), the "
+        "kind of non-repeatability the bounce tests show too; at 30-40 deg it matches "
+        "(0.016-0.021 arcsec)."))
 
 
 def s_pairs_scheme_fwhm(slide):
@@ -1041,16 +1043,18 @@ def s_pairs_scheme_fwhm(slide):
 def s_pairs_grid(slide):
     keep_brief_and_drop_body(slide)
     figure_slide(
-        slide, "fig_pairs_grid.png",
-        "Left: the cells of the next three slides, 10 deg of rotator by 10 deg of elevation "
-        "(20 deg of rotator below 45 deg), with the Camera 5/5 rotator pairs in each; "
-        "outlined cells are used. Right: all 137,643 pairs of the Camera fit. The fit is "
-        "not binned: each pair is one equation.", (
-            ROT_BY_EL_NOTE + "Used cells: at least 50 pairs and contiguous with rotator 0, "
-            "as chained. Right: mean rotator and mean elevation of every pair in "
-            "visit_pairs_lut v23post-el22_12-rot5_5@20261216 (102,311 elevation and 35,332 "
-            "rotator pairs). Source: make_figures.py fig_pairs_grid."),
-        title="ΔLUT Fit: Pair Coverage and Plot Cells", width_in=9.4, max_bottom_in=4.25)
+        slide, "fig_fit_cells.png",
+        "Left: elevation-pair cells, 10 deg of mean El × 20 deg of mean RotAng; each gives "
+        "the El slope of all 10 hexapod DOF. Right: rotator-pair cells, 10 × 10 deg above "
+        "45 deg El, 20 deg at 35–45, three at 25–35; each gives the RotAng slope of the 5 "
+        "Camera DOF. Numbers: pairs per cell (at least 50). +: the cell's mean El and "
+        "RotAng, where the polynomial's slope is taken.", (
+            VPL_NOTE + "Cells: visit_pairs_lut v23post-cells@20261216 table cells (Cam dx "
+            "shown; other DOF the same cells). Elevation cells: 102,026 of the 102,311 "
+            "elevation pairs; rotator cells: 49,901 of the 49,947 rotator pairs, the 14,615 "
+            "passing both cuts in both. Grey: |RotAng| > 79.5 deg, beyond every science "
+            "visit. Source: make_figures.py fig_fit_cells."),
+        title="ΔLUT Fit: the Cells", width_in=9.4, max_bottom_in=4.05)
 
 
 def s_lut_decisions(slide):
@@ -1076,11 +1080,11 @@ def s_m2_by_rot(slide):
         "rotator angle. The M2 ΔLUT has elevation terms only (dashed), but the 22/12 M2 "
         "decenter and tilt depend on rotator angle: M2 dx at 30 deg runs from −150 to "
         "−30 µm across the bands.", (
-            "visit_pairs_lut v23post-el22_12-rot5_5@20261216 elevation pairs (22/12, "
+            "visit_pairs_lut v23post-cells@20261216 elevation pairs (22/12, "
             "102,311). Per band of mean rotator angle (deg: -90 to -30, -30 to -5, -5 to "
             "20, 20 to 90), Huber slopes of DOF₂ − DOF₁ on ΔEl (and ΔRot) in bins of mean "
             "elevation, formal errors, chained from 0 at 70 deg. Black: all rotator angles. "
-            "Dashed: the simultaneous M2 fit (elevation powers 1-4) at each pair's own "
+            "Dashed: the M2 ΔLUT (elevation powers 1-4) at each pair's own "
             "elevations, binned the same way. A possible cause, not tested: the Camera's "
             "rotator-dependent decenter partly recovered as M2 decenter and tilt in 22/12. "
             "Source: make_figures.py fig_m2_by_rot."),
@@ -1199,24 +1203,21 @@ def s_cmp_m2modes(slide):
 
 
 ROT_BY_EL_NOTE = (
-    "visit_pairs_lut v23post-el22_12-rot5_5@20261216 rotator pairs (Camera 5/5, the pairs "
-    "the ΔLUT is fit to). Only the Camera 5/5 rotator pairs: the 14,615 pairs passing "
-    "both the elevation and rotator cuts are stored as elevation pairs, recovered in "
-    "22/12, and are left out here (the Camera fit uses them). Cells: 10 deg of mean "
-    "rotator (20 deg for the 35-45 deg band) x 10 deg of mean elevation, at least 50 "
-    "pairs; per cell a Huber fit of Δ(need) on ΔRot and ΔEl, formal (not night-clustered) "
-    "errors; chained from 0 at rotator 0 deg within each band, over cells contiguous "
-    "with 0 only. The 25-35 deg band has 52 and 23 pairs in the 20 deg cells next to 0, too "
-    "few to chain. Mean rotator angles "
-    "of the pairs reach ±78 deg; the 70-80 deg cells hold 25 to 246 pairs per band. Grey: "
-    "|rotator| > 79.5 deg, beyond every science visit. ")
+    "visit_pairs_lut v23post-cells@20261216 rotator pairs (Camera 5/5): all 49,947 pairs "
+    "passing the rotator cut, the 14,615 also passing the elevation cut included. Cells of "
+    "these plots: 10 deg of mean rotator (20 deg below 45 deg elevation) x 10 deg of mean "
+    "elevation, at least 50 pairs; per cell a Huber fit of DOF₂ − DOF₁ on ΔRot and ΔEl, "
+    "formal (not night-clustered) errors; chained from 0 at rotator 0 deg within each band, "
+    "over cells contiguous with 0 only. The ΔLUT fit uses its own cells (slide 'ΔLUT Fit: "
+    "the Cells'). Mean rotator angles of the pairs reach ±78 deg. Grey: |rotator| > 79.5 "
+    "deg, beyond every science visit. ")
 
 
 def s_pairs_rot_by_el(slide):
     figure_slide(slide, "fig_rot_by_el.png",
                  "Binned fits. Cam dx and Cam ry vs. rotator angle in elevation bands, from "
-                 "the Camera 5/5 rotator pairs only; the 35–45 deg band in 20 deg cells (fewer pairs), "
-                 "25–35 deg too few. Grey: beyond 79.5 deg, the largest rotator angle of "
+                 "the Camera 5/5 rotator pairs; below 45 deg in 20 deg cells (fewer pairs). "
+                 "Grey: beyond 79.5 deg, the largest rotator angle of "
                  "any science visit.",
                  ROT_BY_EL_NOTE + "Source: make_figures.py fig_rot_by_el.",
                  title="Visit Pairs: Rotator Curves by Elevation")
@@ -1226,18 +1227,20 @@ def s_pairs_rot_by_el2(slide):
     keep_brief_and_drop_body(slide)
     figure_slide(slide, "fig_rot_by_el_dy_rx.png",
                  "Binned fits. Cam dy and Cam rx, as on the previous slide. The 35–45 deg band departs "
-                 "from the others at positive rotator angle (Cam dy −400 µm where the "
-                 "others reach +300 to +900 µm).",
+                 "from the others at positive rotator angle (Cam dy −250 µm at +20 deg, "
+                 "where the others are +100 to +200 µm).",
                  ROT_BY_EL_NOTE + "Source: make_figures.py fig_rot_by_el2.",
                  title="Visit Pairs: Rotator Curves by Elevation (2)")
 
-VPL_NOTE = ("ΔLUT from the visit_pairs_lut product, variant v23post-el22_12-rot5_5@20261216: v23 post "
-            "elevation pairs in 22/12 and rotator pairs in Camera 5/5 (Trim on the 22 DOF "
-            "projected), 60 nights, Huber with night-clustered errors, in the MTHexapod "
-            "polynomial basis c_ij e^i t^j with the same (i, j) terms as each v23 axis (Cam "
-            "x, y 4x6; u 4x7; v 4x5); Cam z elevation terms only, since the 5/5 rotator "
-            "pairs show Cam dz flat in rotator. The constant makes Δ = 0 at 70 deg "
-            "elevation, 0 deg rotator. Validated evaluation: aos/hexapod_lut_check. ")
+VPL_NOTE = ("ΔLUT from the visit_pairs_lut product, variant v23post-cells@20261216: v23 "
+            "post elevation pairs in 22/12 and rotator pairs in Camera 5/5 (Trim on the 22 "
+            "DOF projected), 60 nights. Per cell of mean elevation x mean rotator angle a "
+            "Huber slope with night-clustered errors; per axis the slopes of the MTHexapod "
+            "polynomial c_ij e^i t^j fit to the cell slopes, weights 1/(σ² + floor²), one "
+            "floor per slope kind for chi2/dof = 1. Terms: those of each v23 axis (Cam x, y "
+            "4x6; u 4x7; v 4x5); Cam z elevation terms and a linear rotator term; M2 "
+            "elevation powers 1-4. The constant makes Δ = 0 at 70 deg elevation, 0 deg "
+            "rotator. Method study: aos/dlut_fit_method. ")
 
 
 def s_model_2d(slide):
@@ -1253,7 +1256,7 @@ def s_model_2d(slide):
     tf.word_wrap = True
     lines = [("Terms (i, j): those of each v23 axis", True),
              ("Cam dx, dy: i ≤ 3, j ≤ 5;  Cam rx: i ≤ 3, j ≤ 6", False),
-             ("Cam ry: i ≤ 3, j ≤ 4;  Cam dz: i ≤ 3, j = 0", False),
+             ("Cam ry: i ≤ 3, j ≤ 4;  Cam dz: i ≤ 3, j = 0, and (0, 1)", False),
              ("M2, all five: i ≤ 4, j = 0 (elevation pairs only)", False),
              ("c₀₀ is set by ΔLUT(70°, 0°) = 0;  + marks that point", False),
              ("Grey: |RotAng| > 79.5°, beyond every science visit", False)]
@@ -1270,7 +1273,7 @@ def s_model_2d(slide):
         "Equation typeset with matplotlib mathtext (Computer Modern), saved as GIF. El: "
         "elevation, RotAng: camera rotator angle, both in deg as the MTHexapod "
         "polyval2d takes them. Term counts, excluding (0, 0): Cam dx, dy 23; Cam rx 27; Cam "
-        "ry 19; Cam dz 3; M2 4 each. Cam dx and Cam ry shown here; Cam dy and rx, and the "
+        "ry 19; Cam dz 4; M2 4 each. Cam dx and Cam ry shown here; Cam dy and rx, and the "
         "M2 axes on the next slides. Source: make_figures.py fig_poly_equation, "
         "fig_poly_maps."))
 
@@ -1298,20 +1301,22 @@ s_model_2d_m2b = map_slide(
 
 def s_model_2d_proj(slide):
     keep_brief_and_drop_body(slide)
-    set_title(slide, "Binned Fits vs. Simultaneous Fit: Camera")
+    set_title(slide, "Binned Fits vs. the ΔLUT Fit: Camera")
     remove_named(slide, "caption")
     add_figure(slide, "fig_poly_proj.png", left_in=0.2, top_in=0.98, width_in=6.35)
     add_caption(slide, (
-        "Points: binned fits, chained head to tail. Lines: the simultaneous fit.\n\n"
-        "Top: elevation pairs in bins of mean elevation; the fit's predictions binned the "
-        "same way.\nBottom: rotator pairs in cells of mean elevation × mean rotator angle; "
-        "the fit at each band centre.\n\nThey agree, except along elevation for Cam dx "
-        "and Cam dy: the fit is 27 µm above the binned curve at 30 deg (Cam dy 95 against "
-        "68 ± 5 µm). The 2D polynomial's rotator terms cause it: fit with elevation terms "
-        "only, the elevation pairs match (Cam dy 71 µm). It is 0.007 arcsec AOS FWHM."),
+        "Points: binned fits, chained head to tail. Lines: the ΔLUT fit.\n\n"
+        "Top: elevation pairs in bins of mean elevation, all rotator angles; the fit's "
+        "predictions binned the same way.\nBottom: rotator pairs in cells of mean "
+        "elevation × mean rotator angle; the fit at each band centre.\n\nAlong elevation "
+        "at 30 deg: Cam dy 66 against 68 ± 5 µm; Cam dx −465 against −518 ± 6 µm and Cam dz "
+        "−32 against −45 ± 1 µm. These points pool rotator angles by pairs, the fit weights "
+        "cells by their errors. 0.003 arcsec AOS FWHM at 30 deg."),
         top_in=1.1, left_in=6.65, width_in=3.15, size_pt=11)
     add_notes(slide, (
-        VPL_NOTE + ROT_BY_EL_NOTE + "Lines: ΔLUT(e_mid, t) - ΔLUT(e_mid, 0). In 22/12 the rotator pairs give "
+        VPL_NOTE + ROT_BY_EL_NOTE + "Lines: ΔLUT(e_mid, t) - ΔLUT(e_mid, 0). The earlier per-pair fit (v23post-el22_12-rot5_5) "
+                 "was 27 µm off along elevation for Cam dy, its rotator terms leaking into the "
+                 "El shape; here Cam dy matches. In 22/12 the rotator pairs give "
                  "Cam dz up to +300 µm at ±70 deg, the M2 dz / Cam dz degeneracy; Camera 5/5 "
                  "removes it. Source: make_figures.py fig_poly_proj."))
 

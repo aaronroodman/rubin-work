@@ -48,14 +48,14 @@ Order and tags: `ORDER` in `build_deck.py`.
 | pairs_schemes | which recovery (22/12, 10/10, 10/8; Camera 5/5) for which pairs, counts in the study runs and the product | `rubinwork.visit_pairs.need_pairs`, `visit_pairs_lut` |
 | pairs_scheme_fwhm | elevation pairs: 22/12 ΔDOF as AOS FWHM and what each hexapod-only correction leaves | elevation_pairs run v23post, `make_figures.py fig_pairs_scheme_fwhm` |
 | lut_decisions | Aaron's decisions; headings only from Claude. **Do not redraft** | — |
-| dlut_fit_method | the simultaneous ΔLUT fit, DOF₂ − DOF₁ = Σ c_ij (...); data v23 post only | `visit_pairs_lut` builder |
-| fits_compared | per-bin fits and the simultaneous fit side by side, and the derivative link | as above |
-| pairs_grid | rotator-pair cells of the rotator-curve slides, and coverage of all fit pairs | `visit_pairs_lut` pairs |
+| dlut_fit_method | the ΔLUT fit: Huber slope per cell, then the polynomial's slopes fit to the cell slopes (equation GIF); data v23 post only | `visit_pairs_lut v23post-cells`, `aos/dlut_fit_method/cell_fit_method.md` |
+| fits_compared | the four fit methods and AOS FWHM left after each, elevation and rotator pairs | `aos/dlut_fit_method` run 20261216_evaluation |
+| pairs_grid | the cells of the ΔLUT fit, elevation and rotator, pairs per cell | `visit_pairs_lut v23post-cells` table `cells`, `make_figures.py fig_fit_cells` |
 | pairs_method … pairs_m2modes_epochs | pairs method, need, per-bin fits, chaining, epochs | elevation_pairs and rotator_pairs runs of 20261209 |
 | cmp_cam, _m2hex, _m1m3, _m2modes | v23 post pairs against the FAM bounce, all 22 DOF | as above, plus `bounce_aba` |
-| pairs_rot_by_el, pairs_rot_by_el2, model_2d_proj | binned fits: Cam dx, ry and Cam dy, rx vs. rotator by elevation band; then binned against simultaneous, elevation (fit predictions binned the same way) and rotator | `visit_pairs_lut` rotator pairs (Camera 5/5), 10 deg cells |
-| model_2d, model_2d_cam2, model_2d_m2a, model_2d_m2b | ΔLUT equation (GIF, matplotlib mathtext: no LaTeX on s3df) and term list; ΔLUT maps, two DOF per slide | `visit_pairs_lut v23post-el22_12-rot5_5` |
-| m2_by_rot | binned fits: M2 dx, ry, dy, rx vs. elevation by rotator band, with the simultaneous fit | `visit_pairs_lut` elevation pairs |
+| pairs_rot_by_el, pairs_rot_by_el2, model_2d_proj | binned fits: Cam dx, ry and Cam dy, rx vs. rotator by elevation band; then binned against the ΔLUT fit, elevation (fit predictions binned the same way) and rotator | `visit_pairs_lut` rotator pairs (Camera 5/5), 10 deg cells |
+| model_2d, model_2d_cam2, model_2d_m2a, model_2d_m2b | ΔLUT equation (GIF, matplotlib mathtext: no LaTeX on s3df) and term list; ΔLUT maps, two DOF per slide | `visit_pairs_lut v23post-cells` |
+| m2_by_rot | binned fits: M2 dx, ry, dy, rx vs. elevation by rotator band, with the M2 ΔLUT | `visit_pairs_lut` elevation pairs |
 | lut_v24 | v23 against v23 + ΔLUT | as above |
 | pairs_10_8 | the 10 hexapod DOF / 8 modes recovery, its singular values | `fitted_smatrix sparse_with22`, `visit_pairs_lut v23post-el10_8-rot5_5` |
 | pairs_10_vs_22 | ΔLUT from 10/10 and 10/8 elevation pairs against 22/12, as AOS FWHM | the three `visit_pairs_lut` variants, `mode_iq.py` |
@@ -106,7 +106,7 @@ Order and tags: `ORDER` in `build_deck.py`.
 - Slide 15: hexapod-only residuals (10/10, 10/8) are the projection residual
   (I − U Uᵀ) ΔDZ, which reproduces the stored 22/12 residual exactly.
 - Rotator curves by elevation (`pairs_rot_by_el`, `_el2`, `model_2d_proj`) use the
-  product's own Camera 5/5 rotator pairs (round 5; before, the 22/12 cross_term pair
+  product's own Camera 5/5 rotator pairs (from `v23post-cells` on, all 49,947 of them; round 5; before, the 22/12 cross_term pair
   set). The 14,615 pairs passing both cuts are stored as elevation pairs, recovered in
   22/12, so they are left out of these plots (the Camera fit uses them). Cells 10 deg (20
   deg for 35-45 deg elevation), at least 50 pairs, chained only over cells contiguous with
@@ -122,6 +122,13 @@ Order and tags: `ORDER` in `build_deck.py`.
 
 ## Next
 
+- Cell-slope ΔLUT adopted (Aaron, 2026-12-16): `visit_pairs_lut v23post-cells@20261216`,
+  method in `aos/dlut_fit_method/cell_fit_method.md`. The deck's ΔLUT slides
+  (`make_figures.VPL_VARIANT`) now use it; the rotator-curve plots include the 14,615
+  pairs passing both cuts, so 25–35 deg shows from −60 to 0 deg rotator. Median AOS FWHM
+  left: 0.044 arcsec (elevation pairs) and 0.125 (rotator pairs), against 0.050 and 0.134
+  for the per-pair fit. The 50–60 deg loss over all rotator angles (0.042 against 0.010
+  arcsec) Aaron reads as the bounce-test non-repeatability (thermal or TMA hysteresis).
 - Revamp slide `installation` (Aaron's item 16).
 - ΔLUT anchored at (70 deg, 0 deg) (Aaron, 2026-12-15); rotator pairs in Camera 5/5, the
   elevation pairs in 22/12; Cam dz elevation terms only (5/5 rotator pairs: < 25 µm).

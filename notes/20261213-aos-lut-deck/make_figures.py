@@ -1154,7 +1154,7 @@ def fig_rot_by_el2():
 
 
 # ---- the ΔLUT in the hexapod polynomial basis (visit_pairs_lut product) ----
-VPL_VARIANT = "v23post-el22_12-rot5_5"
+VPL_VARIANT = "v23post-cells"
 CAM_AXIS = {5: "z", 6: "x", 7: "y", 8: "u", 9: "v"}
 HEX_AXIS = {**{d - 5: a for d, a in CAM_AXIS.items()}, **CAM_AXIS}
 
@@ -1399,7 +1399,7 @@ def fig_pairs_grid():
 
 def fig_m2_by_rot():
     """Binned fits: M2 dx, ry, dy, rx vs. elevation from the elevation pairs (22/12),
-    chained from 70 deg, in bands of mean rotator angle; the simultaneous fit (elevation
+    chained from 70 deg, in bands of mean rotator angle; the ΔLUT fit (elevation
     terms only) binned the same way."""
     from matplotlib.lines import Line2D
     from rubinwork.products import visit_pairs_lut as vpl
@@ -1428,7 +1428,7 @@ def fig_m2_by_rot():
                 - delta_model(co, cv, dof, pe.el_1_deg.to_numpy(), pe.rot_1_deg.to_numpy())[0])
         vf = chain_curve(el_bin_slopes(pe, pred), "q", e, 70.0)[0]
         ax.plot(e, vf * scale, color="k", lw=1.4, ls="--",
-                label="simultaneous fit, binned the same way" if dof == 1 else None)
+                label="ΔLUT fit, binned the same way" if dof == 1 else None)
         style_panel(ax, lab, unit, "elevation (deg)")
         ax.set_xticks([30, 50, 70])
     fig.tight_layout(rect=(0, 0, 1, 0.74), w_pad=0.8)
@@ -1480,7 +1480,7 @@ def el_bin_slopes(pairs, y):
 
 
 def fig_poly_proj():
-    """Binned fits, chained head to tail, against the simultaneous fit. Top: elevation
+    """Binned fits, chained head to tail, against the ΔLUT fit. Top: elevation
     pairs, the fit's predictions put through the same binning. Bottom: rotator pairs in
     elevation bands, the fit at each band centre."""
     from matplotlib.lines import Line2D
@@ -1540,7 +1540,7 @@ def fig_poly_proj():
     top = [Line2D([], [], color="0.15", marker="o", ls="none", ms=4),
            Line2D([], [], color="#2A6FDB", lw=1.6)]
     fig.legend(top, ["binned fits, chained from 70 deg",
-                     "simultaneous fit, binned the same way"],
+                     "ΔLUT fit, binned the same way"],
                fontsize=8.5, loc="upper center", ncol=2, frameon=False,
                bbox_to_anchor=(0.5, 0.965))
     fig.text(0.5, 0.995, f"Elevation pairs ({scheme_label('elevation')}), bins of mean "
@@ -1552,7 +1552,7 @@ def fig_poly_proj():
     handles, labels = axes[1, 0].get_legend_handles_labels()
     handles += [Line2D([], [], color="0.3", lw=1.4), Line2D([], [], color="0.3", lw=1.2,
                                                              ls="--")]
-    labels += ["simultaneous fit at the band centre", "beyond the rotator-pair cells"]
+    labels += ["ΔLUT fit at the band centre", "beyond the rotator-pair cells"]
     fig.legend(handles, labels, fontsize=8, loc="center", ncol=3, frameon=False,
                bbox_to_anchor=(0.5, y_mid - 0.012))
     fig.savefig(OUT / "fig_poly_proj.png")
@@ -1589,6 +1589,74 @@ def fig_lut_v24():
                 ax.set_xticks([-90, 0, 90])
     fig.tight_layout(rect=(0, 0, 1, 0.92), h_pad=0.6, w_pad=0.6)
     finish(fig, list(axes.ravel()), "fig_lut_v24.png")
+
+
+def fig_cell_equation():
+    """The two steps of the cell fit of the ΔLUT, GIF for the slide."""
+    from PIL import Image
+
+    plt.rcParams["mathtext.fontset"] = "cm"
+    fig = plt.figure(figsize=(10.4, 1.9), dpi=300)
+    fig.text(0.02, 0.80, r"1.  In cell $k$:   $\mathrm{DOF}_2-\mathrm{DOF}_1\;=\;a_k\;+\;"
+             r"b_k\,(\mathrm{El}_2-\mathrm{El}_1)\;+\;d_k\,(\mathrm{RotAng}_2-"
+             r"\mathrm{RotAng}_1)$", fontsize=19, ha="left", va="center")
+    fig.text(0.02, 0.33, r"2.  Minimize   $\sum_{k\;\in\;\mathrm{El\;cells}}\,"
+             r"\frac{\left(b_k-\partial_{\mathrm{El}}\Delta\mathrm{LUT}_k\right)^2}"
+             r"{\sigma_k^2+f_{\mathrm{El}}^2}\;+\sum_{k\;\in\;\mathrm{Rot\;cells}}\,"
+             r"\frac{\left(d_k-\partial_{\mathrm{RotAng}}\Delta\mathrm{LUT}_k\right)^2}"
+             r"{\sigma_k^2+f_{\mathrm{Rot}}^2}$", fontsize=19, ha="left", va="center")
+    png = OUT / "fig_cell_equation.png"
+    fig.savefig(png, facecolor="white")
+    plt.close(fig)
+    plt.rcParams["mathtext.fontset"] = "dejavusans"
+    out = OUT / "fig_cell_equation.gif"
+    Image.open(png).convert("L").convert("P", palette=Image.ADAPTIVE).save(out)
+    print(out)
+
+
+def fig_fit_cells():
+    """The cells of the ΔLUT cell fit (visit_pairs_lut table ``cells``), with pairs per
+    cell. Left: elevation-pair cells; right: rotator-pair cells."""
+    from matplotlib.colors import LogNorm
+    from matplotlib.patches import Rectangle
+    from rubinwork.products import visit_pairs_lut as vpl
+
+    cells = vpl.load_table("cells", VPL_VARIANT)
+    fig, axes = plt.subplots(1, 2, figsize=(9.6, 4.1), dpi=200, sharey=True)
+    norm = LogNorm(50, 5000)
+    cmap = plt.get_cmap("Blues")
+    for ax, kind, dof, title in zip(
+            axes, ("elevation", "rotator"), (6, 6),
+            (f"Elevation-pair cells ({scheme_label('elevation')}): slope on El",
+             f"Rotator-pair cells ({scheme_label('rotator')}): slope on RotAng")):
+        c = cells[(cells.kind == kind) & (cells.dof == dof)]
+        for r in c.itertuples():
+            w = r.rot_hi - r.rot_lo
+            ax.add_patch(Rectangle((r.rot_lo, r.el_lo), w, r.el_hi - r.el_lo,
+                                   facecolor=cmap(norm(min(max(r.n, 50), 5000))),
+                                   edgecolor="k", lw=0.6))
+            narrow = w <= 10  # counts clear of the + at the cell's mean
+            ax.text(r.rot_lo + (2.2 if narrow else w / 2),
+                    (r.el_lo + r.el_hi) / 2 if narrow else r.el_hi - 1.2, str(r.n),
+                    ha="center", va="center" if narrow else "top", fontsize=6.0,
+                    rotation=90 if narrow else 0, color="w" if r.n > 1500 else "k")
+        ax.plot(c.rot, c.el, "+", color="#D62728", ms=4, mew=0.8)
+        ax.set_xlim(-90, 90)
+        ax.set_ylim(25, 85)
+        ax.set_xticks([-80, -40, 0, 40, 80])
+        ax.set_yticks([25, 35, 45, 55, 65, 75, 85])
+        ax.set_xlabel("mean camera rotator angle (deg)", fontsize=10)
+        ax.set_title(f"{title}\n{len(c)} cells, {int(c.n.sum()):,} pairs", fontsize=10.5)
+        ax.tick_params(labelsize=9, length=2)
+        shade_no_visits(ax)
+    axes[0].set_ylabel("mean elevation (deg)", fontsize=10)
+    sm_ = plt.cm.ScalarMappable(norm=norm, cmap=cmap)
+    fig.colorbar(sm_, ax=axes, fraction=0.03, pad=0.02).set_label("pairs per cell",
+                                                                     fontsize=9)
+    out = OUT / "fig_fit_cells.png"
+    fig.savefig(out, bbox_inches="tight")
+    plt.close(fig)
+    print(out)
 
 
 if __name__ == "__main__":
