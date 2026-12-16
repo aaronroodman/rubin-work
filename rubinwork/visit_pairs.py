@@ -525,3 +525,148 @@ def need_pairs(sci, ccd, state_estimator, n_modes, dof_set, max_dt_min, el_cuts,
     both['el_2_deg'] = both['el_1_deg'] + both['d_el_deg']
     both['rot_2_deg'] = both['rot_1_deg'] + both['d_rot_deg']
     return both
+
+
+def cell_slopes(pairs, kind, dofs, el_edges, rot_edges, min_pairs=50):
+    """Per cell of mean elevation x mean camera rotator angle, the slope of each DOF change.
+
+    In each cell, a Huber fit of DOF₂ − DOF₁ on [1, ΔEl, ΔRot] with night-clustered errors.
+
+    Parameters
+    ----------
+    pairs : `pandas.DataFrame`
+        Visit pairs with ``el_1_deg``, ``d_el_deg``, ``rot_1_deg``, ``d_rot_deg``,
+        ``day_obs`` and ``d_need_dof{k}``.
+    kind : `str`
+        ``"elevation"`` keeps the slope on ΔEl, ``"rotator"`` the slope on ΔRot.
+    dofs : iterable of `int`
+        DOF indices to fit.
+    el_edges : sequence of `float`
+        Edges of the mean-elevation bands [deg].
+    rot_edges : callable
+        ``rot_edges(el_lo)`` gives the mean-rotator cell edges [deg] for the band starting
+        at ``el_lo`` [deg].
+    min_pairs : `int`, optional
+        Fewest pairs a cell needs.
+
+    Returns
+    -------
+    cells : `pandas.DataFrame`
+        One row per (cell, DOF): ``kind``, ``dof``, band edges, ``n``, the mean ``el`` and
+        ``rot`` [deg], ``slope`` and ``err`` [DOF unit per deg].
+    """
+    import statsmodels.api as sm
+
+    k = 1 if kind == 'elevation' else 2
+    emid = (pairs.el_1_deg + 0.5 * pairs.d_el_deg).to_numpy()
+    rmid = (pairs.rot_1_deg + 0.5 * pairs.d_rot_deg).to_numpy()
+    rows = []
+    for lo, hi in zip(el_edges[:-1], el_edges[1:]):
+        edges = rot_edges(lo)
+        for r0, r1 in zip(edges[:-1], edges[1:]):
+            m = (emid >= lo) & (emid < hi) & (rmid >= r0) & (rmid < r1)
+            if m.sum() < min_pairs:
+                continue
+            c = pairs[m]
+            X = sm.add_constant(np.column_stack([c.d_el_deg, c.d_rot_deg]), has_constant='add')
+            for d in dofs:
+                y = c[f'd_need_dof{d}'].to_numpy(float)
+                ok = np.isfinite(y)
+                if ok.sum() < min_pairs:
+                    continue
+                f = sm.RLM(y[ok], X[ok], M=sm.robust.norms.HuberT()).fit()
+                cov = huber_cluster_cov(X[ok], y[ok], c.day_obs.to_numpy()[ok], f.params,
+                                        f.scale)
+                rows.append({'kind': kind, 'dof': d, 'el_lo': lo, 'el_hi': hi, 'rot_lo': r0,
+                             'rot_hi': r1, 'n': int(ok.sum()), 'el': emid[m][ok].mean(),
+                             'rot': rmid[m][ok].mean(), 'slope': f.params[k],
+                             'err': float(np.sqrt(cov[k, k]))})
+    return pd.DataFrame(rows)
+
+
+def derivative_design(elevation, rotation, terms, kind, scale=90.0):
+    """Derivative of the polynomial terms (El/scale)^i (RotAng/scale)^j.
+
+    Parameters
+    ----------
+    elevation, rotation : array-like
+        Elevation and camera rotator angle [deg].
+    terms : list of (`int`, `int`)
+        (i, j) powers.
+    kind : `str`
+        ``"elevation"`` for d/dEl, ``"rotator"`` for d/dRotAng.
+    scale : `float`, optional
+        Angle scale [deg], `rubinwork.common.hexapod_lut.POLY_SCALE_DEG`.
+
+    Returns
+    -------
+    X : `numpy.ndarray`
+        (n, len(terms)) design [per deg].
+    """
+    e = np.asarray(elevation, float) / scale
+    t = np.asarray(rotation, float) / scale
+    if kind == 'elevation':
+        cols = [i * e ** max(i - 1, 0) * t ** j / scale for i, j in terms]
+    else:
+        cols = [j * e ** i * t ** max(j - 1, 0) / scale for i, j in terms]
+    return np.column_stack(cols)
+
+
+def _floor_for_unit_chi2(r, err):
+    """Error floor f with sum r² / (err² + f²) = n; zero if already at or below n."""
+    if np.sum(r ** 2 / err ** 2) <= len(r):
+        return 0.0
+    lo, hi = 0.0, float(np.max(np.abs(r)) + np.max(err))
+    for _ in range(60):
+        f = 0.5 * (lo + hi)
+        lo, hi = (f, hi) if np.sum(r ** 2 / (err ** 2 + f ** 2)) > len(r) else (lo, f)
+    return 0.5 * (lo + hi)
+
+
+def fit_cell_slopes(cells, terms, scale=90.0, n_iter=30):
+    """Fit the polynomial's derivatives to cell slopes, weights 1/(err² + floor²).
+
+    One floor per slope kind, iterated so each kind has chi2/dof = 1 (zero where the errors
+    alone give chi2/dof <= 1).
+
+    Parameters
+    ----------
+    cells : `pandas.DataFrame`
+        Output of `cell_slopes` for one DOF, either or both kinds.
+    terms : list of (`int`, `int`)
+        (i, j) powers; the constant cancels and is not fit.
+    scale : `float`, optional
+        Angle scale [deg] of the scaled coefficients.
+    n_iter : `int`, optional
+        Floor iterations.
+
+    Returns
+    -------
+    theta : `numpy.ndarray`
+        Coefficients of the scaled terms (El/scale)^i (RotAng/scale)^j [DOF unit].
+    cov : `numpy.ndarray`
+        Their covariance.
+    summary : `dict`
+        Cells, terms, and per kind the floor [DOF unit per deg] and chi2/dof.
+    """
+    groups = list(cells.groupby('kind'))
+    X = np.vstack([derivative_design(g.el, g.rot, terms, k, scale) for k, g in groups])
+    y = np.concatenate([g.slope.to_numpy() for _, g in groups])
+    err = np.concatenate([g.err.to_numpy() for _, g in groups])
+    kinds = np.concatenate([[k] * len(g) for k, g in groups])
+    floor = {k: 0.0 for k, _ in groups}
+    for _ in range(n_iter):
+        sig2 = err ** 2 + np.array([floor[k] ** 2 for k in kinds])
+        A = X.T @ (X / sig2[:, None])
+        theta = np.linalg.solve(A, X.T @ (y / sig2))
+        r = y - X @ theta
+        floor = {k: _floor_for_unit_chi2(r[kinds == k], err[kinds == k]) for k in floor}
+    sig2 = err ** 2 + np.array([floor[k] ** 2 for k in kinds])
+    summary = {'n_cells': int(len(y)), 'n_pairs': int(cells.n.sum()), 'n_terms': len(terms)}
+    for k in floor:
+        m = kinds == k
+        summary[f'n_cells_{k}'] = int(m.sum())
+        summary[f'floor_{k}'] = floor[k]
+        summary[f'chi2dof_{k}'] = float(np.sum(r[m] ** 2 / sig2[m]) / m.sum())
+    summary['nmad_pull'] = float(1.4826 * np.median(np.abs(r / np.sqrt(sig2))))
+    return theta, np.linalg.inv(A), summary

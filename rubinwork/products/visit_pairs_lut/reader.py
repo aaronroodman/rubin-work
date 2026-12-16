@@ -8,7 +8,7 @@ import yaml
 from .. import catalog
 
 PRODUCT = "visit_pairs_lut"
-TABLES = ("pairs", "delta_coeffs", "delta_cov", "fit_summary")
+TABLES = ("pairs", "delta_coeffs", "delta_cov", "fit_summary", "cells")  # cells: fit_space cells only
 VARIANTS_FILE = pathlib.Path(__file__).with_name("variants.yaml")
 
 

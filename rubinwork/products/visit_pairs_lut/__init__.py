@@ -21,8 +21,18 @@ differences, so the constant is set to make the change zero at ``anchor`` (70 de
 elevation, 0 deg rotator). Axes are the CSC's (x, y, z in µm; u, v in deg), with
 the DOF sign of the Trim (value_added ``lut_dof``).
 
+``fit_space`` picks how the change is fit: ``dof`` (default), each axis to its DOF
+change in every pair; ``wavefront``, both hexapods in one fit to the wavefront of the kept
+modes; ``two_step``, the Camera to Camera 5/5, then M2 to what the Camera cannot make;
+``cells``, a Huber slope per cell of mean elevation × mean rotator angle (dDOF/dEl from
+the elevation pairs, dDOF/dRotAng from the rotator pairs, binning in ``cells``), then per
+axis the polynomial's derivatives fit to the cell slopes, weights 1/(σ² + floor²), one
+floor per slope kind set for chi2/dof = 1. In ``cells`` every pair passing the rotator cut
+is a rotator pair, those also passing the elevation cut included.
+
 Tables: ``pairs`` (the pair set with need at both ends), ``delta_coeffs`` (one row per
-hexapod, axis and (i, j) term, in polyval2d units), ``delta_cov`` and ``fit_summary``.
+hexapod, axis and (i, j) term, in polyval2d units), ``delta_cov``, ``fit_summary`` and,
+for ``cells``, ``cells`` (one row per cell and DOF: mean El and RotAng, slope, error).
 The build also holds ``lut_candidate.yaml``, the base LUT's elevation_rotation_coeffs
 with the change added.
 """

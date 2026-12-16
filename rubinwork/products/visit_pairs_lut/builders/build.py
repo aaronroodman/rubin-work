@@ -190,8 +190,14 @@ def compute(variant):
     p_el = pairs_for(el_s, list(range(10)))
     p_rot = p_el if rot_s == el_s else pairs_for(rot_s, list(range(5, 10)))
     # A pair in both sets is kept once, as an elevation pair (need_pairs keeps the first).
+    cells_fit = vc.get("fit_space", "dof") == "cells"
+    # A pair in both sets is kept once, as an elevation pair (need_pairs keeps the first),
+    # except in the cells fit, where every pair passing the rotator cut is also a rotator
+    # pair, in the rotator scheme.
+    rot_use = ((p_rot.kind == "rotator") | p_rot.in_both) if cells_fit \
+        else p_rot.kind == "rotator"
     pairs = pd.concat([p_el[p_el.kind == "elevation"].assign(scheme=el_s["dof_set"]),
-                       p_rot[p_rot.kind == "rotator"].assign(scheme=rot_s["dof_set"])],
+                       p_rot[rot_use].assign(kind="rotator", scheme=rot_s["dof_set"])],
                       ignore_index=True)
 
     base = hexapod_lut.load_config(tag=vc["base_lut_tag"])
@@ -219,6 +225,43 @@ def compute(variant):
         M = wavefront_metric(se_el, int(el_s["n_modes"]))
         nw = np.asarray(se_el.normalization_weights, float)[:10]
         joint = fit_joint_wavefront(pairs, terms_by_dof, M, nw, ridge=float(vc["ridge"]))
+    cell_table = None
+    if cells_fit:
+        # Per cell, the slope of each DOF on ΔEl (elevation pairs, all 10 DOF) or ΔRot
+        # (rotator pairs, Camera DOF); then per axis the polynomial's derivatives fit to the
+        # slopes at each cell's mean (El, RotAng). M2 uses the elevation cells only.
+        cc = vc["cells"]
+        el_edges = [float(x) for x in cc["el_edges"]]
+        rot_bands = sorted((float(k), v) for k, v in cc["rotator_rot_cells"].items())
+
+        def edges(spec):
+            if isinstance(spec, list):
+                return [float(x) for x in spec]
+            lo, hi = (float(x) for x in cc["rot_range"])
+            return list(np.arange(lo, hi + 0.5 * float(spec), float(spec)))
+
+        def rot_edges_rotator(el_lo):
+            return edges([v for k, v in rot_bands if el_lo >= k][-1])
+
+        n_min = int(cc["min_pairs"])
+        cell_table = pd.concat([
+            VP.cell_slopes(pairs[pairs.kind == "elevation"], "elevation", range(10), el_edges,
+                           lambda lo: edges(cc["elevation_rot_cell_deg"]), n_min),
+            VP.cell_slopes(pairs[pairs.kind == "rotator"], "rotator", range(5, 10), el_edges,
+                           rot_edges_rotator, n_min)], ignore_index=True)
+        joint = {}
+        for hexa in ("camera", "m2"):
+            for ai, axis in enumerate(hexapod_lut.AXES):
+                if axis not in AXIS_DOF[hexa]:
+                    continue
+                dof = AXIS_DOF[hexa][axis]
+                c0 = np.asarray(base[SUBCONFIG[hexa]]["elevation_rotation_coeffs"][ai], float)
+                terms = axis_terms(hexa, axis, c0)
+                use = cell_table[cell_table.dof == dof]
+                theta, cov, summary = VP.fit_cell_slopes(use, terms,
+                                                         hexapod_lut.POLY_SCALE_DEG)
+                coef, cov_n = hexapod_lut.scaled_to_native(theta, cov, terms)
+                joint[dof] = (coef, cov_n, summary)
     if vc.get("fit_space", "dof") == "two_step":
         # Step 1: the Camera axes alone, to the Camera 5/5 recovery of every pair (the
         # elevation scheme, which must be camera_hexapod_5). Step 2: the M2 axes, to the
@@ -306,6 +349,8 @@ def compute(variant):
 
     tables = {"pairs": pairs, "delta_coeffs": pd.DataFrame(coef_rows),
               "delta_cov": pd.DataFrame(cov_rows), "fit_summary": pd.DataFrame(summ_rows)}
+    if cell_table is not None:
+        tables["cells"] = cell_table
     inputs = {"value_added": f"v1@{_current('value_added', 'v1')}",
               "cwfs_science": f"{vc['cwfs_variant']}@"
                               f"{_current('cwfs_science', vc['cwfs_variant'])}",

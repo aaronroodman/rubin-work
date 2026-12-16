@@ -120,6 +120,8 @@ Size is the total of the current build's files, or of the latest build when none
 | smatrix_ladders | `d14s` | 20261206 | 20261206 | 2026-12-06 | 1 | 5.8 |
 | value_added | `v1` | snapshots/20261214 | snapshots/20261214 | 2026-12-14 | 14 | 6,129.5 |
 | visit_pairs_lut | `v23post-22_12` | 20261216 | 20261216 | 2026-12-15 | 2 | 30.9 |
+| visit_pairs_lut | `v23post-2step` | 20261216 | 20261216 | 2026-12-16 | 1 | 27.8 |
+| visit_pairs_lut | `v23post-cells` | 20261216 | 20261216 | 2026-12-16 | 1 | 32.5 |
 | visit_pairs_lut | `v23post-el10_10-rot5_5` | 20261216 | 20261216 | 2026-12-15 | 1 | 30.9 |
 | visit_pairs_lut | `v23post-el10_8-rot5_5` | 20261216 | 20261216 | 2026-12-15 | 1 | 30.9 |
 | visit_pairs_lut | `v23post-el22_12-rot5_5` | 20261216 | 20261216 | 2026-12-15 | 1 | 30.9 |
