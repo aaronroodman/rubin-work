@@ -1,6 +1,6 @@
 # AOS LUT slide deck
 
-> **Status:** draft, round 3 (35 slides); only `installation` is left to revamp · **Last updated:** 2026-12-15
+> **Status:** draft, round 4 (38 slides); only `installation` is left to revamp · **Last updated:** 2026-12-15
 
 The deck proposing a new Camera hexapod look-up table (LUT) from the bounce tests and the
 science-visit pairs. `aos_lut_deck.pptx` is on Aaron's Rubin template; his slide briefs
@@ -46,7 +46,8 @@ Order and tags: `ORDER` in `build_deck.py`.
 | pairs_method … pairs_m2modes_epochs | pairs method, need, per-bin fits, chaining, epochs | elevation_pairs and rotator_pairs runs of 20261209 |
 | cmp_cam, _m2hex, _m1m3, _m2modes | v23 post pairs against the FAM bounce, all 22 DOF | as above, plus `bounce_aba` |
 | pairs_rot_by_el | Cam dx, Cam rx vs. rotator by elevation band | cross_term run 20261213 pair set |
-| model_2d, model_2d_proj, lut_v24 | polynomial ΔLUT maps, rotator projections by elevation band, v23 against v23 + ΔLUT | `visit_pairs_lut v23post-el22_12-rot5_5` |
+| model_2d, model_2d_cam2, model_2d_m2a, model_2d_m2b | ΔLUT equation (GIF, matplotlib mathtext: no LaTeX on s3df) and term list; ΔLUT maps, two DOF per slide | `visit_pairs_lut v23post-el22_12-rot5_5` |
+| model_2d_proj, lut_v24 | rotator projections by elevation band, v23 against v23 + ΔLUT | as above |
 | pairs_10_8 | the 10 hexapod DOF / 8 modes recovery, its singular values | `fitted_smatrix sparse_with22`, `visit_pairs_lut v23post-el10_8-rot5_5` |
 | pairs_10_vs_22 | ΔLUT from 10/10 and 10/8 elevation pairs against 22/12, as AOS FWHM | the three `visit_pairs_lut` variants, `mode_iq.py` |
 
@@ -60,6 +61,12 @@ Order and tags: `ORDER` in `build_deck.py`.
 - Cam dz is left out of slides 17–20: in 22/12 it is degenerate with M2 dz, and the joint
   model's Cam dz disagrees with the Camera-only rotator pairs.
 - Round 2 (2026-12-15): Aaron's 16-item review; slides 17-20 of round 1 deleted.
+- Colours (Aaron, round 4: red and orange too close): epochs old LUT blue #2A6FDB, v23 pre
+  green #1B9E77, v23 post red #D62728; elevation bins blue, green, red, purple, gold
+  (`BIN_COLORS`), validated for colour-vision deficiency over all pairs. A redrawn figure
+  reaches the deck only when its slide is redrafted.
+- Slide 15: hexapod-only residuals (10/10, 10/8) are the projection residual
+  (I − U Uᵀ) ΔDZ, which reproduces the stored 22/12 residual exactly.
 - Rotator curves by elevation (`pairs_rot_by_el`) use per-cell Huber fits with formal
   errors, because the cross_term cells exist only for Cam dx and Cam ry.
 

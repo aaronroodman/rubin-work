@@ -424,8 +424,13 @@ SOURCE_STYLE = {"FAM": dict(marker="o", color=COLOR_A, dx=-1.0),
 
 
 
-def leg_fwhm(variant):
-    """FWHM (arcsec, median over the focal plane) of each leg's ΔDZ, its fit and residual."""
+def leg_fwhm(variant, hexapod_only=False):
+    """FWHM (arcsec, median over the focal plane) of each leg's ΔDZ, its fit and residual.
+
+    ``hexapod_only`` adds the residual after a fit with the 10 hexapod DOF and 10 or 8
+    modes (columns ``resid_10_10``, ``resid_10_8``): the projection residual, which is how
+    the stored 22/12 residual is made.
+    """
     from lsst.ts.wep.utils import convertZernikesToPsfWidth
     from rubinwork.bounce import aba, analysis, legs
     from rubinwork.common.utils import repo_root
@@ -441,45 +446,61 @@ def leg_fwhm(variant):
         *reader.fitted_smatrix(variant)))
     d = pd.read_parquet(catalog.path("bounce_aba", variant) / "aba_dz.parquet")
     xcol = "b_elev_deg" if "b_elev_deg" in d else "b_rot_deg"
+    hex_svd = {}
+    if hexapod_only:
+        from lsst.ts.intrinsic.wavefront.ofc_svd import build_ofc_svd
+        kr = cfg["focal_k_range"]
+        for n in (10, 8):
+            hex_svd[f"resid_10_{n}"] = build_ofc_svd(
+                list(cfg["pupil_j_range"]), int(min(kr)), int(max(kr)), n,
+                n_dof=list(range(10)), ofc_normalization_yaml=cfg["ofc_normalization_yaml"],
+                ofc_config_dir=str(fsm_reader.ofc_config_dir(*reader.fitted_smatrix(variant))))
     rows = []
     for (night, leg), g in d.groupby(["night", "leg"]):
         x = g[xcol].iloc[0]
         g = g.set_index(["k", "j"]).reindex(rec.svd.kj_grid)
         f = {c: afw.fp_fwhm(rec.svd, rec.svd.iZs, g[c].values, grid,
                             convertZernikesToPsfWidth) for c in ("delta", "resid")}
+        for c, sv in hex_svd.items():
+            f[c] = afw.fp_fwhm(rec.svd, rec.svd.iZs,
+                               afw.residual_dW(sv, np.nan_to_num(g["delta"].values)), grid,
+                               convertZernikesToPsfWidth)
         rows.append({"night": night, "leg": leg, "b_deg": x, **f})
     return pd.DataFrame(rows)
 
 
 def fig10():
-    elev = leg_fwhm("d14s-batoid-22_12")
+    elev = leg_fwhm("d14s-batoid-22_12", hexapod_only=True)
     rot = pd.concat([leg_fwhm(v) for v in ROT_VARIANTS["FAM"]])
-    fig, axes = plt.subplots(1, 2, figsize=(9.4, 3.3), dpi=200, sharey=True)
-    fig.subplots_adjust(left=0.08, right=0.99, top=0.83, bottom=0.15, wspace=0.08)
-    for ax, t, ref, xlabel in ((axes[0], elev, 70.0, "elevation of B (deg); A = 70 deg"),
-                               (axes[1], rot, 0.0, "camera rotator angle of B (deg); "
-                                                   "A = 0 deg")):
+    fig, axes = plt.subplots(1, 2, figsize=(9.4, 3.6), dpi=200, sharey=True)
+    fig.subplots_adjust(left=0.08, right=0.99, top=0.92, bottom=0.14, wspace=0.08)
+    for ax, t, ref, xlabel, scheme in (
+            (axes[0], elev, 70.0, "elevation of B (deg); A = 70 deg", "22/12"),
+            (axes[1], rot, 0.0, "camera rotator angle of B (deg); A = 0 deg", "5/5")):
         ax.scatter(t.b_deg, t.delta, s=30, color=COLOR_B, marker="s", zorder=3,
                    label="ΔDZ measured")
-        ax.scatter(t.b_deg, t.resid, s=30, facecolors="none", edgecolors="0.4",
-                   marker="s", zorder=3, label="residual after the DOF fit")
+        ax.scatter(t.b_deg, t.resid, s=30, facecolors="none", edgecolors="0.35",
+                   marker="s", zorder=3, label=f"residual after the {scheme} DOF fit")
+        if "resid_10_10" in t:
+            ax.scatter(t.b_deg, t.resid_10_10, s=34, facecolors="none", edgecolors="#2A6FDB",
+                       linewidths=1.2, marker="D", zorder=3,
+                       label="residual after the 10/10 hexapod fit")
+            ax.scatter(t.b_deg, t.resid_10_8, s=14, color="#1B9E77", marker="o", zorder=4,
+                       label="residual after the 10/8 hexapod fit")
         ax.scatter([ref], [0], s=30, facecolors="none", edgecolors="k", zorder=4,
                    label="A: reference")
-        ax.set_xlabel(xlabel, fontsize=9.5)
-        ax.tick_params(labelsize=8.5, length=2)
+        ax.set_xlabel(xlabel, fontsize=10)
+        ax.tick_params(labelsize=9, length=2)
         ax.grid(color="0.93", lw=0.5)
-        ax.set_ylim(0, 0.32)
+        ax.set_ylim(0, 0.33)
+        ax.legend(fontsize=8.5, loc="upper right" if scheme == "22/12" else "upper center",
+                  frameon=False)
     axes[0].set_xlim(25, 80)
     axes[1].set_xlim(-72, 72)
     axes[1].set_xticks([-60, -30, 0, 30, 60])
-    axes[0].set_ylabel("AOS FWHM of the change (arcsec)", fontsize=9.5)
-    axes[0].set_title("Elevation bounce (T720), 22 DOF / 12 modes", fontsize=9.5,
-                      loc="left")
-    axes[1].set_title("Rotator bounce (T724), Camera hexapod 5 DOF / 5 modes",
-                      fontsize=9.5, loc="left")
-    handles, labels = axes[0].get_legend_handles_labels()
-    fig.legend(handles, labels, fontsize=8.5, loc="upper center", ncol=3, frameon=False,
-               bbox_to_anchor=(0.5, 0.985))
+    axes[0].set_ylabel("AOS FWHM of the change (arcsec)", fontsize=10)
+    axes[0].set_title("Elevation bounce (T720)", fontsize=11, loc="left")
+    axes[1].set_title("Rotator bounce (T724)", fontsize=11, loc="left")
     out = OUT / "fig10_bounce_fwhm.png"
     fig.savefig(out)
     print(out)
@@ -492,7 +513,7 @@ EL_RUN = "elevation_pairs/20261209_bins5_d14s_22_12_dt5min_del2p5_noaz_{}_proj"
 ROT_RUN = "rotator_pairs/20261209_bins4_d14s_cam_5_5_dt5min_drot2to15_del5_{}"
 CROSS_RUN = STUDY / "rotator_pairs/20261213_cross_term_22_12"
 # Epoch colours, the same on every slide (validated for colour-vision deficiency).
-EPOCH_COLOR = {"old": "#2A6FDB", "v23pre": "#E8710A", "v23post": "#C2185B"}
+EPOCH_COLOR = {"old": "#2A6FDB", "v23pre": "#1B9E77", "v23post": "#D62728"}
 EPOCHS = [("old", "old LUT", EPOCH_COLOR["old"]),
           ("v23pre", "v23, pre 2026-04-19", EPOCH_COLOR["v23pre"]),
           ("v23post", "v23, post 2026-04-19", EPOCH_COLOR["v23post"])]
@@ -708,7 +729,8 @@ def dof_info(i):
 
 GROUPS = {"cam": [5, 6, 7, 8, 9], "m2hex": [0, 1, 2, 3, 4],
           "m1m3": list(range(10, 17)), "m2modes": list(range(30, 35))}
-BIN_COLORS = ["#2A6FDB", "#E8710A", "#1B9E77", "#C2185B", "#7B3FA0"]
+# Validated for colour-vision deficiency over all pairs; no orange next to red.
+BIN_COLORS = ["#2A6FDB", "#1B9E77", "#D62728", "#7B3FA0", "#B8860B"]
 ROT_ROW = {"FAM": ["d14s-batoid-T724-cam_5_5", "d14sr-batoid-T724multi-cam_5_5"],
            "in-focus CWFS": ["d14s-cwfs-T724-cam_5_5", "d14sr-cwfs-T724multi-cam_5_5"]}
 
@@ -1069,6 +1091,7 @@ def fig_rot_by_el():
 # ---- the ΔLUT in the hexapod polynomial basis (visit_pairs_lut product) ----
 VPL_VARIANT = "v23post-el22_12-rot5_5"
 CAM_AXIS = {5: "z", 6: "x", 7: "y", 8: "u", 9: "v"}
+HEX_AXIS = {**{d - 5: a for d, a in CAM_AXIS.items()}, **CAM_AXIS}
 
 
 def vpl_tables():
@@ -1078,25 +1101,36 @@ def vpl_tables():
 
 
 def delta_model(co, cv, dof, e, t, e0=70.0, t0=0.0):
-    """ΔLUT(e, t) - ΔLUT(e0, t0) for a Camera DOF, and its error; e, t in deg."""
-    d = co[(co.hexapod == "camera") & (co.axis == CAM_AXIS[dof]) & (co.i + co.j > 0)]
+    """ΔLUT(e, t) - ΔLUT(e0, t0) for a hexapod DOF (0-9), and its error; e, t in deg."""
+    hexa, axis = ("camera" if dof >= 5 else "m2"), HEX_AXIS[dof]
+    d = co[(co.hexapod == hexa) & (co.axis == axis) & (co.i + co.j > 0)]
     terms = list(zip(d.i, d.j))
     e, t = np.broadcast_arrays(np.asarray(e, float), np.asarray(t, float))
     X = np.stack([e ** i * t ** j for i, j in terms], -1)
     X0 = np.array([e0 ** i * t0 ** j for i, j in terms])
-    C = cv[(cv.hexapod == "camera") & (cv.axis == CAM_AXIS[dof])].pivot_table(
+    C = cv[(cv.hexapod == hexa) & (cv.axis == axis)].pivot_table(
         index=["i_a", "j_a"], columns=["i_b", "j_b"], values="cov").loc[terms, terms].values
     D = X - X0
     return D @ d.coeff.values, np.sqrt(np.einsum("...i,ij,...j->...", D, C, D))
 
 
+POLY_MAP_PAIRS = {"fig_poly_maps.png": (6, 9), "fig_poly_maps_cam_dy_rx.png": (7, 8),
+                  "fig_poly_maps_m2_dx_ry.png": (1, 4), "fig_poly_maps_m2_dy_rx.png": (2, 3)}
+
+
 def fig_poly_maps():
+    for name, dofs in POLY_MAP_PAIRS.items():
+        poly_map(dofs, name)
+
+
+def poly_map(dofs, out_name):
+    """ΔLUT maps over (rotator, elevation) for two hexapod DOF."""
     co, cv = vpl_tables()
     e = np.linspace(25, 85, 121)
     t = np.linspace(-90, 90, 181)
     E, T = np.meshgrid(e, t, indexing="ij")
-    fig, axes = plt.subplots(1, 2, figsize=(9.4, 3.5), dpi=200)
-    for ax, dof in zip(axes, (6, 9)):
+    fig, axes = plt.subplots(1, 2, figsize=(9.4, 3.7), dpi=200)
+    for ax, dof in zip(axes, dofs):
         lab, unit, scale, name = dof_info(dof)
         v = delta_model(co, cv, dof, E, T)[0] * scale
         vmax = np.abs(v).max()
@@ -1104,20 +1138,40 @@ def fig_poly_maps():
                            rasterized=True)
         cs = ax.contour(T, E, v, levels=9, colors="k", linewidths=0.5)
         ax.clabel(cs, fontsize=6.5, fmt="%.0f" if scale == 1.0 else "%.1f")
-        ax.plot([0, 0], [30, 75], color=COLOR_B, lw=2.2, label="elevation bounce")
-        ax.plot([-60, 60], [70, 70], color=COLOR_A, lw=2.2, label="rotator bounce")
-        ax.set_xlabel("camera rotator angle (deg)", fontsize=9)
-        ax.set_ylabel("elevation (deg)", fontsize=9)
+        ax.plot([0], [70], marker="+", color="k", ms=9, mew=1.5)
+        ax.set_xlabel("camera rotator angle (deg)", fontsize=10.5)
+        ax.set_ylabel("elevation (deg)", fontsize=10.5)
         ax.set_xticks([-90, -60, -30, 0, 30, 60, 90])
-        ax.tick_params(labelsize=8, length=2)
+        ax.tick_params(labelsize=9.5, length=2)
         cb = fig.colorbar(im, ax=ax, pad=0.02)
-        cb.set_label(f"Δ{lab} ({unit})", fontsize=8.5)
-        cb.ax.tick_params(labelsize=7.5)
-        ax.set_title(f"{lab}", fontsize=11, fontweight="bold")
-    axes[0].legend(fontsize=7.5, loc="lower left", frameon=True, framealpha=0.85)
+        cb.set_label(f"Δ{lab} ({unit})", fontsize=10)
+        cb.ax.tick_params(labelsize=9)
+        ax.set_title(f"{lab}", fontsize=13, fontweight="bold")
     fig.tight_layout()
-    fig.savefig(OUT / "fig_poly_maps.png")
-    print(OUT / "fig_poly_maps.png")
+    fig.savefig(OUT / out_name)
+    plt.close(fig)
+    print(OUT / out_name)
+
+
+def fig_poly_equation():
+    """The ΔLUT polynomial as a typeset equation, GIF for the slide."""
+    from PIL import Image
+
+    plt.rcParams["mathtext.fontset"] = "cm"
+    fig = plt.figure(figsize=(8.0, 1.25), dpi=300)
+    fig.text(0.5, 0.66, r"$\Delta\mathrm{LUT}(\mathrm{El},\,\mathrm{RotAng})\;=\;"
+             r"\sum_{(i,\,j)}\;c_{ij}\;\mathrm{El}^{\,i}\;\mathrm{RotAng}^{\,j}$",
+             fontsize=22, ha="center", va="center")
+    fig.text(0.5, 0.17, r"$\Delta\mathrm{LUT}(70^\circ,\,0^\circ)\;=\;0,\qquad"
+             r"\mathrm{El},\ \mathrm{RotAng}\ \mathrm{in\ deg}$",
+             fontsize=17, ha="center", va="center")
+    png = OUT / "fig_poly_equation.png"
+    fig.savefig(png, facecolor="white")
+    plt.close(fig)
+    plt.rcParams["mathtext.fontset"] = "dejavusans"
+    out = OUT / "fig_poly_equation.gif"
+    Image.open(png).convert("L").convert("P", palette=Image.ADAPTIVE).save(out)
+    print(out)
 
 
 def fig_poly_proj():

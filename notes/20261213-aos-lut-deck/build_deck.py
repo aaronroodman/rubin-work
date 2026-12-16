@@ -126,10 +126,11 @@ def keep_brief_and_drop_body(slide):
     shape._element.getparent().remove(shape._element)
 
 
-def add_figure(slide, name, left_in=0.3, top_in=1.0, width_in=9.4):
+def add_figure(slide, name, left_in=0.3, top_in=1.0, width_in=9.4, replace=True):
+    """Add a figure; by default remove every figure an earlier draft placed."""
     for shape in list(slide.shapes):
-        # 13: picture. Any figure an earlier draft placed is replaced.
-        if shape.shape_type == 13 and shape.name.startswith("fig"):
+        # 13: picture.
+        if replace and shape.shape_type == 13 and shape.name.startswith("fig"):
             shape._element.getparent().remove(shape._element)
     pic = slide.shapes.add_picture(str(FIGURES / name), Inches(left_in), Inches(top_in),
                                    width=Inches(width_in))
@@ -415,11 +416,11 @@ def slide_09_bounce_dof(slide):
 
 def slide_10_bounce_fwhm(slide):
     keep_brief_and_drop_body(slide)
-    add_figure(slide, "fig10_bounce_fwhm.png", left_in=0.6, top_in=1.0, width_in=8.8)
+    add_figure(slide, "fig10_bounce_fwhm.png", left_in=0.8, top_in=0.98, width_in=8.4)
     add_caption(slide, "Left uncorrected, the 70 to 30 deg change alone has a 0.29 arcsec "
-                "AOS FWHM, widening a 0.70 arcsec PSF to 0.76 arcsec. All but 0.03 to "
-                "0.07 arcsec of it is in DOF a LUT can set.",
-                top_in=4.18, left_in=0.7, width_in=8.6, size_pt=14)
+                "AOS FWHM, widening a 0.70 arcsec PSF to 0.76 arcsec. The 22 DOF leave 0.01 "
+                "to 0.06 arcsec; the hexapods alone (10/10 or 10/8) leave 0.03 to 0.10 "
+                "arcsec.", top_in=4.3, left_in=0.7, width_in=8.6, size_pt=13)
     add_notes(slide, (
         "AOS FWHM: the PSF FWHM the wavefront change alone would add, from the ΔDZ "
         "evaluated on a focal-plane grid (0.35 deg steps), converted per point with "
@@ -428,7 +429,9 @@ def slide_10_bounce_fwhm(slide):
         "measured A-B-A ΔDZ; hollow: the residual after the DOF fit (22/12 for "
         "elevation, Camera 5/5 for rotator). Elevation (arcsec): 30 deg 0.288, 40 deg "
         "0.134 / 0.144 / 0.136, 50 deg 0.184, 60 deg 0.075, 75 deg 0.048; residual "
-        "0.009 to 0.055. Rotator: ±30 deg 0.157, -60 deg 0.229, +60 deg 0.231 to 0.260; "
+        "0.009 to 0.055 (22/12); 0.032 to 0.099 after a 10 hexapod DOF fit with 10 or 8 "
+        "modes (the two agree to 0.003), the projection residual (I - U U^T) ΔDZ, which "
+        "reproduces the stored 22/12 residual exactly. Rotator: ±30 deg 0.157, -60 deg 0.229, +60 deg 0.231 to 0.260; "
         "residual 0.034 to 0.067. Quadrature with a 0.70 arcsec PSF: sqrt(0.70^2 + "
         "0.29^2) = 0.76 arcsec. The measured ΔDZ includes its noise, so small changes "
         "are biased up. In operations the closed loop removes much of this after the "
@@ -1025,14 +1028,58 @@ VPL_NOTE = ("ΔLUT from the visit_pairs_lut product, variant v23post-el22_12-rot
 
 
 def s_model_2d(slide):
+    set_title(slide, "Visit Pairs: Elevation × Rotator ΔLUT")
     remove_named(slide, "subtitle")
-    figure_slide(slide, "fig_poly_maps.png",
-                 "ΔLUT(e, t) = Σ c_ij e^i t^j, elevation e and rotator angle t in deg, over "
-                 "the (i, j) terms of each v23 axis (Cam dz: elevation only), with "
-                 "ΔLUT(70, 0) = 0. Lines: where the bounces sample it.",
-                 VPL_NOTE + "Cam dx and Cam ry shown; all five on the next slides. Source: "
-                 "make_figures.py fig_poly_maps.",
-                 title="Visit Pairs: Elevation × Rotator ΔLUT")
+    keep_brief_and_drop_body(slide)
+    remove_named(slide, "caption")
+    add_figure(slide, "fig_poly_equation.gif", left_in=0.25, top_in=0.98, width_in=5.4)
+    remove_named(slide, "flow_terms")
+    box = slide.shapes.add_textbox(Inches(5.8), Inches(0.95), Inches(4.0), Inches(1.0))
+    box.name = "flow_terms"
+    tf = box.text_frame
+    tf.word_wrap = True
+    lines = [("Terms (i, j): those of each v23 axis", True),
+             ("Cam dx, dy: i ≤ 3, j ≤ 5;  Cam rx: i ≤ 3, j ≤ 6", False),
+             ("Cam ry: i ≤ 3, j ≤ 4;  Cam dz: i ≤ 3, j = 0", False),
+             ("M2, all five: i ≤ 4, j = 0 (elevation pairs only)", False),
+             ("c₀₀ is set by ΔLUT(70°, 0°) = 0;  + marks that point", False)]
+    for n, (text, bold) in enumerate(lines):
+        para = tf.paragraphs[0] if n == 0 else tf.add_paragraph()
+        run = para.add_run()
+        run.text = text
+        run.font.size = Pt(11)
+        run.font.bold = bold
+        run.font.name = FONT
+    add_figure(slide, "fig_poly_maps.png", left_in=1.0, top_in=2.0, width_in=7.9,
+               replace=False)
+    add_notes(slide, VPL_NOTE + (
+        "Equation typeset with matplotlib mathtext (Computer Modern), saved as GIF. El: "
+        "elevation, RotAng: camera rotator angle, both in deg as the MTHexapod "
+        "polyval2d takes them. Term counts, excluding (0, 0): Cam dx, dy 23; Cam rx 27; Cam "
+        "ry 19; Cam dz 3; M2 4 each. Cam dx and Cam ry shown here; Cam dy and rx, and the "
+        "M2 axes on the next slides. Source: make_figures.py fig_poly_equation, "
+        "fig_poly_maps."))
+
+
+def map_slide(fig, title, caption):
+    def draft(slide):
+        keep_brief_and_drop_body(slide)
+        figure_slide(slide, fig, caption, VPL_NOTE + "+ marks the anchor (70 deg, 0 deg). "
+                     "Source: make_figures.py fig_poly_maps.", title=title, width_in=9.4,
+                     max_bottom_in=4.55)
+    return draft
+
+
+s_model_2d_cam2 = map_slide(
+    "fig_poly_maps_cam_dy_rx.png", "ΔLUT Maps: Cam dy and Cam rx",
+    "Camera hexapod ΔLUT over elevation and camera rotator angle, as on the previous slide.")
+s_model_2d_m2a = map_slide(
+    "fig_poly_maps_m2_dx_ry.png", "ΔLUT Maps: M2 dx and M2 ry",
+    "M2 hexapod ΔLUT: elevation terms only (i ≤ 4), fit to the elevation pairs, so it does "
+    "not change with rotator angle.")
+s_model_2d_m2b = map_slide(
+    "fig_poly_maps_m2_dy_rx.png", "ΔLUT Maps: M2 dy and M2 rx",
+    "M2 hexapod ΔLUT: elevation terms only (i ≤ 4), fit to the elevation pairs.")
 
 
 def s_model_2d_proj(slide):
@@ -1078,18 +1125,20 @@ def s_bounce_modes_iq(slide):
 
     import pandas as pd
     t = pd.read_csv(FIGURES / "mode_iq_modes.csv")
-    t = t[~t["mode"].isin(["M1M3 B6", "M1M3 B7"])]
     rows = [["Mode", "Largest change (µm)", "B elevation (deg)", "Night",
              "Largest DZ terms, |DZ(k,j)| (µm)", "AOS FWHM (arcsec)"]]
     for _, r in t.iterrows():
         terms = [(k, abs(float(v))) for k, v in
                  re.findall(r"(DZ\(\d+,\d+\)) ([+-][\d.]+)", r.dz_top)]
         big = [x for x in terms if x[1] >= 0.005] or terms[:1]
-        dz = ", ".join(f"{k} {v:.3f}" for k, v in big)
-        rows.append([r["mode"], f"{r.delta_um:+.3f} ± {r.err_um:.3f}",
-                     r.leg.split("=")[1], str(r.night), dz, f"{r.fwhm_arcsec:.3f}"])
+        tiny = abs(r.delta_um) < 0.001  # M1M3 B6, B7
+        fmt = ".4f" if tiny else ".3f"
+        dz = ", ".join(f"{k} {v:{fmt}}" for k, v in big)
+        rows.append([r["mode"], f"{r.delta_um:+{fmt}} ± {r.err_um:{fmt}}",
+                     r.leg.split("=")[1], str(r.night), dz,
+                     "< 0.001" if r.fwhm_arcsec < 0.001 else f"{r.fwhm_arcsec:.3f}"])
     remove_named(slide, "table")
-    add_table(slide, rows, 0.45, 2.42, [0.95, 1.55, 1.05, 0.95, 3.7, 1.2], size_pt=9.5)
+    add_table(slide, rows, 0.45, 2.42, [0.95, 1.55, 1.05, 0.95, 3.7, 1.2], size_pt=8.5)
     add_notes(slide, (
         "bounce_aba d14s-batoid-22_12, aba_state: each mode's largest |change| over the "
         "(night, leg) values, with its Monte Carlo error. DZ terms: the fitted sensitivity "
@@ -1099,8 +1148,8 @@ def s_bounce_modes_iq(slide):
         "convertZernikesToPsfWidth. M2 B4 (0.067 µm, 20260418) is DZ(1,9), field-constant "
         "trefoil, 0.083 µm, 0.033 arcsec. M2 B2 is larger on one night (20260711). Per "
         "leg, all 12 bending modes: 0.030 to 0.086 arcsec; after the best 10-DOF hexapod "
-        "correction the same to 0.001 arcsec. M1M3 B6 and B7 are below 0.001 µm and not "
-        "listed. Source: mode_iq.py."))
+        "correction the same to 0.001 arcsec. M1M3 B6 and B7 change by less than 0.001 "
+        "µm. Source: mode_iq.py."))
 
 
 def s_pairs_10_8(slide):
@@ -1163,7 +1212,8 @@ ORDER = ["title", "intro", "bounce_samples", "bounce_z7", "bounce_dz_sequence",
          "pairs_method", "pairs_state", "pairs_elev_fit", "pairs_rot_fit", "pairs_chain",
          "pairs_cam_epochs", "pairs_m2hex_epochs", "pairs_m1m3_epochs",
          "pairs_m2modes_epochs", "cmp_cam", "cmp_m2hex", "cmp_m1m3", "cmp_m2modes",
-         "pairs_rot_by_el", "model_2d", "model_2d_proj", "lut_v24", "pairs_10_8", "pairs_10_vs_22",
+         "pairs_rot_by_el", "model_2d", "model_2d_cam2", "model_2d_m2a", "model_2d_m2b",
+         "model_2d_proj", "lut_v24", "pairs_10_8", "pairs_10_vs_22",
          "installation"]
 OBSOLETE = ["old_elev_vs_bounce", "old_rot_vs_bounce", "old_proposed", "old_coeffs"]
 # Tags for the 21-slide deck of 2026-12-15, applied once to an untagged deck.
@@ -1187,7 +1237,8 @@ DRAFTED = {"intro": slide_02_introduction, "bounce_samples": slide_03_bounce_sam
            "pairs_m2modes_epochs": s_pairs_m2modes_epochs, "cmp_cam": s_cmp_cam,
            "cmp_m2hex": s_cmp_m2hex, "cmp_m1m3": s_cmp_m1m3, "cmp_m2modes": s_cmp_m2modes,
            "pairs_rot_by_el": s_pairs_rot_by_el, "model_2d": s_model_2d,
-           "model_2d_proj": s_model_2d_proj, "lut_v24": s_lut_v24,
+           "model_2d_proj": s_model_2d_proj, "model_2d_cam2": s_model_2d_cam2,
+           "model_2d_m2a": s_model_2d_m2a, "model_2d_m2b": s_model_2d_m2b, "lut_v24": s_lut_v24,
            "bounce_modes_iq": s_bounce_modes_iq, "pairs_10_8": s_pairs_10_8, "pairs_10_vs_22": s_pairs_10_vs_22,
            "installation": slide_21_installation}
 
