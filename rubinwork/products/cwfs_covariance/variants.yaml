@@ -29,3 +29,10 @@ variants:
     corner_build: "20261206"
     program: BLOCK-T614_triplets
     d2_max_gap_min: 6.0
+
+  # AIDonut (aidonut_binned_v2_20261007) in-focus CWFS, paired, against the danish_1_3 FAM.
+  d13ai-T614:
+    corner_variant: d13-ai_donut_t614
+    corner_build: "20261215"
+    program: BLOCK-T614_triplets
+    d2_max_gap_min: 6.0

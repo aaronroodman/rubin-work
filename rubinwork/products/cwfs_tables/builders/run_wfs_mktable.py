@@ -142,6 +142,118 @@ def get_aidonut_zernikes(butler, day_obs, seq_num, coord):
     return tbl, dict(band=meta.get('band', ''), nollIndices=noll)
 
 
+_ZERNIKES_VISITS = {}
+
+
+def _col_um(col):
+    """A `zernikes` column in µm: a Quantity converts; a bare column is taken as nm."""
+    if getattr(col, 'unit', None) is not None:
+        import astropy.units as u
+        return np.asarray(col.to_value(u.um), float)
+    return np.asarray(col, float) / 1000.0
+
+
+def get_aidonut_pairs(butler, day_obs, seq_num, coord, dataset_type='zernikes'):
+    """AIDonut reader from the per-detector ``zernikes`` tables alone, with no aggregate.
+
+    Parameters
+    ----------
+    butler : `lsst.daf.butler.Butler`
+        Butler whose default collection is the AIDonut RUN collection. It must not be a
+        chain that also holds Danish aggregates: only ``zernikes`` is read here.
+    day_obs, seq_num : `int`
+        The in-focus exposure.
+    coord : {'OCS', 'CCS'}
+        Frame of the Zernikes and field angles written.
+    dataset_type : `str`, optional
+        Per-detector Zernike dataset type.
+
+    Returns
+    -------
+    table : `astropy.table.Table` or `None`
+        One row per ``used`` intra/extra donut pair on the four SW0 detectors:
+        ``detector``; ``zk_<coord>``, ``zk_intrinsic_<coord>`` and ``zk_avg_<coord>``
+        (the corner's ts_wep ``average`` row, the mean of the used pairs) in µm of
+        wavefront; field angles ``thx/thy_<coord>[_intra/_extra]`` and ``thx/thy_CCS``
+        in rad; centroids in pixels; ``rot_infocus_deg``, the in-focus visit's own
+        rotator angle. `None` if the visit has no table or no used pair.
+    meta : `dict` or `None`
+        ``band`` and ``nollIndices``.
+
+    Notes
+    -----
+    The ``Z<j>`` columns are CCS: they equal the donut_viz aggregate ``zk_CCS`` to
+    6e-8 µm (visit 2026031500123). OCS is ``frames.ccs_to_ocs_zk`` at rotTelPos =
+    parallactic angle − boresight rotation angle − π/2, from the table metadata; it
+    reproduces the aggregate ``rotTelPos`` and ``zk_OCS``. Field angles are DVCS deg,
+    so x and y swap for CCS.
+    """
+    from astropy.table import Table
+    from rubinwork.common import frames
+
+    key = id(butler)
+    if key not in _ZERNIKES_VISITS:     # one query, so visits without AIDonut skip fast
+        _ZERNIKES_VISITS[key] = {int(r.dataId['visit'])
+                                 for r in butler.query_datasets(dataset_type, limit=None)}
+    visit = int(day_obs) * 100000 + int(seq_num)
+    if visit not in _ZERNIKES_VISITS[key]:
+        return None, None
+
+    rows, noll, band = [], None, ''
+    for det_id, det_name in AIDONUT_SW0.items():
+        try:
+            zt = butler.get(dataset_type, instrument='LSSTCam', visit=visit,
+                            detector=det_id)
+        except Exception:
+            continue
+        zc = [c for c in zt.colnames if c[0] == 'Z' and c[1:].isdigit()]
+        noll = [int(c[1:]) for c in zc]
+        m = dict(zt.meta['extra'])
+        band = str(m.get('band', band))
+        rot = np.rad2deg(m['boresight_par_angle_rad'] - m['boresight_rot_angle_rad']
+                         - np.pi / 2)
+        rot = (rot + 180.0) % 360.0 - 180.0
+        full = np.zeros((len(zt), max(noll) + 1, 2))
+        for i, c in enumerate(zc):
+            full[:, noll[i], 0] = _col_um(zt[c])
+            full[:, noll[i], 1] = _col_um(zt[f'{c}_intrinsic'])
+        if coord == 'OCS':
+            full = np.stack([frames.ccs_to_ocs_zk(full[..., q], rot) for q in (0, 1)], -1)
+        zk, zi = full[:, noll, 0], full[:, noll, 1]
+        lab = np.asarray(zt['label']).astype(str)
+        avg = zk[lab == 'average'][0] if (lab == 'average').any() else np.full(len(noll), np.nan)
+        for i in np.where((lab != 'average') & np.asarray(zt['used'], bool))[0]:
+            fi, fe = _xy(zt['intra_field'][i]), _xy(zt['extra_field'][i])     # DVCS deg
+            if not (np.all(np.isfinite(fi)) and np.all(np.isfinite(fe))):
+                continue
+            ccs_i = np.deg2rad([fi[1], fi[0]])
+            ccs_e = np.deg2rad([fe[1], fe[0]])
+            if coord == 'OCS':
+                pi = np.array(frames.ccs_to_ocs_field(*ccs_i, rot))
+                pe = np.array(frames.ccs_to_ocs_field(*ccs_e, rot))
+            else:
+                pi, pe = ccs_i, ccs_e
+            ci, ce = _xy(zt['intra_centroid'][i]), _xy(zt['extra_centroid'][i])
+            pair, ccs = 0.5 * (pi + pe), 0.5 * (ccs_i + ccs_e)
+            rows.append((det_name, zk[i], zi[i], avg, pair[0], pair[1], pi[0], pe[0],
+                         pi[1], pe[1], ccs[0], ccs[1], ci[0], ci[1], ce[0], ce[1], rot))
+    if not rows:
+        return None, None
+    cols = list(zip(*rows))
+    tbl = Table()
+    tbl['detector'] = list(cols[0])
+    tbl[f'zk_{coord}'] = np.array(cols[1])
+    tbl[f'zk_intrinsic_{coord}'] = np.array(cols[2])
+    tbl[f'zk_avg_{coord}'] = np.array(cols[3])
+    names = [f'thx_{coord}', f'thy_{coord}', f'thx_{coord}_intra', f'thx_{coord}_extra',
+             f'thy_{coord}_intra', f'thy_{coord}_extra', 'thx_CCS', 'thy_CCS',
+             'centroid_x_intra', 'centroid_y_intra', 'centroid_x_extra',
+             'centroid_y_extra', 'rot_infocus_deg']
+    for n, col in zip(names, cols[4:]):
+        tbl[n] = np.array(col, float)
+    return tbl, dict(band=band, nollIndices=noll)
+
+
 def get_unpaired_zernikes(butler, day_obs, seq_num, coord, defocused_only=False,
                           dataset_type='aggregateAOSVisitTableRaw'):
     """Unpaired / neural CWFS (e.g. TARTS): a joined singular-position AOS table
@@ -443,7 +555,8 @@ def main():
     # also carry CCS positions (for the Z4 CCS MIW component) and the intra/extra
     # centroids (for the per-corner CCD-height Z4) — used by run_wfs_dof_compare
     for extra in ['thx_CCS', 'thy_CCS', 'centroid_x_intra', 'centroid_y_intra',
-                  'centroid_x_extra', 'centroid_y_extra', 'wfs_offset']:
+                  'centroid_x_extra', 'centroid_y_extra', 'wfs_offset',
+                  f'zk_avg_{coord}', 'rot_infocus_deg']:
         if extra not in keep:
             keep.append(extra)
     combine = [int(o) for o in combine_offsets] if combine_offsets else None
@@ -476,6 +589,8 @@ def main():
             tbl = (None if not parts else
                    parts[0] if len(parts) == 1 else
                    vstack(parts, metadata_conflicts='silent'))
+        elif reader == 'aidonut_pairs':                     # AIDonut, per-detector zernikes only
+            tbl, meta = get_aidonut_pairs(butler, d, infocus, coord, dataset_type)
         elif dataset_type == 'aggregateZernikesRaw':        # ai_donut: no joined AOS table
             tbl, meta = get_aidonut_zernikes(butler, d, infocus, coord)
         else:
@@ -493,7 +608,7 @@ def main():
                 out_noll = cwfs_noll
         tbl = tbl[[c for c in keep if c in tbl.colnames]]
         if zk_idx is not None:                     # align zk to the FAM Noll order
-            for zc in (f'zk_{coord}', f'zk_intrinsic_{coord}'):
+            for zc in (f'zk_{coord}', f'zk_intrinsic_{coord}', f'zk_avg_{coord}'):
                 if zc in tbl.colnames:
                     tbl[zc] = np.asarray(tbl[zc], float)[:, zk_idx]
         rot = float(v['rotator_angle']) if has_rot else np.nan

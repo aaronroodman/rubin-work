@@ -132,3 +132,18 @@ variants:
     collection: LSSTCam/runs/aos/cwfs/w_2026_49/danish_1_4_0_31efff2/wep_blitz_866b49cd/dv_blitz_9793073c/bin_x2/unpaired/sparse/donutBlitz/fam_infocus/rotator_stability
     reader: blitz_corner
     dataset_type: donutBlitzCornerResults
+
+  # AIDonut (model aidonut_binned_v2_20261007, trained on Danish dense) in-focus corner
+  # wavefront of the FAM triplets, paired to the danish_1_3 dense FAM; Bryce Kalmbach,
+  # 2026-10-08. 1091 visits on 18 nights 20260315-20260428, 920 of them BLOCK-T614
+  # (Butler, 2026-12-15). Same 21 Noll as danish_1_3. Read from the RUN collection, not
+  # the u/brycek/aos_ai_test_main/20261008 chain: the chain's aggregates are scichris's
+  # Danish runs, and there is no AIDonut aggregate. One row per used intra/extra pair;
+  # zk_avg_<coord> carries ts_wep's corner average (the mean of the used pairs).
+  # Zernikes and field angles go to OCS with the in-focus visit's own rotator angle.
+  d13-ai_donut_t614:
+    fam_variant: danish_1_3
+    upstream_name: ai_donut_t614
+    collection: u/brycek/aos_ai_test_main/20261008/20261008T181652Z
+    reader: aidonut_pairs
+    dataset_type: zernikes

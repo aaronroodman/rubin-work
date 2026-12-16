@@ -156,6 +156,10 @@ danish_1_3:
       - u/jmeyers3/bounce_corner_unpaired_v3.14
       reader: blitz_corner
       dataset_type: donutBlitzCornerResults
+    ai_donut_t614:
+      collection: u/brycek/aos_ai_test_main/20261008/20261008T181652Z
+      reader: aidonut_pairs
+      dataset_type: zernikes
   collection_phrase: aos_fam_danish_1_3_blitz_unpaired_v3p14
   day_obs_min: 20250417
   day_obs_max: 20260713

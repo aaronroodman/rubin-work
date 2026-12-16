@@ -39,3 +39,6 @@ variants:
   d14s-fam_infocus:
     cwfs_variant: d14s-fam_infocus
     dir_name: "fam_infocus"
+  d13-ai_donut_t614:
+    cwfs_variant: d13-ai_donut_t614
+    dir_name: "ai_donut_t614"

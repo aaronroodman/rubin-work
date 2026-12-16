@@ -25,3 +25,18 @@ variants:
     cwfs_build: "20261206"
     ogk_iter: 5
     eig_floor: 0.01
+  d12-T614:
+    fam_variant: d12-T614
+    fam_build: "20261204"
+    cwfs_variant: d12-T614
+    cwfs_build: "20261206"
+    ogk_iter: 5
+    eig_floor: 0.01
+  # The d13 FAM with the AIDonut CWFS; its FAM matrices equal d13-T614's.
+  d13ai-T614:
+    fam_variant: d13-T614
+    fam_build: "20261204"
+    cwfs_variant: d13ai-T614
+    cwfs_build: "20261215"
+    ogk_iter: 5
+    eig_floor: 0.01
