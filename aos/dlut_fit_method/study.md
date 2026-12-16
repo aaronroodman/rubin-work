@@ -1,13 +1,13 @@
 ---
 study: dlut_fit_method
 topic: aos
-status: active
+status: answered
 question: Which way of fitting the hexapod ΔLUT to the visit pairs leaves the least wavefront (AOS FWHM) per rotator and elevation band?
-answer: 'No method reaches the model floor: median AOS FWHM left 0.059 arcsec (joint wavefront 10/8), 0.064 (current per-axis), 0.069 (two-step), 0.070 (binned cell slopes); 0.04-0.10 arcsec left within rotator bands at 30-40 deg against a 0.005-0.045 arcsec floor.'
+answer: 'Adopted the polynomial fit to binned cell slopes (visit_pairs_lut v23post-cells): median AOS FWHM left 0.044 arcsec (elevation pairs) and 0.125 (rotator pairs), against 0.050 and 0.134 for the per-pair fit; methods differ by 0.01 arcsec or less.'
 uses:
   bounce_aba: d14s-batoid-22_12@20261206
   fitted_smatrix: sparse_with22@20261114
-  visit_pairs_lut: v23post-2step@20261216, v23post-el10_10-rot5_5@20261216, v23post-el10_8-rot5_5@20261216, v23post-el22_12-rot5_5@20261216, v23post-wf10_8@20261216
+  visit_pairs_lut: v23post-2step@20261216, v23post-cells@20261216, v23post-el10_10-rot5_5@20261216, v23post-el10_8-rot5_5@20261216, v23post-el22_12-rot5_5@20261216, v23post-wf10_8@20261216
 started: 2026-12-16
 ---
 
@@ -19,15 +19,29 @@ Which way of fitting the hexapod ΔLUT to the visit pairs leaves the least wavef
 
 ## Current answer
 
-No fit method yet reaches what the model form allows. Median AOS FWHM left over all scored
-points: 0.059 arcsec for the joint wavefront fit (10/8), 0.064 for the current per-axis fit
-(22/12 elevation, Camera 5/5 rotator), 0.065 for 10/8 + 5/5, 0.069 for the two-step fit
-(Camera 5/5, then M2 elevation-linear), 0.070 for the fit to binned cell slopes
-(22/12 or 10/8 elevation cells, either); 0.141 needed. Within rotator bands the elevation
-pairs keep 0.04-0.10 arcsec at 30-40 deg for every method, against a floor of 0.005-0.045
-arcsec for an elevation-only M2 with a free Camera.
+Adopted: the polynomial fit to binned cell slopes (`visit_pairs_lut v23post-cells`, method in
+[cell_fit_method.md](cell_fit_method.md)). Median AOS FWHM left: 0.044 arcsec for the elevation
+pairs and 0.125 for the rotator pairs, against 0.050 and 0.134 for the per-pair fit, 0.046 and
+0.129 for the joint wavefront fit (10/8), 0.049 and 0.141 for the two-step fit; 0.104 and 0.214
+needed. The methods differ by 0.01 arcsec or less. The cell fit is the simplest to follow and
+check. It loses at 50-60 deg over all rotator angles (0.042 against 0.010 arcsec), read as the
+non-repeatability the bounce tests also show.
 
 ## Log
+
+### 2026-12-16 — cell-slope fit adopted: product v23post-cells and deck
+
+Aaron adopted the cell-slope fit. He reads the 50-60 deg loss as the non-repeatability the bounce tests show: thermal changes or hysteresis in the TMA structure changing how the Camera and M2 sag, beyond the controllable DOF.
+
+- Product: `visit_pairs_lut v23post-cells@20261216` (`fit_space: cells`, binning in `variants.yaml`, new table `cells`), current (`5db98b4`). Cell functions moved to `rubinwork.visit_pairs` (`cell_slopes`, `fit_cell_slopes`); `cell_fit.py` uses them. The build reproduces the analysis 3 coefficients (largest relative difference 2e-8).
+- Method write-up: [cell_fit_method.md](cell_fit_method.md) (`166f8d7`).
+- Evaluation rerun, `20261216_evaluation`, with pages for `v23post-cells`, `v23post-wf10_8` and `v23post-2step`. The run overwrote the earlier PDF of the same date; the rerun includes its two variants. Median AOS FWHM left, elevation and rotator pairs (arcsec): cells 0.044 and 0.125; per-pair 0.050 and 0.134; wavefront 10/8 0.046 and 0.129; two-step 0.049 and 0.141; needed 0.104 and 0.214. Over all 36 points, 0.070 against 0.064 for the per-pair fit.
+- Along elevation at 30 deg (binned over all rotator angles): Cam dy 66 µm fit against 68 ± 5 µm binned (the per-pair fit gave 95 µm); Cam dx −465 against −518 ± 6 µm; Cam dz −32 against −45 ± 1 µm. The binned points weight by pairs, the fit weights cells by their errors.
+- Deck: ΔLUT slides redrafted for the cell fit (`e507742`).
+
+Next:
+- Revamp the deck's installation slide.
+- Installation of v23 + ΔLUT from `v23post-cells` `lut_candidate.yaml`.
 
 ### 2026-12-16 — analysis 3: ΔLUT from binned cell slopes
 
