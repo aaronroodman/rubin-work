@@ -20,7 +20,6 @@ import sys
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-import statsmodels.api as sm
 from matplotlib.backends.backend_pdf import PdfPages
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -55,76 +54,16 @@ def with_mid(p):
 
 
 def cell_slopes(pairs, kind, dofs):
-    """One row per (cell, DOF): the slope on ΔEl (elevation) or ΔRot (rotator), its
-    night-clustered error, and the cell's mean El and RotAng [deg]."""
-    k = 1 if kind == "elevation" else 2
-    rows = []
-    for lo, hi in zip(EL_EDGES[:-1], EL_EDGES[1:]):
-        edges = rot_edges(lo, kind)
-        for r0, r1 in zip(edges[:-1], edges[1:]):
-            c = pairs[(pairs.emid >= lo) & (pairs.emid < hi) & (pairs.rmid >= r0)
-                      & (pairs.rmid < r1)]
-            if len(c) < MIN_PAIRS:
-                continue
-            X = sm.add_constant(np.column_stack([c.d_el_deg, c.d_rot_deg]))
-            for d in dofs:
-                y = c[f"d_need_dof{d}"].to_numpy(float)
-                ok = np.isfinite(y)
-                if ok.sum() < MIN_PAIRS:
-                    continue
-                f = sm.RLM(y[ok], X[ok], M=sm.robust.norms.HuberT()).fit()
-                cov = VP.huber_cluster_cov(X[ok], y[ok], c.day_obs.to_numpy()[ok], f.params,
-                                           f.scale)
-                rows.append({"kind": kind, "dof": d, "el_lo": lo, "el_hi": hi, "rot_lo": r0,
-                             "rot_hi": r1, "n": int(ok.sum()), "el": c.emid[ok].mean(),
-                             "rot": c.rmid[ok].mean(), "slope": f.params[k],
-                             "err": float(np.sqrt(cov[k, k]))})
-    return pd.DataFrame(rows)
+    return VP.cell_slopes(pairs, kind, dofs, EL_EDGES, lambda lo: rot_edges(lo, kind),
+                          MIN_PAIRS)
 
 
-def derivative_design(el, rot, terms, kind):
-    """d/dEl or d/dRotAng [per deg] of the scaled terms (El/90)^i (RotAng/90)^j."""
-    s = hexapod_lut.POLY_SCALE_DEG
-    e, t = np.asarray(el, float) / s, np.asarray(rot, float) / s
-    if kind == "elevation":
-        cols = [i * e ** max(i - 1, 0) * t ** j / s if i else np.zeros_like(e)
-                for i, j in terms]
-    else:
-        cols = [j * e ** i * t ** max(j - 1, 0) / s if j else np.zeros_like(e)
-                for i, j in terms]
-    return np.column_stack(cols)
-
-
-def fit_surface(cells, terms, n_iter=30):
-    """Weighted least squares of the derivatives to the cell slopes; floors per kind."""
-    X = np.vstack([derivative_design(g.el, g.rot, terms, k) for k, g in cells.groupby("kind")])
-    y = np.concatenate([g.slope.to_numpy() for _, g in cells.groupby("kind")])
-    err = np.concatenate([g.err.to_numpy() for _, g in cells.groupby("kind")])
-    kinds = np.concatenate([[k] * len(g) for k, g in cells.groupby("kind")])
-    floor = {k: 0.0 for k in set(kinds)}
-    for _ in range(n_iter):
-        sig2 = err ** 2 + np.array([floor[k] ** 2 for k in kinds])
-        w = 1.0 / sig2
-        A = X.T @ (X * w[:, None])
-        theta = np.linalg.solve(A, X.T @ (w * y))
-        r = y - X @ theta
-        for k in floor:
-            m = kinds == k
-            if np.sum(r[m] ** 2 / err[m] ** 2) <= m.sum():
-                floor[k] = 0.0
-                continue
-            lo, hi = 0.0, float(np.max(np.abs(r[m]))) + float(np.max(err[m]))
-            for _ in range(60):
-                f = 0.5 * (lo + hi)
-                lo, hi = (f, hi) if np.sum(r[m] ** 2 / (err[m] ** 2 + f ** 2)) > m.sum() \
-                    else (lo, f)
-            floor[k] = 0.5 * (lo + hi)
-    cov = np.linalg.inv(A)
-    chi2 = {k: float(np.sum(r[kinds == k] ** 2 / sig2[kinds == k]) / (kinds == k).sum())
-            for k in floor}
+def fit_surface(cells, terms):
+    theta, cov, s = VP.fit_cell_slopes(cells, terms, hexapod_lut.POLY_SCALE_DEG)
     coef, cov_n = hexapod_lut.scaled_to_native(theta, cov, terms)
-    pulls = r / np.sqrt(sig2)
-    return coef, cov_n, floor, chi2, pulls
+    kinds = [k for k in ("elevation", "rotator") if f"floor_{k}" in s]
+    return (coef, cov_n, {k: s[f"floor_{k}"] for k in kinds},
+            {k: s[f"chi2dof_{k}"] for k in kinds}, None)
 
 
 def fit_all(el_cells, rot_cells):

@@ -27,7 +27,7 @@ from rubinwork.common import study_run  # noqa: E402
 from rubinwork.products import catalog  # noqa: E402
 from rubinwork.products import visit_pairs_lut as vpl  # noqa: E402
 
-VARIANTS = sys.argv[1:] or ["v23post-wf10_8", "v23post-2step"]
+VARIANTS = sys.argv[1:] or ["v23post-cells"]
 REFERENCE = "v23post-el22_12-rot5_5"
 # Variant-specific notes for the summary page and the binned-fit section.
 NOTES = {
@@ -39,6 +39,12 @@ NOTES = {
                   "a DOF mismatch there need not be a wavefront mismatch. In 10/8 the rotator "
                   "pairs show Cam dz to about +300 µm at ±80 deg rotator (the M2 dz / Cam dz "
                   "mode), which no term can follow."},
+    "v23post-cells": {
+        "summary": "Two steps: a Huber slope per cell (dDOF/dEl from the 22/12 elevation pairs, "
+                   "dDOF/dRotAng from the Camera 5/5 rotator pairs), then the polynomial's "
+                   "derivatives fit to the slopes, weights 1/(σ² + floor²).",
+        "binned": "The binned fits here are the deck's (chained bins and cells); the fit used "
+                  "its own cells (product table cells)."},
     "v23post-2step": {
         "summary": "The M2 DOF shown for the pairs are the step-2 data: the M2 5/5 recovery "
                    "less the M2 projection of the fitted Camera ΔLUT change.",
@@ -135,7 +141,9 @@ def variant_pages(pdf, variant, tmp):
     M.fig_m2_by_rot()
     M.fig_lut_v24()
     compare_figure(variant, d / "compare.png")
-    cols = ["hexapod", "axis", "n_pairs", "n_terms", "constant", "nmad_resid"]
+    cols = [c for c in ("hexapod", "axis", "n_pairs", "n_cells", "n_terms", "constant",
+                        "nmad_resid", "floor_elevation", "chi2dof_elevation", "floor_rotator",
+                        "chi2dof_rotator") if c in summ]
     text_page(pdf, f"{variant}@{build}", [
         "Method: " + " ".join(vpl.variant_config(variant)["description"].split()),
         "Night-clustered errors. Anchor (70, 0) deg.",
@@ -145,7 +153,8 @@ def variant_pages(pdf, variant, tmp):
         NOTES.get(variant, {}).get("binned", ""),
         "Along near-degenerate directions M2 and Camera may trade motion with little "
         "optical effect; compare with the scores, not DOF alone.",
-    ], mono="Fit summary (µm or deg):\n" + summ[cols].to_string(index=False))
+    ], mono="Fit summary (µm or deg; floors per deg):\n" +
+       summ[cols].to_string(index=False, float_format="%.4g"))
     image_page(pdf, d / "compare.png", f"ΔLUT: {REFERENCE} (blue), {variant} (red)")
     image_page(pdf, d / "fig_poly_proj.png", f"{variant}: Camera, binned fits and the fit")
     image_page(pdf, d / "fig_m2_by_rot.png", f"{variant}: M2, binned fits by rotator band")
