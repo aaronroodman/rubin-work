@@ -1,6 +1,6 @@
 # Proposal: AIDonut in-focus CWFS products and a Danish comparison study
 
-Status: proposed 2026-12-15, awaiting Aaron's approval.
+Status: decisions 1-3 taken 2026-12-15; decision 4 (corner value) open.
 
 ## What the collection holds (Butler, 2026-12-15)
 
@@ -84,11 +84,25 @@ that unpairing alone shifts Z7 by +0.139 µm and Z6 by −0.112 µm (mean offset
 wavefront). Part of any AIDonut − Danish offset may come from pairing, not from the
 estimator.
 
-## Decisions for Aaron
+## Decisions (Aaron, 2026-12-15)
 
-1. Variant names `d13-ai_donut_t614` and `d13ai-T614`?
-2. New study `aos/cwfs_aidonut`, or fold this into `aos/cwfs_covariance`?
-3. Add the paired Danish 1.2 `d12-refitWcs` (it covers 2026) as a third comparator, to
-   separate the pairing effect from the estimator?
-4. Corner value from the pair rows, combined as for the other variants (the default), or
-   from AIDonut's own `average` row?
+1. Names: `d13-ai_donut_t614` (cwfs_tables, wfs_corner_compare) and `d13ai-T614`
+   (cwfs_covariance, ogk_covariance). Yes.
+2. Fold into the `aos/cwfs_covariance` study. Keep its existing PDFs and add the AIDonut
+   ones. No `aos/cwfs_aidonut` study.
+3. Add Danish 1.2 paired (`d12-refitWcs`, through `cwfs_covariance` `d12-T614`) as a third
+   comparator. `ogk_covariance` gains `d12-T614` and `d13ai-T614`, making four: d14s, d13,
+   d12, d13ai. d12, d13 and d13ai are all dense (Noll 4-19, 22-26). d12 FAM has 1262 T614
+   triplets on 32 nights, 15 of them in 2026.
+4. Open: the corner value.
+   - The `average` row is the plain mean of the `used` pairs: they agree to 6e-5 nm
+     (largest over j, 40 tables).
+   - `used` comes from ts_wep `CombineZernikesSigmaClipTask`, which clips 3 sigma on the
+     deviation (maxZernClip 3, stdMin 0.005).
+   - Each table has 4 pairs, of which 1-4 are used, median 3.
+   - `wfs_corner_compare` takes the median of each corner's donuts, as for every other
+     variant. The median and the mean of the used pairs differ by a median 13.6 nm
+     (largest over j), and by up to 45 nm.
+   - Recommended: keep the pairs and use the median, as for Danish, so the combination
+     does not confound the comparison. Store the `average` row as well, and show on one
+     study page how mean against median changes the covariance diagonal.
