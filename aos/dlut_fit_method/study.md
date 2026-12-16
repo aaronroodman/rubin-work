@@ -3,7 +3,7 @@ study: dlut_fit_method
 topic: aos
 status: active
 question: Which way of fitting the hexapod ΔLUT to the visit pairs leaves the least wavefront (AOS FWHM) per rotator and elevation band?
-answer: 'No method reaches the model floor: median AOS FWHM left 0.059 arcsec (joint wavefront 10/8), 0.064 (current per-axis), 0.069 (two-step); 0.04-0.10 arcsec left within rotator bands at 30-40 deg against a 0.005-0.045 arcsec floor.'
+answer: 'No method reaches the model floor: median AOS FWHM left 0.059 arcsec (joint wavefront 10/8), 0.064 (current per-axis), 0.069 (two-step), 0.070 (binned cell slopes); 0.04-0.10 arcsec left within rotator bands at 30-40 deg against a 0.005-0.045 arcsec floor.'
 uses:
   bounce_aba: d14s-batoid-22_12@20261206
   fitted_smatrix: sparse_with22@20261114
@@ -22,11 +22,30 @@ Which way of fitting the hexapod ΔLUT to the visit pairs leaves the least wavef
 No fit method yet reaches what the model form allows. Median AOS FWHM left over all scored
 points: 0.059 arcsec for the joint wavefront fit (10/8), 0.064 for the current per-axis fit
 (22/12 elevation, Camera 5/5 rotator), 0.065 for 10/8 + 5/5, 0.069 for the two-step fit
-(Camera 5/5, then M2 elevation-linear); 0.141 needed. Within rotator bands the elevation
+(Camera 5/5, then M2 elevation-linear), 0.070 for the fit to binned cell slopes
+(22/12 or 10/8 elevation cells, either); 0.141 needed. Within rotator bands the elevation
 pairs keep 0.04-0.10 arcsec at 30-40 deg for every method, against a floor of 0.005-0.045
 arcsec for an elevation-only M2 with a free Camera.
 
 ## Log
+
+### 2026-12-16 — analysis 3: ΔLUT from binned cell slopes
+
+Option 2: fit the LUT polynomial's derivatives to per-cell slopes, `cell_fit.py` (`f7f512b`), run `20261216_cell_fit` (`cell_fit.pdf`).
+
+- Cells: elevation pairs 10 deg mean El (25-85) x 20 deg mean RotAng (-80 to 80), slope dDOF/dEl; rotator pairs (Camera 5/5, all 49,947 passing the rotator cut) 10 x 10 deg above 45 deg El, 10 x 20 deg at 35-45, three cells at 25-35 (138, 150, 105 pairs). At least 50 pairs; Huber slopes, night-clustered errors. 46 elevation cells and 74 rotator cells per DOF.
+- Fit per DOF: weighted least squares, weights 1/(σ² + floor²), floor per slope type for χ²/dof = 1. Camera: v23 terms, Cam dz elevation terms plus a linear rotator slope. M2: El powers 1-4, elevation cells only.
+- Floors: Cam dx, dy rotator cells 4.1 and 6.8 µm/deg (the 23-term polynomial does not follow them); elevation cells need none for Cam dx, dy (χ²/dof = 0.93, 0.56 with no floor). M2 dx elevation floor 2.4 µm/deg.
+
+Median AOS FWHM left over all scored points: 0.070 arcsec for 22/12 elevation cells, 0.070 for 10/8, against 0.064 for the current per-axis fit and 0.059 for the joint wavefront fit; 0.141 needed. The elevation scheme makes no difference. The loss is at 50-60 deg El over all rotator angles: 0.042-0.044 arcsec left against 0.004-0.010 for the current fit. At 30-40 deg the cell fit equals the current one (0.016-0.021 arcsec). Within rotator bands it is better at -5 to 20 deg and worse at -90 to -30 deg.
+
+The cell and current ΔLUTs differ by at most 38 µm (Cam dx at 30 deg El, rotator 0). Mixing them, Camera from one and M2 from the other, leaves 0.078-0.094 arcsec: M2 and Camera compensate each other, so each fit's two hexapods go together.
+
+Aaron: the cell method is simpler and easier to explain than fitting every pair with mixed 22/12 and 5/5; a small loss is acceptable.
+
+Next:
+- Find the 50-60 deg loss: cell weighting against the pair-weighted score, or the cross terms.
+- If it holds up, make it a product variant and a deck slide.
 
 ### 2026-12-16 — analysis 2: more M2 terms in the two-step fit
 
