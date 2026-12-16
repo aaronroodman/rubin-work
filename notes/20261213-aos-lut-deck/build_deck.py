@@ -947,29 +947,30 @@ def s_pairs_schemes(slide):
 def s_dlut_fit_method(slide):
     set_title(slide, "ΔLUT: Polynomial Fit to Binned Slopes")
     set_body(slide, [
-        (0, "Step 1, per cell of mean El × mean RotAng: a robust line through the pairs in "
-            "the cell. Elevation pairs give the El slope b_k, rotator pairs the RotAng slope "
-            "d_k, each with an error σ_k clustered by night"),
-        (0, "Step 2, per hexapod axis: the slopes of the LUT polynomial "
-            "ΔLUT = Σ c_ij Elⁱ RotAngʲ, at each cell's mean El and RotAng, fit to the cell "
-            "slopes. One error floor f per slope kind, set so χ²/dof = 1"),
-        (0, "Camera hexapod: elevation cells (22/12) and rotator cells (Camera 5/5). M2 "
-            "hexapod: elevation cells only, El terms only"),
-        (0, "c₀₀ cancels in every slope; it is set so ΔLUT(70°, 0°) = 0. Data: v23 post, "
-            "2026-04-20 to 2026-11-14, less the nights with a non-nominal LUT"),
+        (0, "Elevation slopes: bin the elevation pairs in cells k of (El, RotAng). In each, a "
+            "robust fit of ΔDOFᵢ against ΔEl gives (dDOFᵢ/dEl)ₖ, with DOFᵢ from "
+            "Trim + SVD₂₂/₁₂(Z deviation)"),
+        (0, "Rotator slopes: bin the rotator pairs in cells k of (El, RotAng). In each, a "
+            "robust fit of ΔDOFᵢ against ΔRotAng gives (dDOFᵢ/dRotAng)ₖ, with DOFᵢ from "
+            "Trim + SVD₅/₅(Z deviation)"),
+        (0, "Fit: ΔLUT for each DOFᵢ is a polynomial Fᵢ(El, RotAng). Its slopes ∂Fᵢ/∂El and "
+            "∂Fᵢ/∂RotAng, at each cell's mean (El, RotAng), are fit to the slopes above, with "
+            "error floors f set so χ²/dof = 1"),
     ], size_pt={0: 13})
-    fit_body(slide, 0.28, 2.42, 9.4, 2.25)
-    add_figure(slide, "fig_cell_equation.gif", left_in=1.2, top_in=0.98, width_in=7.4)
+    fit_body(slide, 0.28, 0.92, 9.4, 1.95)
+    add_figure(slide, "fig_cell_equation.gif", left_in=1.2, top_in=2.5, width_in=7.6)
     remove_named(slide, "table")
     remove_named(slide, "table_title")
     remove_named(slide, "caption")
-    footnote(slide, "For experts: floors (µm per deg) Cam dx 0 (El) and 4.1 (Rot), Cam dy 0 "
-             "and 6.8, Cam dz 1.0 and 0.3, M2 dx 2.4, M2 dy 1.3, M2 dz 0.9. A slope needs no "
-             "chaining, so cells need not join up. Simpler than fitting every pair: each "
-             "cell's slope can be plotted and checked.", top_in=4.68)
+    footnote(slide, "Camera hexapod: both kinds of slope. M2 hexapod: elevation slopes, El "
+             "terms only. c₀₀ has no slope; it is set so ΔLUT(70°, 0°) = 0. Floors (µm per "
+             "deg, El / Rot): Cam dx 0 / 4.1, Cam dy 0 / 6.8, Cam dz 1.0 / 0.3; M2 dx 2.4. "
+             "For 5/5 the Trim on all 22 DOF is projected into the 5 Camera DOF.",
+             top_in=4.72)
     add_notes(slide, VPL_NOTE + (
-        "Step 1: rubinwork.visit_pairs.cell_slopes, Huber RLM of DOF₂ − DOF₁ on [1, ΔEl, "
-        "ΔRot] per cell, night-clustered sandwich covariance, at least 50 pairs. Step 2: "
+        "Slopes: rubinwork.visit_pairs.cell_slopes, Huber RLM of DOF₂ − DOF₁ on [1, ΔEl, "
+        "ΔRot] per cell (the offset and the other angle's change are nuisance terms), "
+        "night-clustered sandwich covariance, at least 50 pairs. Fit: "
         "rubinwork.visit_pairs.fit_cell_slopes, weighted least squares of the derivatives "
         "of the scaled terms (El/90)^i (RotAng/90)^j at the cell's mean (El, RotAng), "
         "weights 1/(σ² + f²), f iterated per slope kind (elevation, rotator) to chi2/dof = 1 "

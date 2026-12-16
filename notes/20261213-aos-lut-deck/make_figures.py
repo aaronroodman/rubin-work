@@ -1592,19 +1592,26 @@ def fig_lut_v24():
 
 
 def fig_cell_equation():
-    """The two steps of the cell fit of the ΔLUT, GIF for the slide."""
+    """The cell fit of the ΔLUT: the polynomial, its slopes, and the χ² against the cell
+    slopes; GIF for the slide."""
     from PIL import Image
 
     plt.rcParams["mathtext.fontset"] = "cm"
-    fig = plt.figure(figsize=(10.4, 1.9), dpi=300)
-    fig.text(0.02, 0.80, r"1.  In cell $k$:   $\mathrm{DOF}_2-\mathrm{DOF}_1\;=\;a_k\;+\;"
-             r"b_k\,(\mathrm{El}_2-\mathrm{El}_1)\;+\;d_k\,(\mathrm{RotAng}_2-"
-             r"\mathrm{RotAng}_1)$", fontsize=19, ha="left", va="center")
-    fig.text(0.02, 0.33, r"2.  Minimize   $\sum_{k\;\in\;\mathrm{El\;cells}}\,"
-             r"\frac{\left(b_k-\partial_{\mathrm{El}}\Delta\mathrm{LUT}_k\right)^2}"
-             r"{\sigma_k^2+f_{\mathrm{El}}^2}\;+\sum_{k\;\in\;\mathrm{Rot\;cells}}\,"
-             r"\frac{\left(d_k-\partial_{\mathrm{RotAng}}\Delta\mathrm{LUT}_k\right)^2}"
-             r"{\sigma_k^2+f_{\mathrm{Rot}}^2}$", fontsize=19, ha="left", va="center")
+    fig = plt.figure(figsize=(10.4, 3.0), dpi=300)
+    lines = [
+        (0.86, r"$\Delta\mathrm{LUT}_i\;=\;F_i(\mathrm{El},\,\mathrm{RotAng})\;=\;"
+               r"\sum_{m,\,n}\;c_{mn}\,\mathrm{El}^{\,m}\,\mathrm{RotAng}^{\,n}$"),
+        (0.55, r"$\frac{\partial F_i}{\partial\,\mathrm{El}}\;=\;\sum_{m,\,n}\;m\,c_{mn}\,"
+               r"\mathrm{El}^{\,m-1}\,\mathrm{RotAng}^{\,n}\qquad\qquad"
+               r"\frac{\partial F_i}{\partial\,\mathrm{RotAng}}\;=\;\sum_{m,\,n}\;n\,c_{mn}\,"
+               r"\mathrm{El}^{\,m}\,\mathrm{RotAng}^{\,n-1}$"),
+        (0.17, r"$\chi^2\;=\sum_{k\;\in\;\mathrm{El\;cells}}\frac{\left[\,(d\mathrm{DOF}_i/d"
+               r"\mathrm{El})_k\,-\,(\partial F_i/\partial\mathrm{El})_k\,\right]^2}"
+               r"{\sigma_k^2+f_{\mathrm{El}}^2}\;+\sum_{k\;\in\;\mathrm{Rot\;cells}}\frac{\left["
+               r"\,(d\mathrm{DOF}_i/d\mathrm{RotAng})_k\,-\,(\partial F_i/\partial\mathrm{RotAng}"
+               r")_k\,\right]^2}{\sigma_k^2+f_{\mathrm{Rot}}^2}$")]
+    for y, text in lines:
+        fig.text(0.5, y, text, fontsize=18, ha="center", va="center")
     png = OUT / "fig_cell_equation.png"
     fig.savefig(png, facecolor="white")
     plt.close(fig)
