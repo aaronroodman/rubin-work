@@ -1218,7 +1218,7 @@ def fig_pair_equation():
 
     plt.rcParams["mathtext.fontset"] = "cm"
     fig = plt.figure(figsize=(8.0, 0.9), dpi=300)
-    fig.text(0.5, 0.5, r"$\Delta\mathrm{need}\;=\;\sum_{(i,\,j)}\;c_{ij}\,\left("
+    fig.text(0.5, 0.5, r"$\mathrm{DOF}_2-\mathrm{DOF}_1\;=\;\sum_{(i,\,j)}\;c_{ij}\,\left("
              r"\mathrm{El}_2^{\,i}\,\mathrm{RotAng}_2^{\,j}\;-\;"
              r"\mathrm{El}_1^{\,i}\,\mathrm{RotAng}_1^{\,j}\right)$",
              fontsize=22, ha="center", va="center")

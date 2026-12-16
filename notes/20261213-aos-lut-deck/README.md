@@ -1,6 +1,6 @@
 # AOS LUT slide deck
 
-> **Status:** draft, round 6 (43 slides); only `installation` is left to revamp · **Last updated:** 2026-12-15
+> **Status:** draft, round 6 (44 slides); only `installation` is left to revamp · **Last updated:** 2026-12-15
 
 The deck proposing a new Camera hexapod look-up table (LUT) from the bounce tests and the
 science-visit pairs. `aos_lut_deck.pptx` is on Aaron's Rubin template; his slide briefs
@@ -45,7 +45,8 @@ Order and tags: `ORDER` in `build_deck.py`.
 | bounce_fwhm | AOS FWHM of the change | `aos/code/aos_fwhm.py` |
 | pairs_schemes | which recovery (22/12, 10/10, 10/8; Camera 5/5) for which pairs, counts in the study runs and the product | `rubinwork.visit_pairs.need_pairs`, `visit_pairs_lut` |
 | pairs_scheme_fwhm | elevation pairs: 22/12 ΔDOF as AOS FWHM and what each hexapod-only correction leaves | elevation_pairs run v23post, `make_figures.py fig_pairs_scheme_fwhm` |
-| dlut_fit_method | how the ΔLUT fit combines elevation and rotator pairs, per axis | `visit_pairs_lut` builder |
+| dlut_fit_method | the simultaneous ΔLUT fit, DOF₂ − DOF₁ = Σ c_ij (...), with a worked Cam dx pair (2026-04-26 seq 571, 577) | `visit_pairs_lut` builder |
+| fits_compared | per-bin fits and the simultaneous fit side by side, and the derivative link | as above |
 | pairs_grid | rotator-pair cells of the rotator-curve slides, and coverage of all fit pairs | `visit_pairs_lut` pairs |
 | pairs_method … pairs_m2modes_epochs | pairs method, need, per-bin fits, chaining, epochs | elevation_pairs and rotator_pairs runs of 20261209 |
 | cmp_cam, _m2hex, _m1m3, _m2modes | v23 post pairs against the FAM bounce, all 22 DOF | as above, plus `bounce_aba` |
@@ -69,6 +70,7 @@ Order and tags: `ORDER` in `build_deck.py`.
   green #1B9E77, v23 post red #D62728; elevation bins blue, green, red, purple, gold
   (`BIN_COLORS`), validated for colour-vision deficiency over all pairs. A redrawn figure
   reaches the deck only when its slide is redrafted.
+- Notation (Aaron): DOF₂ − DOF₁ on slides, not Δneed.
 - Scheme choice (round 6, the DOF version): from the elevation pairs, the hexapod part
   of 22/12, the best 10/10 and the best 10/8 fit leave the same wavefront, within 0.0008
   arcsec AOS FWHM at every elevation; 22/12 leaves zero by construction there. A
