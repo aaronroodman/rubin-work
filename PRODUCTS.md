@@ -37,6 +37,7 @@ Size is the total of the current build's files, or of the latest build when none
 | coadds | `d14s-A_50_34_i_fsm_with22_5rot` |  | 20261203 | 2026-12-03 | 1 | 196.7 |
 | cwfs_covariance | `d12-T614` | 20261206 | 20261206 | 2026-12-06 | 1 | 3.8 |
 | cwfs_covariance | `d13-T614` | 20261206 | 20261206 | 2026-12-06 | 1 | 3.4 |
+| cwfs_covariance | `d13ai-T614` | 20261215 | 20261215 | 2026-12-15 | 1 | 3.4 |
 | cwfs_covariance | `d14s-T614` | 20261206 | 20261206 | 2026-12-06 | 1 | 3.0 |
 | cwfs_science | `d13-blitz_rso1071` | 20261026 | 20261026 | 2026-10-26 | 1 | 1,285.0 |
 | cwfs_science | `d14-sparse_rso1224` | 20261202 | 20261202 | 2026-12-02 | 1 | 1,698.9 |
@@ -44,6 +45,7 @@ Size is the total of the current build's files, or of the latest build when none
 | cwfs_tables | `d12-paired_3mm` | 20261013 | 20261013 | 2026-10-13 | 1 | 1.0 |
 | cwfs_tables | `d12-refitWcs` | 20261013 | 20261013 | 2026-10-13 | 1 | 48.4 |
 | cwfs_tables | `d12-tarts` | 20261013 | 20261013 | 2026-10-13 | 1 | 5.0 |
+| cwfs_tables | `d13-ai_donut_t614` | 20261215 | 20261215 | 2026-12-15 | 1 | 8.6 |
 | cwfs_tables | `d13-blitz_unpaired` | 20261028b | 20261028b | 2026-10-28 | 2 | 43.2 |
 | cwfs_tables | `d14s-fam_infocus` | 20261202 | 20261202 | 2026-12-02 | 1 | 58.3 |
 | cwfs_tables | `d14s-fam_infocus_rotstab` | 20261209 | 20261209 | 2026-12-09 | 1 | 1.3 |
@@ -85,7 +87,9 @@ Size is the total of the current build's files, or of the latest build when none
 | miw | `official-20260528a` |  | external | 2026-10-10 | 1 |  |
 | miw | `official-gmegias-v3` |  | external | 2026-10-10 | 1 |  |
 | miw | `staged-v1` |  | external | 2026-10-10 | 1 |  |
+| ogk_covariance | `d12-T614` | 20261215 | 20261215 | 2026-12-15 | 1 | 1.5 |
 | ogk_covariance | `d13-T614` | 20261209 | 20261209 | 2026-12-09 | 1 | 2.2 |
+| ogk_covariance | `d13ai-T614` | 20261215 | 20261215 | 2026-12-15 | 1 | 2.2 |
 | ogk_covariance | `d14s-T614` | 20261209 | 20261209 | 2026-12-09 | 1 | 1.1 |
 | optatmo_fits | `d13-se22_12-ftf` |  | visits/2026031400583 | 2026-12-13 | 999 | 0.6 |
 | optatmo_fits | `d13-se50_34-ftf` |  | visits/2026071300079 | 2026-12-08 | 845 | 1.0 |
@@ -123,5 +127,6 @@ Size is the total of the current build's files, or of the latest build when none
 | wfs_corner_compare | `d12-paired_3mm` |  | 20260707 | 2026-10-24 | 2 | 0.2 |
 | wfs_corner_compare | `d12-refitWcs` | 20261024 | 20261024 | 2026-10-24 | 2 | 5.3 |
 | wfs_corner_compare | `d12-tarts` |  | 20261024 | 2026-10-24 | 2 | 3.3 |
+| wfs_corner_compare | `d13-ai_donut_t614` | 20261215 | 20261215 | 2026-12-15 | 1 | 1.8 |
 | wfs_corner_compare | `d13-blitz_unpaired` | 20261206 | 20261206 | 2026-12-06 | 2 | 6.2 |
 | wfs_corner_compare | `d14s-fam_infocus` | 20261202 | 20261202 | 2026-12-02 | 1 | 7.8 |

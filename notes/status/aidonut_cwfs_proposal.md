@@ -1,6 +1,6 @@
 # Proposal: AIDonut in-focus CWFS products and a Danish comparison study
 
-Status: decisions 1-3 taken 2026-12-15; decision 4 (corner value) open.
+Status: approved and done 2026-12-15 (builds 20261215; results in the aos/cwfs_covariance Log). The sections below describe the plan.
 
 ## What the collection holds (Butler, 2026-12-15)
 
@@ -94,7 +94,7 @@ estimator.
    comparator. `ogk_covariance` gains `d12-T614` and `d13ai-T614`, making four: d14s, d13,
    d12, d13ai. d12, d13 and d13ai are all dense (Noll 4-19, 22-26). d12 FAM has 1262 T614
    triplets on 32 nights, 15 of them in 2026.
-4. Open: the corner value.
+4. Corner value: the median of the pairs (approved). The study measured mean against median: √var ratio 0.991 (dimensionless).
    - The `average` row is the plain mean of the `used` pairs: they agree to 6e-5 nm
      (largest over j, 40 tables).
    - `used` comes from ts_wep `CombineZernikesSigmaClipTask`, which clips 3 sigma on the

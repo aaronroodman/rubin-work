@@ -25,7 +25,8 @@ from rubinwork.common import study_run  # noqa: E402
 from rubinwork.products import cwfs_covariance as cc  # noqa: E402
 
 DESCRIPTION = {"d14s-T614": "Danish 1.4 sparse (d14s)", "d13-T614": "Danish 1.3 dense (d13)",
-               "d12-T614": "Danish 1.2 dense (d12)"}
+               "d12-T614": "Danish 1.2 dense (d12)",
+               "d13ai-T614": "AIDonut dense (d13ai)"}
 
 
 def main():

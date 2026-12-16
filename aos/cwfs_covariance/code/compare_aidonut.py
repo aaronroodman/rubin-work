@@ -362,13 +362,13 @@ def mean_vs_median_page(pdf, d13ai_cw, fm, js):
     for a in RAFTS:
         ii = [labels.index((a, j)) for j in js]
         axs[0].plot(range(len(js)), r[ii], MARK[a], ms=4, label=a)
-        axs[1].plot(range(len(js)), [np.median((w - d13ai_cw)[ok][(a, j)]) for j in js],
+        axs[1].plot(range(len(js)), [nmad((w - d13ai_cw)[ok][(a, j)]) for j in js],
                     MARK[a], ms=4)
     axs[0].axhline(1, color="k", lw=0.6)
     axs[0].set_ylabel("√var(mean) / √var(median)\n(dimensionless), cf OCS")
     axs[0].legend(fontsize=8)
-    axs[1].axhline(0, color="k", lw=0.6)
-    axs[1].set_ylabel("median(mean − median) [µm]")
+    axs[1].set_yscale("log")
+    axs[1].set_ylabel("nMAD(mean − median) [µm]")
     jticks(axs[1], js)
     fig.suptitle(f"AIDonut corner value: ts_wep mean of the used pairs against the median "
                  f"of the pairs; n = {ok.sum()} triplets", fontsize=11)
