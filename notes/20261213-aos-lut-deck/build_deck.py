@@ -1005,18 +1005,31 @@ def s_cmp_m2modes(slide):
                  title="Visit Pairs vs. Bounce: M2 Bending Modes")
 
 
+ROT_BY_EL_NOTE = (
+    "visit_pairs_lut v23post-el22_12-rot5_5@20261216 rotator pairs (Camera 5/5, the pairs "
+    "the ΔLUT is fit to). Cells: 10 deg of mean rotator x 10 deg of mean elevation, at "
+    "least 100 pairs; per cell a Huber fit of Δ(need) on ΔRot and ΔEl, formal (not "
+    "night-clustered) errors; chained from 0 at rotator 0 deg within each band. The 25-35 "
+    "and 35-45 deg bands have too few pairs per cell near rotator 0. Mean rotator angles "
+    "of the pairs reach ±78 deg; the 70-80 deg cells hold 25 to 246 pairs per band. Grey: "
+    "|rotator| > 79.5 deg, beyond every science visit. ")
+
+
 def s_pairs_rot_by_el(slide):
     figure_slide(slide, "fig_rot_by_el.png",
-                 "Cam dx and Cam rx vs. rotator angle change with elevation: the LUT needs "
-                 "a 2D form in elevation and rotator angle.",
-                 "v23 post rotator pairs, 22/12, from the cross_term pair set (rotator pairs "
-                 "and pairs in both sets). Cells: 15 deg of mean rotator x 10 deg of mean "
-                 "elevation, at least 100 pairs; per cell a Huber fit of Δ(need) on ΔRot and "
-                 "ΔEl, formal (not night-clustered) errors; chained from 0 at rotator 0 deg "
-                 "within each elevation band. The 25-35 deg band has too few rotator pairs. "
-                 "Source: make_figures.py fig_rot_by_el.",
+                 "Cam dx and Cam ry vs. rotator angle in elevation bands. Grey: beyond "
+                 "79.5 deg, the largest rotator angle of any science visit.",
+                 ROT_BY_EL_NOTE + "Source: make_figures.py fig_rot_by_el.",
                  title="Visit Pairs: Rotator Curves by Elevation")
 
+
+def s_pairs_rot_by_el2(slide):
+    keep_brief_and_drop_body(slide)
+    figure_slide(slide, "fig_rot_by_el_dy_rx.png",
+                 "Cam dy and Cam rx, as on the previous slide. Cam rx changes most with "
+                 "elevation, at rotator +40 to +80 deg.",
+                 ROT_BY_EL_NOTE + "Source: make_figures.py fig_rot_by_el2.",
+                 title="Visit Pairs: Rotator Curves by Elevation (2)")
 
 VPL_NOTE = ("ΔLUT from the visit_pairs_lut product, variant v23post-el22_12-rot5_5@20261216: v23 post "
             "elevation pairs in 22/12 and rotator pairs in Camera 5/5 (Trim on the 22 DOF "
@@ -1042,7 +1055,8 @@ def s_model_2d(slide):
              ("Cam dx, dy: i ≤ 3, j ≤ 5;  Cam rx: i ≤ 3, j ≤ 6", False),
              ("Cam ry: i ≤ 3, j ≤ 4;  Cam dz: i ≤ 3, j = 0", False),
              ("M2, all five: i ≤ 4, j = 0 (elevation pairs only)", False),
-             ("c₀₀ is set by ΔLUT(70°, 0°) = 0;  + marks that point", False)]
+             ("c₀₀ is set by ΔLUT(70°, 0°) = 0;  + marks that point", False),
+             ("Grey: |RotAng| > 79.5°, beyond every science visit", False)]
     for n, (text, bold) in enumerate(lines):
         para = tf.paragraphs[0] if n == 0 else tf.add_paragraph()
         run = para.add_run()
@@ -1085,12 +1099,10 @@ s_model_2d_m2b = map_slide(
 def s_model_2d_proj(slide):
     keep_brief_and_drop_body(slide)
     figure_slide(slide, "fig_poly_proj.png",
-                 "Camera DOF vs. rotator in elevation bands: rotator-pair data (points, "
-                 "Camera 5/5) and the 2D fit (lines). Cam dz changes by < 25 µm with "
-                 "rotator, so its ΔLUT has elevation terms only.",
-                 VPL_NOTE + "Points: per 15 deg rotator cell and 10 deg elevation band, Huber "
-                 "slope of Δneed on ΔRot (and ΔEl), formal errors, chained from 0 at rotator "
-                 "0. Lines: ΔLUT(e_mid, t) - ΔLUT(e_mid, 0). In 22/12 the rotator pairs give "
+                 "The curves of the last two slides as points, with the 2D polynomial fit at "
+                 "each band centre; dashed beyond the data. Cam dz changes by < 25 µm, so "
+                 "its ΔLUT has elevation terms only.",
+                 VPL_NOTE + ROT_BY_EL_NOTE + "Lines: ΔLUT(e_mid, t) - ΔLUT(e_mid, 0). In 22/12 the rotator pairs give "
                  "Cam dz up to +300 µm at ±70 deg, the M2 dz / Cam dz degeneracy; Camera 5/5 "
                  "removes it. Source: make_figures.py fig_poly_proj.",
                  title="Elevation × Rotator Fit: Camera Hexapod")
@@ -1212,8 +1224,8 @@ ORDER = ["title", "intro", "bounce_samples", "bounce_z7", "bounce_dz_sequence",
          "pairs_method", "pairs_state", "pairs_elev_fit", "pairs_rot_fit", "pairs_chain",
          "pairs_cam_epochs", "pairs_m2hex_epochs", "pairs_m1m3_epochs",
          "pairs_m2modes_epochs", "cmp_cam", "cmp_m2hex", "cmp_m1m3", "cmp_m2modes",
-         "pairs_rot_by_el", "model_2d", "model_2d_cam2", "model_2d_m2a", "model_2d_m2b",
-         "model_2d_proj", "lut_v24", "pairs_10_8", "pairs_10_vs_22",
+         "pairs_rot_by_el", "pairs_rot_by_el2", "model_2d_proj", "model_2d", "model_2d_cam2",
+         "model_2d_m2a", "model_2d_m2b", "lut_v24", "pairs_10_8", "pairs_10_vs_22",
          "installation"]
 OBSOLETE = ["old_elev_vs_bounce", "old_rot_vs_bounce", "old_proposed", "old_coeffs"]
 # Tags for the 21-slide deck of 2026-12-15, applied once to an untagged deck.
@@ -1236,7 +1248,7 @@ DRAFTED = {"intro": slide_02_introduction, "bounce_samples": slide_03_bounce_sam
            "pairs_m1m3_epochs": s_pairs_m1m3_epochs,
            "pairs_m2modes_epochs": s_pairs_m2modes_epochs, "cmp_cam": s_cmp_cam,
            "cmp_m2hex": s_cmp_m2hex, "cmp_m1m3": s_cmp_m1m3, "cmp_m2modes": s_cmp_m2modes,
-           "pairs_rot_by_el": s_pairs_rot_by_el, "model_2d": s_model_2d,
+           "pairs_rot_by_el": s_pairs_rot_by_el, "pairs_rot_by_el2": s_pairs_rot_by_el2, "model_2d": s_model_2d,
            "model_2d_proj": s_model_2d_proj, "model_2d_cam2": s_model_2d_cam2,
            "model_2d_m2a": s_model_2d_m2a, "model_2d_m2b": s_model_2d_m2b, "lut_v24": s_lut_v24,
            "bounce_modes_iq": s_bounce_modes_iq, "pairs_10_8": s_pairs_10_8, "pairs_10_vs_22": s_pairs_10_vs_22,

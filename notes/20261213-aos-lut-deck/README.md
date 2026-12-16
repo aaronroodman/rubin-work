@@ -1,6 +1,6 @@
 # AOS LUT slide deck
 
-> **Status:** draft, round 4 (38 slides); only `installation` is left to revamp · **Last updated:** 2026-12-15
+> **Status:** draft, round 5 (39 slides); only `installation` is left to revamp · **Last updated:** 2026-12-15
 
 The deck proposing a new Camera hexapod look-up table (LUT) from the bounce tests and the
 science-visit pairs. `aos_lut_deck.pptx` is on Aaron's Rubin template; his slide briefs
@@ -45,9 +45,9 @@ Order and tags: `ORDER` in `build_deck.py`.
 | bounce_fwhm | AOS FWHM of the change | `aos/code/aos_fwhm.py` |
 | pairs_method … pairs_m2modes_epochs | pairs method, need, per-bin fits, chaining, epochs | elevation_pairs and rotator_pairs runs of 20261209 |
 | cmp_cam, _m2hex, _m1m3, _m2modes | v23 post pairs against the FAM bounce, all 22 DOF | as above, plus `bounce_aba` |
-| pairs_rot_by_el | Cam dx, Cam rx vs. rotator by elevation band | cross_term run 20261213 pair set |
+| pairs_rot_by_el, pairs_rot_by_el2, model_2d_proj | Cam dx, ry and Cam dy, rx vs. rotator by elevation band; then all five with the 2D fit | `visit_pairs_lut` rotator pairs (Camera 5/5), 10 deg cells |
 | model_2d, model_2d_cam2, model_2d_m2a, model_2d_m2b | ΔLUT equation (GIF, matplotlib mathtext: no LaTeX on s3df) and term list; ΔLUT maps, two DOF per slide | `visit_pairs_lut v23post-el22_12-rot5_5` |
-| model_2d_proj, lut_v24 | rotator projections by elevation band, v23 against v23 + ΔLUT | as above |
+| lut_v24 | v23 against v23 + ΔLUT | as above |
 | pairs_10_8 | the 10 hexapod DOF / 8 modes recovery, its singular values | `fitted_smatrix sparse_with22`, `visit_pairs_lut v23post-el10_8-rot5_5` |
 | pairs_10_vs_22 | ΔLUT from 10/10 and 10/8 elevation pairs against 22/12, as AOS FWHM | the three `visit_pairs_lut` variants, `mode_iq.py` |
 
@@ -67,8 +67,15 @@ Order and tags: `ORDER` in `build_deck.py`.
   reaches the deck only when its slide is redrafted.
 - Slide 15: hexapod-only residuals (10/10, 10/8) are the projection residual
   (I − U Uᵀ) ΔDZ, which reproduces the stored 22/12 residual exactly.
-- Rotator curves by elevation (`pairs_rot_by_el`) use per-cell Huber fits with formal
-  errors, because the cross_term cells exist only for Cam dx and Cam ry.
+- Rotator curves by elevation (`pairs_rot_by_el`, `_el2`, `model_2d_proj`) use the
+  product's own Camera 5/5 rotator pairs (round 5; before, the 22/12 cross_term pair
+  set), 10 deg cells with at least 100 pairs, per-cell Huber fits with formal errors. The
+  25-35 and 35-45 deg bands drop out at that cell size.
+- Rotator coverage: pair visits reach |rotator| 79.5 deg (pair means ±78 deg; 70-80 deg
+  cells 25 to 246 pairs per band). MTHexapod evaluates elevation × rotation as plain
+  polyval2d (only temperature is a RangedPolynomial), so the fit's turn-over beyond 80 deg
+  (Cam rx, Cam dy) is applied as-is but never reached by a science visit. Map colour
+  scales use |rotator| ≤ 79.5 deg; beyond is shaded.
 
 ## Next
 

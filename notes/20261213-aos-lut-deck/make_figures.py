@@ -598,7 +598,10 @@ def fig16():
         vmax = np.abs(v).max()
         im = ax.pcolormesh(T, E, v, cmap="RdBu_r", vmin=-vmax, vmax=vmax, shading="auto",
                            rasterized=True)
-        cs = ax.contour(T, E, v, levels=9, colors="k", linewidths=0.5)
+        from matplotlib.ticker import MaxNLocator
+        levels = MaxNLocator(10, symmetric=True).tick_values(-vmax, vmax)
+        cs = ax.contour(T, E, v, levels=levels[np.abs(levels) < vmax], colors="k",
+                        linewidths=0.5)
         ax.clabel(cs, fontsize=6.5, fmt="%.0f" if scale == 1.0 else "%.1f")
         ax.plot([0, 0], [30, 75], color=COLOR_B, lw=2.2, label="elevation bounce")
         ax.plot([-60, 60], [70, 70], color=COLOR_A, lw=2.2, label="rotator bounce")
@@ -1044,48 +1047,78 @@ def fig_cmp_m2modes():
     fig_cmp_group("m2modes", "fig_cmp_m2modes.png")
 
 
-def fig_rot_by_el():
-    """Cam dx and Cam rx against rotator angle, chained per elevation band.
+ROT_CELL_DEG = 10
+ROT_VISIT_MAX_DEG = 79.5  # largest |camera rotator angle| of any pair visit
 
-    Rotator pairs (22/12, v23 post) in 15 deg rotator x 10 deg elevation cells; per cell a
-    Huber fit of d(need) on dRot and dEl (formal errors).
-    """
+
+def rotator_pairs():
+    """The visit_pairs_lut rotator pairs (Camera 5/5), with mean rotator and elevation."""
+    from rubinwork.products import visit_pairs_lut as vpl
+
+    p = vpl.load_table("pairs", VPL_VARIANT)
+    p = p[p.kind == "rotator"]
+    return p.assign(rmid=0.5 * (p.rot_1_deg + p.rot_2_deg),
+                    emid=0.5 * (p.el_1_deg + p.el_2_deg))
+
+
+def rot_cells(pairs, dof, lo, hi, min_pairs=100):
+    """Per 10 deg rotator cell in one elevation band: Huber slope of Δneed on ΔRot (with
+    ΔEl), formal errors."""
     import statsmodels.api as sm
 
-    pairs = pd.read_parquet(CROSS_RUN / "pairs_v23post.parquet")
-    pairs = pairs[(pairs.kind == "rotator") | pairs.in_both]
-    pairs = pairs.assign(rmid=0.5 * (pairs.rot_1_deg + pairs.rot_2_deg),
-                         emid=0.5 * (pairs.el_1_deg + pairs.el_2_deg))
-    fig, axes = plt.subplots(1, 2, figsize=(9.4, 3.4), dpi=200)
-    t = np.linspace(-75, 75, 151)
-    for ax, dof in zip(axes, (6, 8)):
+    rows = []
+    for r0 in range(-80, 80, ROT_CELL_DEG):
+        c = pairs[(pairs.emid >= lo) & (pairs.emid < hi) & (pairs.rmid >= r0)
+                  & (pairs.rmid < r0 + ROT_CELL_DEG)]
+        y = c[f"d_need_dof{dof}"].to_numpy()
+        ok = np.isfinite(y)
+        if ok.sum() < min_pairs:
+            continue
+        X = sm.add_constant(np.column_stack([c.d_rot_deg[ok], c.d_el_deg[ok]]))
+        f = sm.RLM(y[ok], X, M=sm.robust.norms.HuberT()).fit()
+        rows.append({"quantity": "q", "lo": r0, "hi": r0 + ROT_CELL_DEG,
+                     "slope": f.params[1], "err": f.bse[1], "n": int(ok.sum())})
+    sl = pd.DataFrame(rows)
+    if len(sl) < 3 or not ((sl.lo <= 0) & (sl.hi >= 0)).any():
+        return None
+    return sl
+
+
+def shade_no_visits(ax):
+    for x0, x1 in ((-90, -ROT_VISIT_MAX_DEG), (ROT_VISIT_MAX_DEG, 90)):
+        ax.axvspan(x0, x1, color="0.88", lw=0, zorder=0)
+
+
+def rot_by_el_figure(dofs, out):
+    """Two Camera DOF against rotator angle, chained per elevation band."""
+    pairs = rotator_pairs()
+    fig, axes = plt.subplots(1, 2, figsize=(9.4, 3.5), dpi=200)
+    for ax, dof in zip(axes, dofs):
         lab, unit, scale, name = dof_info(dof)
+        shade_no_visits(ax)
         for (lo, hi), color in zip(EL_BINS, BIN_COLORS):
-            rows = []
-            for r0 in range(-75, 75, 15):
-                c = pairs[(pairs.emid >= lo) & (pairs.emid < hi) & (pairs.rmid >= r0)
-                          & (pairs.rmid < r0 + 15)]
-                y = c[f"d_need_dof{dof}"].to_numpy()
-                ok = np.isfinite(y)
-                if ok.sum() < 100:
-                    continue
-                X = sm.add_constant(np.column_stack([c.d_rot_deg[ok], c.d_el_deg[ok]]))
-                fit = sm.RLM(y[ok], X, M=sm.robust.norms.HuberT()).fit()
-                rows.append({"quantity": "q", "lo": r0, "hi": r0 + 15,
-                             "slope": fit.params[1], "err": fit.bse[1]})
-            sl = pd.DataFrame(rows)
-            if len(sl) < 3 or not ((sl.lo <= 0) & (sl.hi >= 0)).any():
+            sl = rot_cells(pairs, dof, lo, hi)
+            if sl is None:
                 continue
-            tt = t[(t >= sl.lo.min()) & (t <= sl.hi.max())]
+            tt = np.linspace(sl.lo.min(), sl.hi.max(), 161)
             v, err = chain_curve(sl, "q", tt, 0.0)
             ax.fill_between(tt, (v - err) * scale, (v + err) * scale, color=color,
                             alpha=0.15, lw=0)
             ax.plot(tt, v * scale, color=color, lw=1.8, label=f"elevation {lo}–{hi} deg")
         style_panel(ax, f"{lab} vs. rotator, by elevation", unit,
                     "camera rotator angle (deg)")
-        ax.set_xticks([-60, -30, 0, 30, 60])
+        ax.set_xlim(-90, 90)
+        ax.set_xticks([-90, -60, -30, 0, 30, 60, 90])
     fig.tight_layout(rect=(0, 0, 1, 0.88), w_pad=2)
-    finish(fig, axes, "fig_rot_by_el.png")
+    finish(fig, axes, out)
+
+
+def fig_rot_by_el():
+    rot_by_el_figure((6, 9), "fig_rot_by_el.png")
+
+
+def fig_rot_by_el2():
+    rot_by_el_figure((7, 8), "fig_rot_by_el_dy_rx.png")
 
 
 # ---- the ΔLUT in the hexapod polynomial basis (visit_pairs_lut product) ----
@@ -1133,12 +1166,18 @@ def poly_map(dofs, out_name):
     for ax, dof in zip(axes, dofs):
         lab, unit, scale, name = dof_info(dof)
         v = delta_model(co, cv, dof, E, T)[0] * scale
-        vmax = np.abs(v).max()
+        # Colour scale from the rotator range science visits use, not the extrapolation.
+        vmax = np.abs(v[np.abs(T) <= ROT_VISIT_MAX_DEG]).max()
         im = ax.pcolormesh(T, E, v, cmap="RdBu_r", vmin=-vmax, vmax=vmax, shading="auto",
                            rasterized=True)
-        cs = ax.contour(T, E, v, levels=9, colors="k", linewidths=0.5)
-        ax.clabel(cs, fontsize=6.5, fmt="%.0f" if scale == 1.0 else "%.1f")
+        from matplotlib.ticker import MaxNLocator
+        levels = MaxNLocator(10, symmetric=True).tick_values(-vmax, vmax)
+        cs = ax.contour(T, E, v, levels=levels[np.abs(levels) < vmax], colors="k",
+                        linewidths=0.5)
+        ax.clabel(cs, fontsize=7, fmt="%g")
         ax.plot([0], [70], marker="+", color="k", ms=9, mew=1.5)
+        for x0, x1 in ((-90, -ROT_VISIT_MAX_DEG), (ROT_VISIT_MAX_DEG, 90)):
+            ax.axvspan(x0, x1, color="0.8", alpha=0.8, lw=0, zorder=3)
         ax.set_xlabel("camera rotator angle (deg)", fontsize=10.5)
         ax.set_ylabel("elevation (deg)", fontsize=10.5)
         ax.set_xticks([-90, -60, -30, 0, 30, 60, 90])
@@ -1175,54 +1214,49 @@ def fig_poly_equation():
 
 
 def fig_poly_proj():
-    import statsmodels.api as sm
-    from rubinwork.products import visit_pairs_lut as vpl
+    from matplotlib.lines import Line2D
 
     co, cv = vpl_tables()
-    pairs = vpl.load_table("pairs", VPL_VARIANT)
-    pairs = pairs[pairs.kind == "rotator"]  # Camera 5/5
-    pairs = pairs.assign(rmid=0.5 * (pairs.rot_1_deg + pairs.rot_2_deg),
-                         emid=0.5 * (pairs.el_1_deg + pairs.el_2_deg))
+    pairs = rotator_pairs()
     bands = EL_BINS[1:]
     colors = BIN_COLORS[1:]
     fig, axes = plt.subplots(1, 5, figsize=(9.4, 3.1), dpi=200)
-    t = np.linspace(-75, 75, 151)
+    t = np.linspace(-90, 90, 181)
     for ax, dof in zip(axes, CAM_AXIS):
         lab, unit, scale, name = dof_info(dof)
+        shade_no_visits(ax)
+        yspan = []
         for (lo, hi), color in zip(bands, colors):
-            rows = []
-            for r0 in range(-75, 75, 15):
-                c = pairs[(pairs.emid >= lo) & (pairs.emid < hi) & (pairs.rmid >= r0)
-                          & (pairs.rmid < r0 + 15)]
-                y = c[f"d_need_dof{dof}"].to_numpy()
-                ok = np.isfinite(y)
-                if ok.sum() < 100:
-                    continue
-                X = sm.add_constant(np.column_stack([c.d_rot_deg[ok], c.d_el_deg[ok]]))
-                f = sm.RLM(y[ok], X, M=sm.robust.norms.HuberT()).fit()
-                rows.append({"quantity": "q", "lo": r0, "hi": r0 + 15,
-                             "slope": f.params[1], "err": f.bse[1]})
-            sl = pd.DataFrame(rows)
-            if len(sl) < 3 or not ((sl.lo <= 0) & (sl.hi >= 0)).any():
+            sl = rot_cells(pairs, dof, lo, hi)
+            if sl is None:
                 continue
-            tt = t[(t >= sl.lo.min()) & (t <= sl.hi.max())]
-            v, err = chain_curve(sl, "q", tt, 0.0)
             mid = 0.5 * (sl.lo + sl.hi)
             vm, em = chain_curve(sl, "q", mid.to_numpy(), 0.0)
             ax.errorbar(mid, vm * scale, em * scale, fmt="o", ms=3, color=color, lw=0.8,
                         label=f"pairs, elevation {lo}–{hi} deg" if dof == 5 else None)
-            m = delta_model(co, cv, dof, 0.5 * (lo + hi), tt, e0=0.5 * (lo + hi), t0=0.0)[0]
-            ax.plot(tt, m * scale, color=color, lw=1.4)
+            m = delta_model(co, cv, dof, 0.5 * (lo + hi), t, e0=0.5 * (lo + hi), t0=0.0)[0]
+            inside = (t >= sl.lo.min()) & (t <= sl.hi.max())
+            ax.plot(t[inside], m[inside] * scale, color=color, lw=1.4)
+            yspan += [(vm - em) * scale, (vm + em) * scale, m[inside] * scale]
+            for side in (t <= sl.lo.min(), t >= sl.hi.max()):
+                ax.plot(t[side], m[side] * scale, color=color, lw=1.2, ls="--")
         style_panel(ax, lab, unit, "camera rotator angle (deg)")
-        ax.set_xticks([-60, 0, 60])
-    from matplotlib.lines import Line2D
+        ax.set_xlim(-90, 90)
+        ax.set_xticks([-90, 0, 90])
+        # Zoom to the data and the fit over it; the extrapolated ends may run off.
+        if yspan:
+            y = np.concatenate(yspan)
+            pad = 0.15 * (y.max() - y.min())
+            ax.set_ylim(y.min() - pad, y.max() + pad)
     fig.tight_layout(rect=(0, 0, 1, 0.84), w_pad=0.6)
     handles, labels = axes[0].get_legend_handles_labels()
-    handles.append(Line2D([], [], color="0.3", lw=1.4))
-    labels.append("2D polynomial fit at the band centre")
+    handles += [Line2D([], [], color="0.3", lw=1.4), Line2D([], [], color="0.3", lw=1.2,
+                                                             ls="--")]
+    labels += ["2D polynomial fit at the band centre", "fit beyond the rotator-pair cells"]
     fig.legend(handles, labels, fontsize=8, loc="upper center", ncol=3, frameon=False,
                bbox_to_anchor=(0.5, 1.0))
     fig.savefig(OUT / "fig_poly_proj.png")
+    plt.close(fig)
     print(OUT / "fig_poly_proj.png")
 
 
