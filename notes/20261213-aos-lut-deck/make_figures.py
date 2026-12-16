@@ -1212,6 +1212,24 @@ def poly_map(dofs, out_name):
     print(OUT / out_name)
 
 
+def fig_pair_equation():
+    """The per-pair equation of the ΔLUT fit, GIF for the slide."""
+    from PIL import Image
+
+    plt.rcParams["mathtext.fontset"] = "cm"
+    fig = plt.figure(figsize=(8.0, 0.9), dpi=300)
+    fig.text(0.5, 0.5, r"$\Delta\mathrm{need}\;=\;\sum_{(i,\,j)}\;c_{ij}\,\left("
+             r"\mathrm{El}_2^{\,i}\,\mathrm{RotAng}_2^{\,j}\;-\;"
+             r"\mathrm{El}_1^{\,i}\,\mathrm{RotAng}_1^{\,j}\right)$",
+             fontsize=22, ha="center", va="center")
+    png = OUT / "fig_pair_equation.png"
+    fig.savefig(png, facecolor="white")
+    plt.close(fig)
+    plt.rcParams["mathtext.fontset"] = "dejavusans"
+    out = OUT / "fig_pair_equation.gif"
+    Image.open(png).convert("L").convert("P", palette=Image.ADAPTIVE).save(out)
+    print(out)
+
 def fig_poly_equation():
     """The ΔLUT polynomial as a typeset equation, GIF for the slide."""
     from PIL import Image

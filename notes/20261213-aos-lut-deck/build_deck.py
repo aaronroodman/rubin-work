@@ -894,6 +894,75 @@ def s_pairs_state(slide):
         "nights. The mirror LUT has not changed."))
 
 
+def footnote(slide, text, top_in=4.8):
+    add_caption(slide, text, top_in=top_in, left_in=0.45, width_in=9.1, size_pt=9)
+
+
+def s_pairs_schemes(slide):
+    set_title(slide, "Science Visit Pairs: Which Recovery for Which Pairs")
+    set_body(slide, [
+        (0, "Both visits of a pair are recovered the same way, so the change in needed DOF "
+            "between them is measured consistently"),
+        (0, "The recovery follows what the pair changes:"),
+        (1, "Elevation pairs: 22 DOF / 12 modes. Elevation moves both hexapods and the "
+            "mirror figures"),
+        (1, "Rotator pairs: Camera hexapod 5 DOF / 5 modes. Rotating the camera changes "
+            "only the Camera hexapod's optical effect"),
+    ], size_pt={0: 14, 1: 12.5})
+    fit_body(slide, 0.28, 0.95, 9.4, 1.9)
+    remove_named(slide, "table")
+    rows = [["Pairs", "Elevation pairs", "Rotator pairs"],
+            ["Cuts", "ΔEl ≥ 2.5 deg, ΔRot < 5 deg", "ΔRot 2–15 deg, ΔEl < 5 deg"],
+            ["Recovery, DOF / modes", "22/12 (variants: 10/10, 10/8)", "Camera hexapod 5/5"],
+            ["DOF measured", "M2 and Camera hexapods, mirror modes", "Camera hexapod only"],
+            ["Per-bin and epoch slides", "106,907 pairs", "49,947 pairs"],
+            ["ΔLUT fit", "102,311 pairs, 14,615 of them in both sets", "35,332 pairs"]]
+    add_table(slide, rows, 0.45, 3.0, [2.1, 3.65, 3.35], size_pt=10.5)
+    footnote(slide, "Pairs in both sets (ΔEl 2.5–5 deg and ΔRot 2–5 deg): on the per-bin "
+             "and epoch slides they are counted in both, each with its own recovery; in "
+             "the ΔLUT fit they are kept once, as elevation pairs recovered in 22/12. "
+             "v23 post counts; the ΔLUT fit starts 2026-04-20, the per-bin slides "
+             "2026-04-19.")
+    add_notes(slide, (
+        "rubinwork.visit_pairs.need_pairs: per visit, need = SVD(Wavefront Deviation) in "
+        "the scheme + the Trim (with ΔLUT used) projected into the scheme's kept modes; "
+        "for Camera 5/5 the Trim on all 22 DOF is projected into the 5 Camera DOF. "
+        "Δneed = need(visit 2) − need(visit 1). Per-bin and epoch slides: study runs "
+        "20261209 (elevation_pairs 22/12, rotator_pairs cam_5_5), each finding its own "
+        "pairs, so a pair passing both cuts is in both. ΔLUT fit: visit_pairs_lut "
+        "v23post-el22_12-rot5_5@20261216, which keeps such a pair once, as an elevation "
+        "pair (49,947 = 35,332 + 14,615)."))
+
+
+def s_dlut_fit_method(slide):
+    set_title(slide, "ΔLUT Fit: Combining the Two Pair Sets")
+    set_body(slide, [
+        (0, "One robust fit per hexapod axis, to all its pairs at once. Each pair (visits "
+            "1 and 2) gives one equation, over the (i, j) terms of the v23 LUT for that "
+            "axis:"),
+        (0, "Camera hexapod axes: elevation pairs (22/12) and rotator pairs (Camera 5/5) "
+            "together"),
+        (1, "Elevation pairs mostly set the El terms, rotator pairs the RotAng terms"),
+        (1, "Cam dz: El terms only, since the 5/5 rotator pairs show it flat in rotator"),
+        (0, "M2 hexapod axes: elevation pairs only, El terms only"),
+        (0, "Pairs fix only differences: the constant c₀₀ is set so ΔLUT(70°, 0°) = 0"),
+        (0, "Errors clustered by night"),
+    ], size_pt={0: 14, 1: 12.5})
+    fit_body(slide, 0.28, 0.95, 9.4, 3.75)
+    add_figure(slide, "fig_pair_equation.gif", left_in=1.4, top_in=1.55, width_in=6.6)
+    body = body_placeholder(slide)
+    body.text_frame.paragraphs[1].space_before = Pt(64)
+    footnote(slide, "For experts: the 10/10 and 10/8 variants change only the recovery of "
+             "the elevation pairs; the rotator pairs stay Camera 5/5. Elevation pairs "
+             "change rotator angle by up to 5 deg, so they also inform the RotAng terms, "
+             "in their 22/12 recovery.")
+    add_notes(slide, VPL_NOTE + (
+        "rubinwork/products/visit_pairs_lut/builders/build.py fit_axis: Huber RLM of "
+        "Δneed on [1, B(El₂, RotAng₂) − B(El₁, RotAng₁)], B the polynomial terms scaled by "
+        "90 deg, night-clustered sandwich covariance, then converted to the CSC's "
+        "per-deg units."))
+
+
 PAIR_FIT_CAPTION = ("Each visit pair is one entry. The data is fit to a robust linear fit "
                     "(Huber). These pairs have {what} midpoint in the {bin} bin.")
 
@@ -1020,8 +1089,10 @@ ROT_BY_EL_NOTE = (
 
 def s_pairs_rot_by_el(slide):
     figure_slide(slide, "fig_rot_by_el.png",
-                 "Cam dx and Cam ry vs. rotator angle in elevation bands. Grey: beyond "
-                 "79.5 deg, the largest rotator angle of any science visit.",
+                 "Cam dx and Cam ry vs. rotator angle in elevation bands, from the Camera "
+                 "5/5 rotator pairs only; the 35–45 deg band in 20 deg cells (fewer pairs), "
+                 "25–35 deg too few. Grey: beyond 79.5 deg, the largest rotator angle of "
+                 "any science visit.",
                  ROT_BY_EL_NOTE + "Source: make_figures.py fig_rot_by_el.",
                  title="Visit Pairs: Rotator Curves by Elevation")
 
@@ -1029,8 +1100,9 @@ def s_pairs_rot_by_el(slide):
 def s_pairs_rot_by_el2(slide):
     keep_brief_and_drop_body(slide)
     figure_slide(slide, "fig_rot_by_el_dy_rx.png",
-                 "Cam dy and Cam rx, as on the previous slide. Cam rx changes most with "
-                 "elevation, at rotator +40 to +80 deg.",
+                 "Cam dy and Cam rx, as on the previous slide. The 35–45 deg band departs "
+                 "from the others at positive rotator angle (Cam dy −400 µm where the "
+                 "others reach +300 to +900 µm).",
                  ROT_BY_EL_NOTE + "Source: make_figures.py fig_rot_by_el2.",
                  title="Visit Pairs: Rotator Curves by Elevation (2)")
 
@@ -1102,9 +1174,10 @@ s_model_2d_m2b = map_slide(
 def s_model_2d_proj(slide):
     keep_brief_and_drop_body(slide)
     figure_slide(slide, "fig_poly_proj.png",
-                 "The curves of the last two slides as points, with the 2D polynomial fit at "
-                 "each band centre; dashed beyond the data. Cam dz changes by < 25 µm, so "
-                 "its ΔLUT has elevation terms only.",
+                 "The points of the last two slides (rotator pairs) with the 2D fit at each "
+                 "band centre, dashed beyond the data. The fit also uses the elevation "
+                 "pairs and follows the higher bands, which hold most pairs. Cam dz changes "
+                 "by < 25 µm, so its ΔLUT has elevation terms only.",
                  VPL_NOTE + ROT_BY_EL_NOTE + "Lines: ΔLUT(e_mid, t) - ΔLUT(e_mid, 0). In 22/12 the rotator pairs give "
                  "Cam dz up to +300 µm at ±70 deg, the M2 dz / Cam dz degeneracy; Camera 5/5 "
                  "removes it. Source: make_figures.py fig_poly_proj.",
@@ -1224,17 +1297,19 @@ def s_pairs_10_vs_22(slide):
 ORDER = ["title", "intro", "bounce_samples", "bounce_z7", "bounce_dz_sequence",
          "bounce_aba", "bounce_dz17", "bounce_state", "bounce_cam", "bounce_m2hex",
          "bounce_dz", "bounce_m1m3", "bounce_m2modes", "bounce_modes_iq", "bounce_fwhm",
-         "pairs_method", "pairs_state", "pairs_elev_fit", "pairs_rot_fit", "pairs_chain",
+         "pairs_method", "pairs_state", "pairs_schemes",
+         "pairs_elev_fit", "pairs_rot_fit", "pairs_chain",
          "pairs_cam_epochs", "pairs_m2hex_epochs", "pairs_m1m3_epochs",
          "pairs_m2modes_epochs", "cmp_cam", "cmp_m2hex", "cmp_m1m3", "cmp_m2modes",
-         "pairs_rot_by_el", "pairs_rot_by_el2", "model_2d_proj", "model_2d", "model_2d_cam2",
+         "dlut_fit_method", "pairs_rot_by_el", "pairs_rot_by_el2", "model_2d_proj", "model_2d", "model_2d_cam2",
          "model_2d_m2a", "model_2d_m2b", "lut_v24", "pairs_10_8", "pairs_10_vs_22",
          "installation"]
 OBSOLETE = ["old_elev_vs_bounce", "old_rot_vs_bounce", "old_proposed", "old_coeffs"]
 # Tags for the 21-slide deck of 2026-12-15, applied once to an untagged deck.
 FIRST_TAGS = ["title", "intro", "bounce_samples", "bounce_z7", "bounce_dz_sequence",
               "bounce_aba", "bounce_dz17", "bounce_state", "bounce_cam", "bounce_fwhm",
-              "pairs_method", "pairs_state", "pairs_elev_fit", "pairs_rot_fit",
+              "pairs_method", "pairs_state", "pairs_schemes",
+         "pairs_elev_fit", "pairs_rot_fit",
               "pairs_cam_epochs", "model_2d", "old_elev_vs_bounce", "old_rot_vs_bounce",
               "old_proposed", "old_coeffs", "installation"]
 
@@ -1251,7 +1326,8 @@ DRAFTED = {"intro": slide_02_introduction, "bounce_samples": slide_03_bounce_sam
            "pairs_m1m3_epochs": s_pairs_m1m3_epochs,
            "pairs_m2modes_epochs": s_pairs_m2modes_epochs, "cmp_cam": s_cmp_cam,
            "cmp_m2hex": s_cmp_m2hex, "cmp_m1m3": s_cmp_m1m3, "cmp_m2modes": s_cmp_m2modes,
-           "pairs_rot_by_el": s_pairs_rot_by_el, "pairs_rot_by_el2": s_pairs_rot_by_el2, "model_2d": s_model_2d,
+           "pairs_rot_by_el": s_pairs_rot_by_el, "pairs_schemes": s_pairs_schemes,
+           "dlut_fit_method": s_dlut_fit_method, "pairs_rot_by_el2": s_pairs_rot_by_el2, "model_2d": s_model_2d,
            "model_2d_proj": s_model_2d_proj, "model_2d_cam2": s_model_2d_cam2,
            "model_2d_m2a": s_model_2d_m2a, "model_2d_m2b": s_model_2d_m2b, "lut_v24": s_lut_v24,
            "bounce_modes_iq": s_bounce_modes_iq, "pairs_10_8": s_pairs_10_8, "pairs_10_vs_22": s_pairs_10_vs_22,

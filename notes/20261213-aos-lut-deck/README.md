@@ -1,6 +1,6 @@
 # AOS LUT slide deck
 
-> **Status:** draft, round 5 (39 slides); only `installation` is left to revamp · **Last updated:** 2026-12-15
+> **Status:** draft, round 5 (41 slides); only `installation` is left to revamp · **Last updated:** 2026-12-15
 
 The deck proposing a new Camera hexapod look-up table (LUT) from the bounce tests and the
 science-visit pairs. `aos_lut_deck.pptx` is on Aaron's Rubin template; his slide briefs
@@ -43,6 +43,8 @@ Order and tags: `ORDER` in `build_deck.py`.
 | bounce_cam, _m2hex, _dz, _m1m3, _m2modes | bounce DOF, FAM and in-focus CWFS | `bounce_aba` FAM and cwfs variants |
 | bounce_modes_iq | largest change of each bending mode, its DZ terms and AOS FWHM | `mode_iq.py` on `bounce_aba d14s-batoid-22_12` |
 | bounce_fwhm | AOS FWHM of the change | `aos/code/aos_fwhm.py` |
+| pairs_schemes | which recovery (22/12, 10/10, 10/8; Camera 5/5) for which pairs, counts in the study runs and the product | `rubinwork.visit_pairs.need_pairs`, `visit_pairs_lut` |
+| dlut_fit_method | how the ΔLUT fit combines elevation and rotator pairs, per axis | `visit_pairs_lut` builder |
 | pairs_method … pairs_m2modes_epochs | pairs method, need, per-bin fits, chaining, epochs | elevation_pairs and rotator_pairs runs of 20261209 |
 | cmp_cam, _m2hex, _m1m3, _m2modes | v23 post pairs against the FAM bounce, all 22 DOF | as above, plus `bounce_aba` |
 | pairs_rot_by_el, pairs_rot_by_el2, model_2d_proj | Cam dx, ry and Cam dy, rx vs. rotator by elevation band; then all five with the 2D fit | `visit_pairs_lut` rotator pairs (Camera 5/5), 10 deg cells |
