@@ -29,6 +29,16 @@ non-repeatability the bounce tests also show.
 
 ## Log
 
+### 2026-12-16 — v23post-cells kept; deck presents it
+
+Aaron: the M2-to-Camera transfer is not worth the second step; `v23post-cells` stays the proposed ΔLUT. Deck slides 31-44 now present it (`aad03f2`):
+
+- the method, typeset
+- the cells
+- the cell slopes chained per band, with the fitted ΔLUT on top
+- the ΔLUT maps and lines
+- v23 against v23 + ΔLUT for each hexapod DOF
+
 ### 2026-12-16 — M2 leftover to the Camera: tested
 
 Aaron asked whether the cell fit misses the rotator dependence that the 22/12 elevation pairs put on M2 (deck slide 37), and proposed letting the Camera ΔLUT absorb it.
