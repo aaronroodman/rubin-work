@@ -17,7 +17,8 @@ defaults:
   # The Trim covers these DOF; a scheme with fewer gets it projected into its kept DOF.
   trim_source: {dof_set: standard_22, n_modes: 12}
   # How the ΔLUT is fit: "dof", each axis alone to its needed DOF; "wavefront", every axis
-  # of both hexapods in one fit, weighted by the wavefront of the kept modes.
+  # of both hexapods in one fit, weighted by the wavefront of the kept modes; "two_step",
+  # the Camera axes to the Camera 5/5 recovery, then M2 to what the Camera cannot make.
   fit_space: dof
   ridge: 1.0e-6   # wavefront fit: penalty on directions the kept modes do not see
 
@@ -56,3 +57,17 @@ variants:
     elevation_scheme: {dof_set: hexapod_10, n_modes: 8}
     rotator_scheme: {dof_set: hexapod_10, n_modes: 8}
     fit_space: wavefront
+
+  v23post-2step:
+    description: >-
+      Two steps, both on all pairs: the Camera hexapod fit to the Camera 5/5 recovery of the
+      whole wavefront (Cam dz with elevation terms and a linear rotator slope); then M2
+      fit, elevation-linear only, to the M2 5/5 recovery less the M2 projection of the
+      fitted Camera ΔLUT change.
+    day_obs: [20260420, 20261114]
+    elevation_scheme: {dof_set: camera_hexapod_5, n_modes: 5}
+    rotator_scheme: {dof_set: camera_hexapod_5, n_modes: 5}
+    m2_scheme: {dof_set: m2_hexapod_5, n_modes: 5}
+    fit_space: two_step
+    m2_elevation_degree: 1
+    camera_extra_terms: {z: [[0, 1]]}

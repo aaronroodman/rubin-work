@@ -198,8 +198,10 @@ def compute(variant):
 
     def axis_terms(hexa, axis, c0):
         if hexa == "camera":
-            return hexapod_lut.poly_terms(
+            terms = hexapod_lut.poly_terms(
                 c0.shape, rotation=axis not in vc["camera_elevation_only_axes"])
+            extra = [tuple(t) for t in (vc.get("camera_extra_terms") or {}).get(axis, [])]
+            return terms + [t for t in extra if t not in terms]
         return [(i, 0) for i in range(1, int(vc["m2_elevation_degree"]) + 1)]
 
     joint = None
@@ -217,6 +219,41 @@ def compute(variant):
         M = wavefront_metric(se_el, int(el_s["n_modes"]))
         nw = np.asarray(se_el.normalization_weights, float)[:10]
         joint = fit_joint_wavefront(pairs, terms_by_dof, M, nw, ridge=float(vc["ridge"]))
+    if vc.get("fit_space", "dof") == "two_step":
+        # Step 1: the Camera axes alone, to the Camera 5/5 recovery of every pair (the
+        # elevation scheme, which must be camera_hexapod_5). Step 2: the M2 axes, to the
+        # M2 5/5 recovery of every pair less the M2 projection of the step-1 Camera ΔLUT
+        # change, so M2 gets only the wavefront the Camera cannot make.
+        joint = {}
+        base_cam = base[SUBCONFIG["camera"]]["elevation_rotation_coeffs"]
+        cam_change = np.zeros((len(pairs), 50))
+        e1, r1 = pairs.el_1_deg.to_numpy(), pairs.rot_1_deg.to_numpy()
+        e2, r2 = e1 + pairs.d_el_deg.to_numpy(), r1 + pairs.d_rot_deg.to_numpy()
+        for axis, dof in AXIS_DOF["camera"].items():
+            c0 = np.asarray(base_cam[hexapod_lut.AXES.index(axis)], float)
+            terms = axis_terms("camera", axis, c0)
+            joint[dof] = fit_axis(pairs, terms, f"d_need_dof{dof}")
+            cam_change[:, dof] = np.array(
+                [e2 ** i * r2 ** j - e1 ** i * r1 ** j for i, j in terms]).T @ joint[dof][0]
+        m2_s = vc["m2_scheme"]
+        se_m2 = estimator(m2_s)
+        p_m2 = VP.need_pairs(sci, ccd, se_m2, int(m2_s["n_modes"]), m2_s["dof_set"], *args,
+                             list(range(5)), source_estimator=se_src,
+                             source_dof_set=src["dof_set"])
+        keys = ["visit_id_1", "visit_id_2"]
+        proj = VP.project_dofs(cam_change, se_m2, int(m2_s["n_modes"]),
+                               source_estimator=se_src)
+        own = pairs[keys].assign(**{f"cam_proj_dof{d}": proj[:, d] for d in range(5)})
+        m2 = p_m2.merge(own, on=keys, how="inner")
+        for d in range(5):
+            m2[f"d_need_dof{d}"] = m2[f"d_need_dof{d}"] - m2[f"cam_proj_dof{d}"]
+            pairs = pairs.drop(columns=[f"d_need_dof{d}"], errors="ignore")
+        pairs = pairs.merge(m2[keys + [f"d_need_dof{d}" for d in range(5)]], on=keys,
+                            how="left")
+        base_m2 = base[SUBCONFIG["m2"]]["elevation_rotation_coeffs"]
+        for axis, dof in AXIS_DOF["m2"].items():
+            c0 = np.asarray(base_m2[hexapod_lut.AXES.index(axis)], float)
+            joint[dof] = fit_axis(m2, axis_terms("m2", axis, c0), f"d_need_dof{dof}")
     coef_rows, cov_rows, summ_rows = [], [], []
     candidate = {}
     for hexa in ("camera", "m2"):

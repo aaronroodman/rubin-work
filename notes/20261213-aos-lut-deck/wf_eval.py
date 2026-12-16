@@ -3,7 +3,7 @@
 Reuses the deck's figure functions pointed at ``VARIANT``, adds a ΔLUT comparison and the
 wf_score.py scores, and writes one PDF with a text page before each group of plots.
 
-Run: ``python notes/20261213-aos-lut-deck/wf_eval.py`` (after wf_score.py); writes
+Run: ``python notes/20261213-aos-lut-deck/wf_eval.py [VARIANT]`` (after wf_score.py); writes
 ``<variant>_evaluation.pdf`` to the deck figures directory.
 """
 import pathlib
@@ -20,9 +20,24 @@ import make_figures as M  # noqa: E402
 from rubinwork.products import catalog  # noqa: E402
 from rubinwork.products import visit_pairs_lut as vpl  # noqa: E402
 
-VARIANT = "v23post-wf10_8"
+VARIANT = sys.argv[1] if len(sys.argv) > 1 else "v23post-wf10_8"
 REFERENCE = "v23post-el22_12-rot5_5"
 FIGDIR = M.OUT
+# Variant-specific notes for the summary page and the binned-fit section.
+NOTES = {
+    "v23post-wf10_8": {
+        "summary": "Note: the Camera DOF of the rotator pairs here are 10/8 recoveries, which "
+                   "carry large near-degenerate M2 motion; compare their wavefront, not the DOF.",
+        "binned": "Along near-degenerate directions (M2 dx/ry against Cam dx, M2 dz against "
+                  "Cam dz) the wavefront fit may split motion differently from the binned DOF; "
+                  "a DOF mismatch there need not be a wavefront mismatch. In 10/8 the rotator "
+                  "pairs show Cam dz to about +300 µm at ±80 deg rotator (the M2 dz / Cam dz "
+                  "mode), which no term can follow."},
+    "v23post-2step": {
+        "summary": "The M2 DOF shown for the pairs are the step-2 data: the M2 5/5 recovery "
+                   "less the M2 projection of the fitted Camera ΔLUT change.",
+        "binned": "M2 panels show the step-2 data: what is left for M2 after the Camera ΔLUT."},
+}
 
 
 def text_page(pdf, title, lines, mono=None):
@@ -79,14 +94,14 @@ def compare_figure(out):
 def score_figure(out):
     s = pd.read_csv(FIGDIR / "wf_score.csv")
     cands = [c for c in s.columns if c.startswith("v23post")]
-    colors = ["#2A6FDB", "#1B9E77", "#D62728"]
+    colors = ["#2A6FDB", "#1B9E77", "#D62728", "#7B3FA0"]
     fig, axes = plt.subplots(1, 2, figsize=(11, 4.6), dpi=150, sharey=True)
     for ax, kind in zip(axes, ("elevation", "rotator")):
         t = s[s.pairs == kind].reset_index(drop=True)
         x = np.arange(len(t))
         ax.bar(x, t.needed, color="0.85", label="needed")
         for k, (c, col) in enumerate(zip(cands, colors)):
-            ax.plot(x + (k - 1) * 0.22, t[c], "o", color=col, ms=4, label=f"left after {c}")
+            ax.plot(x + (k - 1.5) * 0.18, t[c], "o", color=col, ms=4, label=f"left after {c}")
         ax.set_xticks(x)
         ax.set_xticklabels([f"{b.replace(' deg', '')}\n{a:+.0f}" for b, a in
                             zip(t.band, t.at_deg)], fontsize=5.5, rotation=90)
@@ -119,13 +134,8 @@ def main():
     out = FIGDIR / f"{VARIANT}_evaluation.pdf"
     with PdfPages(out) as pdf:
         text_page(pdf, f"visit_pairs_lut {VARIANT}@{build}: evaluation", [
-            "Method: both pair sets (elevation and rotator) recovered in the 10 hexapod DOF / "
-            "8 modes, the Trim on the 22 DOF projected, so each visit's needed DOF is the "
-            "8-mode projection of (corner deviation + S·Trim).",
-            "Fit: every coefficient of both hexapods (Camera: v23 terms, Cam dz elevation "
-            "only; M2: elevation powers 1-4) in one Huber fit, each pair's residual sized by "
-            "the wavefront it leaves in the 8 modes (rᵀMr, M = GᵀG). A ridge in normalized "
-            "DOF fixes the two dropped directions. Night-clustered errors. Anchor (70, 0) deg.",
+            "Method: " + " ".join(vpl.variant_config(VARIANT)["description"].split()),
+            "Night-clustered errors. Anchor (70, 0) deg.",
             f"Reference for comparison: {REFERENCE} (each axis fit alone to its needed DOF; "
             "elevation pairs 22/12, rotator pairs Camera 5/5).",
             "Score (wf_score.py): AOS FWHM left after each ΔLUT, measurement and prediction "
@@ -133,8 +143,7 @@ def main():
             "Median left over all scored points (arcsec): " + ", ".join(
                 f"{c} {score[c].median():.3f}" for c in cands) +
             f"; needed {score.needed.median():.3f}.",
-            "Note: the Camera DOF of the rotator pairs here are 10/8 recoveries, which carry "
-            "large near-degenerate M2 motion; compare their wavefront, not the DOF.",
+            NOTES.get(VARIANT, {}).get("summary", ""),
         ], mono="Fit summary, this variant (µm or deg):\n" + summ[
             ["hexapod", "axis", "n_pairs", "n_terms", "constant", "nmad_resid"]].to_string(
             index=False) + "\n\nReference:\n" + ref[
@@ -149,18 +158,15 @@ def main():
             "Both ΔLUTs with 1-sigma bands, zero at (70, 0) deg. Rows: Camera vs. elevation "
             "at rotator 0; Camera vs. rotator at 50 deg; M2 vs. elevation; M2 vs. rotator "
             "(flat: elevation terms only).",
-            "In the wavefront fit, M2 and Camera may trade motion along near-degenerate "
-            "directions with little optical effect; compare with the scores, not DOF alone."])
+            "M2 and Camera may trade motion along near-degenerate directions with little "
+            "optical effect; compare with the scores, not DOF alone."])
         image_page(pdf, tmp / "compare.png", f"ΔLUT: {REFERENCE} (blue), {VARIANT} (red)")
         text_page(pdf, "3. Binned fits against the simultaneous fit", [
             "Camera: top, elevation pairs in bins of mean elevation, the fit's predictions "
             "binned the same way; bottom, rotator pairs in cells of mean elevation x mean "
-            "rotator, the fit at each band centre. Both pair sets are 10/8 here.",
-            "Along near-degenerate directions (M2 dx/ry against Cam dx, M2 dz against Cam dz) "
-            "the wavefront fit may split motion differently from the binned DOF; a DOF "
-            "mismatch there need not be a wavefront mismatch. In 10/8 the rotator pairs show "
-            "Cam dz to about +300 µm at ±80 deg rotator (the M2 dz / Cam dz mode), which no "
-            "term can follow: Cam dz and M2 have elevation terms only.",
+            "rotator, the fit at each band centre. The recovery of each pair set is in the "
+            "panel titles.",
+            NOTES.get(VARIANT, {}).get("binned", ""),
             "M2: elevation pairs by rotator band, with the fit binned the same way."])
         image_page(pdf, tmp / "fig_poly_proj.png", "Camera: binned fits and the fit")
         image_page(pdf, tmp / "fig_m2_by_rot.png", "M2: binned fits by rotator band and the fit")
