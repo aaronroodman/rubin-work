@@ -3,12 +3,14 @@ study: m1m3_forces
 topic: aos
 status: active
 question: Do the per-visit M1M3 support states (balance forces and moments, hardpoint forces, IMS position) change the wavefront, as seen in the coadd-minus-MIW residual and the open-loop DOF?
-answer: 'No robust effect of the high-moment state: high sessions differ from gradient-matched normal neighbours in 0 of 52 open-loop quantities at p < 0.01 (16 pairs), and are not worse in coadd-minus-MIW residual (4 of 5 lower). Within a session, lateral balance force fx and IMS rz move field-constant coma: open loop (deviation - Trim) Z7 changes 0.024-0.037 um per typical swing, about 15 % of its in-session spread, through M2 rx, camera ry and v5. FAM DZ shows nothing; a balance fz focus term does not survive the truss-temperature control.'
+answer: 'No robust effect of the high-moment state: high sessions differ from gradient-matched normal neighbours in 0 of 52 open-loop quantities at p < 0.01 (16 pairs), and are not worse in coadd-minus-MIW residual (4 of 5 lower). Within a session, lateral balance force fx and IMS rz move field-constant coma: open loop (deviation - Trim) Z7 changes 0.024-0.037 um per typical swing, about 15 % of its in-session spread, through M2 rx, camera ry and v5. FAM DZ shows nothing; a balance fz focus term does not survive the truss-temperature control. Between raise sessions, IMS x, y, z track temperature (per-visit Spearman rho -0.82 to -0.94 with truss and M1M3 air) and so follow open-loop focus (session rho +0.85 to +0.93); temperatures predict that focus better (held-out session nMAD 0.67 against 1.52 um of Z4) and IMS adds nothing to them.'
 uses:
   coadds: d14s-A_50_34_i_fsm_with22_5rot@20261203
   fam_tables: d14-sparse@20261203
   miw: d14s-A_50_34_i_fsm_with22_5rot@20261203
-  value_added: v1@snapshots/20261204
+  value_added:
+  - v1@snapshots/20261204
+  - v1@snapshots/20261214
 started: 2026-12-06
 ---
 
@@ -20,9 +22,55 @@ Do the per-visit M1M3 support states (balance forces and moments, hardpoint forc
 
 ## Current answer
 
-No robust effect of the high-moment state: high sessions differ from gradient-matched normal neighbours in 0 of 52 open-loop quantities at p < 0.01 (16 pairs), and are not worse in coadd-minus-MIW residual (4 of 5 lower). Within a session, lateral balance force fx and IMS rz move field-constant coma: open loop (deviation - Trim) Z7 changes 0.024-0.037 um per typical swing, about 15 % of its in-session spread, through M2 rx, camera ry and v5. FAM DZ shows nothing; a balance fz focus term does not survive the truss-temperature control.
+No robust effect of the high-moment state: high sessions differ from gradient-matched normal neighbours in 0 of 52 open-loop quantities at p < 0.01 (16 pairs), and are not worse in coadd-minus-MIW residual (4 of 5 lower). Within a session, lateral balance force fx and IMS rz move field-constant coma: open loop (deviation - Trim) Z7 changes 0.024-0.037 um per typical swing, about 15 % of its in-session spread, through M2 rx, camera ry and v5. FAM DZ shows nothing; a balance fz focus term does not survive the truss-temperature control. Between raise sessions, IMS x, y, z track temperature (per-visit Spearman rho -0.82 to -0.94 with truss and M1M3 air) and so follow open-loop focus (session rho +0.85 to +0.93); temperatures predict that focus better (held-out session nMAD 0.67 against 1.52 um of Z4) and IMS adds nothing to them.
 
 ## Log
+
+### 2026-12-15 — between raise sessions, and IMS as a thermometer
+
+The earlier tests here are all within a session. Each raise sets the mirror in its cell
+anew, and with only geometry removed the IMS position varies between sessions 3.5, 2.9
+and 3.1 times more than within one, in x, y and z (nMAD 8.8, 10.4, 27.2 um against 2.5,
+3.6, 8.7 um). `code/between_raise.py` (runs `20261215_between_raise_{geom,ctrl}`)
+takes, per session with >= 20 visits, the median of per-visit Huber residuals of the
+IMS axes, the open-loop quantities of `20261206_open_loop` and the 22 Trim DOF;
+`nbr` also subtracts the median of the sessions within 10 d. The null permutes the six
+IMS session vectors together over sessions; the threshold is the 99th percentile of the
+maximum |rho| over the 696 pairs (6 IMS axes x 116 quantities). 20251220-20261113.
+ConsDB inside wind ends on 20260713, so it is not a control.
+
+| controls | sessions | 99 % null max \|rho\| (raw, nbr) | pairs past it (raw, nbr) | leading pair |
+|---|---|---|---|---|
+| geom: el, el^2, rotator, vertical gradient | 95 | 0.420, 0.426 | 37, 23 | IMS x and open-loop corner Z4, rho +0.93 |
+| ctrl: geom + minutes since raise, temperatures, outside wind, truss | 91 | 0.437, 0.439 | 3, 2 | IMS z and R00 Z22, rho -0.51 |
+
+With geometry only, open-loop focus (corner Z4 and v1) follows IMS x, y and z, Spearman
+rho +0.85 to +0.93 (dimensionless, n = 95 sessions), 0.42 um of Z4 per um of IMS x. The
+temperature controls remove it: IMS x, y, z are a thermometer. Per visit they go with
+truss temperature at Spearman rho -0.94, -0.84, -0.82 (Pearson -0.84, -0.29, -0.71) and
+the same with M1M3 and outside air; the controls cut their between-session nMAD to 2.2,
+2.5, 5.4 um. What passes the null after the controls is tiny: R00 Z22 -0.0046 um and R04
+Z21 +0.0058 um per between-session nMAD of IMS z (5.1 um). Trim camera dz on IMS z is
++7.2 +- 1.4 um per um (rho +0.41, below the null threshold). IMS rx and rz go with the
+elevation at raise (session rho +0.44 and -0.41, n = 93), x, y, z do not.
+
+`code/focus_ims_vs_temp.py` (run `20261215_focus_ims_vs_temp`): Huber fit of
+open-loop focus per visit, leave-night-out over 10 groups of 129 nights, 68,565 visits.
+
+| predictors | corner-mean Z4, visit / session nMAD [um] | v1, visit / session nMAD [dimensionless] |
+|---|---|---|
+| geom | 5.10 / 3.59 | 0.292 / 0.206 |
+| geom + temperatures | 0.98 / 0.67 | 0.056 / 0.039 |
+| geom + IMS x, y, z | 1.54 / 1.52 | 0.088 / 0.086 |
+| geom + temperatures + IMS x, y, z | 0.97 / 0.69 | 0.056 / 0.040 |
+
+So the raise-to-raise IMS offsets are thermal, and the focus they seem to carry is the
+thermal focus. IMS is a worse focus predictor than the temperatures and adds nothing to
+them. No independent between-session IMS effect on the DOF is larger than 0.006 um of
+corner Zernike. Trim and ConsDB were read at `value_added` `snapshots/20261214`; the
+session and open-loop inputs are the 2026-12-06 runs (`snapshots/20261204`). Run
+`20261215_between_raise` used inside wind and lost 17 sessions after 20260713;
+superseded by the `ctrl` run.
 
 ### 2026-12-06 — open loop (deviation - Trim) against support telemetry
 
