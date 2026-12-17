@@ -8,7 +8,7 @@ uses:
   dlut_maps: old-22_12@20261217, old-cam5_5@20261217, v23post-22_12@20261217, v23post-cam5_5@20261217, v23pre-22_12@20261217, v23pre-cam5_5@20261217
   fitted_smatrix: sparse_with22@20261114
   visit_dof: d14s-22_12@20261217, d14s-cam5_5@20261217
-  visit_pairs_lut: v23post-cells-extrap@20261217, v23post-cells@20261216
+  visit_pairs_lut: v23post-cells-extrap140@20261217, v23post-cells-extrap@20261217, v23post-cells@20261216
 started: 2026-12-16
 ---
 
@@ -32,6 +32,13 @@ not have. Thermal correction takes the per-visit focus scatter (M2 dz + Cam dz i
 Cam dz in Camera 5/5) from about 310 to 45 µm nMAD within bins.
 
 ## Log
+
+### 2026-12-17 — compare rerun on v23post-cells-extrap140
+
+Rerun against `visit_pairs_lut v23post-cells-extrap140@20261217` (run
+`20261217_compare_cells_extrap140`; the run label now names the variant). Median AOS FWHM of
+direct − cell fit, one constant per DOF freed, v23post: 0.159 arcsec in Camera 5/5, 0.215
+in 22/12 (0.155 and 0.216 against `v23post-cells-extrap`).
 
 ### 2026-12-17 — compare rerun on v23post-cells-extrap
 
