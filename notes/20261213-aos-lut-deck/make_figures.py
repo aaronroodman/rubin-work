@@ -1952,6 +1952,25 @@ def fig_cell_method():
     print(out)
 
 
+DIRECT_PDF = STUDY / "dlut_direct/20261216_compare/dlut_direct.pdf"
+
+
+def fig_dlut_direct_pages():
+    """Pages 15 (Camera direct ΔLUT by epoch) and 3 (Camera direct vs. cell fit, v23post,
+    22/12) of the aos/dlut_direct study PDF, as PNGs trimmed of their white margins."""
+    import fitz
+    from PIL import Image, ImageChops
+
+    doc = fitz.open(DIRECT_PDF)
+    for page, name in ((15, "fig_direct_cam_epochs.png"), (3, "fig_direct_cam_vs_cells.png")):
+        png = OUT / name
+        doc[page - 1].get_pixmap(dpi=200).save(png)
+        im = Image.open(png).convert("RGB")
+        box = ImageChops.difference(im, Image.new("RGB", im.size, "white")).getbbox()
+        im.crop(box).save(png)
+        print(png)
+
+
 if __name__ == "__main__":
     for name in sys.argv[1:]:
         globals()[name]()

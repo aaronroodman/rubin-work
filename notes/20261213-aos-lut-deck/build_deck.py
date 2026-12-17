@@ -1521,6 +1521,31 @@ s_lut_cam_rx = lut_map_slide("rx", "Cam rx", "colour", 0.35)
 s_lut_cam_ry = lut_map_slide("ry", "Cam ry", "colour", 0.35)
 
 
+DIRECT_NOTE = ("aos/dlut_direct run 20261216_compare, dlut_direct.pdf (visit_dof d14s-22_12 and "
+               "dlut_maps @20261217): per science visit need = R(Dev) + Π(Trim + ΔLUT), 22/12, "
+               "median per 5 deg El x 10 deg RotAng bin (≥ 30 visits) less the bin centred on "
+               "(70, 0) deg; M2 dz, Cam dz less the thermal-LUT prediction. Source: "
+               "make_figures.py fig_dlut_direct_pages. ")
+
+
+def s_direct_cam_epochs(slide):
+    """Content from Aaron, 2026-12-17: study PDF page 15, title only."""
+    figure_slide(slide, "fig_direct_cam_epochs.png", None,
+                 DIRECT_NOTE + "Page 15: one colour scale per DOF across the three epochs.",
+                 title="Direct Measurement of ΔLUT for Camera Hexapod DOF", width_in=9.6,
+                 top_in=0.98, max_bottom_in=5.55)
+
+
+def s_direct_cam_vs_cells(slide):
+    """Content from Aaron, 2026-12-17: study PDF page 3, title only."""
+    figure_slide(slide, "fig_direct_cam_vs_cells.png", None,
+                 DIRECT_NOTE + "Page 3: cell fit = visit_pairs_lut v23post-cells at each bin's "
+                 "mean (El, RotAng) less at the anchor bin's mean; last column less one "
+                 "constant per DOF, the error-weighted mean difference.",
+                 title="ΔLUT Camera Hexapod DOF, Visits vs. Visit Pairs Cell Fit", width_in=9.6,
+                 top_in=0.98, max_bottom_in=5.55)
+
+
 def s_lut_m2(slide):
     keep_brief_and_drop_body(slide)
     figure_slide(
@@ -1540,7 +1565,8 @@ ORDER = ["title", "intro", "bounce_samples", "bounce_z7", "bounce_dz_sequence",
          "pairs_m2modes_epochs", "cmp_cam", "cmp_m2hex", "cmp_m1m3", "cmp_m2modes",
          "pairs_scheme_fwhm", "lut_decisions", "dlut_fit_method", "pairs_grid",
          "cells_cam_el", "cells_m2_el", "cells_cam_rot", "dlut_cam_maps", "dlut_m2",
-         "lut_cam_dz", "lut_cam_dx", "lut_cam_dy", "lut_cam_rx", "lut_cam_ry", "lut_m2"]
+         "lut_cam_dz", "lut_cam_dx", "lut_cam_dy", "lut_cam_rx", "lut_cam_ry", "lut_m2",
+         "direct_cam_epochs", "direct_cam_vs_cells"]
 # Aaron dropped the last twelve slides on 2026-12-16.
 OBSOLETE = ["old_elev_vs_bounce", "old_rot_vs_bounce", "old_proposed", "old_coeffs",
             "fits_compared", "pairs_10_8", "pairs_10_vs_22", "installation",
@@ -1577,7 +1603,9 @@ DRAFTED = {"intro": slide_02_introduction, "bounce_samples": slide_03_bounce_sam
            "cells_m2_el": s_cells_m2_el, "cells_cam_rot": s_cells_cam_rot,
            "dlut_cam_maps": s_dlut_cam_maps, "dlut_m2": s_dlut_m2, "lut_cam_dz": s_lut_cam_dz,
            "lut_cam_dx": s_lut_cam_dx, "lut_cam_dy": s_lut_cam_dy, "lut_cam_rx": s_lut_cam_rx,
-           "lut_cam_ry": s_lut_cam_ry, "lut_m2": s_lut_m2}
+           "lut_cam_ry": s_lut_cam_ry, "lut_m2": s_lut_m2,
+           "direct_cam_epochs": s_direct_cam_epochs,
+           "direct_cam_vs_cells": s_direct_cam_vs_cells}
 DRAFTED = {k: v for k, v in DRAFTED.items() if k not in OBSOLETE}
 
 
