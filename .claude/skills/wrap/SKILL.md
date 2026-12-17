@@ -43,7 +43,8 @@ Update, when the work changed them:
   question is answered but work may continue;
 - **uses** — add `uses_from_runs`; pass builds read outside a run with `--uses`.
 
-Copy one or two key PNGs, not more.
+Copy the key PNGs the Log cites; up to 10 in `figures/` in all, and ask Aaron before going
+past 10.
 
 Show Aaron the entry and changes in a short message before applying, unless he asked for
 a straight wrap.

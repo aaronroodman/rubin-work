@@ -280,7 +280,7 @@ Skills:
 | skill | does |
 |---|---|
 | `/start-study` | takes a short description; proposes topic, name and products used; on confirmation creates the directory, `study.md`, the `output@` symlink and the data directory, and adds it to `STUDIES.md`. Also handles "this is a product change" by pointing at the product's `variants.yaml`. Replaces `rubin-new-study` |
-| `/wrap [study]` | from git log since the last entry plus new runs: appends a dated log entry, updates the answer, status and `uses:`, copies one or two key PNGs to `figures/`, commits. On an old study the first run rebuilds a starting entry from history and existing docs |
+| `/wrap [study]` | from git log since the last entry plus new runs: appends a dated log entry, updates the answer, status and `uses:`, copies the key PNGs the Log cites to `figures/` (up to 10; ask before more), commits. On an old study the first run rebuilds a starting entry from history and existing docs |
 | `/review [topic]` | regenerates `STUDIES.md` and `PRODUCTS.md`; flags active studies untouched for more than 14 days, done studies without a conclusion, code not covered by any study, rule violations from section 2, studies pinned to superseded builds |
 
 `rubin-output-layout` is replaced by sections 3 and 5; `rubin-notebooks` and

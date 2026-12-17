@@ -75,6 +75,6 @@ git with their first file).
   its run directory (`matplotlib.backends.backend_pdf.PdfPages`), with a summary page
   first — not a directory of PNGs. A study's default output is one notebook (or script),
   one PDF and one `study.md`.
-- `figures/` holds at most two PNGs, copies of PDF pages the Log cites; everything else
-  stays under `output/`.
+- `figures/` holds up to 10 PNGs, copies of PDF pages the Log cites; ask Aaron before
+  going past 10. Everything else stays under `output/`.
 - Longer derivations go in their own `.md` beside `study.md`.
