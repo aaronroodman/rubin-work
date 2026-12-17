@@ -114,6 +114,25 @@ variants:
       min_pairs: 50
       fill: {min_pairs: 100, copy_wide: {25: 20}}
 
+  v23post-cells-extrap140:
+    description: >-
+      As v23post-cells-extrap, but every cell with 140 pairs or fewer, or none, is
+      filled by the linear extrapolation (Aaron, 2026-12-17), which adds the El 25-35 deg,
+      RotAng -80 to -60 deg elevation cell (140 pairs). The copied wide rotator cells
+      at 25-35 deg are kept.
+    day_obs: [20260420, 20261114]
+    elevation_scheme: {dof_set: standard_22, n_modes: 12}
+    rotator_scheme: {dof_set: camera_hexapod_5, n_modes: 5}
+    fit_space: cells
+    camera_extra_terms: {z: [[0, 1]]}
+    cells:   # [deg]; cells need min_pairs pairs
+      el_edges: [25, 35, 45, 55, 65, 75, 85]
+      rot_range: [-80, 80]
+      elevation_rot_cell_deg: 20
+      rotator_rot_cells: {25: [-80, -40, 0, 80], 35: 20, 45: 10}
+      min_pairs: 50
+      fill: {min_pairs: 141, copy_wide: {25: 20}}   # fill cells of <= 140 pairs
+
   v23post-cells-m2cam:
     description: >-
       As v23post-cells, but M2's leftover is handed to the Camera: M2 (elevation-only) is

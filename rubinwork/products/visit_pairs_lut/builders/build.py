@@ -413,13 +413,16 @@ def compute(variant):
 def write_csc_config(path, candidate, base_tag, header):
     """The hexapod CSC's ``MTHexapod/v7/_init.yaml`` at ``base_tag``, its two
     ``elevation_rotation_coeffs`` blocks replaced by ``candidate``'s; every other line as
-    in ts_config_mttcs."""
+    in ts_config_mttcs.
+
+    ``header`` (lines of plain text) goes at the top of the file and of each block; the
+    base block's own comments follow it, marked as the base's."""
     import subprocess
     repo = str(hexapod_lut.config_repo())
     text = subprocess.run(["git", "-C", repo, "show", f"{base_tag}:{hexapod_lut.NOMINAL_FILE}"],
                           check=True, capture_output=True, text=True).stdout
     lines = text.splitlines()
-    out, i = [header], 0
+    out, i = [f"# {h}" for h in header], 0
     while i < len(lines):
         line = lines[i]
         out.append(line)
@@ -427,7 +430,15 @@ def write_csc_config(path, candidate, base_tag, header):
         if sub in candidate and not line.startswith(" ") and i + 1 < len(lines) \
                 and lines[i + 1].strip() == "elevation_rotation_coeffs:":
             out.append(lines[i + 1])
-            out.append(f"    # {header.lstrip('# ')}")
+            out += [f"    # {h}" for h in header]
+            j = i + 2
+            base_notes = []
+            while j < len(lines) and lines[j].strip().startswith("#"):
+                base_notes.append(lines[j].strip().lstrip("#").strip())
+                j += 1
+            if base_notes:
+                out.append(f"    # Base ({base_tag}) comments:")
+                out += [f"    #   {n}" for n in base_notes if n]
             for axis in candidate[sub]["elevation_rotation_coeffs"]:
                 rows = [", ".join(f"{c:.9e}" for c in row) for row in axis]
                 out.append("    - [" + ",\n       ".join(f"[{r}]" for r in rows) + "]")
@@ -465,9 +476,19 @@ def build(variant, build=None, overwrite=False):
                 f"the fitted change, which is zero at elevation, rotator = "
                 f"{config['anchor']} deg.\n")
         yaml.safe_dump(candidate, f, default_flow_style=None, width=100)
-    write_csc_config(out / "MTHexapod_v7_init.yaml", candidate, config["base_lut_tag"],
-                     f"# {reader.PRODUCT} {variant}@{build}: elevation_rotation_coeffs = "
-                     f"ts_config_mttcs {config['base_lut_tag']} plus the fitted ΔLUT.")
+    lo, hi = config["day_obs"]
+    fill = (config.get("cells") or {}).get("fill")
+    fill_note = [f"Cells with {int(fill['min_pairs']) - 1} pairs or fewer: linear "
+                 "extrapolation of the two nearest full cells."] if fill else []
+    write_csc_config(out / "MTHexapod_v7_init.yaml", candidate, config["base_lut_tag"], [
+        f"elevation_rotation_coeffs: ts_config_mttcs {config['base_lut_tag']} (v23) plus a",
+        f"Delta LUT from science-visit pairs, day_obs {lo}-{hi}: per-cell slopes in",
+        "elevation and camera rotator angle (elevation pairs in 22 DOF / 12 modes, rotator",
+        "pairs in Camera hexapod 5 DOF / 5 modes), the polynomial's slopes fit to them;",
+        f"Delta LUT = 0 at elevation {config['anchor'][0]:g} deg, rotator "
+        f"{config['anchor'][1]:g} deg. M2: elevation terms only.",
+        *fill_note,
+        f"Source: rubin-work visit_pairs_lut {variant}@{build}."])
     manifest.write(out, product=reader.PRODUCT, variant=variant, build=build,
                    config=config, inputs=inputs)
     return out

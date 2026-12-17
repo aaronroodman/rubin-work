@@ -666,7 +666,8 @@ def fill_cells(cells, kind, el_edges, rot_edges, min_pairs):
     """Replace thin or empty cells by a linear extrapolation of the nearest full cells.
 
     Along elevation for ``kind`` ``elevation`` (the same RotAng cell in other bands), along
-    RotAng for ``rotator`` (other cells of the same band). The two nearest cells with at
+    RotAng for ``rotator`` (other cells of the same band). Cells from `copy_wide_cells`
+    count as full. The two nearest cells with at
     least ``min_pairs`` pairs on one side give a line through their slopes at their mean
     angles, evaluated at the cell centre; with full cells on both sides it interpolates
     between the nearest of each. The error is propagated from the two slopes.
@@ -698,10 +699,11 @@ def fill_cells(cells, kind, el_edges, rot_edges, min_pairs):
     drop, new = [], []
     for dof in sorted(mine.dof.unique()):
         d = mine[mine.dof == dof]
-        full = d[d.n >= min_pairs]
+        ok = (d.n >= min_pairs) | (d.source == 'copied')
+        full = d[ok]
         for lo, hi, a, b in grid:
             here = d[(d.el_lo == lo) & np.isclose(d.rot_lo, a)]
-            if len(here) and here.n.iloc[0] >= min_pairs:
+            if len(here) and ok[here.index].iloc[0]:
                 continue
             if along_el:
                 line = full[np.isclose(full.rot_lo, a)]
