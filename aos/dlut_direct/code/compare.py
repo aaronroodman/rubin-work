@@ -267,7 +267,7 @@ def dz_sum_maps(cfg, co):
 
 
 def main():
-    run = study_run("aos/dlut_direct", "compare_" + CELLS.replace("v23post-", ""))
+    run = study_run("aos/dlut_direct", "compare_" + CELLS.replace("v23post-", "").replace("-", "_"))
     co = vpl.load_table("delta_coeffs", CELLS)
     cfg = dlut_maps.variant_config("v23post-22_12")
     el_e, rot_e = np.asarray(cfg["el_edges"]), np.asarray(cfg["rot_edges"])
