@@ -74,6 +74,12 @@ Groups
     net forces and moments [N, N m]; the largest hardpoint |force| [N]; the
     ``detailedState`` at ``obs_start``; and the raise the visit is in (UTC time, minutes
     since, TMA elevation at it [deg]).
+``pointing``
+    Pointing-model error from the ``rubintv_metadata`` copy of RubinTV's sidecar metadata
+    (no query): RubinTV's ``delta Ra``, ``delta Dec`` and unsigned ``delta Rot`` [arcsec],
+    encoder-derived boresight minus plate-solved, and the same offset as an angle on the
+    sky east and north, and cross-elevation and elevation [arcsec]. Empty for a night not
+    yet pushed from the Summit; rerun with ``--groups pointing --refetch`` after a push.
 
 Notes
 -----
@@ -973,6 +979,56 @@ def derive_twilight(spine, ctx):
     return out
 
 
+def fetch_pointing(spine, ctx):
+    """Pointing-model error per exposure, from the ``rubintv_metadata`` product.
+
+    Returns
+    -------
+    df : `pandas.DataFrame` or `None`
+        The ``pointing`` columns; `None` if the night is not in ``rubintv_metadata``.
+
+    Notes
+    -----
+    RubinTV compares the raw WCS (encoder-derived boresight) with the plate-solved WCS:
+    ``delta Ra`` is in arcsec of RA, without cos Dec. The sky-frame columns place the
+    plate-solved position at (RA - delta Ra, Dec - delta Dec), transform both positions to
+    altitude-azimuth at the exposure start (no refraction; only the difference is used)
+    and difference them, so the frame convention comes from astropy, not from a
+    hand-written parallactic-angle rotation.
+    """
+    import astropy.units as u
+    from astropy.coordinates import AltAz, SkyCoord
+    from astropy.time import Time
+    from rubinwork.products import rubintv_metadata
+
+    day = int(spine['day_obs'].iloc[0])
+    if day not in set(rubintv_metadata.nights()):
+        return None
+    p = rubintv_metadata.pointing_offsets(day)
+    p = p[np.isfinite(p.ra_deg) & np.isfinite(p.dec_deg)]
+    df = spine[['visit_id', 'day_obs', 'seq_num', 'obs_start', 'mjd']].merge(
+        p, on=['day_obs', 'seq_num'], how='inner')
+    df = df[np.isfinite(df.mjd)]
+    if df.empty:
+        return None
+    ra, dec = df.ra_deg.to_numpy(), df.dec_deg.to_numpy()
+    dra, ddec = df.delta_ra_arcsec.to_numpy(), df.delta_dec_arcsec.to_numpy()
+    frame = AltAz(obstime=Time(df.mjd.to_numpy(), format='mjd', scale='tai'),
+                  location=common_utils.rubin_site_location())
+    raw = SkyCoord(ra=ra * u.deg, dec=dec * u.deg).transform_to(frame)
+    fit = SkyCoord(ra=(ra - dra / 3600.0) * u.deg,
+                   dec=(dec - ddec / 3600.0) * u.deg).transform_to(frame)
+    daz = (raw.az.deg - fit.az.deg + 180.0) % 360.0 - 180.0
+    out = df[['visit_id', 'day_obs', 'seq_num', 'obs_start']].copy()
+    out['rtv_delta_ra_arcsec'] = dra
+    out['rtv_delta_dec_arcsec'] = ddec
+    out['rtv_delta_rot_arcsec'] = df.delta_rot_arcsec.to_numpy()
+    out['pointing_dra_cosdec_arcsec'] = dra * np.cos(np.deg2rad(dec))
+    out['pointing_dxel_arcsec'] = daz * np.cos(np.deg2rad(raw.alt.deg)) * 3600.0
+    out['pointing_del_arcsec'] = (raw.alt.deg - fit.alt.deg) * 3600.0
+    return out
+
+
 #: Group name -> (callable, needs_efd). Order matters: `derive_tweak_group` and
 #: `derive_hexhist` consume what `fetch_trim` / `fetch_lut` leave on the context.
 FETCHERS = {
@@ -990,6 +1046,7 @@ FETCHERS = {
     'louvers': (fetch_louvers, False),
     'm1m3_support': (fetch_m1m3_support, False),
     'dlut': (fetch_dlut, True),
+    'pointing': (fetch_pointing, False),
 }
 
 

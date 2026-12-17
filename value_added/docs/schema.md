@@ -1,6 +1,6 @@
 # Value-added database schema
 
-> **Status:** current · **Last updated:** 2026-11-04 · **Kind:** reference (schema)
+> **Status:** current · **Last updated:** 2026-12-17 · **Kind:** reference (schema)
 
 The eight tables of the value-added database, what each holds, and where every column comes
 from. Row counts were read from the live database on 2026-09-24 and are indicative of scale,
@@ -82,6 +82,7 @@ from the same per-night fetch, and none has variants.
 | `louvers` | 4 | EFD | dome louver opening over the exposure, `MTDome.louvers`: count > 50 % open, equivalent fully open, open names, samples [dimensionless] |
 | `m1m3_support` | 56 | EFD | M1M3 support over the exposure: mean and RMS of the IMS mirror position [µm, arcsec], balance and hardpoint forces and moments [N, N m]; largest hardpoint force; `detailedState`; the raise the visit is in |
 | `dlut` | 14 | EFD + value-added | hexapod LUT minus the nominal LUT, `dlut_dof0..9` [µm, deg], with the compensation inputs and the filter it was evaluated at |
+| `pointing` | 6 | RubinTV + value-added | pointing-model error: RubinTV's `delta Ra`, `delta Dec`, `delta Rot` and the offset as an angle on the sky east/north and cross-elevation/elevation [arcsec] |
 
 ### `sonic`: wind during the exposure
 
@@ -150,6 +151,32 @@ because the temperature term is disabled and the CSC records 0.
 - On the 1–3 visits after a filter change the last event can still carry the old
   filter offset. That is what the hexapod applied, so `dlut` camera dz shows it.
 - A filter missing from the nominal `filter_offsets` gives NaN camera and M2 dz.
+
+### `pointing`: pointing-model error per exposure
+
+From the `rubintv_metadata` product, a copy of RubinTV's per-night sidecar metadata
+(`rubinwork/products/rubintv_metadata`). RubinTV compares the raw WCS, built from the
+header's encoder-derived boresight and rotation, with the plate-solved visit-image WCS,
+at the raw WCS's reference pixel. Every column is **encoder-derived minus plate-solved**:
+where the pointing model says the telescope points, less where it does.
+
+| column | units | meaning |
+|---|---|---|
+| `rtv_delta_ra_arcsec` | arcsec of RA | RubinTV `delta Ra`; no cos Dec |
+| `rtv_delta_dec_arcsec` | arcsec | RubinTV `delta Dec` |
+| `rtv_delta_rot_arcsec` | arcsec | RubinTV `delta Rot`: the size of the relative rotation, unsigned |
+| `pointing_dra_cosdec_arcsec` | arcsec | `rtv_delta_ra_arcsec` × cos Dec: east on the sky |
+| `pointing_dxel_arcsec` | arcsec | cross-elevation on the sky, toward increasing azimuth (ΔA·cos E) |
+| `pointing_del_arcsec` | arcsec | elevation, up positive |
+
+- The cross-elevation and elevation columns come from transforming the encoder-derived and
+  plate-solved positions to altitude-azimuth with astropy at the exposure start (no
+  refraction) and differencing; the offset's size is kept to 0.01 arcsec.
+- NULL where the plate solve failed or did not run, about 45 % of exposures since
+  2026-06-01, and for a night not yet pushed from the Summit. After a push, rerun
+  `build_efd_db --groups pointing --refetch` for those nights.
+- The pointing in these columns includes the MTAOS collimation offset (`collOffset`), which
+  MTPtg applies on top of the pointing model.
 
 ### `louvers`: dome louver opening
 

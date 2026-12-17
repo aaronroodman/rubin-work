@@ -316,6 +316,25 @@ The merge also wrote `dlut`-only rows for the 8 nights 20261126 to 20261205, whi
 no other group yet. `update_nightly` picks new nights by `trim`, so it will fill them; it
 needs `--max-new 8`.
 
+## `pointing`, added 2026-12-17
+
+Pointing-model error per exposure from RubinTV's sidecar metadata (schema: `pointing`),
+read from the new external product `rubintv_metadata lsstcam@live` (439 nights,
+20241003 to 20261217, copied from the Summit). Test build on 20260710, 20261215 and
+20261216 in a scratch database: 410, 352 and 488 exposures; the cross-elevation and
+elevation offset keeps the on-sky size to 0.0092 arcsec.
+
+**Backfilled 2026-12-17** into `v1/live`, `--groups pointing`, 20260601 to 20261217
+(76 nights, about 15 min on an interactive node): 53 nights `ok`, 28,639 exposures; 23
+`empty`, nights RubinTV published no offsets for (20260601 to 20260714: 12 nights;
+20261026 to 20261103: 6; 20261209 to 20261212; 20261217). Nights before 20260601 are not
+built yet. Snapshot `snapshots/20261217` (md5 `663a80bbdf36e886811f435c4f2503dc`,
+6,326,857,728 B) is `current`.
+
+The backfill also wrote identity rows for 20261213 to 20261217, which have no other group
+yet; `update_nightly` picks new nights by `trim`, so it will fill them. After each push of
+new RubinTV files, run the group again for the pushed nights with `--refetch`.
+
 ## Mirror LUT zero-fill on a dropped actuator
 
 The forty mirror look-up-table (LUT) degrees of freedom `lut_dof10` to `lut_dof49` have no

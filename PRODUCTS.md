@@ -107,6 +107,7 @@ Size is the total of the current build's files, or of the latest build when none
 | pointing_model_delta | `v24-el4-visits` | 20261217 | 20261217 | 2026-12-17 | 1 | 0.0 |
 | pointing_model_delta | `v24-el5-visits` | 20261217 | 20261217 | 2026-12-17 | 1 | 0.0 |
 | psf_star_moments | `nv-s80-c45` |  | visits/2026070500810 | 2026-12-02 | 1570 | 2.3 |
+| rubintv_metadata | `lsstcam` | live | live | 2026-12-17 | 1 | 653.6 |
 | sim_donut_fits | `v4_speed_dense` | 20261121 | 20261121 | 2026-11-21 | 1 | 1,077.6 |
 | sim_donut_fits | `v4_speed_dense_prod` | 20261122 | 20261122 | 2026-11-22 | 1 | 1,077.6 |
 | sim_donut_fits | `v4_speed_dof_p2_dense_prod` | 20261122 | 20261122 | 2026-11-22 | 1 | 3,784.3 |
@@ -128,7 +129,7 @@ Size is the total of the current build's files, or of the latest build when none
 | sim_donuts | `v4_speed_mono_edge` | 20261121 | 20261121 | 2026-11-21 | 1 | 1,819.3 |
 | smatrix_ladders | `d13` | 20261206 | 20261206 | 2026-12-06 | 1 | 7.9 |
 | smatrix_ladders | `d14s` | 20261206 | 20261206 | 2026-12-06 | 1 | 5.8 |
-| value_added | `v1` | snapshots/20261214 | snapshots/20261214 | 2026-12-14 | 14 | 6,129.5 |
+| value_added | `v1` | snapshots/20261217 | snapshots/20261217 | 2026-12-17 | 15 | 6,326.9 |
 | visit_dof | `d14s-22_12` | 20261217 | 20261217 | 2026-12-16 | 1 | 42.3 |
 | visit_dof | `d14s-cam5_5` | 20261217 | 20261217 | 2026-12-16 | 1 | 24.6 |
 | visit_pairs_lut | `v23post-22_12` | 20261216 | 20261216 | 2026-12-15 | 2 | 30.9 |

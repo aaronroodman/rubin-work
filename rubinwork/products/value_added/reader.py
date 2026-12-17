@@ -404,13 +404,32 @@ GROUPS = {
         + [(f'dlut_dof{i}', 'DOUBLE', 'um (z/x/y) or deg (u/v)',
             'value_added_hexapod_lut')
            for i in range(N_HEX_LUT)]),
+    # Pointing-model error per exposure, from the rubintv_metadata copy of RubinTV's
+    # sidecar metadata. Sign as RubinTV: encoder-derived boresight minus plate-solved.
+    'pointing': [
+        ('rtv_delta_ra_arcsec', 'DOUBLE',
+         'arcsec of RA (encoder-derived minus plate-solved; no cos Dec)', 'rubintv_metadata'),
+        ('rtv_delta_dec_arcsec', 'DOUBLE',
+         'arcsec (encoder-derived minus plate-solved)', 'rubintv_metadata'),
+        ('rtv_delta_rot_arcsec', 'DOUBLE',
+         'arcsec (size of the relative rotation; unsigned)', 'rubintv_metadata'),
+        ('pointing_dra_cosdec_arcsec', 'DOUBLE',
+         'arcsec on sky, east positive (encoder-derived minus plate-solved)',
+         'derived_from_rubintv_metadata'),
+        ('pointing_dxel_arcsec', 'DOUBLE',
+         'arcsec on sky, cross-elevation, toward increasing azimuth (encoder-derived '
+         'minus plate-solved)', 'derived_from_rubintv_metadata'),
+        ('pointing_del_arcsec', 'DOUBLE',
+         'arcsec, elevation, up positive (encoder-derived minus plate-solved)',
+         'derived_from_rubintv_metadata'),
+    ],
 }
 
 #: Groups whose columns live in ``visit_telemetry``, in build order. ``hexhist``
 #: depends on ``lut``/``trim`` already being present, so it is last.
 GROUP_ORDER = ('trim', 'lut', 'camera', 'turbulence', 'gradients', 'tweak',
                'wind_derived', 'hexhist', 'twilight', 'sonic', 'psf_shape', 'louvers',
-               'm1m3_support', 'dlut')
+               'm1m3_support', 'dlut', 'pointing')
 
 
 def group_columns(group):
