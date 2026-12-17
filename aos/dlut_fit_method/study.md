@@ -3,11 +3,11 @@ study: dlut_fit_method
 topic: aos
 status: answered
 question: Which way of fitting the hexapod ΔLUT to the visit pairs leaves the least wavefront (AOS FWHM) per rotator and elevation band?
-answer: 'Adopted the polynomial fit to binned cell slopes (visit_pairs_lut v23post-cells): median AOS FWHM left 0.044 arcsec (elevation pairs) and 0.125 (rotator pairs), against 0.050 and 0.134 for the per-pair fit; methods differ by 0.01 arcsec or less.'
+answer: 'Adopted the polynomial fit to binned cell slopes with sparse cells filled by extrapolation (visit_pairs_lut v23post-cells-extrap): median AOS FWHM left 0.042 arcsec (elevation pairs) and 0.127 (rotator pairs); Cam dy at El 25 deg, RotAng 80 deg 456 µm instead of 4130.'
 uses:
   bounce_aba: d14s-batoid-22_12@20261206
   fitted_smatrix: sparse_with22@20261114
-  visit_pairs_lut: v23post-2step@20261216, v23post-cells-m2cam@20261216, v23post-cells@20261216, v23post-el10_10-rot5_5@20261216, v23post-el10_8-rot5_5@20261216, v23post-el22_12-rot5_5@20261216, v23post-wf10_8@20261216
+  visit_pairs_lut: v23post-2step@20261216, v23post-cells-extrap@20261217, v23post-cells-m2cam@20261216, v23post-cells@20261216, v23post-el10_10-rot5_5@20261216, v23post-el10_8-rot5_5@20261216, v23post-el22_12-rot5_5@20261216, v23post-wf10_8@20261216
 started: 2026-12-16
 ---
 
@@ -19,8 +19,11 @@ Which way of fitting the hexapod ΔLUT to the visit pairs leaves the least wavef
 
 ## Current answer
 
-Adopted: the polynomial fit to binned cell slopes (`visit_pairs_lut v23post-cells`, method in
-[cell_fit_method.md](cell_fit_method.md)). Median AOS FWHM left: 0.044 arcsec for the elevation
+Adopted: the polynomial fit to binned cell slopes, with sparse cells filled by extrapolation
+(`visit_pairs_lut v23post-cells-extrap@20261217`, method in
+[cell_fit_method.md](cell_fit_method.md)). With the cells filled, the median AOS FWHM left is
+0.042 arcsec for the elevation pairs and 0.127 for the rotator pairs. Without filling
+(`v23post-cells`) it was as follows. Median AOS FWHM left: 0.044 arcsec for the elevation
 pairs and 0.125 for the rotator pairs, against 0.050 and 0.134 for the per-pair fit, 0.046 and
 0.129 for the joint wavefront fit (10/8), 0.049 and 0.141 for the two-step fit; 0.104 and 0.214
 needed. The methods differ by 0.01 arcsec or less. The cell fit is the simplest to follow and
@@ -28,6 +31,36 @@ check. It loses at 50-60 deg over all rotator angles (0.042 against 0.010 arcsec
 non-repeatability the bounce tests also show.
 
 ## Log
+
+### 2026-12-17 — sparse cells filled: v23post-cells-extrap adopted
+
+Sparse cells filled before step 2 (Aaron, 2026-12-17). Variant
+`visit_pairs_lut v23post-cells-extrap@20261217` (`rubinwork.visit_pairs.copy_wide_cells`,
+`fill_cells`); method in [cell_fit_method.md](cell_fit_method.md), section "Sparse cells".
+
+- The three wide rotator cells at 25–35 deg El are copied into 20-deg cells, error × sqrt(copies).
+- Cells with fewer than 100 pairs, or none, are replaced by a linear extrapolation of the two
+  nearest full cells: along El for elevation cells, along RotAng for rotator cells. The error is
+  propagated from the two.
+- Filled: 3 elevation cells and 5 rotator cells.
+
+Corners, v23post-cells → v23post-cells-extrap:
+
+| point | v23post-cells | v23post-cells-extrap |
+|---|---|---|
+| Cam dy at El 25 deg, RotAng 80 deg (µm) | 4130 | 456 |
+| Cam rx at El 25 deg, RotAng −80 deg (10⁻³ deg) | 10 | 5 |
+
+Median AOS FWHM left (run `20261217_score`), v23post-cells → v23post-cells-extrap:
+
+| pairs | v23post-cells (arcsec) | v23post-cells-extrap (arcsec) |
+|---|---|---|
+| elevation | 0.0443 | 0.0418 |
+| rotator | 0.1252 | 0.1266 |
+
+No scored point gets worse by more than 0.004 arcsec. Each build now also writes
+`MTHexapod_v7_init.yaml`, the ts_config_mttcs v0.24.2 hexapod file with the fitted coefficients.
+The deck uses the new variant.
 
 ### 2026-12-16 — v23post-cells kept; deck presents it
 
