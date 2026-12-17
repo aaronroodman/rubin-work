@@ -524,6 +524,27 @@ def write_delta_lut(path, delta_coeffs, base, candidate, header):
             assert np.allclose(pad(c0) + pad(d), pad(want), rtol=1e-8, atol=1e-12), (sub, axis)
 
 
+def write_lut_override(path, candidate, header):
+    """A CSC configuration override with only the two ``elevation_rotation_coeffs`` blocks,
+    as ``MTHexapod/v7/laser_rotation_elevation_v23.yaml``; nothing else (no host), so it is
+    safe to name at start-up on top of ``_init.yaml`` and the site file."""
+    out = [f"# {h}" for h in header]
+    for sub in ("camera_config", "m2_config"):  # the order of laser_rotation_elevation_v23
+        out += [f"{sub}:", "  elevation_rotation_coeffs:"]
+        for axis in candidate[sub]["elevation_rotation_coeffs"]:
+            rows = [", ".join(f"{c:.9e}" for c in row) for row in axis]
+            out.append("    - [" + ",\n       ".join(f"[{r}]" for r in rows) + "]")
+    path.write_text("\n".join(out) + "\n")
+    back = yaml.safe_load(path.read_text())
+    assert set(back) == set(SUBCONFIG.values())
+    for sub in SUBCONFIG.values():
+        assert list(back[sub]) == ["elevation_rotation_coeffs"]
+        for g, w in zip(back[sub]["elevation_rotation_coeffs"],
+                        candidate[sub]["elevation_rotation_coeffs"]):
+            assert np.allclose(np.asarray(g, float), np.asarray(w, float), rtol=1e-8,
+                               atol=1e-300), sub
+
+
 def build(variant, build=None, overwrite=False):
     """Compute one variant and write its build directory and manifest."""
     build = build or datetime.datetime.now(datetime.UTC).strftime("%Y%m%d")
@@ -558,6 +579,20 @@ def build(variant, build=None, overwrite=False):
         *fill_note,
         f"Source: rubin-work visit_pairs_lut {variant}@{build},",
         f"  {REPO_URL}"])
+    if label:
+        write_lut_override(out / f"laser_rotation_elevation_{label}.yaml", candidate, [
+            f"Hexapod LUT {label}: LUT v23 (laser_rotation_elevation_v23.yaml, = ts_config_mttcs "
+            f"{config['base_lut_tag']} _init.yaml) plus a",
+            f"Delta LUT from science-visit pairs, day_obs {lo}-{hi}: per-cell slopes in",
+            "elevation and camera rotator angle (elevation pairs in 22 DOF / 12 modes, rotator",
+            "pairs in Camera hexapod 5 DOF / 5 modes), the polynomial's slopes fit to them;",
+            f"Delta LUT = 0 at elevation {config['anchor'][0]:g} deg, rotator "
+            f"{config['anchor'][1]:g} deg. M2: elevation terms only.",
+            *fill_note,
+            "Override file: only elevation_rotation_coeffs, for use in place of "
+            "laser_rotation_elevation_v23.yaml.",
+            f"Source: rubin-work visit_pairs_lut {variant}@{build},",
+            f"  {REPO_URL}"])
     write_delta_lut(out / "delta_lut.yaml", tables["delta_coeffs"],
                     hexapod_lut.load_config(tag=config["base_lut_tag"]), candidate, [
         f"Delta LUT alone (not added to any LUT): visit_pairs_lut {variant}@{build},",

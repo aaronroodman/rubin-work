@@ -122,7 +122,8 @@ Order and tags: `ORDER` in `build_deck.py`.
 
 - ΔLUT now `visit_pairs_lut v23post-cells-extrap140@20261217` (Aaron, 2026-12-17): cells of
   140 pairs or fewer filled before the fit (slide 33 marks them; open points on 34-37). The ts_config_mttcs
-  file is the build's `MTHexapod_v7_init_LUTv24.yaml` (v7: the CSC's configuration schema).
+  file is the build's `laser_rotation_elevation_v24.yaml` (the override in place of
+  `laser_rotation_elevation_v23.yaml`); `MTHexapod_v7_init_LUTv24.yaml` is the full `_init.yaml`.
 - Aaron dropped slides 45–56 (2026-12-16): `pairs_10_8`, `pairs_10_vs_22`,
   `installation` and the superseded ΔLUT slides; all are in OBSOLETE. His title and caption
   edits to slides 33–36 and 39–41 are in `build_deck.py`.

@@ -48,6 +48,10 @@ with the change added, and ``MTHexapod_v7_init.yaml`` (``MTHexapod_v7_init_LUT<l
 with a ``lut_label``), the hexapod CSC configuration of
 ts_config_mttcs at the base tag with those coefficients in place, every other line as
 there.
+With a ``lut_label`` the build also writes ``laser_rotation_elevation_<label>.yaml``, a
+start-up override with only the two coefficient blocks, in the form of ts_config_mttcs
+``MTHexapod/v7/laser_rotation_elevation_v23.yaml``; the full ``_init`` file is not safe as an
+override, since its ``host: localhost`` would replace the site file's controller hosts.
 ``delta_lut.yaml`` is the change alone, with its errors, in the same per-axis layout.
 ``m2_fixed: true`` keeps the M2 LUT as it is (ΔLUT zero) and fits the Camera only.
 """
