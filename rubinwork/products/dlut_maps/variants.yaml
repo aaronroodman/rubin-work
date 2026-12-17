@@ -1,0 +1,24 @@
+# dlut_maps variants: one per (epoch, visit_dof scheme). Bins are centred on the anchor
+# (70 deg elevation, 0 deg rotator) [deg]. The old epoch keeps its LUT-offset night, as
+# the aos/elevation_pairs old epoch does.
+defaults:
+  el_edges: [22.5, 27.5, 32.5, 37.5, 42.5, 47.5, 52.5, 57.5, 62.5, 67.5, 72.5, 77.5, 82.5, 87.5]
+  rot_edges: [-85, -75, -65, -55, -45, -35, -25, -15, -5, 5, 15, 25, 35, 45, 55, 65, 75, 85]
+  min_visits: 30
+  anchor: [70.0, 0.0]
+  thermal_dofs: [0, 5]
+  n_boot: 200
+  seed: 1
+variants:
+  old-22_12: {description: 'old epoch, visit_dof d14s-22_12: median need per bin, M2 dz and Cam dz less
+      the thermal prediction.', visit_dof: d14s-22_12, epoch: old, drop_lut_offset_nights: false}
+  v23pre-22_12: {description: 'v23pre epoch, visit_dof d14s-22_12: median need per bin, M2 dz and Cam
+      dz less the thermal prediction.', visit_dof: d14s-22_12, epoch: v23pre, drop_lut_offset_nights: true}
+  v23post-22_12: {description: 'v23post epoch, visit_dof d14s-22_12: median need per bin, M2 dz and Cam
+      dz less the thermal prediction.', visit_dof: d14s-22_12, epoch: v23post, drop_lut_offset_nights: true}
+  old-cam5_5: {description: 'old epoch, visit_dof d14s-cam5_5: median need per bin, M2 dz and Cam dz less
+      the thermal prediction.', visit_dof: d14s-cam5_5, epoch: old, drop_lut_offset_nights: false}
+  v23pre-cam5_5: {description: 'v23pre epoch, visit_dof d14s-cam5_5: median need per bin, M2 dz and Cam
+      dz less the thermal prediction.', visit_dof: d14s-cam5_5, epoch: v23pre, drop_lut_offset_nights: true}
+  v23post-cam5_5: {description: 'v23post epoch, visit_dof d14s-cam5_5: median need per bin, M2 dz and
+      Cam dz less the thermal prediction.', visit_dof: d14s-cam5_5, epoch: v23post, drop_lut_offset_nights: true}

@@ -49,6 +49,12 @@ Size is the total of the current build's files, or of the latest build when none
 | cwfs_tables | `d13-blitz_unpaired` | 20261028b | 20261028b | 2026-10-28 | 2 | 43.2 |
 | cwfs_tables | `d14s-fam_infocus` | 20261202 | 20261202 | 2026-12-02 | 1 | 58.3 |
 | cwfs_tables | `d14s-fam_infocus_rotstab` | 20261209 | 20261209 | 2026-12-09 | 1 | 1.3 |
+| dlut_maps | `old-22_12` | 20261217 | 20261217 | 2026-12-16 | 1 | 0.1 |
+| dlut_maps | `old-cam5_5` | 20261217 | 20261217 | 2026-12-16 | 1 | 0.0 |
+| dlut_maps | `v23post-22_12` | 20261217 | 20261217 | 2026-12-16 | 1 | 0.1 |
+| dlut_maps | `v23post-cam5_5` | 20261217 | 20261217 | 2026-12-16 | 1 | 0.0 |
+| dlut_maps | `v23pre-22_12` | 20261217 | 20261217 | 2026-12-16 | 1 | 0.1 |
+| dlut_maps | `v23pre-cam5_5` | 20261217 | 20261217 | 2026-12-16 | 1 | 0.0 |
 | dof_lut | `d12-A_50_34_i` | 20261025 | 20261025 | 2026-10-25 | 2 | 0.1 |
 | dof_lut | `d12-A_50_34_i_5rot` | 20261025 | 20261025 | 2026-10-25 | 4 | 0.1 |
 | fam_covariance | `d12-T614` | 20261204 | 20261204 | 2026-12-03 | 1 | 3.4 |
@@ -119,6 +125,8 @@ Size is the total of the current build's files, or of the latest build when none
 | smatrix_ladders | `d13` | 20261206 | 20261206 | 2026-12-06 | 1 | 7.9 |
 | smatrix_ladders | `d14s` | 20261206 | 20261206 | 2026-12-06 | 1 | 5.8 |
 | value_added | `v1` | snapshots/20261214 | snapshots/20261214 | 2026-12-14 | 14 | 6,129.5 |
+| visit_dof | `d14s-22_12` | 20261217 | 20261217 | 2026-12-16 | 1 | 42.3 |
+| visit_dof | `d14s-cam5_5` | 20261217 | 20261217 | 2026-12-16 | 1 | 24.6 |
 | visit_pairs_lut | `v23post-22_12` | 20261216 | 20261216 | 2026-12-15 | 2 | 30.9 |
 | visit_pairs_lut | `v23post-2step` | 20261216 | 20261216 | 2026-12-16 | 1 | 27.8 |
 | visit_pairs_lut | `v23post-cells` | 20261216 | 20261216 | 2026-12-16 | 1 | 32.5 |

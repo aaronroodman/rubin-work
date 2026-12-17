@@ -457,6 +457,59 @@ def huber_cluster_cov(X, y, clusters, params, scale, t=1.345):
     return Ai @ (g.T @ g) @ Ai * nc / (nc - 1)
 
 
+def need_visits(sci, ccd, state_estimator, n_modes, dof_set, zk_noll, dofs, visit_ids=None,
+                source_estimator=None, source_dof_set='standard_22'):
+    """Per science visit, the DOF needed beyond the LUT: need = R(Dev) + Π(Trim + ΔLUT).
+
+    Parameters
+    ----------
+    sci : `pandas.DataFrame`
+        Science visits: ``visit_id`` and the Trim ``dof0..49`` with ΔLUT already added
+        [µm, deg].
+    ccd : `pandas.DataFrame`
+        The corner-sensor table `corner_deviation` reads.
+    state_estimator
+        StateEstimator of ``dof_set`` and ``n_modes``.
+    n_modes : `int`
+    dof_set : `str`
+        `rubinwork.aos_state.DOF_SETS` key.
+    zk_noll : `list` [`int`]
+        Corner Zernike Noll indices.
+    dofs : `list` [`int`]
+        DOF to return, 50-DOF indices.
+    visit_ids : array_like, optional
+        Visits to recover; default every visit of ``sci``.
+    source_estimator, source_dof_set : optional
+        As in `need_pairs`: the Trim on ``source_dof_set`` projected into a reduced scheme.
+
+    Returns
+    -------
+    per : `pandas.DataFrame`
+        Indexed by ``visit_id``, visits with a complete corner deviation and a finite Trim:
+        ``dev_dof{k}`` (R(Dev)), ``trim_dof{k}`` (Π(Trim + ΔLUT)), ``need_dof{k}`` [µm, deg]
+        and ``resid_rms_um``, the recovery residual [µm of wavefront].
+    """
+    dof_idx = aos_state.DOF_SETS[dof_set]
+    if visit_ids is None:
+        visit_ids = sci['visit_id'].to_numpy()
+    z_dev = corner_deviation(ccd, np.unique(visit_ids), zk_noll=zk_noll)
+    sci_i = sci.set_index('visit_id')
+    pvis = recover_states(z_dev, sci_i, state_estimator, n_modes, dof_set)
+    vids = pvis.index.to_numpy()
+    dev50 = np.zeros((len(vids), 50))
+    trim50 = np.zeros_like(dev50)
+    for k in dof_idx:
+        dev50[:, k] = pvis[f'dev_dof{k}']
+    trim_idx = dof_idx if source_estimator is None else aos_state.DOF_SETS[source_dof_set]
+    trim50[:, trim_idx] = sci_i.loc[vids, [f'dof{k}' for k in trim_idx]].to_numpy(float)
+    trim_p = project_dofs(trim50, state_estimator, n_modes, source_estimator=source_estimator)
+    cols = {}
+    for name, x in (('dev', dev50), ('trim', trim_p), ('need', dev50 + trim_p)):
+        cols.update({f'{name}_dof{k}': x[:, k] for k in dofs})
+    cols['resid_rms_um'] = pvis['resid_rms_um'].to_numpy()
+    return pd.DataFrame(cols, index=pvis.index)
+
+
 def need_pairs(sci, ccd, state_estimator, n_modes, dof_set, max_dt_min, el_cuts, rot_cuts,
                zk_noll, dofs, source_estimator=None, source_dof_set='standard_22'):
     """Elevation and rotator pairs with the DOF needed beyond the LUT at both ends.
@@ -498,24 +551,13 @@ def need_pairs(sci, ccd, state_estimator, n_modes, dof_set, max_dt_min, el_cuts,
         (``elevation`` or ``rotator``), the `find_pairs` columns, ``el_2_deg``,
         ``rot_2_deg``, and ``need_dof{k}_1``, ``need_dof{k}_2``, ``d_need_dof{k}``.
     """
-    dof_idx = aos_state.DOF_SETS[dof_set]
     pe = find_pairs(sci, max_dt_min, max_daz=None, **el_cuts).assign(kind='elevation')
     pr = find_pairs(sci, max_dt_min, max_daz=None, **rot_cuts).assign(kind='rotator')
     pv = np.unique(np.r_[pe['visit_id_1'], pe['visit_id_2'], pr['visit_id_1'],
                          pr['visit_id_2']])
-    z_dev = corner_deviation(ccd, pv, zk_noll=zk_noll)
-    sci_i = sci.set_index('visit_id')
-    pvis = recover_states(z_dev, sci_i, state_estimator, n_modes, dof_set)
-    vids = pvis.index.to_numpy()
-    dev50 = np.zeros((len(vids), 50))
-    trim50 = np.zeros_like(dev50)
-    for k in dof_idx:
-        dev50[:, k] = pvis[f'dev_dof{k}']
-    trim_idx = dof_idx if source_estimator is None else aos_state.DOF_SETS[source_dof_set]
-    trim50[:, trim_idx] = sci_i.loc[vids, [f'dof{k}' for k in trim_idx]].to_numpy(float)
-    need50 = dev50 + project_dofs(trim50, state_estimator, n_modes,
-                                  source_estimator=source_estimator)
-    per = pd.DataFrame({f'need_dof{k}': need50[:, k] for k in dofs}, index=pvis.index)
+    per = need_visits(sci, ccd, state_estimator, n_modes, dof_set, zk_noll, dofs,
+                      visit_ids=pv, source_estimator=source_estimator,
+                      source_dof_set=source_dof_set)[[f'need_dof{k}' for k in dofs]]
     both = pd.concat([pe, pr], ignore_index=True)
     both['in_both'] = both.duplicated(['visit_id_1', 'visit_id_2'], keep=False)
     both = both.drop_duplicates(['visit_id_1', 'visit_id_2'], keep='first').reset_index(
