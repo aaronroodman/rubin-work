@@ -1,0 +1,25 @@
+# pointing_model_delta variants: one per (LUT change, term set, weighting).
+# Term values in arcsec. Relation of collOffset to the TPOINT terms, measured on sky
+# (astrometry/lut_v24_pointing, 2026-12-17): ca acts as +CA, ce as +IE.
+defaults:
+  lut_astrometry: {variant: v24-cells-extrap140, build: '20261217'}
+  # Model in force: MTPtg.logevent_pointingModel of 2026-06-11T22:01:43 UTC.
+  current_model: {IA: 0.70, IE: -130.06, CA: 41.2552, AN: 2.4016, AW: 31.1278, TF: -46.1338}
+  current_model_source: MTPtg.logevent_pointingModel 2026-06-11T22:01:43 UTC
+  weight: visits                  # visits: science visits per (El, Rot) cell; uniform
+  visit_day_obs: [20260601, 20261216]
+  cell_half_width: {el: 2.5, rot: 5.0}   # deg, about each lut_astrometry grid point
+
+variants:
+  v24-el4-visits:
+    description: >-
+      v24 ΔLUT pointing absorbed by changes to CA, IA (cross-elevation) and IE, TF
+      (elevation), weighted by science visits per (El, Rot) cell; no rotator terms.
+    terms: [CA, IA, IE, TF]
+  v24-el4-uniform:
+    description: As v24-el4-visits, uniform weight on the (El, Rot) grid.
+    terms: [CA, IA, IE, TF]
+    weight: uniform
+  v24-el5-visits:
+    description: As v24-el4-visits, plus NPAE.
+    terms: [CA, IA, NPAE, IE, TF]

@@ -3,7 +3,7 @@ study: lut_v24_pointing
 topic: astrometry
 status: active
 question: What TPOINT pointing-model change absorbs the v23 -> v24 hexapod LUT pointing change, and what pointing error is left?
-answer: 'No standard (azimuth-elevation) TPOINT change absorbs it: the v24 pointing change is mostly rotator-dependent, and elevation-only terms leave 20.0 arcsec rms in ca and 5.2 in ce (visit-weighted). Ten rotator-term shapes per axis would leave 0.5 and 0.6 arcsec.'
+answer: 'Without rotator terms, the best change is ΔIA +14.4, ΔIE −2.1, ΔCA −1.2, ΔTF +12.0 arcsec (visit-weighted; collOffset ca acts as +CA, ce as +IE, measured on sky), but it leaves 20.1 arcsec rms in ca and 5.6 in ce: the v24 change is mostly rotator-dependent. Rotator terms would leave about 0.5.'
 uses:
   lut_astrometry: v24-cells-extrap140@20261217
 started: 2026-12-17
@@ -17,7 +17,7 @@ What TPOINT pointing-model change absorbs the v23 -> v24 hexapod LUT pointing ch
 
 ## Current answer
 
-No standard (azimuth-elevation) TPOINT change absorbs it: the v24 pointing change is mostly rotator-dependent, and elevation-only terms leave 20.0 arcsec rms in ca and 5.2 in ce (visit-weighted). Ten rotator-term shapes per axis would leave 0.5 and 0.6 arcsec.
+Without rotator terms, the best change is ΔIA +14.4, ΔIE −2.1, ΔCA −1.2, ΔTF +12.0 arcsec (visit-weighted; collOffset ca acts as +CA, ce as +IE, measured on sky), but it leaves 20.1 arcsec rms in ca and 5.6 in ce: the v24 change is mostly rotator-dependent. Rotator terms would leave about 0.5.
 
 ## Log
 
@@ -63,7 +63,50 @@ Options: (1) rotator terms in the TPOINT model, if MTPtg passes the rotator angl
 (2) MTAOS adds the ΔLUT to the DOF it sends as collOffset, Mᵀ·(Trim + LUT − LUT_v23), which
 is exact and needs no model refit but changes ts_mtaos; (3) a TPOINT refit on sky after v24.
 
-The `pointing_model_delta` product waits for the TPOINT term definitions and the sign
-relation between `collOffset` and the terms (Aaron is asking for the manual); without them
-the fitted shapes cannot be written as term values. Next: with the manual, build it for the
-term set chosen, with a candidate model file.
+The `pointing_model_delta` product waited for the TPOINT term definitions and the sign
+relation between `collOffset` and the terms; see the next entry.
+
+### 2026-12-17 — signs and revised TPOINT terms (no rotator terms)
+
+Sources: the TPOINT manual (`astrometry/tpoint.pdf`, section 8) and ts_pointing_common
+`fast_process.cpp`. collOffset sets `uca_`, `uce_`; TCSpk gets them as the tcsTrack
+guiding adjustments `ga = uca + hca + gca`, `gb = uce + hce + gce`. The fast loop passes
+the rotator angle [deg] to the model as auxiliary reading 1 (`aux[0]`), so rotator terms
+are possible as auxiliary-reading terms.
+
+Signs, measured on sky:
+
+- collOffset steps during tracking (run `20261217_sign_calibration`, 3 clean events of 250):
+  mount demand step per unit Δca +0.998 in Az·cos E, per unit Δce −0.999 in El
+  (dimensionless). Model reloads (13 IA/IE changes) give no step mid-track, so the term
+  signs cannot come from them.
+- MTPtg.mountStatus encoder position minus the observed place of its RA/Dec (FK5 J2000,
+  astropy with refraction), 442 tracking samples, 2026-12-15 to 17 (run
+  `20261217_sign_from_mountstatus`). Fitted vs predicted for mount offset = −(TPOINT
+  correction), with the manual's ΔA in the increasing-azimuth sense: CA +40.1 vs +41.3,
+  AW cos A sin E +29.1 vs +31.1, AW sin A in El −26.6 vs −31.1, AN cos A +4.8 vs +2.4,
+  ce gain −1.10 vs −1 (arcsec; gain dimensionless). Residual nMAD 8.0 arcsec (cross-el),
+  5.7 arcsec (El). The El constant and cos E terms do not match (+184.8 vs +130.1,
+  −1.7 vs −46.1): handset and guider offsets are not in the data and the refraction is
+  approximate. The ca gain (+0.48) is degenerate with the CA constant here; the steps fix it.
+- So **ca acts as +CA and ce as +IE**. From the TPOINT formulas, a term change acts as the
+  collOffset ca = ΔCA + ΔIA cos E + ΔNPAE sin E, ce = ΔIE − ΔTF cos E.
+
+**Rejected:** my first reading of the manual's "left" (ΔA positive toward decreasing azimuth)
+gave ca = −CA. The mountStatus fit contradicts it in every azimuth term (CA, AW).
+
+Product `pointing_model_delta` 20261217 (fit to `lut_astrometry v24-cells-extrap140`):
+
+| variant | ΔIA | ΔIE | ΔCA | ΔNPAE | ΔTF | rms ca before -> after | rms ce before -> after |
+|---|---|---|---|---|---|---|---|
+| `v24-el4-visits` | +14.39 | −2.05 | −1.17 | | +12.04 | 21.1 -> 20.1 | 10.0 -> 5.6 |
+| `v24-el4-uniform` | +17.17 | −7.25 | −3.10 | | +8.29 | 25.0 -> 23.7 | 14.7 -> 8.2 |
+| `v24-el5-visits` | +15.17 | −2.05 | −2.55 | +1.18 | +12.04 | 21.1 -> 20.1 | 10.0 -> 5.6 |
+
+All in arcsec; rms weighted as the variant. New model (`v24-el4-visits`, file
+`pointing_model.mod` in the build): IA +15.09, IE −132.11, CA +40.08, AN +2.40, AW +31.13,
+TF −34.09 arcsec. The constants (ΔIE, ΔCA) depend on the weighting because the rotator-
+dependent part is left in; they are also the terms IA/IE refits set each night anyway.
+
+Next: rotator terms through auxiliary reading 1 (manual section 8: auxiliary and
+polynomial terms), as a `pointing_model_delta` variant.
