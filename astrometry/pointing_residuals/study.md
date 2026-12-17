@@ -3,7 +3,7 @@ study: pointing_residuals
 topic: astrometry
 status: active
 question: What patterns in elevation, camera rotator angle and azimuth do the per-exposure pointing-model errors (encoder-derived minus plate-solved boresight) show since the MTAOS pointing correction started on 2026-06-01?
-answer: 'Since 2026-06-01 (28,635 plate-solved exposures, 53 nights) the error, encoder-derived minus plate-solved, is dominated by offsets of median -11.6 arcsec cross-elevation and -11.2 arcsec elevation that drift from about -5 to -10 arcsec in June to -13 to -18 arcsec in November and December, with an azimuth pattern in both axes and an unsigned rotation error that grows to about 140 arcsec at rotator -75 deg.'
+answer: 'The 2026-02-17 TPOINT model fits its own epoch except AW, which is about 6 arcsec too large in every epoch since (AW change -6.6 to -4.3 arcsec, Huber fits). Since the MTAOS collimation offset began, TF needs about -10.4 arcsec (it had absorbed the uncorrected Trim pointing), and after the shutdown the constants moved (IE +9.0, CA -15.2 arcsec). Fit residuals are 2.3 to 3.3 arcsec nMAD per axis; the signed rotation error reaches -100 arcsec at rotator -70 deg.'
 uses:
   rubintv_metadata: lsstcam@live
   value_added: v1@snapshots/20261217
@@ -18,7 +18,7 @@ What patterns in elevation, camera rotator angle and azimuth do the per-exposure
 
 ## Current answer
 
-Since 2026-06-01 (28,635 plate-solved exposures, 53 nights) the error, encoder-derived minus plate-solved, is dominated by offsets of median -11.6 arcsec cross-elevation and -11.2 arcsec elevation that drift from about -5 to -10 arcsec in June to -13 to -18 arcsec in November and December, with an azimuth pattern in both axes and an unsigned rotation error that grows to about 140 arcsec at rotator -75 deg.
+The 2026-02-17 TPOINT model fits its own epoch except AW, which is about 6 arcsec too large in every epoch since (AW change -6.6 to -4.3 arcsec, Huber fits). Since the MTAOS collimation offset began, TF needs about -10.4 arcsec (it had absorbed the uncorrected Trim pointing), and after the shutdown the constants moved (IE +9.0, CA -15.2 arcsec). Fit residuals are 2.3 to 3.3 arcsec nMAD per axis; the signed rotation error reaches -100 arcsec at rotator -70 deg.
 
 ## Log
 
@@ -58,3 +58,66 @@ Run `20261217_heatmaps_from_20260601` (`code/pointing_heatmaps.py`): 28,635 expo
   October to December, so part of a pattern can be the drift.
 
 ![Pointing error vs elevation and azimuth](figures/el_az_maps.png)
+
+### 2026-12-17 — epochs, sign test, TPOINT fits, signed rotation
+
+The value-added `pointing` group now covers 326 nights, 20250415 to 20261216 (snapshot
+`20261217b`). Run `20261217_epoch_report` (`code/epoch_report.py`, PDF `pointing_epochs.pdf`,
+13 pages); fits in run `20261217_tpoint_fit` (`code/tpoint_fit.py`).
+
+Epochs: A1 20260217–20260418 (the model in force, no MTAOS collimation offset); A2
+20260420–20260520 (as A1, after the 2026-04-19 S-matrix normalization change); B
+20260601–20260714 and C 20261026–20261217 (offset on, signs fixed). Before 2026-02-17 the
+nightly medians swing by up to about 100 arcsec (earlier models and LUTs).
+
+**Sign test.** In A2 the elevation error falls to about −80 arcsec: nothing corrected the
+Trim's pointing. Against the collimation offset MTAOS would have sent for each visit's Trim
+(deployed matrix), Huber slopes are +0.79 ± 0.01 for r_xel on ca and −0.92 ± 0.003 for
+r_el on ce (predicted +1 and −1, dimensionless; Pearson r +0.31 and −0.64, Spearman rho
++0.45 and −0.66, n = 11,434). So the residual's sign, the collOffset-to-term relation and
+the MTAOS matrix agree on sky. The 2026-06-11 3-hour IA/IE model window is consistent in
+sign (elevation error +82 arcsec inside, −3 just after) but not in size (predicted +41);
+it has only 6 exposures.
+
+![Sign test](figures/sign_test.png)
+
+**TPOINT fits** (term changes that zero the error; joint Huber fit; statistical errors):
+
+| term [arcsec] | loaded | Δ A1 | Δ A2 | Δ B | Δ C |
+|---|---|---|---|---|---|
+| IA | −4.62 | +17.71 ± 0.54 | −4.71 ± 6.89 | −0.91 ± 0.56 | −4.98 ± 0.60 |
+| CA | +41.26 | −35.26 ± 0.90 | +7.37 ± 11.84 | −13.15 ± 0.95 | −15.22 ± 1.01 |
+| NPAE | 0 | +29.10 ± 0.76 | −23.76 ± 10.04 | +6.31 ± 0.80 | +4.30 ± 0.86 |
+| AN | +2.40 | −0.37 ± 0.02 | −0.85 ± 0.28 | −0.70 ± 0.03 | −0.90 ± 0.03 |
+| AW | +31.13 | −6.63 ± 0.02 | −6.55 ± 0.28 | −6.72 ± 0.03 | −4.25 ± 0.03 |
+| IE | −171.13 | +0.63 ± 0.06 | +55.84 ± 0.88 | −0.37 ± 0.08 | +8.97 ± 0.09 |
+| TF | −46.13 | −0.31 ± 0.12 | −13.52 ± 1.85 | −10.47 ± 0.14 | −10.28 ± 0.16 |
+
+nMAD before → after [arcsec], cross-elevation / elevation: A1 6.3 → 3.1 / 4.9 → 3.1;
+A2 21.2 → 20.3 / 24.6 → 22.9; B 5.4 → 3.3 / 6.2 → 2.3; C 4.7 → 3.0 / 4.3 → 2.6. Adding
+rotator shapes (cos R, sin R, cos 2R, sin 2R per axis) brings cross-elevation to 2.1 (B) and
+2.2 (C).
+
+- CA, IA and NPAE are degenerate over E = 20–85 deg: A1's large values nearly cancel at
+  typical elevations. AN and AW are well determined; AW is about 6 arcsec too large in A1,
+  A2 and B and 4 in C, the azimuth pattern in the maps.
+- TF: about −10.4 arcsec in B and C, not in A1. The 2026-02-17 fit absorbed the then
+  uncorrected Trim pointing in TF; with the collimation offset it double-counts. The v24
+  LUT moves that pointing back into the model (`astrometry/lut_v24_pointing`: ΔTF +12.0),
+  so after v24 TF should return near its loaded value. Two separate fits; not yet checked
+  on v24 data.
+- C against B: IE +9.0 vs −0.4, CA −15.2 vs −13.2 arcsec; the constants moved across the
+  shutdown.
+
+![Elevation error vs azimuth by epoch](figures/el_error_az_epochs.png)
+
+**Signed rotation** (`code/signed_rotation.py`, run `20261217_signed_rotation`, batch):
+RubinTV's offsets recomputed from each `visit_summary` (raw WCS from `createInitialSkyWcs`,
+flipX False, on R22_S11). On 20261215 it reproduces RubinTV's ΔRA and ΔDec within 0.03
+arcsec (16th–84th percentile). Visit summaries exist only from 20261029 (embargo retention;
+none in `/repo/main`), so 9,666 exposures, all in C. Median signed ΔRot −8.1 arcsec; about
+−100 arcsec at rotator −80 to −60 deg (largest at low elevation), 0 to +20 arcsec for
+|R| < 30 deg, about −30 arcsec at +60 to +80 deg.
+
+Batch: the first signed-rotation jobs died on a `run.json` race (parallel `study_run`) and a
+missing-collection error; fixed (`--out`, collection fallback) and resubmitted.

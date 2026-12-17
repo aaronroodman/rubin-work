@@ -14,7 +14,7 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 from matplotlib.backends.backend_pdf import PdfPages  # noqa: E402
 
-from pointing_heatmaps import AZ_EDGES, EL_EDGES, ROT_EDGES, binned, heat, text_page  # noqa: E402
+from pointing_heatmaps import AZ_EDGES, EL_EDGES, ROT_EDGES, binned, heat  # noqa: E402
 from rubinwork.common import study_run  # noqa: E402
 from rubinwork.common.utils import nmad  # noqa: E402
 from rubinwork.products import catalog  # noqa: E402
@@ -31,6 +31,22 @@ EVENTS = [("2026-02-17", "model fit loaded"), ("2026-04-19", "S-matrix normaliza
           ("2026-05-21", "MTAOS collOffset on"), ("2026-06-01", "collOffset signs fixed")]
 
 
+def text_page(pdf, title, paras, mono=None):
+    import textwrap
+    fig = plt.figure(figsize=(W, H))
+    fig.text(0.06, 0.94, title, fontsize=17, weight="bold", va="top")
+    y = 0.885
+    for p in paras:
+        txt = (textwrap.fill(p[2:], 118, initial_indent="•  ", subsequent_indent="    ")
+               if p.startswith("- ") else textwrap.fill(p, 120))
+        fig.text(0.06, y, txt, fontsize=10.5, va="top")
+        y -= 0.0215 * (txt.count("\n") + 1) + 0.016
+    if mono:
+        fig.text(0.07, y, mono, fontsize=9.5, va="top", family="monospace")
+    pdf.savefig(fig)
+    plt.close(fig)
+
+
 def signed_rotation():
     files = glob.glob(str(SIGNED_RUN / "signed_rotation_*.parquet"))
     if not files:
@@ -41,7 +57,9 @@ def signed_rotation():
 
 def maps_page(pdf, data, col, label, title, xcol, xedges, xlabel, lim, cmap="RdBu_r",
               vmin=None):
-    fig, axes = plt.subplots(1, len(data), figsize=(W * 1.9, H * 0.55))
+    fig, axes = plt.subplots(1, len(data), figsize=(W * 0.5 * (len(data) + 0.8), H * 0.55),
+                             squeeze=False)
+    axes = axes[0]
     for ax, (ep, v) in zip(axes, data.items()):
         med, cnt = binned(v, col, xcol, xedges)
         heat(ax, med, xedges, EL_EDGES, -lim if vmin is None else vmin, lim, cmap,
@@ -68,7 +86,8 @@ def main():
     allv = pd.concat(data.values())
 
     def cell_lim(cols, q=99):
-        meds = [binned(v, c, x, e)[0] for v in data.values() for c in cols
+        # A2's uncorrected Trim pointing would set the range for all; leave it out.
+        meds = [binned(v, c, x, e)[0] for ep, v in data.items() if ep != "A2" for c in cols
                 for x, e in (("az360", AZ_EDGES), ("rotator_angle_deg", ROT_EDGES))]
         return np.nanpercentile(np.abs(np.concatenate([m.ravel() for m in meds])), q)
     lim = cell_lim(["pointing_dxel_arcsec", "pointing_del_arcsec"])
@@ -92,11 +111,12 @@ def main():
             "sin E + ΔAW cos A sin E and r_el = -ΔIE + ΔTF cos E + ΔAN cos A - ΔAW sin A, "
             "fit to both axes at once with a Huber robust fit. CA, IA and NPAE are partly "
             "degenerate over E = 20-85 deg; AN and AW are the best determined.",
-            "Term changes [arcsec] (error from the robust fit, statistical only):",
-            "\n".join(tab),
             f"Signed rotation (Butler recomputation of RubinTV's ΔRot on R22_S11): "
-            f"{int(have_sr.sum())} of {len(allv)} exposures so far.",
-        ])
+            f"{int(have_sr.sum())} of {len(allv)} exposures; the visit summaries it needs "
+            "exist only from 2026-10-29 (embargo retention). Colour ranges: 1-99 percentile "
+            "of cell medians in A1, B and C; A2 saturates.",
+            "Term changes [arcsec] (error from the robust fit, statistical only):",
+        ], mono="\n".join(tab))
 
         fig, ax = plt.subplots(figsize=(W * 1.4, H * 0.6))
         h = va.visits((20250401, 20261217), columns=["pointing_dxel_arcsec",
@@ -175,7 +195,9 @@ def main():
                           f"Median {label} [arcsec], each epoch's own TPOINT fit, vs "
                           f"elevation and {xlabel.split(' [')[0]}", xcol, xedges, xlabel, rlim)
         if have_sr.any():
-            sdata = {ep: v[v.bt_delta_rot_signed_arcsec.notna()] for ep, v in data.items()}
+            # Visit summaries survive only in the embargo repository's retention window.
+            sdata = {ep: v[v.bt_delta_rot_signed_arcsec.notna()] for ep, v in data.items()
+                     if v.bt_delta_rot_signed_arcsec.notna().sum() > 100}
             slim = np.percentile(np.abs(allv.bt_delta_rot_signed_arcsec.dropna()), 97)
             for xcol, xedges, xlabel in (("rotator_angle_deg", ROT_EDGES,
                                           "camera rotator angle [deg]"),
