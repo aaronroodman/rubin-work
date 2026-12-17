@@ -7,7 +7,7 @@ answer: 'Adopted the polynomial fit to binned cell slopes, cells of 140 pairs or
 uses:
   bounce_aba: d14s-batoid-22_12@20261206
   fitted_smatrix: sparse_with22@20261114
-  visit_pairs_lut: v23post-2step@20261216, v23post-cells-extrap140@20261217, v23post-cells-extrap@20261217, v23post-cells-m2cam@20261216, v23post-cells@20261216, v23post-el10_10-rot5_5@20261216, v23post-el10_8-rot5_5@20261216, v23post-el22_12-rot5_5@20261216, v23post-wf10_8@20261216
+  visit_pairs_lut: v23post-2step@20261216, v23post-cells-extrap140@20261217, v23post-cells-extrap@20261217, v23post-cells-m2cam@20261216, v23post-cells5_5-extrap140@20261217, v23post-cells@20261216, v23post-el10_10-rot5_5@20261216, v23post-el10_8-rot5_5@20261216, v23post-el22_12-rot5_5@20261216, v23post-wf10_8@20261216
 started: 2026-12-16
 ---
 
@@ -31,6 +31,36 @@ check. It loses at 50-60 deg over all rotator angles (0.042 against 0.010 arcsec
 non-repeatability the bounce tests also show.
 
 ## Log
+
+### 2026-12-17 — Camera-only ΔLUT (5/5 elevation pairs) tested: worse
+
+Aaron asked whether to change only the Camera LUT, with the elevation pairs also in Camera
+5/5. Tested as `visit_pairs_lut v23post-cells5_5-extrap140@20261217`: cell fit, both pair
+kinds in Camera 5/5, M2 ΔLUT fixed at zero (`m2_fixed`), cells as in `v23post-cells-extrap140`.
+
+Median AOS FWHM left (score.py measure):
+
+| | v23post-cells-extrap140 (arcsec) | Camera only, 5/5 (arcsec) |
+|---|---|---|
+| elevation pairs | 0.0408 | 0.0765 |
+| rotator pairs | 0.1185 | 0.1177 |
+| elevation pairs, all rotator, at 30 deg El | 0.017 | 0.076 |
+| elevation pairs, all rotator, at 40 deg El | 0.015 | 0.084 |
+| elevation pairs, all rotator, at 50 deg El | 0.024 | 0.067 |
+
+The M2 ΔLUT is small in DOF but not in wavefront. At 30 deg El it is −79 µm in M2 dx and
++36 µm in M2 dz, and alone makes 0.42 arcsec of AOS FWHM. Dropping it with the Camera fit
+kept leaves 0.405 arcsec at 30 deg.
+
+In 5/5 the Camera takes up only what the corner sensors see of the M2 motion:
+
+- Cam dz loses its El dependence (−5 against −39 µm at 30 deg). M2 dz and Cam dz move
+  together in focus, so the 22/12 pair (+36, −39 µm) is largely invisible as focus.
+- Cam dx grows by −85 µm at 30 deg.
+
+The rest of M2's field pattern stays uncorrected. This repeats the `v23post-2step` result
+(0.049 / 0.034 arcsec at 30 / 40 deg against 0.018 / 0.022), where M2 came out near zero.
+Kept: the M2 ΔLUT stays.
 
 ### 2026-12-17 — cut at 140 pairs: v23post-cells-extrap140 adopted
 
