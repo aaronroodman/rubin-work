@@ -580,7 +580,7 @@ def build(variant, build=None, overwrite=False):
         f"Source: rubin-work visit_pairs_lut {variant}@{build},",
         f"  {REPO_URL}"])
     if label:
-        write_lut_override(out / f"laser_rotation_elevation_{label}.yaml", candidate, [
+        write_lut_override(out / f"laser_rotation_elevation_plus_visit_pairs_{label}.yaml", candidate, [
             f"Hexapod LUT {label}: LUT v23 (laser_rotation_elevation_v23.yaml, = ts_config_mttcs "
             f"{config['base_lut_tag']} _init.yaml) plus a",
             f"Delta LUT from science-visit pairs, day_obs {lo}-{hi}: per-cell slopes in",
