@@ -464,6 +464,49 @@ def write_csc_config(path, candidate, base_tag, header):
     path.write_text(new)
 
 
+def write_delta_lut(path, delta_coeffs, base, candidate, header):
+    """The ΔLUT alone, in the CSC's ``elevation_rotation_coeffs`` layout.
+
+    Per hexapod, per CSC axis (x, y, z, u, v, w), ``c[i][j]`` of Σ c_ij El^i RotAng^j (El,
+    RotAng in deg; µm for x, y, z, deg for u, v, w), zero where no term was fit, and the
+    errors (square root of the covariance diagonal). Checked: base + ΔLUT is the candidate.
+    """
+    out = [f"# {h}" for h in header]
+    doc = {}
+    for hexa, sub in SUBCONFIG.items():
+        coeffs, errs = [], []
+        for axis in hexapod_lut.AXES:
+            d = delta_coeffs[(delta_coeffs.hexapod == hexa) & (delta_coeffs.axis == axis)]
+            shape = (int(d.i.max()) + 1, int(d.j.max()) + 1) if len(d) else (1, 1)
+            c, e = np.zeros(shape), np.zeros(shape)
+            for r in d.itertuples():
+                c[r.i, r.j], e[r.i, r.j] = r.coeff, r.err
+            coeffs.append(c)
+            errs.append(e)
+        doc[sub] = (coeffs, errs)
+    for sub, (coeffs, errs) in doc.items():
+        out.append(f"{sub}:")
+        for key, arrs in (("elevation_rotation_coeffs", coeffs),
+                          ("elevation_rotation_coeff_errors", errs)):
+            out.append(f"  {key}:")
+            for axis, a in zip(hexapod_lut.AXES, arrs):
+                rows = [", ".join(f"{x:.9e}" for x in row) for row in a]
+                out.append(f"    # axis {axis}")
+                out.append("    - [" + ",\n       ".join(f"[{r}]" for r in rows) + "]")
+    path.write_text("\n".join(out) + "\n")
+    back = yaml.safe_load(path.read_text())
+    for sub in SUBCONFIG.values():
+        for k, axis in enumerate(hexapod_lut.AXES):
+            c0 = np.asarray(base[sub]["elevation_rotation_coeffs"][k], float)
+            d = np.asarray(back[sub]["elevation_rotation_coeffs"][k], float)
+            want = np.asarray(candidate[sub]["elevation_rotation_coeffs"][k], float)
+            shape = np.maximum.reduce([c0.shape, d.shape, want.shape])
+
+            def pad(x):
+                return np.pad(x, [(0, shape[0] - x.shape[0]), (0, shape[1] - x.shape[1])])
+            assert np.allclose(pad(c0) + pad(d), pad(want), rtol=1e-8, atol=1e-12), (sub, axis)
+
+
 def build(variant, build=None, overwrite=False):
     """Compute one variant and write its build directory and manifest."""
     build = build or datetime.datetime.now(datetime.UTC).strftime("%Y%m%d")
@@ -494,6 +537,20 @@ def build(variant, build=None, overwrite=False):
         *fill_note,
         f"Source: rubin-work visit_pairs_lut {variant}@{build},",
         f"  {REPO_URL}"])
+    write_delta_lut(out / "delta_lut.yaml", tables["delta_coeffs"],
+                    hexapod_lut.load_config(tag=config["base_lut_tag"]), candidate, [
+        f"Delta LUT alone (not added to any LUT): visit_pairs_lut {variant}@{build},",
+        f"  {REPO_URL}",
+        "Per hexapod and CSC axis (x, y, z, u, v, w): Delta(El, RotAng) = sum_ij c[i][j] "
+        "El^i RotAng^j,",
+        "El and RotAng in deg; x, y, z in um, u, v, w in deg (the CSC's "
+        "elevation_rotation_coeffs layout).",
+        f"Delta = 0 at elevation {config['anchor'][0]:g} deg, rotator "
+        f"{config['anchor'][1]:g} deg (c[0][0] set for that). Zero where no term was fit.",
+        f"New LUT = ts_config_mttcs {config['base_lut_tag']} elevation_rotation_coeffs + "
+        "these (MTHexapod_v7_init.yaml).",
+        "elevation_rotation_coeff_errors: square root of the fit covariance diagonal, "
+        "same units."])
     manifest.write(out, product=reader.PRODUCT, variant=variant, build=build,
                    config=config, inputs=inputs)
     return out
