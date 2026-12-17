@@ -29,7 +29,8 @@ from rubinwork.products.fitted_smatrix import reader as fsm_reader  # noqa: E402
 from rubinwork.thermal_focus import lib as tf_lib  # noqa: E402
 
 DLUT = ("v23post-cells-extrap140", "20261217")
-MEASURE = "v23post-wf10_8"   # pairs with the 10/8 need of every pair, for the check
+# Visit pairs with the DOF correction required at both visits, 10 hexapod DOF / 8 modes.
+MEASURE = "v23post-wf10_8"
 FWHM_CONFIG = "d14s-batoid-22_12"  # bounce_aba variant whose DZ setup the score uses
 EPOCHS = {"v23pre": (20251209, 20260418), "v23post": (20260420, 20261114)}
 EPOCH_COLOR = {"v23pre": "#1B9E77", "v23post": "#D62728"}
@@ -98,9 +99,9 @@ def consecutive_visits():
     hi = max(b for _, b in EPOCHS.values())
     vis = value_added.visits(day_obs_range=(lo, hi), columns=["visit_id", "day_obs", "seq_num"])
     vis = value_added.join_consdb(vis, groups=("meta", "iq"))
-    need = ["obs_start_mjd", "altitude_deg", "rotator_angle_deg"]
-    sci = vis[vis["img_type"] == "science"].dropna(subset=need).copy()
-    for c in need + ["psf_sigma_median"]:
+    cols = ["obs_start_mjd", "altitude_deg", "rotator_angle_deg"]
+    sci = vis[vis["img_type"] == "science"].dropna(subset=cols).copy()
+    for c in cols + ["psf_sigma_median"]:
         sci[c] = pd.to_numeric(sci[c], errors="coerce").astype(float)
     sci = sci[~sci.day_obs.isin(DROP_NIGHTS)].sort_values(["day_obs", "obs_start_mjd"])
     sci["epoch"] = ""
@@ -136,6 +137,46 @@ def text_page(pdf, title, lines, mono=None):
         fig.text(0.05, 0.40, mono, fontsize=8, va="top", family="monospace")
     pdf.savefig(fig)
     plt.close(fig)
+
+
+CHECK_NOTE = (
+    "Measured: the change, between the two visits of a pair, in the DOF correction required "
+    "(the corner-sensor deviation recovered into DOF plus the Trim, against the v23 LUT; "
+    "10 hexapod DOF / 8 modes). It holds the LUT error over the move, everything else that "
+    "changed, and measurement noise (the floor near 0.09 arcsec). Predicted: δDOF from the "
+    "ΔLUT, the LUT error alone. Measured − predicted: what is left after taking δDOF out "
+    "pair by pair. If the prediction is right, sqrt(measured² − residual²) (dashed) equals "
+    "it.")
+
+
+def check_panel(ax, v, title):
+    x = 0.5 * (v.d_angle_lo + v.d_angle_hi)
+    ax.plot(x, v.median_fwhm_meas, "o-", color="#2A6FDB",
+            label="measured change in DOF correction required")
+    ax.plot(x, v.median_fwhm_resid, "s-", color="#7B3FA0", label="measured − predicted δDOF")
+    ax.plot(x, v.median_fwhm_pred, "^-", color="#D62728", label="predicted δDOF (ΔLUT)")
+    ax.plot(x, v.explained_quadrature, "k--", lw=1,
+            label="sqrt(measured² − residual²) of the medians")
+    ax.set_xlabel("Δangle = sqrt(ΔEl² + ΔRot²) (deg)")
+    ax.set_ylabel("median AOS FWHM (arcsec)")
+    ax.set_title(title, fontsize=10.5)
+    ax.grid(color="0.92")
+    ax.legend(fontsize=7.5, frameon=False)
+
+
+def heat_panel(fig, ax, t, xmax, ymax, title):
+    h = ax.hist2d(t.d_angle_deg, t.d_aos_fwhm, bins=[np.linspace(0, xmax, 90),
+                                                     np.linspace(0, ymax, 70)],
+                  norm=LogNorm(), cmap="viridis")
+    mid, q = binned(t.d_angle_deg.to_numpy(), t.d_aos_fwhm.to_numpy(),
+                    np.linspace(0, xmax, 40))
+    ax.plot(mid, q[50], "w-", lw=1.6, label="median")
+    ax.plot(mid, q[90], "w--", lw=1.2, label="90th percentile")
+    ax.set_xlabel("Δangle = sqrt(ΔEl² + ΔRot²) (deg)")
+    ax.set_ylabel("ΔAOS FWHM (arcsec)")
+    ax.set_title(title, fontsize=10.5)
+    ax.legend(fontsize=8, frameon=False, labelcolor="w")
+    fig.colorbar(h[3], ax=ax).set_label("slews per cell")
 
 
 def binned(x, y, edges, qs=(50, 90)):
@@ -205,7 +246,8 @@ def main():
     summ = pd.DataFrame(rows)
     summ.to_csv(run.path / "summary.csv", index=False, float_format="%.4g")
 
-    # Check against data: measured change in need (10/8) over the visit pairs, with and
+    # Check against data: the measured change in DOF correction required (10/8) over the
+    # visit pairs (need_dof in the product tables), with and
     # without the predicted δDOF taken out.
     p = vpl.load_table("pairs", MEASURE)
     e1, t1 = p.el_1_deg.to_numpy(), p.rot_1_deg.to_numpy()
@@ -217,8 +259,8 @@ def main():
                      fwhm_meas=F.fwhm(meas[ok]), fwhm_resid=F.fwhm(meas[ok] - pred[ok]),
                      fwhm_pred=F.fwhm(pred[ok]))
     vrows = []
-    for kind in ("elevation", "rotator"):
-        q = p[p.kind == kind]
+    for kind in ("elevation", "rotator", "all"):
+        q = p if kind == "all" else p[p.kind == kind]
         edges = np.array([0, 2.5, 5, 7.5, 10, 15, 20, 30, 45, 90.0])
         for lo, hi in zip(edges[:-1], edges[1:]):
             m = (q.d_angle_deg >= lo) & (q.d_angle_deg < hi)
@@ -252,11 +294,49 @@ def main():
             "arcsec) already includes the blur, so cost = FWHM − sqrt(FWHM² − ΔAOS²).",
             f"Errors: {N_DRAWS} draws of the ΔLUT coefficients from the fit covariance "
             "(short-gap slews). Check: visit pairs (visit_pairs_lut v23post-wf10_8, 10/8 "
-            "need), AOS FWHM of the measured change in need with and without δDOF taken out.",
+            "DOF correction required), AOS FWHM of the measured change in DOF correction "
+            "required, with and without δDOF taken out.",
         ], mono="Per epoch (AOS FWHM in arcsec; frac: fraction of slews):\n"
            + summ.round(4).to_string(index=False)
            + "\n\nCheck on visit pairs (median AOS FWHM, arcsec):\n"
            + val.round(3).to_string(index=False))
+
+        # Summary of the effects, v23post
+        g = s[s.short_gap]
+        xmax, ymax = pct(g.d_angle_deg, 99.5), pct(g.d_aos_fwhm, 99.5)
+        t = g[g.epoch == "v23post"]
+        r = summ[(summ.epoch == "v23post") & (summ.slews == "gap < 10 min")].iloc[0]
+        fig = plt.figure(figsize=(11, 8.5))
+        fig.suptitle("Summary, v23post, consecutive science visits < 10 min apart: the LUT "
+                     "error over each slew", fontsize=12)
+        ax1 = fig.add_axes([0.06, 0.55, 0.40, 0.36])
+        heat_panel(fig, ax1, t, xmax, ymax, "ΔAOS FWHM of the LUT error vs. Δangle")
+        ax2 = fig.add_axes([0.58, 0.55, 0.38, 0.36])
+        ax2.hist(t.d_angle_deg, np.linspace(0, xmax, 90), color="#D62728", alpha=0.8)
+        ax2.set_yscale("log")
+        ax2.set_xlabel("Δangle = sqrt(ΔEl² + ΔRot²) (deg)")
+        ax2.set_ylabel("slews per bin")
+        ax2.set_title(f"Δangle of the {len(t):,} slews: median {t.d_angle_deg.median():.1f} "
+                      f"deg, 90% {np.percentile(t.d_angle_deg, 90):.1f} deg", fontsize=10.5)
+        ax3 = fig.add_axes([0.06, 0.12, 0.40, 0.33])
+        check_panel(ax3, val[val.kind == "all"], "Check: all visit pairs (elevation and "
+                    "rotator), v23post")
+        fig.text(0.53, 0.43, "\n".join([
+            f"ΔAOS FWHM per slew: median {r.median_d_aos_fwhm:.3f} ± {r.median_err:.3f} "
+            f"arcsec,",
+            f"90th percentile {r.p90_d_aos_fwhm:.3f} ± {r.p90_err:.3f}, 99th "
+            f"{r.p99_d_aos_fwhm:.2f} arcsec;",
+            f"{100 * r.frac_gt_0p1:.1f}% of slews above 0.1 arcsec.",
+            "",
+            f"Delivered-FWHM cost (measured FWHM, median {r.median_fwhm_2:.2f} arcsec):",
+            f"median {r.median_cost:.4f}, 90th percentile {r.p90_cost:.4f} arcsec.",
+            "",
+            "ΔAOS FWHM: AOS FWHM of δDOF = ΔLUT(El₂, Rot₂) − ΔLUT(El₁, Rot₁),",
+            f"10 hexapod DOF, ΔLUT = {DLUT[0]}@{DLUT[1]}.",
+        ]), fontsize=9.5, va="top")
+        fig.text(0.53, 0.20, CHECK_NOTE, fontsize=8, va="top", wrap=True)
+        pdf.savefig(fig)
+        plt.close(fig)
 
         # Histograms
         fig, axes = plt.subplots(1, 2, figsize=(11, 4.8))
@@ -283,18 +363,8 @@ def main():
         xmax, ymax = pct(g.d_angle_deg, 99.5), pct(g.d_aos_fwhm, 99.5)
         edges = np.linspace(0, xmax, 40)
         for ax, e in zip(axes, EPOCHS):
-            t = g[g.epoch == e]
-            h = ax.hist2d(t.d_angle_deg, t.d_aos_fwhm, bins=[np.linspace(0, xmax, 90),
-                                                               np.linspace(0, ymax, 70)],
-                          norm=LogNorm(), cmap="viridis")
-            mid, q = binned(t.d_angle_deg.to_numpy(), t.d_aos_fwhm.to_numpy(), edges)
-            ax.plot(mid, q[50], "w-", lw=1.6, label="median")
-            ax.plot(mid, q[90], "w--", lw=1.2, label="90th percentile")
-            ax.set_xlabel("Δangle = sqrt(ΔEl² + ΔRot²) (deg)")
-            ax.set_title(f"ΔAOS FWHM vs. Δangle, {e}, gap < 10 min", fontsize=11)
-            ax.legend(fontsize=8, frameon=False, labelcolor="w")
-            fig.colorbar(h[3], ax=ax).set_label("slews per cell")
-        axes[0].set_ylabel("ΔAOS FWHM (arcsec)")
+            heat_panel(fig, ax, g[g.epoch == e], xmax, ymax,
+                       f"ΔAOS FWHM vs. Δangle, {e}, gap < 10 min")
         fig.tight_layout()
         pdf.savefig(fig)
         plt.close(fig)
@@ -349,22 +419,12 @@ def main():
         plt.close(fig)
 
         # Check on the visit pairs
-        fig, axes = plt.subplots(1, 2, figsize=(11, 4.8), sharey=True)
-        for ax, kind in zip(axes, ("elevation", "rotator")):
-            v = val[val.kind == kind]
-            x = 0.5 * (v.d_angle_lo + v.d_angle_hi)
-            ax.plot(x, v.median_fwhm_meas, "o-", color="#2A6FDB", label="measured change in need")
-            ax.plot(x, v.median_fwhm_resid, "s-", color="#7B3FA0",
-                    label="measured − predicted δDOF")
-            ax.plot(x, v.median_fwhm_pred, "^-", color="#D62728", label="predicted δDOF")
-            ax.plot(x, v.explained_quadrature, "k--", lw=1,
-                    label="sqrt(measured² − residual²) of the medians")
-            ax.set_xlabel("Δangle (deg)")
-            ax.set_title(f"{kind} pairs, v23post (10/8 need): median AOS FWHM", fontsize=11)
-            ax.grid(color="0.92")
-            ax.legend(fontsize=8, frameon=False)
-        axes[0].set_ylabel("AOS FWHM (arcsec)")
-        fig.tight_layout()
+        fig, axes = plt.subplots(1, 3, figsize=(11, 4.8), sharey=True)
+        for ax, kind in zip(axes, ("elevation", "rotator", "all")):
+            check_panel(ax, val[val.kind == kind],
+                        f"{'all' if kind == 'all' else kind} visit pairs, v23post")
+        fig.text(0.5, 0.005, CHECK_NOTE, ha="center", va="bottom", fontsize=7.5, wrap=True)
+        fig.tight_layout(rect=(0, 0.08, 1, 1))
         pdf.savefig(fig)
         plt.close(fig)
     print(summ.round(4).to_string(index=False))
