@@ -410,6 +410,10 @@ def compute(variant):
     return tables, candidate, config, inputs
 
 
+#: Where the code and the analysis behind a build live, for the CSC configuration comment.
+REPO_URL = "https://github.com/aaronroodman/rubin-work"
+
+
 def write_csc_config(path, candidate, base_tag, header):
     """The hexapod CSC's ``MTHexapod/v7/_init.yaml`` at ``base_tag``, its two
     ``elevation_rotation_coeffs`` blocks replaced by ``candidate``'s; every other line as
@@ -488,7 +492,8 @@ def build(variant, build=None, overwrite=False):
         f"Delta LUT = 0 at elevation {config['anchor'][0]:g} deg, rotator "
         f"{config['anchor'][1]:g} deg. M2: elevation terms only.",
         *fill_note,
-        f"Source: rubin-work visit_pairs_lut {variant}@{build}."])
+        f"Source: rubin-work visit_pairs_lut {variant}@{build},",
+        f"  {REPO_URL}"])
     manifest.write(out, product=reader.PRODUCT, variant=variant, build=build,
                    config=config, inputs=inputs)
     return out
