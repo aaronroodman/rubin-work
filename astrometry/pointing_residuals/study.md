@@ -121,3 +121,42 @@ none in `/repo/main`), so 9,666 exposures, all in C. Median signed ΔRot −8.1 
 
 Batch: the first signed-rotation jobs died on a `run.json` race (parallel `study_run`) and a
 missing-collection error; fixed (`--out`, collection fallback) and resubmitted.
+
+### 2026-12-17 — epoch C before and after; drift over time
+
+`pointing_epochs.pdf` rebuilt (run `20261217_epoch_report`, 19 pages;
+`code/epoch_c_and_trends.py`).
+
+**Epoch C before and after** (9,666 exposures with signed ΔRot), median and nMAD [arcsec]:
+cross-elevation −14.5, 4.6 → +0.0, 3.1 (TPOINT fit); elevation −15.2, 4.1 → +0.1, 2.5;
+signed ΔRot −8.1, 33.2 → −0.0, 14.3 after a rotator fit, (1, cos R, sin R, cos 2R, sin 2R)
+× (1, cos E), which is not a TPOINT term. Maps against (El, Az) and (El, Rot) and
+histograms are in the PDF.
+
+**Drift.** The error is split into an optics part, the Trim's pointing (20 arcsec/mm ×
+Mᵀ·Trim; corrected by MTAOS in B and C, not in A1), and a mount-and-model part, the error
+with the optics part corrected in every epoch. Nightly medians over A1, B and C (104
+nights), Huber slopes [arcsec per 100 days]:
+
+| quantity | slope | Pearson r | Spearman rho |
+|---|---|---|---|
+| cross-elevation, as measured | −4.10 ± 0.31 | −0.81 | −0.82 |
+| elevation, as measured | −5.15 ± 0.28 | −0.87 | −0.81 |
+| cross-elevation, mount part | −3.52 ± 0.26 | −0.80 | −0.80 |
+| elevation, mount part | −3.79 ± 0.33 | −0.74 | −0.61 |
+
+- Within each epoch the mount-part cross-elevation slope is −3.11 ± 2.70 (A1),
+  −5.32 ± 3.32 (B), −3.08 ± 3.00 (C): consistent with a steady drift. Elevation gives
+  +3.49 ± 3.28, −7.18 ± 4.90, +3.91 ± 2.94: steps between epochs, not a steady drift.
+- Per-night TPOINT fits of the mount part (NPAE fixed at 0, nights with ≥ 150 exposures,
+  94 nights) put the drift in the constants: ΔCA −3.93 ± 0.37 and ΔIE +4.21 ± 0.32 arcsec
+  per 100 days; ΔAW +0.65 ± 0.14, ΔIA, ΔAN and ΔTF consistent with no trend.
+- Not temperature: nightly mount-part error against TMA truss temperature, Pearson r +0.08
+  (cross-elevation) and −0.03 (elevation), n = 103 nights.
+- The optics part's elevation "slope" (−28.0 ± 1.3 arcsec per 100 days) is the step at the
+  2026-04-19 normalization change, not a trend.
+- So a slow drift in CA (cross-elevation), steady within epochs, fits a mount settling;
+  IE moves in steps across the shutdowns. Three epochs with gaps cannot separate a drift
+  from steps cleanly.
+
+![Pointing error vs date](figures/trend_vs_date.png)

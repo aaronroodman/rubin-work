@@ -1,4 +1,5 @@
-"""Pointing-model errors by epoch: maps, TPOINT fits, residuals, signed rotation. One PDF.
+"""Pointing-model errors by epoch: maps, TPOINT fits, residuals, signed rotation, epoch C
+before/after, trends over A1, B and C. One PDF.
 
 Epochs as in ``tpoint_fit.EPOCHS``. Reads the value-added ``pointing`` group, ConsDB
 pointing, and this study's ``signed_rotation`` run (signed ΔRot from the Butler).
@@ -20,6 +21,7 @@ from rubinwork.common.utils import nmad  # noqa: E402
 from rubinwork.products import catalog  # noqa: E402
 from rubinwork.products.value_added import reader as va  # noqa: E402
 from tpoint_fit import EPOCHS, MODEL, TERMS, fit, load  # noqa: E402
+from epoch_c_and_trends import c_histograms, c_summary_pages, trend_pages  # noqa: E402
 import statsmodels.api as sm  # noqa: E402
 from rubinwork.products.lut_astrometry.builders.build import (  # noqa: E402
     MTAOS_COLLIMATION_DOF, _git_yaml)
@@ -145,6 +147,8 @@ def main():
         pdf.savefig(fig)
         plt.close(fig)
 
+        nightly, night_terms, trend_lines = trend_pages(pdf, data)
+
         # Sign test: with no collimation offset applied, r should follow (+ca, -ce) of the
         # offset MTAOS would have sent for the Trim in force.
         mat = np.asarray(_git_yaml("v0.24.4", "MTAOS/v14/_init.yaml")
@@ -177,6 +181,9 @@ def main():
         fig.tight_layout()
         pdf.savefig(fig)
         plt.close(fig)
+
+        vc = c_summary_pages(pdf, data["C"])
+        c_histograms(pdf, vc)
 
         for col, label in (("pointing_dxel_arcsec", "cross-elevation error ΔA cos E"),
                            ("pointing_del_arcsec", "elevation error ΔE")):
@@ -217,6 +224,10 @@ def main():
                      "n_signed_rot": int(v.bt_delta_rot_signed_arcsec.notna().sum()),
                      "median_signed_rot": v.bt_delta_rot_signed_arcsec.median()})
     pd.DataFrame(rows).to_csv(run.path / "epoch_summary.csv", index=False, float_format="%.4g")
+    nightly.to_csv(run.path / "nightly_medians.csv", float_format="%.4g")
+    night_terms.to_csv(run.path / "night_terms.csv", float_format="%.4g")
+    (run.path / "trends.txt").write_text("\n".join(trend_lines) + "\n")
+    print("\n".join(trend_lines))
     run.write()
     print(f"wrote {run.path}")
     print(pd.DataFrame(rows)[["epoch", "n", "nmad_xel_before", "nmad_xel_after", "nmad_el_before",
