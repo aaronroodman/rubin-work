@@ -282,7 +282,18 @@ def compute(variant):
                 out[dof] = (coef, cov_n, summary, terms, theta)
             return out
 
-        m2_fit = fit_hexapod("m2", cell_table[cell_table.kind == "elevation"])
+        if vc.get("m2_fixed"):
+            # Camera only: M2 keeps the base LUT (ΔLUT zero).
+            m2_fit = {}
+            for ai, axis in enumerate(hexapod_lut.AXES):
+                if axis in AXIS_DOF["m2"]:
+                    c0 = np.asarray(base["m2_config"]["elevation_rotation_coeffs"][ai], float)
+                    t = axis_terms("m2", axis, c0)
+                    z = np.zeros(len(t))
+                    m2_fit[AXIS_DOF["m2"][axis]] = (z, np.zeros((len(t), len(t))),
+                                                    {"m2_fixed": True}, t, z)
+        else:
+            m2_fit = fit_hexapod("m2", cell_table[cell_table.kind == "elevation"])
         if vc.get("m2_to_camera"):
             # The M2 ΔLUT is elevation-only, so what the 22/12 elevation pairs put on M2
             # beyond it (its rotator dependence) is handed to the Camera: per elevation

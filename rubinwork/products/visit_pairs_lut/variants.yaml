@@ -133,6 +133,25 @@ variants:
       min_pairs: 50
       fill: {min_pairs: 141, copy_wide: {25: 20}}   # fill cells of <= 140 pairs
 
+  v23post-cells5_5-extrap140:
+    description: >-
+      Camera only: as v23post-cells-extrap140, but the elevation pairs also in Camera
+      hexapod 5 DOF / 5 modes (the Trim on the 22 DOF projected), and the M2 ΔLUT fixed
+      at zero, so the Camera takes up what M2 did.
+    day_obs: [20260420, 20261114]
+    elevation_scheme: {dof_set: camera_hexapod_5, n_modes: 5}
+    rotator_scheme: {dof_set: camera_hexapod_5, n_modes: 5}
+    fit_space: cells
+    m2_fixed: true
+    camera_extra_terms: {z: [[0, 1]]}
+    cells:   # [deg]; cells need min_pairs pairs
+      el_edges: [25, 35, 45, 55, 65, 75, 85]
+      rot_range: [-80, 80]
+      elevation_rot_cell_deg: 20
+      rotator_rot_cells: {25: [-80, -40, 0, 80], 35: 20, 45: 10}
+      min_pairs: 50
+      fill: {min_pairs: 141, copy_wide: {25: 20}}   # fill cells of <= 140 pairs
+
   v23post-cells-m2cam:
     description: >-
       As v23post-cells, but M2's leftover is handed to the Camera: M2 (elevation-only) is
