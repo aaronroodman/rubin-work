@@ -148,12 +148,13 @@ def add_figure(slide, name, left_in=0.3, top_in=1.0, width_in=9.4, replace=True)
     return pic
 
 
-def add_caption(slide, text, top_in, left_in=0.45, width_in=9.1, size_pt=12):
+def add_caption(slide, text, top_in, left_in=0.45, width_in=9.1, size_pt=12,
+                height_in=0.35):
     for shape in list(slide.shapes):
         if shape.name == "caption":  # redraft
             shape._element.getparent().remove(shape._element)
     box = slide.shapes.add_textbox(Inches(left_in), Inches(top_in), Inches(width_in),
-                                   Inches(0.35))
+                                   Inches(height_in))
     box.name = "caption"
     box.text_frame.word_wrap = True
     run = box.text_frame.paragraphs[0].add_run()
@@ -455,7 +456,7 @@ def fit_body(slide, left, top, width, height):
 
 
 def figure_slide(slide, fig, caption, notes, title=None, width_in=8.6, top_in=0.98,
-                 caption_top=None, size_pt=13, max_bottom_in=4.5):
+                 caption_top=None, size_pt=13, max_bottom_in=4.5, caption_height_in=0.35):
     """Figure centred under the title, caption below; shrunk to end by max_bottom_in."""
     from PIL import Image
 
@@ -470,7 +471,7 @@ def figure_slide(slide, fig, caption, notes, title=None, width_in=8.6, top_in=0.
     remove_named(slide, "caption")
     if caption:
         add_caption(slide, caption, top_in=caption_top, left_in=0.7, width_in=8.6,
-                    size_pt=size_pt)
+                    size_pt=size_pt, height_in=caption_height_in)
     add_notes(slide, notes)
 
 
@@ -1040,7 +1041,8 @@ def s_pairs_grid(slide):
             "elevation pairs; rotator cells: 49,901 of the 49,947 rotator pairs, the 14,615 "
             "passing both cuts in both. Grey: |RotAng| > 79.5 deg, beyond every science "
             "visit. Source: make_figures.py fig_fit_cells."),
-        title="ΔLUT Fit: the Cells", width_in=9.4, max_bottom_in=4.05)
+        title="ΔLUT Fit:  Elevation,Rotator Cells", width_in=9.4, top_in=1.28,
+        max_bottom_in=4.35, caption_top=4.47)
 
 
 def s_lut_decisions(slide):
@@ -1423,14 +1425,16 @@ def s_pairs_10_vs_22(slide):
         "slide). Source: aos/dlut_fit_method/code/mode_iq.py."))
 
 
-def fig_left_caption_right(slide, fig, title, caption, notes, width_in=7.0):
+def fig_left_caption_right(slide, fig, title, caption, notes, width_in=7.0,
+                           caption_height_in=0.35):
     """Figure on the left under the title, caption in a column on the right."""
     keep_brief_and_drop_body(slide)
     set_title(slide, title)
     remove_named(slide, "caption")
     add_figure(slide, fig, left_in=0.15, top_in=0.98, width_in=width_in)
     left = 0.15 + width_in + 0.1
-    add_caption(slide, caption, top_in=1.15, left_in=left, width_in=9.85 - left, size_pt=11)
+    add_caption(slide, caption, top_in=1.15, left_in=left, width_in=9.85 - left, size_pt=11,
+                height_in=caption_height_in)
     add_notes(slide, notes)
 
 
@@ -1445,32 +1449,33 @@ CELLS_NOTE = ("Cells: visit_pairs_lut v23post-cells@20261216 table cells. Per ce
 
 def s_cells_cam_el(slide):
     fig_left_caption_right(
-        slide, "fig_cells_cam_el.png", "ΔLUT Fit: Camera vs. Elevation",
-        "Points: step 1, the El slopes of the elevation-pair cells (22/12), chained head to "
-        "tail from 0 at 70 deg, one colour per band of mean RotAng.\n\nLines: step 2, the "
+        slide, "fig_cells_cam_el.png", "ΔLUT Fit: Camera Hexapod DOF vs. Elevation",
+        "Points: the El slopes of the elevation-pair cells (22/12), chained head to "
+        "tail from 0 at 70 deg, one color per band of mean RotAng.\n\nLines: the "
         "ΔLUT fit at the band's mean RotAng, also 0 at 70 deg.",
-        VPL_NOTE + CELLS_NOTE)
+        VPL_NOTE + CELLS_NOTE, caption_height_in=1.4)
 
 
 def s_cells_m2_el(slide):
     fig_left_caption_right(
-        slide, "fig_cells_m2_el.png", "ΔLUT Fit: M2 vs. Elevation",
-        "As the previous slide, for the M2 hexapod.\n\nThe M2 ΔLUT has elevation terms "
-        "only, so one line serves every band. The bands spread by up to 150 µm in M2 dx at "
-        "30 deg; handing that spread to the Camera did not improve the fit.",
+        slide, "fig_cells_m2_el.png", "ΔLUT Fit: M2 Hexapod DOF vs. Elevation",
+        "The M2 ΔLUT only has elevation terms, so one line serves every range of Camera "
+        "Rotator. \n\nThe remaining variation in Camera Rotator Angle is a feature of the "
+        "22 DOF, 12 vmode SVD decomposition, and since the M2 Hexapod LUT does not depend "
+        "on Rotator, this extra variation is ignored. ",
         VPL_NOTE + CELLS_NOTE + "Transfer test: aos/dlut_fit_method run "
         "20261216_m2_to_camera; median AOS FWHM left for the elevation pairs 0.044 arcsec "
-        "without, 0.043-0.048 with.")
+        "without, 0.043-0.048 with.", caption_height_in=1.95)
 
 
 def s_cells_cam_rot(slide):
     fig_left_caption_right(
-        slide, "fig_cells_cam_rot.png", "ΔLUT Fit: Camera vs. Rotator Angle",
-        "Points: step 1, the RotAng slopes of the rotator-pair cells (Camera 5/5), chained "
-        "head to tail from 0 at RotAng 0, one colour per band of mean El.\n\nLines: step 2, "
-        "the ΔLUT fit at the band's mean El, also 0 at RotAng 0.\n\nGrey: beyond 79.5 deg, "
-        "the largest rotator angle of any science visit.",
-        VPL_NOTE + CELLS_NOTE)
+        slide, "fig_cells_cam_rot.png", "ΔLUT Fit: Camera Hexapod DOF vs. Rotator Angle",
+        "Points: the RotAng slopes of the rotator-pair cells (Camera 5/5), chained "
+        "head to tail from 0 at RotAng 0, one color per band of mean El.\n\nLines: "
+        "the ΔLUT fit at the band's mean El, also 0 at RotAng 0.\n\nGrey: no data beyond "
+        "|RotAng| of 79.5 deg",
+        VPL_NOTE + CELLS_NOTE, caption_height_in=1.95)
 
 
 def s_dlut_cam_maps(slide):
@@ -1493,25 +1498,27 @@ def s_dlut_m2(slide):
         title="ΔLUT: M2 Hexapod", width_in=9.4, max_bottom_in=4.75)
 
 
-def lut_map_slide(name, label):
+def lut_map_slide(name, label, spell="color", cap_h=0.54):
+    """Aaron's edit of 2026-12-16 respelled dz, dx, dy only; rx, ry keep his text."""
     def draft(slide):
         keep_brief_and_drop_body(slide)
         figure_slide(
             slide, f"fig_lut_map_cam_{name}.png",
-            "v23 LUT (left) and v23 + ΔLUT (right), on one colour scale. Grey: beyond "
+            f"v23 LUT (left) and v23 + ΔLUT (right), on one {spell} scale. Grey: beyond "
             "79.5 deg, the largest rotator angle of any science visit.",
             VPL_NOTE + "v23: ts_config_mttcs v0.24.2 camera elevation_rotation_coeffs, no "
             "filter offset; v23 + ΔLUT is the build's lut_candidate.yaml. Colour scale from "
             "|rotator| ≤ 79.5 deg. Source: make_figures.py fig_lut_cam_maps.",
-            title=f"Proposed LUT: {label}", width_in=9.4, max_bottom_in=4.6)
+            title=f"Proposed LUT: {label}", width_in=9.4, max_bottom_in=4.6,
+            caption_height_in=cap_h)
     return draft
 
 
 s_lut_cam_dz = lut_map_slide("dz", "Cam dz")
 s_lut_cam_dx = lut_map_slide("dx", "Cam dx")
 s_lut_cam_dy = lut_map_slide("dy", "Cam dy")
-s_lut_cam_rx = lut_map_slide("rx", "Cam rx")
-s_lut_cam_ry = lut_map_slide("ry", "Cam ry")
+s_lut_cam_rx = lut_map_slide("rx", "Cam rx", "colour", 0.35)
+s_lut_cam_ry = lut_map_slide("ry", "Cam ry", "colour", 0.35)
 
 
 def s_lut_m2(slide):
@@ -1533,13 +1540,12 @@ ORDER = ["title", "intro", "bounce_samples", "bounce_z7", "bounce_dz_sequence",
          "pairs_m2modes_epochs", "cmp_cam", "cmp_m2hex", "cmp_m1m3", "cmp_m2modes",
          "pairs_scheme_fwhm", "lut_decisions", "dlut_fit_method", "pairs_grid",
          "cells_cam_el", "cells_m2_el", "cells_cam_rot", "dlut_cam_maps", "dlut_m2",
-         "lut_cam_dz", "lut_cam_dx", "lut_cam_dy", "lut_cam_rx", "lut_cam_ry", "lut_m2",
-         "pairs_10_8", "pairs_10_vs_22", "installation",
-         # Superseded by the slides above (2026-12-16); kept at the end for Aaron to drop.
-         "pairs_rot_by_el", "pairs_rot_by_el2", "m2_by_rot", "model_2d_proj", "model_2d",
-         "model_2d_cam2", "model_2d_m2a", "model_2d_m2b", "lut_v24"]
+         "lut_cam_dz", "lut_cam_dx", "lut_cam_dy", "lut_cam_rx", "lut_cam_ry", "lut_m2"]
+# Aaron dropped the last twelve slides on 2026-12-16.
 OBSOLETE = ["old_elev_vs_bounce", "old_rot_vs_bounce", "old_proposed", "old_coeffs",
-            "fits_compared"]
+            "fits_compared", "pairs_10_8", "pairs_10_vs_22", "installation",
+            "pairs_rot_by_el", "pairs_rot_by_el2", "m2_by_rot", "model_2d_proj", "model_2d",
+            "model_2d_cam2", "model_2d_m2a", "model_2d_m2b", "lut_v24"]
 # Tags for the 21-slide deck of 2026-12-15, applied once to an untagged deck.
 FIRST_TAGS = ["title", "intro", "bounce_samples", "bounce_z7", "bounce_dz_sequence",
               "bounce_aba", "bounce_dz17", "bounce_state", "bounce_cam", "bounce_fwhm",
@@ -1572,6 +1578,7 @@ DRAFTED = {"intro": slide_02_introduction, "bounce_samples": slide_03_bounce_sam
            "dlut_cam_maps": s_dlut_cam_maps, "dlut_m2": s_dlut_m2, "lut_cam_dz": s_lut_cam_dz,
            "lut_cam_dx": s_lut_cam_dx, "lut_cam_dy": s_lut_cam_dy, "lut_cam_rx": s_lut_cam_rx,
            "lut_cam_ry": s_lut_cam_ry, "lut_m2": s_lut_m2}
+DRAFTED = {k: v for k, v in DRAFTED.items() if k not in OBSOLETE}
 
 
 def delete_slide(prs, slide):

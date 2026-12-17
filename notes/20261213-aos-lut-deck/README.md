@@ -1,6 +1,6 @@
 # AOS LUT slide deck
 
-> **Status:** draft, round 7 (46 slides); only `installation` is left to revamp · **Last updated:** 2026-12-15
+> **Status:** draft, round 8 (44 slides, ending at `lut_m2`) · **Last updated:** 2026-12-16
 
 The deck proposing a new Camera hexapod look-up table (LUT) from the bounce tests and the
 science-visit pairs. `aos_lut_deck.pptx` is on Aaron's Rubin template; his slide briefs
@@ -55,9 +55,6 @@ Order and tags: `ORDER` in `build_deck.py`.
 | cells_cam_el, cells_m2_el, cells_cam_rot | step 1 (cell slopes chained head to tail per band) with step 2 (the ΔLUT at the band mean) on top; five DOF per slide, dz dx dy over rx ry | `cells_figure` |
 | dlut_cam_maps, dlut_m2 | the ΔLUT: five Camera maps; five M2 lines | `fig_dlut_cam_maps`, `fig_dlut_m2` |
 | lut_cam_dz … lut_cam_ry, lut_m2 | proposed LUT: v23 and v23 + ΔLUT maps per Camera DOF (one colour scale); M2 lines overlaid | `fig_lut_cam_maps`, `fig_lut_m2` |
-| pairs_10_8 | the 10 hexapod DOF / 8 modes recovery, its singular values | `fitted_smatrix sparse_with22`, `visit_pairs_lut v23post-el10_8-rot5_5` |
-| pairs_rot_by_el … lut_v24 (after installation) | superseded by the slides above on 2026-12-16; kept at the end for Aaron to drop | — |
-| pairs_10_vs_22 | ΔLUT from 10/10 and 10/8 elevation pairs against 22/12, as AOS FWHM | the three `visit_pairs_lut` variants, `mode_iq.py` |
 
 ## Decisions
 
@@ -121,6 +118,9 @@ Order and tags: `ORDER` in `build_deck.py`.
 
 ## Next
 
+- Aaron dropped slides 45–56 (2026-12-16): `pairs_10_8`, `pairs_10_vs_22`,
+  `installation` and the superseded ΔLUT slides; all are in OBSOLETE. His title and caption
+  edits to slides 33–36 and 39–41 are in `build_deck.py`.
 - Slide 33 `fits_compared` dropped (Aaron, 2026-12-16; OBSOLETE). Transfer of M2's
   leftover to the Camera (`v23post-cells-m2cam`) tested and not adopted.
 - Cell-slope ΔLUT adopted (Aaron, 2026-12-16): `visit_pairs_lut v23post-cells@20261216`,
@@ -130,7 +130,6 @@ Order and tags: `ORDER` in `build_deck.py`.
   left: 0.044 arcsec (elevation pairs) and 0.125 (rotator pairs), against 0.050 and 0.134
   for the per-pair fit. The 50–60 deg loss over all rotator angles (0.042 against 0.010
   arcsec) Aaron reads as the bounce-test non-repeatability (thermal or TMA hysteresis).
-- Revamp slide `installation` (Aaron's item 16).
 - ΔLUT anchored at (70 deg, 0 deg) (Aaron, 2026-12-15); rotator pairs in Camera 5/5, the
   elevation pairs in 22/12; Cam dz elevation terms only (5/5 rotator pairs: < 25 µm).
   `visit_pairs_lut v23post-el22_12-rot5_5@20261216`. The earlier variant name
