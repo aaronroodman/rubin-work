@@ -74,6 +74,7 @@ Size is the total of the current build's files, or of the latest build when none
 | giant_donuts | `v402s_fitc` | 20261118 | 20261118 | 2026-11-18 | 1 | 2,994.8 |
 | guider_moments | `v4` |  | nights/20260712 | 2026-10-24 | 9 | 127.4 |
 | guider_streaks | `v1` |  | nights/20260326 | 2026-12-14 | 159 | 34.2 |
+| lut_astrometry | `v24-cells-extrap140` | 20261217 | 20261217 | 2026-12-17 | 1 | 0.1 |
 | miw | `d12-A_50_34_i` | 20261025 | 20261025 | 2026-10-25 | 2 | 1,877.3 |
 | miw | `d12-A_50_34_i_5rot` | 20261025 | 20261025 | 2026-10-25 | 3 | 1,869.6 |
 | miw | `d12-A_50_50_i_rbr` | 20261028 | 20261028 | 2026-10-28 | 1 | 1,876.9 |

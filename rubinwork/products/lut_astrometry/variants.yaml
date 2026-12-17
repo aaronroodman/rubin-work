@@ -1,0 +1,25 @@
+# lut_astrometry variants: one per (base LUT, new LUT) pair. Grids in deg; field points
+# in OCS (batoid at rotator angle 0, where ts_ofc applies the hexapod DOF).
+defaults:
+  base_lut_tag: v0.24.2                # ts_config_mttcs tag of the base LUT (v23)
+  base_lut_file: MTHexapod/v7/_init.yaml
+  mtaos_tag: v0.24.4                   # ts_config_mttcs tag of the deployed MTAOS matrix
+  mtaos_file: MTAOS/v14/_init.yaml
+  band: r
+  wavelength_nm: 622.0
+  el_grid: [25.0, 80.0, 5.0]           # start, stop (inclusive), step [deg]
+  rot_grid: [-80.0, 80.0, 10.0]        # camera rotator angle [deg]
+  field_deg: [-1.0, 0.0, 1.0]          # 3x3 grid of OCS field angles [deg]
+  nrad: 12                             # pupil rings and spokes per ring for the centroid
+  naz: 36
+  plate_scale_arcsec_per_mm: 20.0      # as MTAOS uses for collOffset
+  # Sensitivity steps per hexapod DOF (µm, or deg for Rx, Ry): small and linear.
+  sens_step: {dz: 50.0, dx: 100.0, dy: 100.0, rx: 0.01, ry: 0.01}
+
+variants:
+  v24-cells-extrap140:
+    description: >-
+      v23 LUT (ts_config_mttcs v0.24.2) to v24, the visit_pairs_lut v23post-cells-extrap140
+      candidate: the image displacement of the ΔLUT on a 3x3 field grid, r band.
+    new_lut: {product: visit_pairs_lut, variant: v23post-cells-extrap140, build: '20261217',
+              file: MTHexapod_v7_init.yaml}
