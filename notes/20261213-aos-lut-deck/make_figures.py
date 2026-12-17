@@ -1154,7 +1154,7 @@ def fig_rot_by_el2():
 
 
 # ---- the ΔLUT in the hexapod polynomial basis (visit_pairs_lut product) ----
-VPL_VARIANT = "v23post-cells-extrap"
+VPL_VARIANT = "v23post-cells-extrap140"
 CAM_AXIS = {5: "z", 6: "x", 7: "y", 8: "u", 9: "v"}
 HEX_AXIS = {**{d - 5: a for d, a in CAM_AXIS.items()}, **CAM_AXIS}
 
@@ -2006,7 +2006,7 @@ def fig_cell_method():
     print(out)
 
 
-DIRECT_PDF = STUDY / "dlut_direct/20261217_compare/dlut_direct.pdf"
+DIRECT_PDF = STUDY / "dlut_direct/20261217_compare_cells_extrap140/dlut_direct.pdf"
 
 
 def fig_dlut_direct_pages():

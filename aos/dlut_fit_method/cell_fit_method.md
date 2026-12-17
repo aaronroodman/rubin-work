@@ -1,6 +1,6 @@
 # ΔLUT from binned cell slopes: method
 
-Status: adopted 2026-12-16; product `visit_pairs_lut` variant `v23post-cells-extrap` (sparse cells filled, 2026-12-17).
+Status: adopted 2026-12-16; product `visit_pairs_lut` variant `v23post-cells-extrap140` (sparse cells filled, 2026-12-17).
 
 The change to the hexapod look-up table (ΔLUT) is fit in two steps: a robust slope in each
 cell of mean elevation (El) × mean camera rotator angle (RotAng), then the slopes of the
@@ -93,6 +93,22 @@ Median AOS FWHM left (`score.py`, run `20261217_score`): 0.0418 arcsec for the e
 pairs, from 0.0443; 0.1266 for the rotator pairs, from 0.1252. No scored point gets worse by
 more than 0.004 arcsec. The rotator floors fall: Cam dx 4.1 to 3.5 µm per deg, Cam dy 6.8 to
 3.9.
+
+### Cut at 140 pairs (`v23post-cells-extrap140`, adopted)
+
+Aaron raised the cut to cells with 140 pairs or fewer, to fill the El 25–35 deg, RotAng −80
+to −60 deg elevation cell (140 pairs). Copied cells are kept as they are. That also fills an
+elevation cell at El 75–85 deg, RotAng 0–20 deg (135 pairs) and four more rotator edge
+cells. Results:
+
+- Cam dy at El 25 deg, RotAng −80 deg: 2355 µm with the 100-pair cut, 2107 µm now.
+- Median AOS FWHM left: 0.0408 arcsec for the elevation pairs and 0.1185 for the rotator
+  pairs, against 0.0418 and 0.1266 with the 100-pair cut.
+- The rotator pairs at RotAng +60 deg improve by up to 0.019 arcsec, and those at −60 deg
+  lose up to 0.019 arcsec.
+
+Each build writes `MTHexapod_v7_init.yaml`, the ts_config_mttcs file with these
+coefficients.
 
 ## M2's leftover to the Camera (`v23post-cells-m2cam`)
 

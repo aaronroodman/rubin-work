@@ -941,11 +941,11 @@ def s_pairs_schemes(slide):
         "Δneed = need(visit 2) − need(visit 1). Per-bin and epoch slides: study runs "
         "20261209 (elevation_pairs 22/12, rotator_pairs cam_5_5), each finding its own "
         "pairs, so a pair passing both cuts is in both. ΔLUT fit: visit_pairs_lut "
-        "v23post-cells-extrap@20261217, which also uses such a pair in both sets (49,947 = 35,332 "
+        "v23post-cells-extrap140@20261217, which also uses such a pair in both sets (49,947 = 35,332 "
         "+ 14,615 rotator pairs)."))
 
 
-DLUT_BUILD = ("v23post-cells-extrap", "20261217")
+DLUT_BUILD = ("v23post-cells-extrap140", "20261217")
 
 
 def floors_note():
@@ -978,7 +978,7 @@ def polynomial_terms_note():
             el = {i for i, j in t if j == 0}
             extra = sorted(x for x in t if x[1] > 0)
             desc = (f"m ≤ {max(el)} with n = 0, plus " + ", ".join(
-                f"({i}, {j}), linear in RotAng" if (i, j) == (0, 1)
+                f"m = {i}, n = {j}, linear in RotAng" if (i, j) == (0, 1)
                 else f"({i}, {j})" for i, j in extra))
         who = ("Cam " if hexa == "camera" else "M2 ") + names[axis]
         groups.setdefault(desc, []).append(who)
@@ -1079,14 +1079,14 @@ def s_pairs_grid(slide):
     figure_slide(
         slide, "fig_fit_cells.png",
         "Numbers: pairs per cell (at least 50). +: the cell's mean El and RotAng, where the "
-        "polynomial's slope is taken. Hatched (◇): cells with < 100 pairs, filled by linear "
+        "polynomial's slope is taken. Hatched (◇): cells with ≤ 140 pairs, filled by linear "
         "extrapolation of the nearest full cells. Dotted (×): wide rotator cells below 35 "
         "deg copied into 20-deg cells.", (
-            VPL_NOTE + "Cells: visit_pairs_lut v23post-cells-extrap@20261217 table cells (Cam dx "
-            "shown; other DOF the same cells). Elevation cells: 101,962 of the 102,311 "
-            "elevation pairs; rotator cells: 49,719 of the 49,947 rotator pairs, the 14,615 "
+            VPL_NOTE + "Cells: visit_pairs_lut v23post-cells-extrap140@20261217 table cells (Cam dx "
+            "shown; other DOF the same cells). Elevation cells: 101,687 of the 102,311 "
+            "elevation pairs; rotator cells: 49,454 of the 49,947 rotator pairs, the 14,615 "
             "passing both cuts in both (cells replaced by extrapolation not counted). "
-            "Extrapolated slope: line through the two nearest cells with ≥ 100 pairs at their "
+            "Extrapolated slope: line through the two nearest cells with > 140 pairs at their "
             "mean angles, at the cell centre, error propagated from the two. Copied: the wide "
             "cell's slope, error × sqrt(number of copies), so the copies weigh as the one "
             "cell. rubinwork.visit_pairs.fill_cells, copy_wide_cells. Grey: |RotAng| > 79.5 deg, beyond every science "
@@ -1124,7 +1124,7 @@ def s_m2_by_rot(slide):
         "rotator angle. The M2 ΔLUT has elevation terms only (dashed), but the 22/12 M2 "
         "decenter and tilt depend on rotator angle: M2 dx at 30 deg runs from −150 to "
         "−30 µm across the bands.", (
-            "visit_pairs_lut v23post-cells-extrap@20261217 elevation pairs (22/12, "
+            "visit_pairs_lut v23post-cells-extrap140@20261217 elevation pairs (22/12, "
             "102,311). Per band of mean rotator angle (deg: -90 to -30, -30 to -5, -5 to "
             "20, 20 to 90), Huber slopes of DOF₂ − DOF₁ on ΔEl (and ΔRot) in bins of mean "
             "elevation, formal errors, chained from 0 at 70 deg. Black: all rotator angles. "
@@ -1247,7 +1247,7 @@ def s_cmp_m2modes(slide):
 
 
 ROT_BY_EL_NOTE = (
-    "visit_pairs_lut v23post-cells-extrap@20261217 rotator pairs (Camera 5/5): all 49,947 pairs "
+    "visit_pairs_lut v23post-cells-extrap140@20261217 rotator pairs (Camera 5/5): all 49,947 pairs "
     "passing the rotator cut, the 14,615 also passing the elevation cut included. Cells of "
     "these plots: 10 deg of mean rotator (20 deg below 45 deg elevation) x 10 deg of mean "
     "elevation, at least 50 pairs; per cell a Huber fit of DOF₂ − DOF₁ on ΔRot and ΔEl, "
@@ -1276,15 +1276,15 @@ def s_pairs_rot_by_el2(slide):
                  ROT_BY_EL_NOTE + "Source: make_figures.py fig_rot_by_el2.",
                  title="Visit Pairs: Rotator Curves by Elevation (2)")
 
-VPL_NOTE = ("ΔLUT from the visit_pairs_lut product, variant v23post-cells-extrap@20261217: v23 "
+VPL_NOTE = ("ΔLUT from the visit_pairs_lut product, variant v23post-cells-extrap140@20261217: v23 "
             "post elevation pairs in 22/12 and rotator pairs in Camera 5/5 (Trim on the 22 "
             "DOF projected), 60 nights. Per cell of mean elevation x mean rotator angle a "
             "Huber slope with night-clustered errors; per axis the slopes of the MTHexapod "
             "polynomial c_ij e^i t^j fit to the cell slopes, weights 1/(σ² + floor²), one "
             "floor per slope kind for chi2/dof = 1. Terms: those of each v23 axis (Cam x, y "
             "4x6; u 4x7; v 4x5); Cam z elevation terms and a linear rotator term; M2 "
-            "elevation powers 1-4. Sparse cells filled before the fit: cells with fewer "
-            "than 100 pairs, or none, replaced by a linear extrapolation of the two nearest "
+            "elevation powers 1-4. Sparse cells filled before the fit: cells with 140 "
+            "pairs or fewer, or none, replaced by a linear extrapolation of the two nearest "
             "full cells; the wide rotator cells at 25-35 deg copied into 20-deg cells. The "
             "constant makes Δ = 0 at 70 deg elevation, 0 deg rotator. Method study: "
             "aos/dlut_fit_method. ")
@@ -1491,7 +1491,7 @@ def fig_left_caption_right(slide, fig, title, caption, notes, width_in=7.0,
     add_notes(slide, notes)
 
 
-CELLS_NOTE = ("Cells: visit_pairs_lut v23post-cells-extrap@20261217 table cells. Per cell a Huber "
+CELLS_NOTE = ("Cells: visit_pairs_lut v23post-cells-extrap140@20261217 table cells. Per cell a Huber "
               "fit of DOF₂ − DOF₁ on [1, ΔEl, ΔRot], night-clustered errors, at least 50 pairs. "
               "Chained: slopes integrated across the cells of a band from the anchor, errors "
               "in quadrature; a cell centre is shown only if every cell between it and the "
@@ -1598,7 +1598,7 @@ def small_title(slide, size_pt):
             run.font.size = Pt(size_pt)
 
 
-DIRECT_NOTE = ("aos/dlut_direct run 20261217_compare, dlut_direct.pdf (visit_dof d14s-22_12 and "
+DIRECT_NOTE = ("aos/dlut_direct run 20261217_compare_cells_extrap140, dlut_direct.pdf (visit_dof d14s-22_12 and "
                "dlut_maps @20261217): per science visit need = R(Dev) + Π(Trim + ΔLUT), 22/12, "
                "median per 5 deg El x 10 deg RotAng bin (≥ 30 visits) less the bin centred on "
                "(70, 0) deg; M2 dz, Cam dz less the thermal-LUT prediction. Source: "
