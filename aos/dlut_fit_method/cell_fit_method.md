@@ -107,7 +107,8 @@ cells. Results:
 - The rotator pairs at RotAng +60 deg improve by up to 0.019 arcsec, and those at −60 deg
   lose up to 0.019 arcsec.
 
-Each build writes `MTHexapod_v7_init.yaml`, the ts_config_mttcs file with these
+Each build writes `MTHexapod_v7_init_LUTv24.yaml` (LUT v24; v7 is the CSC's configuration
+schema), the ts_config_mttcs file with these
 coefficients.
 
 ## M2's leftover to the Camera (`v23post-cells-m2cam`)

@@ -421,6 +421,12 @@ def compute(variant):
     return tables, candidate, config, inputs
 
 
+def csc_config_name(lut_label=None):
+    """File name of the CSC configuration in a build: ``MTHexapod/v7/_init.yaml`` of
+    ts_config_mttcs (v7 is the CSC's configuration schema), plus the LUT version if set."""
+    return f"MTHexapod_v7_init_LUT{lut_label}.yaml" if lut_label else "MTHexapod_v7_init.yaml"
+
+
 #: Where the code and the analysis behind a build live, for the CSC configuration comment.
 REPO_URL = "https://github.com/aaronroodman/rubin-work"
 
@@ -538,8 +544,12 @@ def build(variant, build=None, overwrite=False):
     fill = (config.get("cells") or {}).get("fill")
     fill_note = [f"Cells with {int(fill['min_pairs']) - 1} pairs or fewer: linear "
                  "extrapolation of the two nearest full cells."] if fill else []
-    write_csc_config(out / "MTHexapod_v7_init.yaml", candidate, config["base_lut_tag"], [
-        f"elevation_rotation_coeffs: ts_config_mttcs {config['base_lut_tag']} (v23) plus a",
+    label = config.get("lut_label")
+    csc_name = csc_config_name(label)
+    write_csc_config(out / csc_name, candidate, config["base_lut_tag"], [
+        (f"Hexapod LUT {label}: elevation_rotation_coeffs = " if label else
+         "elevation_rotation_coeffs: ") + f"ts_config_mttcs {config['base_lut_tag']} (LUT v23) "
+        "plus a",
         f"Delta LUT from science-visit pairs, day_obs {lo}-{hi}: per-cell slopes in",
         "elevation and camera rotator angle (elevation pairs in 22 DOF / 12 modes, rotator",
         "pairs in Camera hexapod 5 DOF / 5 modes), the polynomial's slopes fit to them;",
@@ -559,7 +569,7 @@ def build(variant, build=None, overwrite=False):
         f"Delta = 0 at elevation {config['anchor'][0]:g} deg, rotator "
         f"{config['anchor'][1]:g} deg (c[0][0] set for that). Zero where no term was fit.",
         f"New LUT = ts_config_mttcs {config['base_lut_tag']} elevation_rotation_coeffs + "
-        "these (MTHexapod_v7_init.yaml).",
+        f"these ({csc_name}).",
         "elevation_rotation_coeff_errors: square root of the fit covariance diagonal, "
         "same units."])
     manifest.write(out, product=reader.PRODUCT, variant=variant, build=build,

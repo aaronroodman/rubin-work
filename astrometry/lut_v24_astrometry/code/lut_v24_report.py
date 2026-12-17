@@ -56,7 +56,7 @@ def main():
     with PdfPages(run.path / "lut_v24_astrometry.pdf") as pdf:
         text_page(pdf, "v23 -> v24 hexapod LUT: astrometric and pointing change (batoid)", [
             f"Product lut_astrometry {VARIANT}@{BUILD}. New LUT: visit_pairs_lut "
-            "v23post-cells-extrap140@20261217 (MTHexapod_v7_init.yaml). Base: ts_config_mttcs "
+            "v23post-cells-extrap140@20261217 (MTHexapod_v7_init_LUTv24.yaml). Base: ts_config_mttcs "
             f"{cfg['base_lut_tag']} (v23). Only elevation_rotation_coeffs differ.",
             "",
             "Method. The ΔLUT is evaluated on elevation 25-80 deg (5 deg steps) x camera "

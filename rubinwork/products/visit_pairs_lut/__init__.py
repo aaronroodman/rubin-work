@@ -44,7 +44,8 @@ none, replaced by a linear extrapolation of the two nearest full cells; table ``
 column ``source`` says which (``measured``, ``copied``, ``extrapolated``).
 
 The build also holds ``lut_candidate.yaml``, the base LUT's elevation_rotation_coeffs
-with the change added, and ``MTHexapod_v7_init.yaml``, the hexapod CSC configuration of
+with the change added, and ``MTHexapod_v7_init.yaml`` (``MTHexapod_v7_init_LUT<label>.yaml``
+with a ``lut_label``), the hexapod CSC configuration of
 ts_config_mttcs at the base tag with those coefficients in place, every other line as
 there.
 ``delta_lut.yaml`` is the change alone, with its errors, in the same per-axis layout.

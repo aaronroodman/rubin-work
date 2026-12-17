@@ -22,4 +22,4 @@ variants:
       v23 LUT (ts_config_mttcs v0.24.2) to v24, the visit_pairs_lut v23post-cells-extrap140
       candidate: the image displacement of the ΔLUT on a 3x3 field grid, r band.
     new_lut: {product: visit_pairs_lut, variant: v23post-cells-extrap140, build: '20261217',
-              file: MTHexapod_v7_init.yaml}
+              file: MTHexapod_v7_init_LUTv24.yaml}

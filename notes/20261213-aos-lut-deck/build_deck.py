@@ -1577,7 +1577,7 @@ def lut_map_slide(name, label, spell="color", cap_h=0.54):
             f"v23 LUT (left) and v23 + ΔLUT (right), on one {spell} scale. Grey: beyond "
             "79.5 deg, the largest rotator angle of any science visit.",
             VPL_NOTE + "v23: ts_config_mttcs v0.24.2 camera elevation_rotation_coeffs, no "
-            "filter offset; v23 + ΔLUT is the build's lut_candidate.yaml (in ts_config_mttcs form: MTHexapod_v7_init.yaml). Colour scale from "
+            "filter offset; v23 + ΔLUT is the build's lut_candidate.yaml (in ts_config_mttcs form: MTHexapod_v7_init_LUTv24.yaml). Colour scale from "
             "|rotator| ≤ 79.5 deg. Source: make_figures.py fig_lut_cam_maps.",
             title=f"Proposed LUT: {label}", width_in=9.4, max_bottom_in=4.6,
             caption_height_in=cap_h)

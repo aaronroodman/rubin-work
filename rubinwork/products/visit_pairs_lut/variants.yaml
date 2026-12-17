@@ -120,6 +120,7 @@ variants:
       filled by the linear extrapolation (Aaron, 2026-12-17), which adds the El 25-35 deg,
       RotAng -80 to -60 deg elevation cell (140 pairs). The copied wide rotator cells
       at 25-35 deg are kept.
+    lut_label: v24   # the proposed hexapod LUT version, in the CSC file name and header
     day_obs: [20260420, 20261114]
     elevation_scheme: {dof_set: standard_22, n_modes: 12}
     rotator_scheme: {dof_set: camera_hexapod_5, n_modes: 5}
