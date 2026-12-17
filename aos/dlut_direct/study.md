@@ -5,10 +5,10 @@ status: answered
 question: Does binning each science visit's 22/12 hexapod DOF directly in elevation and camera rotator angle reproduce the ΔLUT from the visit-pair cell fit?
 answer: In Camera 5/5, the binned per-visit ΔLUT matches the v23post-cells ΔLUT to 0.155 arcsec median AOS FWHM, one free constant per DOF (direct alone 0.278); in 22/12, 0.218 against 0.692, with the rotator dependence on M2 dx. Thermal correction takes focus scatter from about 310 to 45 µm.
 uses:
-  dlut_maps: old-22_12@20261217, old-cam5_5@20261217, v23pre-22_12@20261217, v23pre-cam5_5@20261217, v23post-22_12@20261217, v23post-cam5_5@20261217
+  dlut_maps: old-22_12@20261217, old-cam5_5@20261217, v23post-22_12@20261217, v23post-cam5_5@20261217, v23pre-22_12@20261217, v23pre-cam5_5@20261217
   fitted_smatrix: sparse_with22@20261114
   visit_dof: d14s-22_12@20261217, d14s-cam5_5@20261217
-  visit_pairs_lut: v23post-cells@20261216
+  visit_pairs_lut: v23post-cells-extrap@20261217, v23post-cells@20261216
 started: 2026-12-16
 ---
 
@@ -32,6 +32,19 @@ not have. Thermal correction takes the per-visit focus scatter (M2 dz + Cam dz i
 Cam dz in Camera 5/5) from about 310 to 45 µm nMAD within bins.
 
 ## Log
+
+### 2026-12-17 — compare rerun on v23post-cells-extrap
+
+Rerun against `visit_pairs_lut v23post-cells-extrap@20261217`, the cell fit with sparse
+cells filled (run `20261217_compare`). Median AOS FWHM of direct − cell fit, one constant per
+DOF freed, v23post:
+
+| scheme | before (arcsec) | now (arcsec) |
+|---|---|---|
+| Camera 5/5 | 0.155 | 0.155 |
+| 22/12, 10 hexapod DOF | 0.218 | 0.216 |
+
+The filled cells sit where there are few visits, so the comparison barely moves.
 
 ### 2026-12-16 — analysis 1: direct maps against the cell fit
 
