@@ -1079,8 +1079,8 @@ def s_lut_decisions(slide):
         (0, "The bounce tests give interesting results, and their rough agreement with the "
             "science visit pairs tells us we are measuring real effects"),
         (0, "But the bounce tests are not repeatable enough, nor smooth enough in elevation "
-            "(El) or camera rotator angle (RotAng), to use directly. Their poor "
-            "repeatability suggests that the large sample of science visits will at least "
+            "(El) or camera rotator angle (RotAng), to use directly. Their limited "
+            "repeatability suggests that the large sample of science visits will better "
             "integrate over that variability"),
         (0, "The three science-visit-pair epochs also roughly agree; the most recent, v23 "
             "post, appears most reliable"),
