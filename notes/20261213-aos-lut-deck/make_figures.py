@@ -1706,15 +1706,20 @@ def chained_cells(c, x0):
     return mid, v, e
 
 
-def cells_figure(kind, dofs, out_name, title):
+def cells_figure(kind, dofs, out_name, title, absolute=False):
     """Step 1 and step 2 of the ΔLUT cell fit: the cell slopes chained head to tail per band
-    (points), and the fitted ΔLUT anchored the same way at the band's mean angle (lines)."""
+    (points), and the fitted ΔLUT anchored the same way at the band's mean angle (lines).
+
+    ``absolute`` (elevation cells only): both are 0 only at (70 deg, 0 deg). Each band's
+    points are shifted by its value at (70 deg, band mean RotAng), the rotator-pair cell
+    slopes of the 65-75 deg El band chained from 0 at RotAng 0 (error in quadrature); the
+    lines are ΔLUT(El, band mean) − ΔLUT(70, 0)."""
     from matplotlib.lines import Line2D
     from rubinwork.products import visit_pairs_lut as vpl
 
     co, cv = vpl_tables()
-    cells = vpl.load_table("cells", VPL_VARIANT)
-    cells = cells[cells.kind == kind]
+    all_cells = vpl.load_table("cells", VPL_VARIANT)
+    cells = all_cells[all_cells.kind == kind]
     by_el = kind == "elevation"
     band_cols = ["rot_lo", "rot_hi"] if by_el else ["el_lo", "el_hi"]
     bands = sorted({tuple(b) for b in cells[band_cols].to_numpy()})
@@ -1734,12 +1739,19 @@ def cells_figure(kind, dofs, out_name, title):
                 c = c.rename(columns={"rot_lo": "lo", "rot_hi": "hi"})
                 x0, mean = 0.0, float(np.average(c.el, weights=c.n))
             mid, v, e = chained_cells(c, x0)
+            if absolute:
+                rc = all_cells[(all_cells.kind == "rotator") & (all_cells.dof == dof)
+                               & (all_cells.el_lo == 65)]
+                off, off_e = chain_curve(rc.rename(columns={"rot_lo": "lo", "rot_hi": "hi"})
+                                         .assign(quantity="q"), "q", np.array([mean]), 0.0)
+                v, e = v + off[0], np.hypot(e, off_e[0])
             jitter = (b - (len(bands) - 1) / 2) * (0.5 if by_el else 0.8)
             ax.errorbar(mid + jitter, v * scale, e * scale, fmt="o", ms=2.8, lw=0.7,
                         color=color, zorder=3)
             x = np.linspace(mid.min(), mid.max(), 60) if len(mid) > 1 else mid
             if by_el:
-                f = delta_model(co, cv, dof, x, np.full_like(x, mean), e0=x0, t0=mean)[0]
+                f = delta_model(co, cv, dof, x, np.full_like(x, mean), e0=x0,
+                                t0=0.0 if absolute else mean)[0]
             else:
                 f = delta_model(co, cv, dof, np.full_like(x, mean), x, e0=mean, t0=x0)[0]
             ax.plot(x, f * scale, color=color, lw=1.2, zorder=2)
@@ -1754,7 +1766,8 @@ def cells_figure(kind, dofs, out_name, title):
     labels = [f"{word} {b0:g} to {b1:g} deg" for b0, b1 in bands]
     handles += [Line2D([], [], color="0.3", marker="o", ms=3, ls="none"),
                 Line2D([], [], color="0.3", lw=1.2)]
-    labels += ["cell slopes, chained (step 1)", "ΔLUT fit (step 2)"]
+    labels += ["cell slopes, chained (step 1)" + (",\n0 only at (70, 0) deg" if absolute
+                                                   else ""), "ΔLUT fit (step 2)"]
     axes[1, 0].legend(handles, labels, loc="center", fontsize=7.5, frameon=False,
                       title=f"bands of mean {word}", title_fontsize=8.5)
     fig.tight_layout(h_pad=1.2, w_pad=0.8)  # the slide title names the figure
@@ -1766,6 +1779,12 @@ def cells_figure(kind, dofs, out_name, title):
 def fig_cells_cam_el():
     cells_figure("elevation", [5, 6, 7, 8, 9], "fig_cells_cam_el.png",
                  "Camera hexapod vs. elevation, in bands of rotator angle; 0 at 70 deg")
+
+
+def fig_cells_cam_el_abs():
+    cells_figure("elevation", [5, 6, 7, 8, 9], "fig_cells_cam_el_abs.png",
+                 "Camera hexapod vs. elevation, in bands of rotator angle; 0 at (70, 0) deg",
+                 absolute=True)
 
 
 def fig_cells_m2_el():

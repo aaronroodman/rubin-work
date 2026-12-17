@@ -1,6 +1,6 @@
 # AOS LUT slide deck
 
-> **Status:** draft, round 9 (46 slides, ending at `direct_cam_vs_cells`) · **Last updated:** 2026-12-17
+> **Status:** draft, round 10 (47 slides, ending at `direct_cam_vs_cells`) · **Last updated:** 2026-12-17
 
 The deck proposing a new Camera hexapod look-up table (LUT) from the bounce tests and the
 science-visit pairs. `aos_lut_deck.pptx` is on Aaron's Rubin template; his slide briefs
@@ -53,6 +53,7 @@ Order and tags: `ORDER` in `build_deck.py`.
 | pairs_method … pairs_m2modes_epochs | pairs method, need, per-bin fits, chaining, epochs | elevation_pairs and rotator_pairs runs of 20261209 |
 | cmp_cam, _m2hex, _m1m3, _m2modes | v23 post pairs against the FAM bounce, all 22 DOF | as above, plus `bounce_aba` |
 | cells_cam_el, cells_m2_el, cells_cam_rot | step 1 (cell slopes chained head to tail per band) with step 2 (the ΔLUT at the band mean) on top; five DOF per slide, dz dx dy over rx ry | `cells_figure` |
+| cells_cam_el_abs | as cells_cam_el, but 0 only at (70, 0) deg: each band's points shifted by its value at 70 deg from the 65-75 deg rotator cells, lines ΔLUT(El, band mean) − ΔLUT(70, 0) (Aaron, 2026-12-17) | `cells_figure(absolute=True)` |
 | dlut_cam_maps, dlut_m2 | the ΔLUT: five Camera maps; five M2 lines | `fig_dlut_cam_maps`, `fig_dlut_m2` |
 | lut_cam_dz … lut_cam_ry, lut_m2 | proposed LUT: v23 and v23 + ΔLUT maps per Camera DOF (one colour scale); M2 lines overlaid | `fig_lut_cam_maps`, `fig_lut_m2` |
 | direct_cam_epochs, direct_cam_vs_cells | Aaron's two slides (2026-12-17): `aos/dlut_direct` PDF pages 15 and 3, Camera direct ΔLUT by epoch and against the cell fit; title only | `fig_dlut_direct_pages`, `aos/dlut_direct` run 20261216_compare |

@@ -1456,6 +1456,22 @@ def s_cells_cam_el(slide):
         VPL_NOTE + CELLS_NOTE, caption_height_in=1.4)
 
 
+def s_cells_cam_el_abs(slide):
+    """Aaron, 2026-12-17: slide 34 with ΔLUT = 0 only at (70, 0) deg."""
+    fig_left_caption_right(
+        slide, "fig_cells_cam_el_abs.png",
+        "ΔLUT Fit: Camera Hexapod DOF vs. Elevation, 0 at (70, 0)",
+        "As the previous slide, but 0 only at El 70 deg, RotAng 0 deg.\n\nPoints: each "
+        "band's El slopes chained from 70 deg, plus the band's value at 70 deg from the "
+        "RotAng slopes of the 65-75 deg rotator-pair cells, chained from RotAng 0.\n\n"
+        "Lines: the ΔLUT fit at the band's mean RotAng.",
+        VPL_NOTE + CELLS_NOTE + "Offset per band: chain_curve of the rotator cells with "
+        "El 65-75 deg (Camera 5/5) from RotAng 0 to the band's pair-weighted mean RotAng, "
+        "error added in quadrature. Source: make_figures.py fig_cells_cam_el_abs.",
+        caption_height_in=1.95)
+    small_title(slide, 22)
+
+
 def s_cells_m2_el(slide):
     fig_left_caption_right(
         slide, "fig_cells_m2_el.png", "ΔLUT Fit: M2 Hexapod DOF vs. Elevation",
@@ -1573,7 +1589,7 @@ ORDER = ["title", "intro", "bounce_samples", "bounce_z7", "bounce_dz_sequence",
          "pairs_cam_epochs", "pairs_m2hex_epochs", "pairs_m1m3_epochs",
          "pairs_m2modes_epochs", "cmp_cam", "cmp_m2hex", "cmp_m1m3", "cmp_m2modes",
          "pairs_scheme_fwhm", "lut_decisions", "dlut_fit_method", "pairs_grid",
-         "cells_cam_el", "cells_m2_el", "cells_cam_rot", "dlut_cam_maps", "dlut_m2",
+         "cells_cam_el", "cells_cam_el_abs", "cells_m2_el", "cells_cam_rot", "dlut_cam_maps", "dlut_m2",
          "lut_cam_dz", "lut_cam_dx", "lut_cam_dy", "lut_cam_rx", "lut_cam_ry", "lut_m2",
          "direct_cam_epochs", "direct_cam_vs_cells"]
 # Aaron dropped the last twelve slides on 2026-12-16.
@@ -1613,6 +1629,7 @@ DRAFTED = {"intro": slide_02_introduction, "bounce_samples": slide_03_bounce_sam
            "dlut_cam_maps": s_dlut_cam_maps, "dlut_m2": s_dlut_m2, "lut_cam_dz": s_lut_cam_dz,
            "lut_cam_dx": s_lut_cam_dx, "lut_cam_dy": s_lut_cam_dy, "lut_cam_rx": s_lut_cam_rx,
            "lut_cam_ry": s_lut_cam_ry, "lut_m2": s_lut_m2,
+           "cells_cam_el_abs": s_cells_cam_el_abs,
            "direct_cam_epochs": s_direct_cam_epochs,
            "direct_cam_vs_cells": s_direct_cam_vs_cells}
 DRAFTED = {k: v for k, v in DRAFTED.items() if k not in OBSOLETE}
