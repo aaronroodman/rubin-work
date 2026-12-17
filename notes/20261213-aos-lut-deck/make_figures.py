@@ -1966,9 +1966,16 @@ def fig_dlut_direct_pages():
         png = OUT / name
         doc[page - 1].get_pixmap(dpi=200).save(png)
         im = Image.open(png).convert("RGB")
-        box = ImageChops.difference(im, Image.new("RGB", im.size, "white")).getbbox()
-        im.crop(box).save(png)
-        print(png)
+        ink = np.asarray(ImageChops.difference(im, Image.new("RGB", im.size, "white"))
+                         .convert("L")) > 16
+        rows = np.flatnonzero(ink.any(axis=1))
+        # Bands of inked rows split by white gaps; the first is the page's suptitle and the
+        # last its footnote, which the slide title and speaker notes replace.
+        bands = np.split(rows, np.flatnonzero(np.diff(rows) > 20) + 1)
+        top, bottom = bands[1][0], bands[-2][-1] + 1
+        cols = np.flatnonzero(ink[top:bottom].any(axis=0))
+        im.crop((cols[0], top, cols[-1] + 1, bottom)).save(png)
+        print(png, [(b[0], b[-1]) for b in bands])
 
 
 if __name__ == "__main__":

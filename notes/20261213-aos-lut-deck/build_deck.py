@@ -1521,11 +1521,18 @@ s_lut_cam_rx = lut_map_slide("rx", "Cam rx", "colour", 0.35)
 s_lut_cam_ry = lut_map_slide("ry", "Cam ry", "colour", 0.35)
 
 
+def small_title(slide, size_pt):
+    """A long title on one line."""
+    for para in slide.shapes.title.text_frame.paragraphs:
+        for run in para.runs:
+            run.font.size = Pt(size_pt)
+
+
 DIRECT_NOTE = ("aos/dlut_direct run 20261216_compare, dlut_direct.pdf (visit_dof d14s-22_12 and "
                "dlut_maps @20261217): per science visit need = R(Dev) + Π(Trim + ΔLUT), 22/12, "
                "median per 5 deg El x 10 deg RotAng bin (≥ 30 visits) less the bin centred on "
                "(70, 0) deg; M2 dz, Cam dz less the thermal-LUT prediction. Source: "
-               "make_figures.py fig_dlut_direct_pages. ")
+               "make_figures.py fig_dlut_direct_pages (the page with its own title and this footnote cropped). ")
 
 
 def s_direct_cam_epochs(slide):
@@ -1533,7 +1540,8 @@ def s_direct_cam_epochs(slide):
     figure_slide(slide, "fig_direct_cam_epochs.png", None,
                  DIRECT_NOTE + "Page 15: one colour scale per DOF across the three epochs.",
                  title="Direct Measurement of ΔLUT for Camera Hexapod DOF", width_in=9.6,
-                 top_in=0.98, max_bottom_in=5.55)
+                 top_in=1.02, max_bottom_in=5.05)
+    small_title(slide, 24)
 
 
 def s_direct_cam_vs_cells(slide):
@@ -1543,7 +1551,8 @@ def s_direct_cam_vs_cells(slide):
                  "mean (El, RotAng) less at the anchor bin's mean; last column less one "
                  "constant per DOF, the error-weighted mean difference.",
                  title="ΔLUT Camera Hexapod DOF, Visits vs. Visit Pairs Cell Fit", width_in=9.6,
-                 top_in=0.98, max_bottom_in=5.55)
+                 top_in=1.02, max_bottom_in=5.05)
+    small_title(slide, 22)
 
 
 def s_lut_m2(slide):
