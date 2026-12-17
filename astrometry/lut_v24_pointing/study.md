@@ -32,7 +32,8 @@ Study created.
 × Mᵀ·Trim, with M the 50x2 `pointing_correction_matrix` in ts_config_mttcs `MTAOS/v14/_init.yaml`
 and only M2 and Camera dx, dy, Rx, Ry used. It does not use the LUT. Live since 2026-05-21;
 signs set on sky 2026-06-01 (the deployed M is the negative of Josh's). The TPOINT model is
-IA, IE, CA, AN, AW, TF (IA, IE refit 2026-06-11; the rest 2026-02-17, before collOffset).
+IA, IE, CA, AN, AW, TF, fit 2026-02-17, before collOffset (an IA, IE refit loaded
+2026-06-11 22:01 UTC was reverted at 2026-06-12 00:52 UTC).
 So the pointing residual is M·(LUT + sag) + mount terms − TPOINT, whatever the Trim does,
 and v24 changes it by M·ΔLUT: that is what the model must absorb.
 
@@ -78,17 +79,17 @@ Signs, measured on sky:
 
 - collOffset steps during tracking (run `20261217_sign_calibration`, 3 clean events of 250):
   mount demand step per unit Δca +0.998 in Az·cos E, per unit Δce −0.999 in El
-  (dimensionless). Model reloads (13 IA/IE changes) give no step mid-track, so the term
-  signs cannot come from them.
+  (dimensionless). The model reloads that change only IA or IE happened with the telescope
+  stationary, so the term signs cannot come from them.
 - MTPtg.mountStatus encoder position minus the observed place of its RA/Dec (FK5 J2000,
   astropy with refraction), 442 tracking samples, 2026-12-15 to 17 (run
   `20261217_sign_from_mountstatus`). Fitted vs predicted for mount offset = −(TPOINT
   correction), with the manual's ΔA in the increasing-azimuth sense: CA +40.1 vs +41.3,
   AW cos A sin E +29.1 vs +31.1, AW sin A in El −26.6 vs −31.1, AN cos A +4.8 vs +2.4,
-  ce gain −1.10 vs −1 (arcsec; gain dimensionless). Residual nMAD 8.0 arcsec (cross-el),
-  5.7 arcsec (El). The El constant and cos E terms do not match (+184.8 vs +130.1,
-  −1.7 vs −46.1): handset and guider offsets are not in the data and the refraction is
-  approximate. The ca gain (+0.48) is degenerate with the CA constant here; the steps fix it.
+  ce gain −1.10 vs −1, El constant (−IE) +184.8 vs +171.1 (arcsec; gain dimensionless).
+  Residual nMAD 8.0 arcsec (cross-el), 5.7 arcsec (El). TF does not match (cos E −1.7 vs
+  −46.1): over El 20–85 deg it is degenerate with the constant and the free refraction
+  (cot E) term, and handset and guider offsets are not in the data. The ca gain (+0.48) is degenerate with the CA constant here; the steps fix it.
 - So **ca acts as +CA and ce as +IE**. From the TPOINT formulas, a term change acts as the
   collOffset ca = ΔCA + ΔIA cos E + ΔNPAE sin E, ce = ΔIE − ΔTF cos E.
 
@@ -104,9 +105,19 @@ Product `pointing_model_delta` 20261217 (fit to `lut_astrometry v24-cells-extrap
 | `v24-el5-visits` | +15.17 | −2.05 | −2.55 | +1.18 | +12.04 | 21.1 -> 20.1 | 10.0 -> 5.6 |
 
 All in arcsec; rms weighted as the variant. New model (`v24-el4-visits`, file
-`pointing_model.mod` in the build): IA +15.09, IE −132.11, CA +40.08, AN +2.40, AW +31.13,
-TF −34.09 arcsec. The constants (ΔIE, ΔCA) depend on the weighting because the rotator-
+`pointing_model.mod` in the build): IA +9.77, IE −173.18, CA +40.08, AN +2.40, AW +31.13,
+TF −34.09 arcsec (current: IA −4.62, IE −171.13, CA +41.26, TF −46.13). Builds rebuilt in
+place after correcting the current model (first taken as the reverted 2026-06-11 one). The constants (ΔIE, ΔCA) depend on the weighting because the rotator-
 dependent part is left in; they are also the terms IA/IE refits set each night anyway.
 
 Next: rotator terms through auxiliary reading 1 (manual section 8: auxiliary and
 polynomial terms), as a `pointing_model_delta` variant.
+
+### 2026-12-17 — report for the pointing team
+
+Run `20261217_pointing_report` (`code/pointing_report.py`): `lut_v24_pointing_model.pdf`,
+12 pages, written for Tiago. It covers the closed-loop pointing scheme, the batoid
+pointing change and its check against the MTAOS matrix, the v23 collOffsets, the sign
+measurements (with one collOffset step and the mountStatus fit against both sign choices:
+cross-el nMAD 14.7 arcsec adopted vs 28.7 reversed, elevation 5.7 vs 23.7), the revised
+terms, the residual maps and the rotator-term option.

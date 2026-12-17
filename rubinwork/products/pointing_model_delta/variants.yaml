@@ -3,9 +3,10 @@
 # (astrometry/lut_v24_pointing, 2026-12-17): ca acts as +CA, ce as +IE.
 defaults:
   lut_astrometry: {variant: v24-cells-extrap140, build: '20261217'}
-  # Model in force: MTPtg.logevent_pointingModel of 2026-06-11T22:01:43 UTC.
-  current_model: {IA: 0.70, IE: -130.06, CA: 41.2552, AN: 2.4016, AW: 31.1278, TF: -46.1338}
-  current_model_source: MTPtg.logevent_pointingModel 2026-06-11T22:01:43 UTC
+  # Model in force since 2026-06-12 00:52 UTC (the 2026-02-17 fit; the 2026-06-11 IA, IE
+  # refit was loaded for 3 h only), from MTPtg.logevent_pointingModel.
+  current_model: {IA: -4.6218, IE: -171.1259, CA: 41.2552, AN: 2.4016, AW: 31.1278, TF: -46.1338}
+  current_model_source: MTPtg.logevent_pointingModel 2026-06-12T00:52:53 UTC
   weight: visits                  # visits: science visits per (El, Rot) cell; uniform
   visit_day_obs: [20260601, 20261216]
   cell_half_width: {el: 2.5, rot: 5.0}   # deg, about each lut_astrometry grid point

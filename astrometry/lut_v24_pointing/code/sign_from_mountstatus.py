@@ -30,8 +30,8 @@ LOCATION = EarthLocation(lat=-30.2446 * u.deg, lon=-70.7494 * u.deg, height=2663
 NIGHTS = ["2026-12-15", "2026-12-16", "2026-12-17"]   # UTC dates of the night's 00h-09h
 STEP_MIN = 3.0
 MAX_VEL = 0.02           # deg/s
-# Model in force (MTPtg.logevent_pointingModel, 2026-06-11) [arcsec].
-MODEL = {"IA": 0.70, "IE": -130.06, "CA": 41.2552, "AN": 2.4016, "AW": 31.1278, "TF": -46.1338}
+# Model in force (MTPtg.logevent_pointingModel, loaded 2026-06-12 00:52 UTC; the 2026-02-17 fit) [arcsec].
+MODEL = {"IA": -4.6218, "IE": -171.1259, "CA": 41.2552, "AN": 2.4016, "AW": 31.1278, "TF": -46.1338}
 
 
 async def fetch():
