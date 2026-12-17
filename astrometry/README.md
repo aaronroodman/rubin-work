@@ -1,5 +1,11 @@
 # astrometry
 
+Astrometry and telescope pointing for the Rubin Observatory: the per-visit astrometric residual field, and the pointing effect of the hexapod look-up table (LUT) with the TPOINT pointing-model changes it needs.
+
+## Docs
+
+- [docs/tpoint_primer.md](docs/tpoint_primer.md) — TPOINT terms, the TCSpk kernel, Rubin's pointing component (MTPtg), its offsets and the AOS pointing correction, with the signs measured on sky.
+
 <!-- BEGIN generated: python -m rubinwork.studies index -->
 
 ## Studies
