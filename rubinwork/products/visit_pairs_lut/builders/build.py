@@ -249,6 +249,23 @@ def compute(variant):
                            lambda lo: edges(cc["elevation_rot_cell_deg"]), n_min),
             VP.cell_slopes(pairs[pairs.kind == "rotator"], "rotator", range(5, 10), el_edges,
                            rot_edges_rotator, n_min)], ignore_index=True)
+        fill = cc.get("fill")
+        if fill:
+            # Where there are few pairs: the wide rotator cells spread over narrower ones,
+            # then cells with fewer than min_pairs replaced by a linear extrapolation of the
+            # nearest full cells (along El for elevation cells, RotAng for rotator cells).
+            wide = {float(k): float(v) for k, v in (fill.get("copy_wide") or {}).items()}
+            for el_lo, width in wide.items():
+                cell_table = VP.copy_wide_cells(cell_table, "rotator", el_lo, edges(width))
+
+            def rot_edges_filled(el_lo):
+                return edges(wide[el_lo]) if el_lo in wide else rot_edges_rotator(el_lo)
+
+            n_keep = int(fill["min_pairs"])
+            cell_table = VP.fill_cells(cell_table, "elevation", el_edges,
+                                       lambda lo: edges(cc["elevation_rot_cell_deg"]), n_keep)
+            cell_table = VP.fill_cells(cell_table, "rotator", el_edges, rot_edges_filled,
+                                       n_keep)
         joint = {}
 
         def fit_hexapod(hexa, cells):
@@ -393,6 +410,45 @@ def compute(variant):
     return tables, candidate, config, inputs
 
 
+def write_csc_config(path, candidate, base_tag, header):
+    """The hexapod CSC's ``MTHexapod/v7/_init.yaml`` at ``base_tag``, its two
+    ``elevation_rotation_coeffs`` blocks replaced by ``candidate``'s; every other line as
+    in ts_config_mttcs."""
+    import subprocess
+    repo = str(hexapod_lut.config_repo())
+    text = subprocess.run(["git", "-C", repo, "show", f"{base_tag}:{hexapod_lut.NOMINAL_FILE}"],
+                          check=True, capture_output=True, text=True).stdout
+    lines = text.splitlines()
+    out, i = [header], 0
+    while i < len(lines):
+        line = lines[i]
+        out.append(line)
+        sub = line.rstrip(":").strip()
+        if sub in candidate and not line.startswith(" ") and i + 1 < len(lines) \
+                and lines[i + 1].strip() == "elevation_rotation_coeffs:":
+            out.append(lines[i + 1])
+            out.append(f"    # {header.lstrip('# ')}")
+            for axis in candidate[sub]["elevation_rotation_coeffs"]:
+                rows = [", ".join(f"{c:.9e}" for c in row) for row in axis]
+                out.append("    - [" + ",\n       ".join(f"[{r}]" for r in rows) + "]")
+            i += 2
+            # Skip the old block: its comments and list lines, up to the next key.
+            while i < len(lines) and (lines[i].startswith("    ") or not lines[i].strip()):
+                i += 1
+            continue
+        i += 1
+    new = "\n".join(out) + "\n"
+    old_cfg, new_cfg = yaml.safe_load(text), yaml.safe_load(new)
+    for sub in candidate:
+        got = new_cfg[sub].pop("elevation_rotation_coeffs")
+        want = candidate[sub]["elevation_rotation_coeffs"]
+        assert all(np.allclose(np.asarray(g, float), np.asarray(w, float), rtol=1e-8,
+                               atol=1e-300) for g, w in zip(got, want)), sub
+        old_cfg[sub].pop("elevation_rotation_coeffs")
+    assert old_cfg == new_cfg, "only elevation_rotation_coeffs may differ"
+    path.write_text(new)
+
+
 def build(variant, build=None, overwrite=False):
     """Compute one variant and write its build directory and manifest."""
     build = build or datetime.datetime.now(datetime.UTC).strftime("%Y%m%d")
@@ -409,6 +465,9 @@ def build(variant, build=None, overwrite=False):
                 f"the fitted change, which is zero at elevation, rotator = "
                 f"{config['anchor']} deg.\n")
         yaml.safe_dump(candidate, f, default_flow_style=None, width=100)
+    write_csc_config(out / "MTHexapod_v7_init.yaml", candidate, config["base_lut_tag"],
+                     f"# {reader.PRODUCT} {variant}@{build}: elevation_rotation_coeffs = "
+                     f"ts_config_mttcs {config['base_lut_tag']} plus the fitted ΔLUT.")
     manifest.write(out, product=reader.PRODUCT, variant=variant, build=build,
                    config=config, inputs=inputs)
     return out

@@ -626,6 +626,116 @@ def cell_slopes(pairs, kind, dofs, el_edges, rot_edges, min_pairs=50):
     return pd.DataFrame(rows)
 
 
+def copy_wide_cells(cells, kind, el_lo, edges):
+    """Spread the wide cells of one elevation band over narrower ones.
+
+    Each new cell (``edges``) inside a wide cell gets the wide cell's slope at its own
+    centre; its error is the wide cell's times sqrt(number of copies), so the copies weigh
+    in a fit as the one cell did.
+
+    Parameters
+    ----------
+    cells : `pandas.DataFrame`
+        `cell_slopes` output, with a ``source`` column or without.
+    kind : `str`
+        Cell kind to spread.
+    el_lo : `float`
+        Lowest elevation of the band [deg].
+    edges : sequence of `float`
+        RotAng edges of the new cells [deg].
+
+    Returns
+    -------
+    cells : `pandas.DataFrame`
+        The band's wide cells replaced by copies, ``source`` = ``copied``.
+    """
+    cells = cells.assign(source=cells.get('source', 'measured'))
+    wide = (cells.kind == kind) & (cells.el_lo == el_lo)
+    edges = np.asarray(edges, float)
+    new = []
+    for r in cells[wide].itertuples(index=False):
+        inside = [(a, b) for a, b in zip(edges[:-1], edges[1:])
+                  if a >= r.rot_lo - 1e-9 and b <= r.rot_hi + 1e-9]
+        for a, b in inside:
+            new.append({**r._asdict(), 'rot_lo': a, 'rot_hi': b, 'rot': 0.5 * (a + b),
+                        'err': r.err * np.sqrt(len(inside)), 'source': 'copied'})
+    return pd.concat([cells[~wide], pd.DataFrame(new)], ignore_index=True)
+
+
+def fill_cells(cells, kind, el_edges, rot_edges, min_pairs):
+    """Replace thin or empty cells by a linear extrapolation of the nearest full cells.
+
+    Along elevation for ``kind`` ``elevation`` (the same RotAng cell in other bands), along
+    RotAng for ``rotator`` (other cells of the same band). The two nearest cells with at
+    least ``min_pairs`` pairs on one side give a line through their slopes at their mean
+    angles, evaluated at the cell centre; with full cells on both sides it interpolates
+    between the nearest of each. The error is propagated from the two slopes.
+
+    Parameters
+    ----------
+    cells : `pandas.DataFrame`
+        `cell_slopes` output, with a ``source`` column or without.
+    kind : `str`
+        ``elevation`` or ``rotator``.
+    el_edges : sequence of `float`
+        Elevation band edges [deg].
+    rot_edges : callable
+        ``rot_edges(el_lo)``, the RotAng cell edges of a band [deg].
+    min_pairs : `int`
+        Fewest pairs a cell needs to be kept.
+
+    Returns
+    -------
+    cells : `pandas.DataFrame`
+        Thin cells replaced, filled ones added, ``source`` = ``extrapolated`` (``n`` is the
+        pairs the cell had, 0 if none).
+    """
+    cells = cells.assign(source=cells.get('source', 'measured'))
+    mine = cells[cells.kind == kind]
+    along_el = kind == 'elevation'
+    grid = [(lo, hi, a, b) for lo, hi in zip(el_edges[:-1], el_edges[1:])
+            for a, b in zip(rot_edges(lo)[:-1], rot_edges(lo)[1:])]
+    drop, new = [], []
+    for dof in sorted(mine.dof.unique()):
+        d = mine[mine.dof == dof]
+        full = d[d.n >= min_pairs]
+        for lo, hi, a, b in grid:
+            here = d[(d.el_lo == lo) & np.isclose(d.rot_lo, a)]
+            if len(here) and here.n.iloc[0] >= min_pairs:
+                continue
+            if along_el:
+                line = full[np.isclose(full.rot_lo, a)]
+                x0, pos = 0.5 * (lo + hi), line.el.to_numpy()
+            else:
+                line = full[full.el_lo == lo]
+                x0, pos = 0.5 * (a + b), line.rot.to_numpy()
+            if len(line) < 2:
+                continue
+            below, above = line[pos < x0], line[pos > x0]
+            if len(below) and len(above):
+                pick = pd.concat([below.iloc[[np.argmax(pos[pos < x0])]],
+                                  above.iloc[[np.argmin(pos[pos > x0])]]])
+            else:
+                side = below if len(below) else above
+                sp = side.el.to_numpy() if along_el else side.rot.to_numpy()
+                pick = side.iloc[np.argsort(np.abs(sp - x0))[:2]]
+                if len(pick) < 2:
+                    continue
+            p = pick.el.to_numpy() if along_el else pick.rot.to_numpy()
+            w = (x0 - p[1]) / (p[0] - p[1])  # slope(x0) = w s0 + (1 - w) s1
+            s0, s1 = pick.slope.to_numpy()
+            e0, e1 = pick.err.to_numpy()
+            other = (pick.rot if along_el else pick.el).mean()
+            drop += list(here.index)
+            new.append({'kind': kind, 'dof': dof, 'el_lo': lo, 'el_hi': hi, 'rot_lo': a,
+                        'rot_hi': b, 'n': int(here.n.iloc[0]) if len(here) else 0,
+                        'el': x0 if along_el else other, 'rot': other if along_el else x0,
+                        'slope': w * s0 + (1 - w) * s1,
+                        'err': float(np.hypot(w * e0, (1 - w) * e1)),
+                        'source': 'extrapolated'})
+    return pd.concat([cells.drop(index=drop), pd.DataFrame(new)], ignore_index=True)
+
+
 def derivative_design(elevation, rotation, terms, kind, scale=90.0):
     """Derivative of the polynomial terms (El/scale)^i (RotAng/scale)^j.
 

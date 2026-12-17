@@ -24,7 +24,7 @@ from rubinwork.products import visit_pairs_lut as vpl  # noqa: E402
 MEASURE = "v23post-wf10_8"
 CANDIDATES = ["v23post-el22_12-rot5_5", "v23post-el10_8-rot5_5", "v23post-wf10_8",
               "v23post-2step", "v23post-cells",
-              "v23post-cells-m2cam"]
+              "v23post-cells-m2cam", "v23post-cells-extrap"]
 EL_AT = np.array([30.0, 40.0, 50.0, 60.0])
 ROT_AT = np.array([-60.0, -30.0, 30.0, 60.0])
 

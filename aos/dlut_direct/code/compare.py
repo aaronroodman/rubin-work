@@ -1,7 +1,7 @@
 """Direct ΔLUT maps (median per-visit need per bin) against the visit-pair cell-fit ΔLUT.
 
 Reads ``dlut_maps`` (22/12 and Camera 5/5, three LUT epochs) and ``visit_pairs_lut
-v23post-cells``. The cell-fit ΔLUT is evaluated at each bin's mean (El, RotAng) less its
+v23post-cells-extrap``. The cell-fit ΔLUT is evaluated at each bin's mean (El, RotAng) less its
 value at the anchor bin's mean, so both are zero in the same place. The AOS FWHM of a
 hexapod DOF vector is the median over the field of the 22/12 sensitivity's wavefront
 (arcsec). Run from the repo root: ``python aos/dlut_direct/code/compare.py``; writes
@@ -18,7 +18,7 @@ from rubinwork.common import study_run  # noqa: E402
 from rubinwork.products import dlut_maps, visit_dof  # noqa: E402
 from rubinwork.products import visit_pairs_lut as vpl  # noqa: E402
 
-CELLS = "v23post-cells"
+CELLS = "v23post-cells-extrap"
 EPOCHS = ["old", "v23pre", "v23post"]
 EPOCH_COLOR = {"old": "#2A6FDB", "v23pre": "#1B9E77", "v23post": "#D62728"}
 # (label, unit, display scale) per DOF; tilts shown in 10⁻³ deg.
@@ -311,7 +311,7 @@ def main():
           for ep in EPOCHS}
     note_maps = ("Bins 5 deg El x 10 deg RotAng, ≥ 30 visits; grey: no bin. Direct: median "
                  "need per bin less the anchor bin (67.5-72.5 deg El, −5 to 5 deg RotAng). "
-                 "Cell fit: visit_pairs_lut v23post-cells at the bin mean less at the anchor "
+                 "Cell fit: visit_pairs_lut v23post-cells-extrap at the bin mean less at the anchor "
                  "bin mean. M2 dz, Cam dz: need − thermal prediction, thermal_ok visits only.")
     pd.set_option("display.width", 200)
     with PdfPages(run.path / "dlut_direct.pdf") as pdf:
