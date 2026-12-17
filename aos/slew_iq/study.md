@@ -33,6 +33,19 @@ the measured change it explains, from 0.017 arcsec at 2.5–5 deg to 0.092 arcse
 
 ## Log
 
+### 2026-12-17 — summary page and combined check
+
+`slew_iq.pdf` page 2 now summarizes v23post. It holds the ΔAOS FWHM vs. Δangle heat map, the
+Δangle histogram (median 2.6 deg, 90th percentile 5.4 deg, 38,397 slews) and the check on
+all visit pairs combined.
+
+"Need" is now called "DOF correction required" in the PDF (Aaron). The check page explains
+the measured and predicted curves.
+
+All pairs combined, median AOS FWHM: sqrt(measured² − residual²) against predicted is 0.018
+against 0.018 arcsec at 2.5–5 deg, 0.038 against 0.042 at 7.5–10 deg, and 0.090 against
+0.092 at 20–30 deg.
+
 ### 2026-12-17 — analysis 1: ΔAOS FWHM per slew
 
 Run `20261217_slew_iq` (`c877863`, `code/slew_iq.py`, `slew_iq.pdf`). The method is in the
