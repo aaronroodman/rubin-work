@@ -945,17 +945,44 @@ def s_pairs_schemes(slide):
         "+ 14,615 rotator pairs)."))
 
 
+def polynomial_terms_note():
+    """The (m, n) of c_mn El^m RotAng^n each DOF's ΔLUT uses, from the build's coefficients."""
+    from rubinwork.products import visit_pairs_lut as vpl
+
+    co = vpl.load_table("delta_coeffs", "v23post-cells", "20261216")
+    names = {"x": "dx", "y": "dy", "z": "dz", "u": "rx", "v": "ry"}
+    groups = {}
+    for (hexa, axis), g in co.groupby(["hexapod", "axis"], sort=False):
+        t = set(zip(g.i, g.j))
+        mi, nj = max(i for i, _ in t), max(j for _, j in t)
+        full = t == {(i, j) for i in range(mi + 1) for j in range(nj + 1)}
+        if full:
+            desc = f"m ≤ {mi}, n = 0" if nj == 0 else f"m ≤ {mi}, n ≤ {nj}"
+        else:
+            el = {i for i, j in t if j == 0}
+            extra = sorted(x for x in t if x[1] > 0)
+            desc = f"m ≤ {max(el)}, n = 0, and " + ", ".join(f"({i}, {j})" for i, j in extra)
+        who = ("Cam " if hexa == "camera" else "M2 ") + names[axis]
+        groups.setdefault(desc, []).append(who)
+    parts = []
+    for desc, who in groups.items():
+        if len(who) == 5 and who[0].startswith("M2"):
+            who = ["M2 (all five)"]
+        parts.append(f"{', '.join(who)}: {desc}")
+    return "Terms (m, n) of Fᵢ: " + "; ".join(parts) + "."
+
+
 def s_dlut_fit_method(slide):
     set_title(slide, "ΔLUT: Polynomial Fit to Binned Slopes")
     keep_brief_and_drop_body(slide)
     remove_named(slide, "table")
     remove_named(slide, "table_title")
     remove_named(slide, "caption")
-    add_figure(slide, "fig_cell_method.gif", left_in=0.6, top_in=1.0, width_in=8.8)
+    add_figure(slide, "fig_cell_method.gif", left_in=0.75, top_in=1.0, width_in=8.5)
     footnote(slide, "Camera hexapod: both kinds of slope. M2 hexapod: elevation slopes, El "
              "terms only. Floors (µm per deg, El / Rot): Cam dx 0 / 4.1, Cam dy 0 / 6.8, Cam "
              "dz 1.0 / 0.3; M2 dx 2.4. For 5/5 the Trim on all 22 DOF is projected into the 5 "
-             "Camera DOF.", top_in=4.78)
+             "Camera DOF.\n" + polynomial_terms_note(), top_in=4.6)
     add_notes(slide, VPL_NOTE + (
         "Slopes: rubinwork.visit_pairs.cell_slopes, Huber RLM of DOF₂ − DOF₁ on [1, ΔEl, "
         "ΔRot] per cell (the offset and the other angle's change are nuisance terms), "
