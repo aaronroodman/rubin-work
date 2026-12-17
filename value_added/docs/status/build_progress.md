@@ -328,8 +328,14 @@ elevation offset keeps the on-sky size to 0.0092 arcsec.
 (76 nights, about 15 min on an interactive node): 53 nights `ok`, 28,639 exposures; 23
 `empty`, nights RubinTV published no offsets for (20260601 to 20260714: 12 nights;
 20261026 to 20261103: 6; 20261209 to 20261212; 20261217). Nights before 20260601 are not
-built yet. Snapshot `snapshots/20261217` (md5 `663a80bbdf36e886811f435c4f2503dc`,
-6,326,857,728 B) is `current`.
+built in that pass; snapshot `snapshots/20261217` (md5
+`663a80bbdf36e886811f435c4f2503dc`) was cut from it.
+
+**Older nights, 2026-12-17**: 6 batch shards (`run_build.sh --what telemetry --groups pointing
+--day-obs 20241003-20260531 --chunk 60`, about 40 s each on milano), merged into `v1/live`.
+In all, 326 nights `ok` (20250415 to 20261216) and 85 `empty`; RubinTV's 2024-10 nights
+have no LSSTCam exposures in ConsDB. Snapshot `snapshots/20261217b` (md5
+`007c40932ee5e29bb517457615c10240`, 6,537,097,216 B) is `current`.
 
 The backfill also wrote identity rows for 20261213 to 20261217, which have no other group
 yet; `update_nightly` picks new nights by `trim`, so it will fill them. After each push of
