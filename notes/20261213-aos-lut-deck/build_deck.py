@@ -247,7 +247,7 @@ def add_notes(slide, text):
 
 def slide_02_introduction(slide):
     set_body(slide, [
-        (0, "AOS Look-Up Tables (LUTs) set the optics open loop"),
+        (0, "AOS Look-Up Tables (LUTs) set the optics Degrees of Freedom (DOF) open loop positions"),
         (1, "Hexapod LUT: M2 and Camera positions vs. elevation, rotator angle, temperature"),
         (1, "M1M3 and M2 force LUTs: mirror figure vs. elevation, unchanged since LSSTCam began"),
         (1, "Closed-loop AOS (Trim) corrects what the LUT misses"),
