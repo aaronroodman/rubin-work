@@ -5,7 +5,8 @@ status: answered
 question: Does binning each science visit's 22/12 hexapod DOF directly in elevation and camera rotator angle reproduce the ΔLUT from the visit-pair cell fit?
 answer: In Camera 5/5, the binned per-visit ΔLUT matches the v23post-cells ΔLUT to 0.155 arcsec median AOS FWHM, one free constant per DOF (direct alone 0.278); in 22/12, 0.218 against 0.692, with the rotator dependence on M2 dx. Thermal correction takes focus scatter from about 310 to 45 µm.
 uses:
-  dlut_maps: v23post-22_12@20261217, v23post-cam5_5@20261217
+  dlut_maps: old-22_12@20261217, old-cam5_5@20261217, v23pre-22_12@20261217, v23pre-cam5_5@20261217, v23post-22_12@20261217, v23post-cam5_5@20261217
+  fitted_smatrix: sparse_with22@20261114
   visit_dof: d14s-22_12@20261217, d14s-cam5_5@20261217
   visit_pairs_lut: v23post-cells@20261216
 started: 2026-12-16
