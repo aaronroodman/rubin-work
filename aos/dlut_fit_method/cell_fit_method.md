@@ -1,6 +1,6 @@
 # ΔLUT from binned cell slopes: method
 
-Status: adopted 2026-12-16; product `visit_pairs_lut` variant `v23post-cells`.
+Status: adopted 2026-12-16; product `visit_pairs_lut` variant `v23post-cells-extrap` (sparse cells filled, 2026-12-17).
 
 The change to the hexapod look-up table (ΔLUT) is fit in two steps: a robust slope in each
 cell of mean elevation (El) × mean camera rotator angle (RotAng), then the slopes of the
@@ -63,6 +63,36 @@ Terms:
 Floors (µm per deg): Cam dx 0 (El) and 4.1 (RotAng), Cam dy 0 and 6.8, Cam dz 1.0 and
 0.3, M2 dx 2.4, M2 dy 1.3, M2 dz 0.9. The tilt axes need floors of 10⁻⁵ deg per deg or
 less.
+
+## Sparse cells (`v23post-cells-extrap`, adopted 2026-12-17)
+
+Where there are few pairs the polynomial is free to curve: in `v23post-cells` Cam dy reaches
+4130 µm at El 25 deg, RotAng 80 deg, against 1346 µm at 45 deg, with no pairs in that
+cell. Before step 2 (Aaron, 2026-12-17):
+
+1. The three wide rotator cells at 25–35 deg El are copied into 20-deg cells, each with the
+   wide cell's slope at its own centre and error × sqrt(number of copies), so the copies
+   weigh as the one cell (`rubinwork.visit_pairs.copy_wide_cells`).
+2. Every cell with fewer than 100 pairs, or none, is replaced by a linear extrapolation of
+   the two nearest cells with at least 100: along El for elevation cells (the same RotAng
+   cell), along RotAng for rotator cells (the same El band). The line runs through the two
+   slopes at their mean angles and is evaluated at the cell centre; the error is propagated
+   from the two (`rubinwork.visit_pairs.fill_cells`).
+
+That fills three elevation cells (El 25–35 deg, RotAng 60–80; El 75–85, RotAng −80 to −60
+and 60–80) and five rotator cells (edge cells at 35–45, 45–55 and 75–85 deg). Table
+`cells` column `source` marks them. Results:
+
+| point | `v23post-cells` | `v23post-cells-extrap` |
+|---|---|---|
+| Cam dy at El 25 deg, RotAng 80 deg (µm) | 4130 | 456 |
+| Cam dy at El 30 deg, RotAng 75 deg (µm) | 2341 | 644 |
+| Cam rx at El 25 deg, RotAng −80 deg (10⁻³ deg) | 10 | 5 |
+
+Median AOS FWHM left (`score.py`, run `20261217_score`): 0.0418 arcsec for the elevation
+pairs, from 0.0443; 0.1266 for the rotator pairs, from 0.1252. No scored point gets worse by
+more than 0.004 arcsec. The rotator floors fall: Cam dx 4.1 to 3.5 µm per deg, Cam dy 6.8 to
+3.9.
 
 ## M2's leftover to the Camera (`v23post-cells-m2cam`)
 

@@ -1154,7 +1154,7 @@ def fig_rot_by_el2():
 
 
 # ---- the ΔLUT in the hexapod polynomial basis (visit_pairs_lut product) ----
-VPL_VARIANT = "v23post-cells"
+VPL_VARIANT = "v23post-cells-extrap"
 CAM_AXIS = {5: "z", 6: "x", 7: "y", 8: "u", 9: "v"}
 HEX_AXIS = {**{d - 5: a for d, a in CAM_AXIS.items()}, **CAM_AXIS}
 
@@ -1628,7 +1628,11 @@ def fig_fit_cells():
     from matplotlib.patches import Rectangle
     from rubinwork.products import visit_pairs_lut as vpl
 
+    from matplotlib.lines import Line2D
+
     cells = vpl.load_table("cells", VPL_VARIANT)
+    if "source" not in cells:
+        cells = cells.assign(source="measured")
     fig, axes = plt.subplots(1, 2, figsize=(9.6, 4.1), dpi=200, sharey=True)
     norm = LogNorm(50, 5000)
     cmap = plt.get_cmap("Blues")
@@ -1639,27 +1643,49 @@ def fig_fit_cells():
         c = cells[(cells.kind == kind) & (cells.dof == dof)]
         for r in c.itertuples():
             w = r.rot_hi - r.rot_lo
+            filled = r.source != "measured"
             ax.add_patch(Rectangle((r.rot_lo, r.el_lo), w, r.el_hi - r.el_lo,
-                                   facecolor=cmap(norm(min(max(r.n, 50), 5000))),
-                                   edgecolor="k", lw=0.6))
+                                   facecolor="w" if r.source == "extrapolated"
+                                   else cmap(norm(min(max(r.n, 50), 5000))),
+                                   edgecolor="k", lw=0.6,
+                                   hatch={"extrapolated": "////", "copied": "..."}.get(
+                                       r.source)))
             narrow = w <= 10  # counts clear of the + at the cell's mean
             ax.text(r.rot_lo + (2.2 if narrow else w / 2),
                     (r.el_lo + r.el_hi) / 2 if narrow else r.el_hi - 1.2, str(r.n),
                     ha="center", va="center" if narrow else "top", fontsize=6.0,
                     rotation=90 if narrow else 0, color="w" if r.n > 1500 else "k")
-        ax.plot(c.rot, c.el, "+", color="#D62728", ms=4, mew=0.8)
+        m = c.source == "measured"
+        ax.plot(c.rot[m], c.el[m], "+", color="#D62728", ms=4, mew=0.8)
+        ax.plot(c.rot[c.source == "copied"], c.el[c.source == "copied"], "x",
+                color="#D62728", ms=3.5, mew=0.8)
+        ax.plot(c.rot[c.source == "extrapolated"], c.el[c.source == "extrapolated"], "D",
+                mfc="w", mec="#D62728", ms=3.5, mew=0.9)
+        # Pairs used: measured cells, and each spread wide cell once.
+        n_pairs = int(c.n[m].sum() + c[c.source == "copied"].drop_duplicates(
+            ["el_lo", "el"]).n.sum())
         ax.set_xlim(-90, 90)
         ax.set_ylim(25, 85)
         ax.set_xticks([-80, -40, 0, 40, 80])
         ax.set_yticks([25, 35, 45, 55, 65, 75, 85])
         ax.set_xlabel("mean camera rotator angle (deg)", fontsize=10)
-        ax.set_title(f"{title}\n{len(c)} cells, {int(c.n.sum()):,} pairs", fontsize=10.5)
+        ax.set_title(f"{title}\n{len(c)} cells, {n_pairs:,} pairs", fontsize=10.5)
         ax.tick_params(labelsize=9, length=2)
         shade_no_visits(ax)
     axes[0].set_ylabel("mean elevation (deg)", fontsize=10)
     sm_ = plt.cm.ScalarMappable(norm=norm, cmap=cmap)
     fig.colorbar(sm_, ax=axes, fraction=0.03, pad=0.02).set_label("pairs per cell",
                                                                      fontsize=9)
+    if (cells.source != "measured").any():
+        from matplotlib.patches import Patch
+        handles = [Line2D([], [], color="#D62728", marker="+", ls="none", ms=5),
+                   Patch(facecolor="w", edgecolor="k", hatch="////"),
+                   Patch(facecolor=cmap(0.3), edgecolor="k", hatch="...")]
+        fig.legend(handles, ["measured: slope at the cell's mean (+)",
+                             "extrapolated from the nearest full cells (◇)",
+                             "wide cell copied into 20-deg cells (×)"],
+                   loc="lower center", ncol=3, fontsize=8, frameon=False,
+                   bbox_to_anchor=(0.45, -0.07))
     out = OUT / "fig_fit_cells.png"
     fig.savefig(out, bbox_inches="tight")
     plt.close(fig)
@@ -1746,8 +1772,14 @@ def cells_figure(kind, dofs, out_name, title, absolute=False):
                                          .assign(quantity="q"), "q", np.array([mean]), 0.0)
                 v, e = v + off[0], np.hypot(e, off_e[0])
             jitter = (b - (len(bands) - 1) / 2) * (0.5 if by_el else 0.8)
-            ax.errorbar(mid + jitter, v * scale, e * scale, fmt="o", ms=2.8, lw=0.7,
-                        color=color, zorder=3)
+            src = c.get("source", pd.Series("measured", index=c.index))
+            centre = 0.5 * (c.lo + c.hi).to_numpy()
+            filled = np.array([(src.to_numpy()[np.isclose(centre, x)] != "measured").any()
+                               for x in mid], bool)
+            for sel, mfc in ((~filled, color), (filled, "w")):
+                if sel.any():
+                    ax.errorbar(mid[sel] + jitter, v[sel] * scale, e[sel] * scale, fmt="o",
+                                ms=2.8, lw=0.7, color=color, mfc=mfc, mew=0.8, zorder=3)
             x = np.linspace(mid.min(), mid.max(), 60) if len(mid) > 1 else mid
             if by_el:
                 f = delta_model(co, cv, dof, x, np.full_like(x, mean), e0=x0,
@@ -1768,6 +1800,9 @@ def cells_figure(kind, dofs, out_name, title, absolute=False):
                 Line2D([], [], color="0.3", lw=1.2)]
     labels += ["cell slopes, chained (step 1)" + (",\n0 only at (70, 0) deg" if absolute
                                                    else ""), "ΔLUT fit (step 2)"]
+    if "source" in cells and (cells.source != "measured").any():
+        handles.insert(-1, Line2D([], [], color="0.3", marker="o", mfc="w", ms=3, ls="none"))
+        labels.insert(-1, "open: filled cell (extrapolated\nor copied)")
     axes[1, 0].legend(handles, labels, loc="center", fontsize=7.5, frameon=False,
                       title=f"bands of mean {word}", title_fontsize=8.5)
     fig.tight_layout(h_pad=1.2, w_pad=0.8)  # the slide title names the figure
@@ -1971,7 +2006,7 @@ def fig_cell_method():
     print(out)
 
 
-DIRECT_PDF = STUDY / "dlut_direct/20261216_compare/dlut_direct.pdf"
+DIRECT_PDF = STUDY / "dlut_direct/20261217_compare/dlut_direct.pdf"
 
 
 def fig_dlut_direct_pages():

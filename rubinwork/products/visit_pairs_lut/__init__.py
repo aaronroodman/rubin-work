@@ -37,8 +37,16 @@ M2 makes beyond its ΔLUT is added to the Camera change before the Camera cells 
 Tables: ``pairs`` (the pair set with need at both ends), ``delta_coeffs`` (one row per
 hexapod, axis and (i, j) term, in polyval2d units), ``delta_cov``, ``fit_summary`` and,
 for ``cells``, ``cells`` (one row per cell and DOF: mean El and RotAng, slope, error).
+For ``cells``, ``cells.fill`` fills sparse cells before the fit
+(`rubinwork.visit_pairs.copy_wide_cells`, `rubinwork.visit_pairs.fill_cells`): wide cells
+spread over narrower ones (``copy_wide``), and cells with fewer than ``min_pairs`` pairs, or
+none, replaced by a linear extrapolation of the two nearest full cells; table ``cells``
+column ``source`` says which (``measured``, ``copied``, ``extrapolated``).
+
 The build also holds ``lut_candidate.yaml``, the base LUT's elevation_rotation_coeffs
-with the change added.
+with the change added, and ``MTHexapod_v7_init.yaml``, the hexapod CSC configuration of
+ts_config_mttcs at the base tag with those coefficients in place, every other line as
+there.
 """
 
 from .reader import PRODUCT, TABLES, build_dir, load, load_table, variant_config, variants

@@ -120,6 +120,9 @@ Order and tags: `ORDER` in `build_deck.py`.
 
 ## Next
 
+- ΔLUT now `visit_pairs_lut v23post-cells-extrap@20261217` (Aaron, 2026-12-17): sparse cells
+  filled before the fit (slide 33 marks them; open points on 34-37). The ts_config_mttcs
+  file is the build's `MTHexapod_v7_init.yaml`.
 - Aaron dropped slides 45–56 (2026-12-16): `pairs_10_8`, `pairs_10_vs_22`,
   `installation` and the superseded ΔLUT slides; all are in OBSOLETE. His title and caption
   edits to slides 33–36 and 39–41 are in `build_deck.py`.
