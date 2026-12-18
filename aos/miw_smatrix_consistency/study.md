@@ -5,9 +5,9 @@ status: answered
 question: Does a Danish-fitted sensitivity matrix (sparse_no22 for the sparse fit, dense21 for the dense fit) make the nine per-rotator-bin MIWs agree better than the v13 matrix?
 answer: 'Yes for sparse_no22: on the pair-cut fam_tables, sparse 50/34 is the most consistent MIW over the nine bins (Z8 scatter 0.019 um against 0.068 um for dense21) and the closest to Batoid on Z5-Z8 (Z5 0.045 um RMS); dense21 is no better than v13, and 50/50 RBR bounds the DoF but doubles Z5 against Batoid.'
 uses:
-  fam_tables: d13-sparse@20261106, d13-sparse@20261116, danish_1_3@20261028b, danish_1_3@20261116, d14-sparse@20261203
+  fam_tables: d13-sparse@20261106, d13-sparse@20261116, d14-sparse@20261203, danish_1_3@20261028b, danish_1_3@20261116
   fitted_smatrix: dense21@20261114, sparse_no22@20261114, sparse_with22@20261114
-  miw: d13-A_50_34_i@20261025, d13-A_50_34_i_fsm_dense21@20261116b, d13-A_50_50_i_rbr_fsm_dense21@20261116, d13s-A_50_34_i_fsm_sparse_no22@20261116b, d13s-A_50_50_i_rbr_fsm_sparse_no22@20261116, d14s-A_50_34_i_fsm_sparse_with22@20261203
+  miw: d13-A_50_34_i@20261025, d13-A_50_34_i_fsm_dense21@20261116, d13-A_50_34_i_fsm_dense21@20261116b, d13-A_50_50_i_rbr_fsm_dense21@20261116, d13s-A_50_34_i_fsm_sparse_no22@20261116, d13s-A_50_34_i_fsm_sparse_no22@20261116b, d13s-A_50_50_i_rbr_fsm_sparse_no22@20261116, d14s-A_50_34_i_fsm_sparse_with22@20261203, d14s-A_50_50_i_map_c05_fsm_with22@20261209, d14s-A_50_50_i_rbr_fsm_with22@20261203
 started: 2026-11-16
 ---
 
