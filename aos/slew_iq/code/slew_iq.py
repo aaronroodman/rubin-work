@@ -142,6 +142,48 @@ def group_model(r, x, ang, groups, min_pairs=30):
     return out
 
 
+def pair_setup(F, terms, kind, variant, dofs, rng):
+    """One pair kind and recovery: per pair the AOS FWHM of the measured change (fm), the
+    prediction (fp) and prediction + matched small-angle noise (fpn), with the arrays the
+    group models need."""
+    p = vpl.load_table("pairs", variant)
+    p = p[p.kind == kind]
+    e1, t1 = p.el_1_deg.to_numpy(), p.rot_1_deg.to_numpy()
+    e2, t2 = e1 + p.d_el_deg.to_numpy(), t1 + p.d_rot_deg.to_numpy()
+    pred = delta_change(terms, e1, t1, e2, t2)
+    keep = np.zeros(10, bool)
+    keep[dofs] = True
+    pred[:, ~keep] = 0.0
+    meas = np.zeros_like(pred)
+    for k in dofs:
+        meas[:, k] = p[f"d_need_dof{k}"].to_numpy(float)
+    ok = np.isfinite(meas).all(axis=1)
+    p, meas, pred, e1, e2 = p[ok], meas[ok], pred[ok], e1[ok], e2[ok]
+    x = (p.d_el_deg if kind == "elevation" else p.d_rot_deg).to_numpy()
+    ang, r = np.abs(x), meas - pred
+    elmin = np.minimum(e1, e2)
+    dt = p.dt_min.to_numpy(float)
+    # Noise: the measured − predicted vector of a random small-angle pair (< 5 deg) in the
+    # same cell of lower elevation (5 deg) and time between the visits (0.5 min), since the
+    # wavefront change grows with both; the elevation cell alone where that cell is empty.
+    pool = np.flatnonzero(ang < 5)
+    el_c = np.floor(elmin / 5).astype(int)
+    dt_c = np.floor(dt / 0.5).astype(int)
+    cell = pd.Series(pool).groupby([el_c[pool], dt_c[pool]]).apply(np.asarray).to_dict()
+    elcell = pd.Series(pool).groupby(el_c[pool]).apply(np.asarray).to_dict()
+    pick = np.empty(len(r), int)
+    for i in range(len(r)):
+        c = cell.get((el_c[i], dt_c[i]))
+        if c is None:
+            c = elcell.get(el_c[i], pool)
+        pick[i] = c[int(rng.random() * len(c))]
+    noise = r[pick]
+    return {"pred": pred, "meas": meas, "r": r, "x": x, "ang": ang, "noise": noise,
+            "elmin": elmin, "dt": dt, "night": p.day_obs.to_numpy(),
+            "band": np.floor((0.5 * (e1 + e2) - 25) / 10).astype(int),
+            "fm": F.fwhm(meas), "fp": F.fwhm(pred), "fpn": F.fwhm(pred + noise)}
+
+
 def extra_table(F, terms):
     """Per pair kind, recovery and |Δangle| bin: medians of the AOS FWHM of the measured
     change, the prediction, prediction + matched small-angle noise, and that plus group
@@ -150,38 +192,16 @@ def extra_table(F, terms):
     rng = np.random.default_rng(4)
     rows = []
     for kind, variant, dofs, scheme in SCHEMES:
-        p = vpl.load_table("pairs", variant)
-        p = p[p.kind == kind]
-        e1, t1 = p.el_1_deg.to_numpy(), p.rot_1_deg.to_numpy()
-        e2, t2 = e1 + p.d_el_deg.to_numpy(), t1 + p.d_rot_deg.to_numpy()
-        pred = delta_change(terms, e1, t1, e2, t2)
-        keep = np.zeros(10, bool)
-        keep[dofs] = True
-        pred[:, ~keep] = 0.0
-        meas = np.zeros_like(pred)
-        for k in dofs:
-            meas[:, k] = p[f"d_need_dof{k}"].to_numpy(float)
-        ok = np.isfinite(meas).all(axis=1)
-        p, meas, pred, e1, e2 = p[ok], meas[ok], pred[ok], e1[ok], e2[ok]
-        x = (p.d_el_deg if kind == "elevation" else p.d_rot_deg).to_numpy()
-        ang, r, night = np.abs(x), meas - pred, p.day_obs.to_numpy()
-        band = np.floor((0.5 * (e1 + e2) - 25) / 10).astype(int)
-        elmin = np.minimum(e1, e2)
-        pool = np.flatnonzero(ang < 5)
-        order = np.argsort(elmin[pool])
-        es = elmin[pool][order]
-        lo = np.searchsorted(es, elmin - 2.5)
-        hi = np.searchsorted(es, elmin + 2.5)
-        pick = np.clip(lo + (rng.random(len(r)) * np.maximum(hi - lo, 1)).astype(int), 0,
-                       len(pool) - 1)
-        noise = r[pool][order][pick]
+        d = pair_setup(F, terms, kind, variant, dofs, rng)
+        pred, r, x, ang, noise = d["pred"], d["r"], d["x"], d["ang"], d["noise"]
+        night, band = d["night"], d["band"]
         up = (x > 0).astype(int)
         models = {"El band": group_model(r, x, ang, band),
                   "El band x direction": group_model(r, x, ang, band * 2 + up),
                   "night x El band": group_model(r, x, ang, night * 10 + band),
                   "shuffled night x El band": group_model(r, x, ang,
                                                           rng.permutation(night) * 10 + band)}
-        fm, fp, fn = F.fwhm(meas), F.fwhm(pred), F.fwhm(pred + noise)
+        fm, fp, fn = d["fm"], d["fp"], d["fpn"]
         fx = {k: F.fwhm(pred + v + noise) for k, v in models.items()}
         for a, b in EXTRA_BINS:
             m = (ang >= a) & (ang < b)
@@ -209,8 +229,158 @@ def extra_table(F, terms):
     return t
 
 
+DEL_BINS = ((2.5, 5), (5, 7.5), (7.5, 10), (10, 15), (15, 30))   # |Δangle| [deg]
+ELMIN_BINS = ((25, 35), (35, 45), (45, 55), (55, 65), (65, 85))  # lower El of the pair [deg]
+
+
+def fudge_fits(F, terms):
+    """Two fudge factors added in quadrature per pair to prediction + noise: one linear in
+    |Δangle| (k |Δangle|), one linear in the pair's lower elevation (max(0, a + b El)).
+    Fit to the medians of the elevation pairs (10/8) in bins of |ΔEl| × lower El; applied
+    to the rotator pairs as fitted. They are fudge factors: a description, not a model."""
+    from scipy.optimize import least_squares
+
+    rng = np.random.default_rng(5)
+    de = pair_setup(F, terms, "elevation", "v23post-wf10_8", list(range(10)), rng)
+    dr = pair_setup(F, terms, "rotator", "v23post-wf10_8", list(range(10)), rng)
+    cells = [(a, b, c, e) for a, b in DEL_BINS for c, e in ELMIN_BINS]
+
+    def masks(d):
+        return [((d["ang"] >= a) & (d["ang"] < b) & (d["elmin"] >= c) & (d["elmin"] < e))
+                for a, b, c, e in cells]
+    me = [m for m in masks(de)]
+    use = [m.sum() >= 50 for m in me]
+
+    def fudge(d, kind, q):
+        return (q[0] * d["ang"] if kind == "angle"
+                else np.clip(q[0] + q[1] * d["elmin"], 0, None))
+
+    def resid(q, kind):
+        model = np.sqrt(de["fpn"] ** 2 + fudge(de, kind, q) ** 2)
+        return np.array([np.median(model[m]) - np.median(de["fm"][m])
+                         for m, u in zip(me, use) if u])
+
+    fits = {"angle": least_squares(resid, [0.008], args=("angle",)).x,
+            "elevation": least_squares(resid, [0.15, -0.002], args=("elevation",)).x}
+    rms = {k: float(np.sqrt(np.mean(resid(q, k) ** 2))) for k, q in fits.items()}
+    rms["none"] = float(np.sqrt(np.mean(np.array(
+        [np.median(de["fpn"][m]) - np.median(de["fm"][m]) for m, u in zip(me, use) if u]) ** 2)))
+
+    def table(d, x_bins, var):
+        rows = []
+        for a, b in x_bins:
+            m = (d[var] >= a) & (d[var] < b)
+            if m.sum() < 50:
+                continue
+            row = {"lo": a, "hi": b, "n": int(m.sum()), "x_mean": float(d[var][m].mean()),
+                   "measured": np.median(d["fm"][m]), "pred+noise": np.median(d["fpn"][m])}
+            for k, q in fits.items():
+                row[f"fudge {k}"] = np.median(np.sqrt(d["fpn"][m] ** 2
+                                                      + fudge(d, k, q)[m] ** 2))
+            rows.append(row)
+        return pd.DataFrame(rows)
+    grid = []
+    for (a, b, c, e), m in zip(cells, me):
+        if m.sum() >= 50:
+            grid.append({"del_lo": a, "del_hi": b, "elmin_lo": c, "elmin_hi": e,
+                         "n": int(m.sum()), "del_mean": float(de["ang"][m].mean()),
+                         "X": float(np.sqrt(max(np.median(de["fm"][m]) ** 2
+                                                - np.median(de["fpn"][m]) ** 2, 0)))})
+    return {"fits": fits, "rms": rms, "grid": pd.DataFrame(grid),
+            "el_vs_angle": table(de, DEL_BINS, "ang"),
+            "el_vs_elmin": table(de, ELMIN_BINS, "elmin"),
+            "rot_vs_angle": table(dr, ((2.5, 5), (5, 7.5), (7.5, 10), (10, 15)), "ang"),
+            "rot_vs_elmin": table(dr, ELMIN_BINS, "elmin")}
+
+
+def fudge_page(pdf, fz):
+    """The fudge-factor comparison: linear in |Δangle| against linear in elevation."""
+    k = fz["fits"]["angle"][0]
+    a, b = fz["fits"]["elevation"]
+    fig, axes = plt.subplots(2, 2, figsize=(11, 8.5))
+    panels = ((axes[0, 0], "el_vs_angle", "elevation pairs vs. |ΔEl|", "|Δangle| = |ΔEl| (deg)"),
+              (axes[0, 1], "el_vs_elmin", "elevation pairs vs. the pair's lower elevation",
+               "lower elevation of the pair (deg)"),
+              (axes[1, 0], "rot_vs_angle", "rotator pairs vs. |ΔRot| (elevation-pair fudges)", "|Δangle| = |ΔRot| (deg)"))
+    for ax, key, title, xlab in panels:
+        t = fz[key]
+        ax.plot(t.x_mean, t.measured, "o-", color="#2A6FDB", lw=1.6,
+                label="measured change in DOF correction required")
+        ax.plot(t.x_mean, t["pred+noise"], "x--", color="0.35", label="predicted + constant noise")
+        ax.plot(t.x_mean, t["fudge angle"], "-", color="#7B3FA0",
+                label=f"+ fudge factor {k:.4f} arcsec/deg × |Δangle|")
+        ax.plot(t.x_mean, t["fudge elevation"], "-", color="#E07B00",
+                label=f"+ fudge factor max(0, {a:.3f} {b:+.4f} × El) arcsec")
+        ax.set_title(title, fontsize=10)
+        ax.set_xlabel(xlab)
+        ax.set_ylabel("median AOS FWHM (arcsec)")
+        ax.grid(color="0.92")
+        ax.legend(fontsize=7, frameon=False)
+    ax = axes[1, 1]
+    g = fz["grid"]
+    cols = plt.cm.viridis(np.linspace(0, 0.9, len(ELMIN_BINS)))
+    for (c, e), col in zip(ELMIN_BINS, cols):
+        q = g[g.elmin_lo == c]
+        if len(q):
+            ax.plot(q.del_mean, q.X, "o-", color=col, label=f"lower El {c}-{e} deg")
+    ax.set_xlabel("|ΔEl| (deg)")
+    ax.set_ylabel("sqrt(measured² − (predicted + noise)²) (arcsec)")
+    ax.set_title("elevation pairs: X by |ΔEl|, at fixed lower El", fontsize=10)
+    ax.grid(color="0.92")
+    ax.legend(fontsize=7.5, frameon=False)
+    r = fz["rms"]
+    fig.suptitle("Fudge factors, added in quadrature to prediction + noise: linear in the angle "
+                 "or linear in elevation (descriptions, not models)", fontsize=11)
+    fig.text(0.5, 0.005, f"Fit to the medians of the elevation pairs in bins of |ΔEl| × lower "
+             f"El. Rms of (model − measured) over those bins: no fudge {r['none']:.4f}, angle "
+             f"fudge {r['angle']:.4f}, elevation fudge {r['elevation']:.4f} arcsec. Noise: the "
+             "measured − predicted vector of a random small-angle pair (< 5 deg) with the same "
+             "lower elevation and time between visits. A fudge factor describes what is left; it "
+             "is not a model of its cause.", ha="center", va="bottom", fontsize=8, wrap=True)
+    fig.tight_layout(rect=(0, 0.04, 1, 0.96))
+    pdf.savefig(fig)
+    plt.close(fig)
+
+
+def time_page(pdf, F, terms):
+    """The measured change against the time between the visits, at fixed |Δangle|."""
+    rng = np.random.default_rng(7)
+    fig, axes = plt.subplots(1, 2, figsize=(11, 5.2), sharey=True)
+    rows = []
+    for ax, kind in zip(axes, ("elevation", "rotator")):
+        d = pair_setup(F, terms, kind, "v23post-wf10_8", list(range(10)), rng)
+        bins = DEL_BINS if kind == "elevation" else DEL_BINS[:4]
+        cols = plt.cm.viridis(np.linspace(0, 0.9, len(bins)))
+        for (a, b), col in zip(bins, cols):
+            xs, ys = [], []
+            for t0, t1 in ((0, 1), (1, 2), (2, 3), (3, 4), (4, 5)):
+                m = (d["ang"] >= a) & (d["ang"] < b) & (d["dt"] >= t0) & (d["dt"] < t1)
+                if m.sum() < 50:
+                    continue
+                xs.append(float(d["dt"][m].mean()))
+                ys.append(float(np.median(d["fm"][m])))
+                rows.append({"pairs": kind, "angle": f"{a:g}-{b:g}", "dt": f"{t0}-{t1}",
+                             "n": int(m.sum()), "measured": ys[-1]})
+            ax.plot(xs, ys, "o-", color=col, label=f"|Δangle| {a:g}-{b:g} deg")
+        ax.set_xlabel("time between the two visits (min)")
+        ax.set_title(f"{kind} pairs, v23post, 10/8", fontsize=10.5)
+        ax.grid(color="0.92")
+        ax.legend(fontsize=8, frameon=False)
+    axes[0].set_ylabel("median AOS FWHM of the measured change (arcsec)")
+    fig.suptitle("The measured change in DOF correction required grows with the time between "
+                 "the visits, at fixed angle", fontsize=11)
+    fig.text(0.5, 0.005, "Large-angle pairs are farther apart in time (median 3.7-3.9 min for "
+             "|ΔEl| > 10 deg against 2.1 min for 2.5-5 deg), so the noise taken from small-angle "
+             "pairs is matched in time between the visits as well as in lower elevation.",
+             ha="center", va="bottom", fontsize=8, wrap=True)
+    fig.tight_layout(rect=(0, 0.04, 1, 0.95))
+    pdf.savefig(fig)
+    plt.close(fig)
+    return pd.DataFrame(rows)
+
+
 def decomposition_page(pdf, ext):
-    """Measured change against prediction + noise, with and without the per-slew part."""
+    """Measured change against prediction + noise, with and without the angle fudge factor."""
     fig, axes = plt.subplots(1, 2, figsize=(11, 5.6), sharey=True)
     for ax, (kind, scheme) in zip(axes, (("elevation", "10/8"), ("rotator", "10/8"))):
         g = ext[(ext.pairs == kind) & (ext.scheme == scheme)]
@@ -219,9 +389,9 @@ def decomposition_page(pdf, ext):
                 label="measured change in DOF correction required")
         ax.plot(x, g.predicted, "^-", color="#D62728", label="predicted δDOF (ΔLUT)")
         ax.plot(x, g["pred+noise"], "x--", color="0.35",
-                label="predicted + constant noise (small-angle pairs, same El)")
+                label="predicted + constant noise (small-angle pairs, same El and time)")
         ax.plot(x, np.sqrt(g["pred+noise"] ** 2 + (k * x) ** 2), "-", color="#7B3FA0",
-                lw=1.2, label=f"... + per-slew part X = {k:.4f} arcsec/deg × Δangle, "
+                lw=1.2, label=f"... + fudge factor X = {k:.4f} arcsec/deg × Δangle, "
                               "in quadrature")
         ax.plot(x, g["pred+noise+night x El band"], "s:", color="#1B9E77",
                 label="... + per-night slope (night × El band)")
@@ -233,7 +403,7 @@ def decomposition_page(pdf, ext):
         ax.legend(fontsize=7.2, frameon=False, loc="upper left")
     axes[0].set_ylabel("median AOS FWHM (arcsec)")
     fig.suptitle("Measured² ≈ N² + predicted² + X²: a constant noise N, the ΔLUT prediction, "
-                 "and a per-slew part X that grows with the angle", fontsize=11)
+                 "and a fudge factor X proportional to the angle", fontsize=11)
     fig.tight_layout(rect=(0, 0, 1, 0.95))
     pdf.savefig(fig)
     plt.close(fig)
@@ -393,6 +563,11 @@ def main():
     val.to_csv(run.path / "validation.csv", index=False, float_format="%.4g")
     ext = extra_table(F, terms)
     ext.to_csv(run.path / "decomposition.csv", index=False, float_format="%.4g")
+    fz = fudge_fits(F, terms)
+    fz["grid"].to_csv(run.path / "fudge_grid.csv", index=False, float_format="%.4g")
+    pd.concat([fz[k].assign(table=k) for k in ("el_vs_angle", "el_vs_elmin", "rot_vs_angle",
+                                               "rot_vs_elmin")]).to_csv(
+        run.path / "fudge_factors.csv", index=False, float_format="%.4g")
 
     pd.set_option("display.width", 220)
     with PdfPages(run.path / "slew_iq.pdf") as pdf:
@@ -558,14 +733,19 @@ def main():
             "(blue on the check pages) is more than the prediction plus a constant noise. "
             "Measured² ≈ N² + predicted² + X²: N, about 0.09 arcsec, the noise and the "
             "turbulence-induced wavefront at both visits (the measured value at the smallest "
-            "angles); the ΔLUT prediction, about 0.005 arcsec per deg; and X, a part that "
-            "differs from slew to slew, averages to zero and grows with the angle.",
+            "angles); the ΔLUT prediction, about 0.005 arcsec per deg; and X, a fudge factor for "
+            "what is left. X describes the data; it is not a model of its cause.",
             "Test: each pair's prediction plus the measured − predicted vector of a random "
-            "small-angle pair (< 5 deg) at the same lower elevation (± 2.5 deg). At 10-15 deg, "
+            "small-angle pair (< 5 deg) with the same lower elevation (5 deg cells) and time "
+            "between the visits (0.5 min cells). At 10-15 deg, "
             f"elevation pairs: measured {e8.measured:.3f}, prediction + noise "
             f"{e8['pred+noise']:.3f} arcsec, so X = {e8.extra_quadrature:.3f} arcsec in "
             f"quadrature. Over the bins X ≈ {ke:.4f} arcsec/deg (elevation pairs), "
             f"{kr:.4f} (rotator pairs).",
+            "Time between visits: at fixed angle the measured change grows from 0-1 to 3-5 min "
+            "(next page), so the wavefront decorrelates over minutes. Large-angle pairs are "
+            "farther apart in time, which is why the noise is matched in time as well; without "
+            "that match X is about a third larger.",
             "Not the cause: mirror bending leaking into the 10/8 recovery (the 22/12 hexapod "
             f"part gives {e22.measured:.3f} against {e22['pred+noise']:.3f}); a consistent "
             "El-dependent error in the ΔLUT (a median residual slope per El band adds "
@@ -579,7 +759,7 @@ def main():
             "changes from night to night, the rest within a night.",
             "Why blue − red looks constant: sqrt(N² + (predicted² + X²)) against the "
             "prediction differs by about 0.075 arcsec out to 15 deg and more beyond. The ΔLUT "
-            "is right on average; X is the non-repeatable part of the slew (thermal state, "
+            "is right on average; X may be the non-repeatable part of the slew (thermal state, "
             "TMA hysteresis), which no LUT removes and the closed loop takes out after one "
             "visit. So the first visit after a slew carries about "
             f"{np.hypot(0.005, ke):.4f} arcsec/deg (sqrt(0.005² + {ke:.4f}²)) under v23 and "
@@ -597,8 +777,14 @@ def main():
                                  "extra_quadrature": "X"})[
                     ["pairs", "scheme", "bin", "n", "meas", "pred", "p+N", "+band", "+dir",
                      "+night", "+shuffled", "X"]].round(3).to_string(index=False))
+        tt = time_page(pdf, F, terms)
+        tt.to_csv(run.path / "change_vs_time.csv", index=False, float_format="%.4g")
         decomposition_page(pdf, ext)
+        fudge_page(pdf, fz)
     print(summ.round(4).to_string(index=False))
+    print("fudge fits:", {k: np.round(v, 5).tolist() for k, v in fz["fits"].items()}, fz["rms"])
+    for k in ("el_vs_angle", "el_vs_elmin", "rot_vs_angle", "rot_vs_elmin", "grid"):
+        print(k); print(fz[k].round(3).to_string(index=False))
     print(val.round(3).to_string(index=False))
     print(ext.round(3).to_string(index=False))
     print(run.path)
