@@ -1,6 +1,6 @@
 # Handoff: rotator bounce (multi-angle T724) and rotator pairs
 
-> **Status:** current · **Last updated:** 2026-12-13 · **Kind:** working state (handoff)
+> **Status:** superseded by `lut_bounce_pairs_handoff.md` (2026-12-18) · **Last updated:** 2026-12-13 · **Kind:** working state (handoff)
 
 **Done and committed.**
 - Library `rubinwork/visit_pairs.py` (`6539ad7`): the pair helpers moved out of

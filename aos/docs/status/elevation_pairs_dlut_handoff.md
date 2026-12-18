@@ -1,6 +1,6 @@
 # Handoff: elevation pairs with the hexapod ΔLUT
 
-> **Status:** current · **Last updated:** 2026-12-09 · **Kind:** working state (handoff)
+> **Status:** superseded by `lut_bounce_pairs_handoff.md` (2026-12-18) · **Last updated:** 2026-12-09 · **Kind:** working state (handoff)
 
 **Settled 2026-12-08: the sign.** The stored sensitivity matrix is −(true S); the OFC law
 carries the compensating minus sign (Aaron, after talking with Guillem). The full record is in
