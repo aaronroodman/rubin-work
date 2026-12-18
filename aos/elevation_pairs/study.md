@@ -3,12 +3,12 @@ study: elevation_pairs
 topic: aos
 status: answered
 question: How many same-night science visit pairs change elevation by at least 10 deg with azimuth and camera rotator angle each within 5 deg and the band unchanged, and do they give an elevation LUT sample to compare with the bounce tests?
-answer: 'On the Danish 1.4 sparse fit (66,335 pairs, 107 nights, 22/12 on sparse_with22), the pairs and the BLOCK-T720 bounce agree in the camera hexapod from 70 to 30 deg: Cam_dx −395 ± 38 against −379 ± 41 µm, Cam_dy +239 ± 37 against +268 ± 50 µm and Cam_rx −0.00210 ± 0.00018 against −0.00204 ± 0.00015 deg (Danish 1.3 Cam_dy: −194 ± 64 against −900 ± 99 µm). Cam_ry and M2_dy have the bounce sign at 50–70% of its size; v1 disagrees. 32 of 38 bounce secants above 3 sigma share the pair slope''s sign.'
+answer: With DOF correction required = R(Dev) + Π(Trim + ΔLUT), the v23 pair chain 70 → 30 deg gives Cam_dx −503 ± 23 against −379 ± 41 µm (bounce), M2_dy +69 ± 4 against +80 ± 9 µm, Cam_dy +152 ± 20 against +268 ± 50 µm; 66–69 of 79 bounce points above 3 sigma share the sign. v23pre/v23post Cam_dy differ (+270 ± 31 against +68 ± 21 µm). Input of visit_pairs_lut (LUT v24).
 uses:
-  bounce_aba: d13-batoid-22_12@20261121, d14s-batoid-22_12@20261206
+  bounce_aba: d13-batoid-22_12@20261121, d14s-batoid-22_12@20261206, d14s-cwfs-22_12@20261213
   cwfs_science: d13-blitz_rso1071@20261026, d14-sparse_rso1224@20261202
   fitted_smatrix: sparse_with22@20261114
-  value_added: v1@20261118, v1@20261204
+  value_added: v1@20261118, v1@20261204, v1@snapshots/20261206
 started: 2026-10-29
 ---
 
@@ -19,6 +19,10 @@ started: 2026-10-29
 How many same-night science visit pairs change elevation by at least 10 deg with azimuth and camera rotator angle each within 5 deg and the band unchanged, and do they give an elevation LUT sample to compare with the bounce tests?
 
 ## Current answer
+
+The pair quantity is the DOF correction required beyond the nominal LUT, R(Dev) + Π(Trim + ΔLUT) (`elevation_pairs_equations.md`; stored S = −(true S)). With that, five midpoint bins from 25 to 75 deg and no azimuth cut, the v23 chain from 70 to 30 deg gives Cam_dx −503 ± 23 against −379 ± 41 µm (bounce), M2_dy +69 ± 4 against +80 ± 9 µm and Cam_dy +152 ± 20 against +268 ± 50 µm. 66–69 of 79 (leg, quantity) points with the bounce above 3σ share its sign. Cam_dy differs between v23pre and v23post (+270 ± 31 against +68 ± 21 µm), still unexplained. These pairs, split by epoch, are the input of `visit_pairs_lut` (LUT v24).
+
+Earlier result, deviation − Trim (superseded sign):
 
 On the Danish 1.4 sparse fit (d14s), the elevation pairs and the BLOCK-T720 bounce agree in the camera hexapod. Write-ups: `notes/20261122-aos-elevation-pairs/note.md` (Danish 1.3) and `notes/20261206-aos-bounce-aba-d14s/note.md` (the d14s bounce).
 
@@ -36,6 +40,31 @@ The sample: 66,335 pairs within 5 min with |dEl| >= 2.5 deg, 107 nights from 202
 - DZ(1,4) slope of deviation − Trim, in µm of wavefront per deg, unchanged from Danish 1.3: −0.0100 ± 0.0031 at midpoint elevations 25–40 deg, +0.0033 ± 0.0011 at 40–55 deg and −0.0002 ± 0.0007 at 55–75 deg (night-clustered errors).
 
 ## Log
+
+### 2026-12-18 — sign settled, proj, five bins, by epoch
+
+From `aos/docs/status/elevation_pairs_dlut_handoff.md` (2026-12-09) and later commits.
+
+- **Sign settled** (`b336dbc` to `80da412`, `elevation_pairs_equations.md`): stored S =
+  −(true S); the pair quantity is the DOF correction required beyond the nominal LUT,
+  R(Dev) + Π(Trim + ΔLUT) (`proj`, Aaron's choice, equations section 2.3). Rejected: R(Dev) −
+  Trim (all earlier runs), Trim + ΔLUT − R(Dev), `raw` R(Dev) + Trim + ΔLUT (the unmeasured
+  ΔLUT part enters unseen), the deviation-jump test, zero-Trim visits.
+- **Script** (`aa43fad`, `6539ad7`): `code/elevation_pairs_bins.py` with epochs and the
+  shared `rubinwork/visit_pairs.py`; five midpoint bins 25–75 deg; no azimuth cut (2.3 times
+  more pairs). Runs `20261209_bins5_d14s_22_12_dt5min_del2p5_noaz_{old,v23,v23pre,v23post,all}_proj`,
+  `20261209_bounce_compare_bins5`.
+- **Results**, chain 70 → 30 deg, v23: Cam_dx −503 ± 23 against −379 ± 41 µm (bounce); M2_dy
+  +69 ± 4 against +80 ± 9 µm; Cam_dy +152 ± 20 against +268 ± 50 µm. Sign agreement 66–69 of
+  79 (leg, quantity) points above 3σ; median chain/bounce ratio 0.62–0.85 (dimensionless).
+  v23pre/v23post (split at the 2026-04-19 normalization switch): Cam_dy +270 ± 31 against
+  +68 ± 21 µm, open.
+- Figures by epoch: [hexapods](figures/20261209_elevation_hexapods_by_epoch.png), M1M3 and M2
+  modes (`f4f7fae`); FAM against CWFS bounce (`3790fb9`,
+  `figures/20261213_elevation_hexapods_v23post_fam_cwfs.png`); thermal-LUT change across pairs
+  (`e38dbd3`).
+
+The pairs are the input of `visit_pairs_lut` and LUT v24 (`aos/dlut_fit_method`).
 
 ### 2026-12-06 — Danish 1.4 sparse: pairs against the d14s bounce
 
