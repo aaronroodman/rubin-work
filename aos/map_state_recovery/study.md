@@ -32,6 +32,18 @@ comparison. A flat-bottom range penalty brings back the pile-up, at the range ed
 
 ## Log
 
+### 2026-12-18 — paused; MAP not settled
+
+- Aaron is not convinced MAP is the right answer. The ts_ofc `tickets/RSO-1007` (9f44aed,
+  0de15e8) and ts_intrinsic_wavefront `tickets/RSO-809` (82fffc4) commits stay local, not
+  pushed to lsst-ts.
+- The MAP MIW and `fam_state/d14s-map_c05@20261209` are not set current.
+- Open choice, Aaron deciding: RBR MIW with MAP states (a `fam_state` variant on the RBR
+  MIW); a separate model term for the slow night-level signal; or a wider prior (c = 1).
+- Rejected so far: the flat-bottom range penalty (piles values at |d| = r); empirical-Bayes
+  fits of c (driven by the slow signal, run to the fit bounds); MAP c = 0.5 for building the
+  MIW (9-bin scatter 1.5-4 times RBR's, dimensionless).
+
 ### 2026-12-09 — MAP c = 0.5 MIW on the 9 bins, and the first fam_state build
 
 New `miw/d14s-A_50_50_i_map_c05_fsm_with22@20261209` (job 49389834, 37 min; ts_ofc
