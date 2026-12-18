@@ -51,8 +51,7 @@ edited by hand.
 
 ## In progress
 
-Nothing uncommitted from this work. `aos/elevation_pairs/elevation_pairs_equations.jpg` is
-untracked and is Aaron's.
+Nothing uncommitted from this work.
 
 ## Next concrete actions
 
