@@ -160,3 +160,34 @@ nights), Huber slopes [arcsec per 100 days]:
   from steps cleanly.
 
 ![Pointing error vs date](figures/trend_vs_date.png)
+
+### 2026-12-18 — TPOINT plus TCSpk rotator terms, epoch C with the v24 LUT
+
+Rubin's TCSpk (lsst-ts/tcspk_source_lsst_161203, PR #1, 2025-12-04; clone in
+`/sdf/group/rubin/u/roodman/LSST/packages/`) adds R, the rotator angle (auxiliary reading 1,
+the MTPtg rotator demand), as an input to polynomial (P) and harmonic (H) terms. **Bug:**
+`ptermg.c` converts R with `DPI2/180` (π/2 = 1.5708 rad over 180), so R is half the angle in
+radians. The fit keeps the bug, as the deployed code would: PSR1 is per half-radian, and
+HSSR2 is sin(rotator angle). TCSpk applies S like CA, E like IE and Z like TF
+(`pterms.c`, `ptappl.c`), giving r_xel += c f for S terms and r_el += c f for Z terms.
+
+`code/rotator_terms_fit.py`, run
+[20261218_rotator_terms_fit](output/20261218_rotator_terms_fit/): epoch C exposures inside
+the v24 grid (12,790 of 12,915), error after v24 = r_C + (ca_v24, −ce_v24), joint Huber fit.
+nMAD after the fit [arcsec]:
+
+| term set | epoch C cross-el | epoch C el | C + v24 cross-el | C + v24 el |
+|---|---|---|---|---|
+| TPOINT only | 3.0 | 2.6 | 23.7 | 6.9 |
+| + PSR1, PSR2, PZR1, PZR2 | 3.0 | 2.9 | 2.8 | 2.9 |
+| + PSR3, PZR3 | 2.2 | 2.7 | 2.8 | 2.7 |
+| + harmonics in R, 1 and 2 cycles | 2.2 | 2.4 | 2.7 | 2.6 |
+
+Four polynomial R terms take up the v24 change. The harmonic sets trade CA and IE against
+the cos R terms (the rotator spans only ±90 deg; ΔIE −40 arcsec), so the polynomial set is
+the one to use. Its model, 2026-02-17 values plus the fitted change [arcsec]: IA +5.40,
+CA +24.54, NPAE +1.71, AN +1.14, AW +26.80, IE −157.83, TF −45.06, PSR1 −61.62 ± 0.08,
+PSR2 +4.84 ± 0.25, PZR1 −0.74 ± 0.08, PZR2 +65.91 ± 0.25. PSR1 is −0.54 arcsec per deg
+of rotator, the cross-elevation rotator slope Batoid gives for v24 (lut_v24_pointing,
+about −0.55 arcsec/deg). With the bug fixed, PSR1 and PZR1 halve and PSR2 and PZR2
+quarter.
