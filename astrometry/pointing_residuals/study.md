@@ -191,3 +191,12 @@ PSR2 +4.84 ± 0.25, PZR1 −0.74 ± 0.08, PZR2 +65.91 ± 0.25. PSR1 is −0.54 a
 of rotator, the cross-elevation rotator slope Batoid gives for v24 (lut_v24_pointing,
 about −0.55 arcsec/deg). With the bug fixed, PSR1 and PZR1 halve and PSR2 and PZR2
 quarter.
+
+Checked against TCSpk itself: `code/tcspk_check/run_check.py` compiles the pointing-model
+sources with `pmodel_check.c` (tcsIntpm, then tcsPup's term loop) and evaluates one-term
+models at 16 (Az, El, Rot) points. All 23 terms used land in the expected summary-model
+slot (S in CA, E in IE, Z with TF) with the expected basis function, half-angle R
+included, to 5e-7 arcsec per arcsec of coefficient. The proposed model,
+`model_epochC_v24_polyR.mod` in the run directory, loads through tcsIntpm. Not checked:
+the IE versus TF sign inside tcsPmt, which needs SLALIB; the fit uses the TPOINT
+definitions (ΔE = +IE, ΔZD = +TF sin ZD).
