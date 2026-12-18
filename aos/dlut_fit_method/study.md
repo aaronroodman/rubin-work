@@ -32,6 +32,15 @@ non-repeatability the bounce tests also show.
 
 ## Log
 
+### 2026-12-18 — LUT v24 file names; paused
+
+`bde4316`: the adopted build `visit_pairs_lut v23post-cells-extrap140@20261217` names its
+files LUT v24: `MTHexapod_v7_init_LUTv24.yaml` (full CSC configuration),
+`laser_rotation_elevation_plus_visit_pairs_v24.yaml` (start-up override with only the
+elevation_rotation_coeffs) and `delta_lut.yaml` (the ΔLUT with errors). The coefficients of
+`laser_rotation_elevation_v23.yaml` and develop `_init.yaml` match v0.24.2, the base used.
+Work paused here; state in `aos/docs/status/lut_bounce_pairs_handoff.md`.
+
 ### 2026-12-17 — Camera-only ΔLUT (5/5 elevation pairs) tested: worse
 
 Aaron asked whether to change only the Camera LUT, with the elevation pairs also in Camera
