@@ -33,6 +33,17 @@ the measured change it explains, from 0.017 arcsec at 2.5–5 deg to 0.092 arcse
 
 ## Log
 
+### 2026-12-18 — decomposition pages in the PDF
+
+`slew_iq.pdf` (run `20261218_slew_iq`, `712eec0`) now ends with two pages: "What the ΔLUT
+does not predict" and the decomposition plot.
+
+- measured² ≈ N² + predicted² + X², with N about 0.09 arcsec.
+- X is fit as k × |Δangle| through the origin: k = 0.0078 arcsec/deg (elevation pairs) and
+  0.0056 (rotator pairs).
+- The per-night slopes and their shuffled null are shown on the same page.
+- The computation moved into `slew_iq.extra_table`; `extra_component.py` now calls it.
+
 ### 2026-12-18 — analysis 2: the slew change the ΔLUT does not predict
 
 Aaron asked why the measured change in DOF correction required (blue) and the predicted
