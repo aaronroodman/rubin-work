@@ -108,7 +108,15 @@ succeeds. Loads [UTC]:
   flipped.
 
 No plate-solved exposure was taken while any of them was loaded, so their effect is
-unmeasured. The EFD truncates `pointingModelTermValues` at 127 characters, so the
+unmeasured.
+
+R is a Rubin addition to TCSpk, not part of Wallace's TPOINT: lsst-ts/tcspk_source_lsst_161203
+(private) PR #1, "Add rotator term in the pointing model", merged 2025-12-04, changes
+`trmgen.c` (R accepted as an input variable of P and H terms) and `ptermg.c` (its value).
+`ptermg.c` sets `w = auxil[0]*DPI2/180.0` with `DPI2` = π/2, so R is the rotator angle in
+degrees times π/360: half the angle in radians. For a polynomial that only rescales the
+coefficient (PSR1 per half-radian); for a harmonic, HSSR is sin(R/2), not sin(R). Check
+with the author before fitting R terms. The EFD truncates `pointingModelTermValues` at 127 characters, so the
 22-term coefficients are not recoverable from it.
 
 Offsets on top of the model (`src/c++/kernel/fast_process.cpp`):
