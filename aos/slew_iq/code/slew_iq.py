@@ -123,6 +123,122 @@ def consecutive_visits():
     return s
 
 
+EXTRA_BINS = ((2.5, 5), (5, 7.5), (7.5, 10), (10, 15), (15, 30))
+SCHEMES = [("elevation", "v23post-wf10_8", list(range(10)), "10/8"),
+           ("elevation", DLUT[0], list(range(10)), "22/12 hexapod part"),
+           ("rotator", "v23post-wf10_8", list(range(10)), "10/8"),
+           ("rotator", DLUT[0], list(range(5, 10)), "Camera 5/5")]
+
+
+def group_model(r, x, ang, groups, min_pairs=30):
+    """Per group, the median of residual / signed angle, times the angle."""
+    out = np.zeros_like(r)
+    for g in np.unique(groups):
+        m = (groups == g) & (ang > 2)
+        if m.sum() < min_pairs:
+            continue
+        mm = groups == g
+        out[mm] = np.median(r[m] / x[m, None], axis=0) * x[mm, None]
+    return out
+
+
+def extra_table(F, terms):
+    """Per pair kind, recovery and |Δangle| bin: medians of the AOS FWHM of the measured
+    change, the prediction, prediction + matched small-angle noise, and that plus group
+    models of the residual (see `extra_component.py`); with the missing part in quadrature
+    and the share of its variance that changes from night to night."""
+    rng = np.random.default_rng(4)
+    rows = []
+    for kind, variant, dofs, scheme in SCHEMES:
+        p = vpl.load_table("pairs", variant)
+        p = p[p.kind == kind]
+        e1, t1 = p.el_1_deg.to_numpy(), p.rot_1_deg.to_numpy()
+        e2, t2 = e1 + p.d_el_deg.to_numpy(), t1 + p.d_rot_deg.to_numpy()
+        pred = delta_change(terms, e1, t1, e2, t2)
+        keep = np.zeros(10, bool)
+        keep[dofs] = True
+        pred[:, ~keep] = 0.0
+        meas = np.zeros_like(pred)
+        for k in dofs:
+            meas[:, k] = p[f"d_need_dof{k}"].to_numpy(float)
+        ok = np.isfinite(meas).all(axis=1)
+        p, meas, pred, e1, e2 = p[ok], meas[ok], pred[ok], e1[ok], e2[ok]
+        x = (p.d_el_deg if kind == "elevation" else p.d_rot_deg).to_numpy()
+        ang, r, night = np.abs(x), meas - pred, p.day_obs.to_numpy()
+        band = np.floor((0.5 * (e1 + e2) - 25) / 10).astype(int)
+        elmin = np.minimum(e1, e2)
+        pool = np.flatnonzero(ang < 5)
+        order = np.argsort(elmin[pool])
+        es = elmin[pool][order]
+        lo = np.searchsorted(es, elmin - 2.5)
+        hi = np.searchsorted(es, elmin + 2.5)
+        pick = np.clip(lo + (rng.random(len(r)) * np.maximum(hi - lo, 1)).astype(int), 0,
+                       len(pool) - 1)
+        noise = r[pool][order][pick]
+        up = (x > 0).astype(int)
+        models = {"El band": group_model(r, x, ang, band),
+                  "El band x direction": group_model(r, x, ang, band * 2 + up),
+                  "night x El band": group_model(r, x, ang, night * 10 + band),
+                  "shuffled night x El band": group_model(r, x, ang,
+                                                          rng.permutation(night) * 10 + band)}
+        fm, fp, fn = F.fwhm(meas), F.fwhm(pred), F.fwhm(pred + noise)
+        fx = {k: F.fwhm(pred + v + noise) for k, v in models.items()}
+        for a, b in EXTRA_BINS:
+            m = (ang >= a) & (ang < b)
+            if m.sum() < 50:
+                continue
+            row = {"pairs": kind, "scheme": scheme, "angle_lo": a, "angle_hi": b,
+                   "n": int(m.sum()), "angle_mean": float(ang[m].mean()),
+                   "measured": np.median(fm[m]),
+                   "predicted": np.median(fp[m]), "pred+noise": np.median(fn[m])}
+            row.update({f"pred+noise+{k}": np.median(v[m]) for k, v in fx.items()})
+            rows.append(row)
+    t = pd.DataFrame(rows)
+    t["extra_quadrature"] = np.sqrt(np.clip(t.measured ** 2 - t["pred+noise"] ** 2, 0, None))
+    t["night_fraction_of_extra"] = ((t["pred+noise+night x El band"] ** 2
+                                     - t["pred+noise+shuffled night x El band"] ** 2)
+                                    / (t.measured ** 2 - t["pred+noise"] ** 2))
+    # X = k |Δangle| per pair kind and scheme: least squares through the origin over the bins
+    # from 5 deg, weighted by pairs.
+    t["k_arcsec_per_deg"] = np.nan
+    for key, g in t.groupby(["pairs", "scheme"]):
+        g = g[g.angle_lo >= 5]
+        k = float(np.sum(g.n * g.extra_quadrature * g.angle_mean)
+                  / np.sum(g.n * g.angle_mean ** 2))
+        t.loc[(t.pairs == key[0]) & (t.scheme == key[1]), "k_arcsec_per_deg"] = k
+    return t
+
+
+def decomposition_page(pdf, ext):
+    """Measured change against prediction + noise, with and without the per-slew part."""
+    fig, axes = plt.subplots(1, 2, figsize=(11, 5.6), sharey=True)
+    for ax, (kind, scheme) in zip(axes, (("elevation", "10/8"), ("rotator", "10/8"))):
+        g = ext[(ext.pairs == kind) & (ext.scheme == scheme)]
+        x, k = g.angle_mean, g.k_arcsec_per_deg.iloc[0]
+        ax.plot(x, g.measured, "o-", color="#2A6FDB", lw=1.6,
+                label="measured change in DOF correction required")
+        ax.plot(x, g.predicted, "^-", color="#D62728", label="predicted δDOF (ΔLUT)")
+        ax.plot(x, g["pred+noise"], "x--", color="0.35",
+                label="predicted + constant noise (small-angle pairs, same El)")
+        ax.plot(x, np.sqrt(g["pred+noise"] ** 2 + (k * x) ** 2), "-", color="#7B3FA0",
+                lw=1.2, label=f"... + per-slew part X = {k:.4f} arcsec/deg × Δangle, "
+                              "in quadrature")
+        ax.plot(x, g["pred+noise+night x El band"], "s:", color="#1B9E77",
+                label="... + per-night slope (night × El band)")
+        ax.plot(x, g["pred+noise+shuffled night x El band"], "d:", color="#B8860B",
+                label="... + the same with night labels shuffled (null)")
+        ax.set_xlabel("mean |Δangle| in the bin (deg)")
+        ax.set_title(f"{kind} pairs, v23post, {scheme}: median AOS FWHM", fontsize=10.5)
+        ax.grid(color="0.92")
+        ax.legend(fontsize=7.2, frameon=False, loc="upper left")
+    axes[0].set_ylabel("median AOS FWHM (arcsec)")
+    fig.suptitle("Measured² ≈ N² + predicted² + X²: a constant noise N, the ΔLUT prediction, "
+                 "and a per-slew part X that grows with the angle", fontsize=11)
+    fig.tight_layout(rect=(0, 0, 1, 0.95))
+    pdf.savefig(fig)
+    plt.close(fig)
+
+
 def pct(x, q):
     x = np.asarray(x, float)
     x = x[np.isfinite(x)]
@@ -275,6 +391,8 @@ def main():
     val["explained_quadrature"] = np.sqrt(np.clip(val.median_fwhm_meas ** 2
                                                   - val.median_fwhm_resid ** 2, 0, None))
     val.to_csv(run.path / "validation.csv", index=False, float_format="%.4g")
+    ext = extra_table(F, terms)
+    ext.to_csv(run.path / "decomposition.csv", index=False, float_format="%.4g")
 
     pd.set_option("display.width", 220)
     with PdfPages(run.path / "slew_iq.pdf") as pdf:
@@ -420,15 +538,69 @@ def main():
 
         # Check on the visit pairs
         fig, axes = plt.subplots(1, 3, figsize=(11, 4.8), sharey=True)
-        for ax, kind in zip(axes, ("elevation", "rotator", "all")):
+        for ax, kind in zip(axes, ("elevation", "rotator", "all")):  # check page
             check_panel(ax, val[val.kind == kind],
                         f"{'all' if kind == 'all' else kind} visit pairs, v23post")
         fig.text(0.5, 0.005, CHECK_NOTE, ha="center", va="bottom", fontsize=7.5, wrap=True)
         fig.tight_layout(rect=(0, 0.08, 1, 1))
         pdf.savefig(fig)
         plt.close(fig)
+
+        def row(kind, scheme, lo):
+            return ext[(ext.pairs == kind) & (ext.scheme == scheme) & (ext.angle_lo == lo)].iloc[0]
+        e8, e22 = row("elevation", "10/8", 10.0), row("elevation", "22/12 hexapod part", 10.0)
+        r8 = row("rotator", "10/8", 10.0)
+        ke = ext[(ext.pairs == "elevation") & (ext.scheme == "10/8")].k_arcsec_per_deg.iloc[0]
+        kr = ext[(ext.pairs == "rotator") & (ext.scheme == "10/8")].k_arcsec_per_deg.iloc[0]
+        nf = ext[(ext.angle_lo >= 5) & (ext.scheme == "10/8")].night_fraction_of_extra
+        text_page(pdf, "What the ΔLUT does not predict", [
+            "The measured change in DOF correction required between the two visits of a pair "
+            "(blue on the check pages) is more than the prediction plus a constant noise. "
+            "Measured² ≈ N² + predicted² + X²: N, about 0.09 arcsec, the noise and the "
+            "turbulence-induced wavefront at both visits (the measured value at the smallest "
+            "angles); the ΔLUT prediction, about 0.005 arcsec per deg; and X, a part that "
+            "differs from slew to slew, averages to zero and grows with the angle.",
+            "Test: each pair's prediction plus the measured − predicted vector of a random "
+            "small-angle pair (< 5 deg) at the same lower elevation (± 2.5 deg). At 10-15 deg, "
+            f"elevation pairs: measured {e8.measured:.3f}, prediction + noise "
+            f"{e8['pred+noise']:.3f} arcsec, so X = {e8.extra_quadrature:.3f} arcsec in "
+            f"quadrature. Over the bins X ≈ {ke:.4f} arcsec/deg (elevation pairs), "
+            f"{kr:.4f} (rotator pairs).",
+            "Not the cause: mirror bending leaking into the 10/8 recovery (the 22/12 hexapod "
+            f"part gives {e22.measured:.3f} against {e22['pred+noise']:.3f}); a consistent "
+            "El-dependent error in the ΔLUT (a median residual slope per El band adds "
+            f"{e8['pred+noise+El band'] - e8['pred+noise']:.3f} arcsec); slew-direction "
+            "hysteresis (per El band and direction, "
+            f"{e8['pred+noise+El band x direction'] - e8['pred+noise']:.3f}).",
+            "Night to night: a median residual slope per night and El band gives "
+            f"{e8['pred+noise+night x El band']:.3f} arcsec, against "
+            f"{e8['pred+noise+shuffled night x El band']:.3f} with the night labels shuffled; "
+            f"{100 * nf.min():.0f}-{100 * nf.max():.0f}% of X's variance (bins from 5 deg) "
+            "changes from night to night, the rest within a night.",
+            "Why blue − red looks constant: sqrt(N² + (predicted² + X²)) against the "
+            "prediction differs by about 0.075 arcsec out to 15 deg and more beyond. The ΔLUT "
+            "is right on average; X is the non-repeatable part of the slew (thermal state, "
+            "TMA hysteresis), which no LUT removes and the closed loop takes out after one "
+            "visit. So the first visit after a slew carries about "
+            f"{np.hypot(0.005, ke):.4f} arcsec/deg (sqrt(0.005² + {ke:.4f}²)) under v23 and "
+            f"about {ke:.4f} arcsec/deg after the ΔLUT (elevation pairs).",
+        ], mono="Medians of AOS FWHM (arcsec) per |Δangle| bin (deg). p+N: prediction + "
+                "noise; +band, +dir, +night, +shuffled: with the group models; X = "
+                "sqrt(meas² − (p+N)²):\n" + ext.assign(
+                    bin=ext.angle_lo.map("{:g}".format) + "-" + ext.angle_hi.map("{:g}".format),
+                    scheme=ext.scheme.replace({"22/12 hexapod part": "22/12 hex"}))
+                .rename(columns={"measured": "meas", "predicted": "pred", "pred+noise": "p+N",
+                                 "pred+noise+El band": "+band",
+                                 "pred+noise+El band x direction": "+dir",
+                                 "pred+noise+night x El band": "+night",
+                                 "pred+noise+shuffled night x El band": "+shuffled",
+                                 "extra_quadrature": "X"})[
+                    ["pairs", "scheme", "bin", "n", "meas", "pred", "p+N", "+band", "+dir",
+                     "+night", "+shuffled", "X"]].round(3).to_string(index=False))
+        decomposition_page(pdf, ext)
     print(summ.round(4).to_string(index=False))
     print(val.round(3).to_string(index=False))
+    print(ext.round(3).to_string(index=False))
     print(run.path)
 
 
