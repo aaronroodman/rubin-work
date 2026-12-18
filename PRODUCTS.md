@@ -129,7 +129,7 @@ Size is the total of the current build's files, or of the latest build when none
 | sim_donuts | `v4_speed_mono_edge` | 20261121 | 20261121 | 2026-11-21 | 1 | 1,819.3 |
 | smatrix_ladders | `d13` | 20261206 | 20261206 | 2026-12-06 | 1 | 7.9 |
 | smatrix_ladders | `d14s` | 20261206 | 20261206 | 2026-12-06 | 1 | 5.8 |
-| value_added | `v1` | snapshots/20261217 | snapshots/20261217 | 2026-12-17 | 15 | 6,326.9 |
+| value_added | `v1` | snapshots/20261217b | snapshots/20261217b | 2026-12-17 | 16 | 6,537.1 |
 | visit_dof | `d14s-22_12` | 20261217 | 20261217 | 2026-12-16 | 1 | 42.3 |
 | visit_dof | `d14s-cam5_5` | 20261217 | 20261217 | 2026-12-16 | 1 | 24.6 |
 | visit_pairs_lut | `v23post-22_12` | 20261216 | 20261216 | 2026-12-15 | 2 | 30.9 |
