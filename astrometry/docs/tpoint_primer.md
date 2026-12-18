@@ -1,6 +1,6 @@
 # TPOINT and the Rubin pointing model
 
-> **Status:** current · **Last updated:** 2026-12-17 · **Kind:** reference (pointing model)
+> **Status:** current · **Last updated:** 2026-12-18 · **Kind:** reference (pointing model)
 
 How a TPOINT pointing model is defined, how TCSpk applies it, and how the Rubin Simonyi
 Telescope's pointing component (MTPtg) and Active Optics System (AOS) use it. Term
@@ -92,9 +92,24 @@ The model in force is the 2026-02-17 fit [arcsec]:
 | −4.62 | −171.13 | +41.26 | +2.40 | +31.13 | −46.13 |
 
 Earlier models: November 2025 used elevation harmonics (HESE, HECE, HSCE and others);
-December 2025 tried terms with R in their names (PEE1R1, PSR1, PZR1 and others), whose
-definitions have not been checked; a 2026-06-11 refit of IA and IE was reverted after
-3 hours.
+December 2025 tried rotator terms, then reverted them; a 2026-06-11 refit of IA and IE was
+reverted after 3 hours.
+
+The December 2025 rotator terms are TPOINT polynomials with R, the rotator angle, as a
+variable: PSR1 and PSR2 (left-right shift proportional to R and R²), PZR1 and PZR2 (zenith
+distance), PER1 to PER3, PEE1R1 to PEE3R3 (elevation in E^i R^j), PAR1, PAR2 and PAE1R1
+(azimuth). R is not among the polynomial variables in the v21.8 (2016) manual, but the
+kernel accepted the models: MTPtg posts `logevent_pointingModel` only after `tcsIntpm`
+succeeds. Loads [UTC]:
+
+- 2025-12-09 01:36 and 03:30, a 22-term model, about 4 minutes each;
+- 2025-12-10 06:27 to 06:46, an 11-term model (IA, IE, NPAE, CA, PSR1, PSR2, AN, AW, TF,
+  PZR1, PZR2) loaded three times with the signs of PSR1 (±96.35) and PZR1 (±63.12)
+  flipped.
+
+No plate-solved exposure was taken while any of them was loaded, so their effect is
+unmeasured. The EFD truncates `pointingModelTermValues` at 127 characters, so the
+22-term coefficients are not recoverable from it.
 
 Offsets on top of the model (`src/c++/kernel/fast_process.cpp`):
 
@@ -105,8 +120,11 @@ Offsets on top of the model (`src/c++/kernel/fast_process.cpp`):
   - `gca`, `gce`: guider corrections.
 - `cmd_poriginOffset` sets the pointing origin [mm on the focal plane]. MTAOS sends it, but
   always as (0, 0).
-- `aux[0]`, the rotator angle [deg], goes to `tcsPup` as auxiliary reading 1, so model
-  terms can depend on the rotator angle with no code change.
+- `aux[0]`, the rotator angle [deg] (the fixed position when the rotator is fixed), goes
+  to `tcsPup` as auxiliary reading 1, so model terms can depend on the rotator angle with
+  no code change. MTPtg never reads the term names: `cmd_pointLoadModel` passes the file
+  to `tcsIntpm` (`src/c++/kernel/pointLoadModel_command.cpp`), and TCSpk evaluates every
+  term.
 
 Signs, measured on sky (2026-12-17):
 
