@@ -3,7 +3,7 @@ study: cwfs_covariance
 topic: aos
 status: active
 question: What is the per-triplet noise-plus-jitter covariance of the in-focus CWFS Zernikes over the four corners, and do CWFS-minus-FAM and second differences agree on it?
-answer: 'Per-triplet CWFS noise-plus-jitter, d2, median over corners, CCS (d14s): Z5 0.114, Z6 0.107, Z4 0.051, Z7 0.040, Z11 0.010 µm of wavefront; dense d13 is 1.4-1.7 times that for Z5-Z10, Z14, Z15. CWFS-FAM and second differences agree (sigma_cf / sqrt(sigma_d2^2 + sigma_d2_fam^2) = 0.9-1.1) except Z4 (1.8). 0.4-0.7 of each Z_j's variance (power) is common to the four corners. AIDonut (paired, dense) has 0.75 times the Danish 1.3 d2 noise (√var, dimensionless) but its offset from the FAM tracks the wavefront (Z6 4-corner gain about 0.6 against the FAM, Danish 1.3 0.8).'
+answer: 'Per-triplet CWFS noise-plus-jitter, d2, median over corners, CCS (d14s): Z5 0.114, Z6 0.107, Z4 0.051, Z7 0.040, Z11 0.010 µm of wavefront; dense d13 is 1.4-1.7 times that for Z5-Z10, Z14, Z15. CWFS-FAM and second differences agree (sigma_cf / sqrt(sigma_d2^2 + sigma_d2_fam^2) = 0.9-1.1) except Z4 (1.8). 0.4-0.7 of each Z_j's variance (power) is common to the four corners. AIDonut (paired, dense) has 0.75 times the Danish 1.3 d2 noise (√var, dimensionless) but recovers only 0.88 of the FAM-measured wavefront change (median over terms; Danish 1.3 1.01; trefoil Z9, Z10 and Z18 0.72-0.76), so its offset from the FAM tracks the wavefront.'
 uses:
   cwfs_covariance: d12-T614@20261206, d13-T614@20261206, d14s-T614@20261206, d13ai-T614@20261215
   cwfs_tables: d13-ai_donut_t614@20261215
@@ -22,9 +22,46 @@ What is the per-triplet noise-plus-jitter covariance of the in-focus CWFS Zernik
 
 Per-triplet CWFS noise-plus-jitter, d2, median over corners, CCS (d14s): Z5 0.114,
 Z6 0.107, Z4 0.051, Z7 0.040, Z11 0.010 µm of wavefront; dense d13 is 1.4-1.7 times that for Z5-Z10, Z14, Z15.
-CWFS-FAM and second differences agree (sigma_cf / sqrt(sigma_d2^2 + sigma_d2_fam^2) = 0.9-1.1) except Z4 (1.8). 0.4-0.7 of each Z_j's variance (power) is common to the four corners. AIDonut (paired, dense) has 0.75 times the Danish 1.3 d2 noise (√var, median over terms) but a slowly varying offset from the FAM that tracks the wavefront (closure 1.05-1.64), and its noise correlation differs from Danish 1.3 (cross-whitened chi2/p 1.94, dimensionless).
+CWFS-FAM and second differences agree (sigma_cf / sqrt(sigma_d2^2 + sigma_d2_fam^2) = 0.9-1.1) except Z4 (1.8). 0.4-0.7 of each Z_j's variance (power) is common to the four corners. AIDonut (paired, dense) has 0.75 times the Danish 1.3 d2 noise (√var, median over terms) but recovers only 0.88 of the FAM-measured wavefront change (median over terms, corrected for FAM noise; Danish 1.3 1.01), least in trefoil Z9, Z10 and Z18 (0.72-0.76), and its noise correlation differs from Danish 1.3 (cross-whitened chi2/p 1.80, dimensionless).
 
 ## Log
+
+### 2026-12-18 — AIDonut against Danish 1.3, recovery and covariance, all dense terms
+
+Run `20261218_compare_ai_d13` (`code/compare_ai_d13.py`): AIDonut paired against Danish
+1.3 unpaired, both against the danish_1_3 FAM at each corner, all 21 dense Noll terms × 4
+corners. Recovery (OCS) on the 1016 triplets complete in both (917 BLOCK-T614, 17
+nights); covariance (CCS) on 898 common T614 triplets and 762 trios.
+
+- Recovery, Huber slope of CWFS on FAM, corrected for the FAM per-triplet noise
+  (reliability 1 − σ²_d2_fam / var(FAM), median 0.92, min 0.69, dimensionless), median
+  over corners, all triplets (dimensionless):
+
+  | j | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 22 | 23 | 24 | 25 | 26 |
+  |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+  | Danish 1.3 | 0.96 | 1.01 | 1.00 | 1.00 | 1.05 | 1.05 | 1.00 | 1.01 | 1.07 | 1.02 | 0.98 | 1.00 | 1.02 | 1.02 | 0.92 | 0.99 | 1.00 | 1.02 | 1.11 | 1.04 | 1.00 |
+  | AIDonut | 0.86 | 0.83 | 0.84 | 0.87 | 0.93 | 0.76 | 0.72 | 1.00 | 0.98 | 0.89 | 0.87 | 0.80 | 0.97 | 0.94 | 0.72 | 0.88 | 0.95 | 0.96 | 0.88 | 0.94 | 0.93 |
+
+  Danish 1.3 recovers the FAM wavefront in full (median 1.01), which validates the
+  correction; AIDonut recovers a median 0.88, least in trefoil Z9, Z10 (0.76, 0.72) and
+  Z18 (0.72), fully in Z11, Z12, Z16. The slope ratio AIDonut / Danish 1.3, in which
+  the FAM noise cancels, gives the same: median 0.89, 0.71-0.99. T614 alone and all
+  triplets agree (median ratio 0.88 and 0.89).
+- Ladders (CWFS slope on FAM-at-corner slope, terms with FAM slope > 3 errors): Danish
+  1.3 0.90 ± 0.08 / AIDonut 0.64 ± 0.09 (20260319_293, M2 B18), 0.99 ± 0.11 / 0.81 ±
+  0.09 (20260324_483, M1M3 B12), 0.83 ± 0.13 / 0.46 ± 0.12 (20260324_516, M1M3 B20),
+  0.94 ± 0.10 / 0.86 ± 0.11 (20260324_549, M2 B18). AIDonut under-responds to the
+  bending-mode steps too; 20260319_326 has 3 triplets and is skipped.
+- Noise √var AIDonut / Danish 1.3, median over (corner, j): d2 0.72, cf 1.08; d2_fam
+  1.00 (same FAM, same trios: the sample sets match). Part of AIDonut's lower d2 noise is
+  the same shrinkage: a gain of 0.88 scales signal and atmospheric jitter alike.
+- Direction by direction (generalized eigenvalues of the d2 OGK matrices, variance
+  ratio): median 0.62, 55 of 84 directions below 1. The three largest, 16-24, are
+  corner-to-corner differences of Z11, where Danish 1.3 is unusually quiet (√var
+  0.012 µm). A two-halves Danish null spans about 0.2-10 at half the sample size.
+- Cross-whitening, median chi2/p over the chi2 median (p = 84): d2, Danish samples
+  under the AIDonut correlation 1.19 (own 1.02), AIDonut under Danish 1.80 (own 1.07);
+  cf 1.55 and 1.39. Use each estimator's own covariance.
 
 ### 2026-12-15 — d14s against AIDonut on the common terms; Z6 and blur
 
@@ -51,7 +88,8 @@ Scratch analysis (not a study run), CCS, OGK (5 passes) on the 898 triplets (762
   instead: slope −0.42 ± 0.02 (dimensionless; Danish 1.3 −0.20 ± 0.02), night-median
   Spearman rho(offset, FAM Z6) −0.61. So the AIDonut 4-corner Z6 follows the FAM with a
   gain of about 0.6 (Danish 1.3 0.8), uncorrected for FAM noise; that, not blur, drives
-  its night-to-night offset.
+  its night-to-night offset. (Superseded by the 2026-12-18 per-corner fits: Z6 gain 0.84
+  for AIDonut, 1.00 for Danish 1.3, corrected for FAM noise.)
 
 ### 2026-12-15 — AIDonut added, compared with Danish
 
