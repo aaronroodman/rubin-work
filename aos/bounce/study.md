@@ -1,11 +1,11 @@
 ---
 study: bounce
 topic: aos
-status: active
+status: answered
 question: "Do the elevation and rotator bounce tests show repeatable, gravity-driven changes in the optical state, for the look-up table?"
-answer: 'In trend: on the Danish 1.4 sparse fit (22/12, sparse_with22 matrix) camera dx, rx and ry keep their Danish 1.3 signs (Cam_dx −379 ± 42 µm at 30 deg against 70 deg), but camera dy flips (+268 ± 46 against −900 ± 99 µm) with the uniform coma ΔDZ(1,7), so it is not yet measured. The rotator bounce at 60 deg gives Cam_dx +1050 ± 22 µm, Cam_dy +541 ± 24 µm and Cam_ry −0.00345 ± 0.00007 deg, repeatable over two nights.'
+answer: 'Yes in trend for camera dx, rx, ry and M2 dz + camera dz; camera dy not yet measured. Elevation bounce 30 against 70 deg (d14s, 22/12): Cam_dx −379 ± 42 µm. Rotator bounce (T724, cam_5_5): Cam_dx −1,206 ± 58 to +1,054 ± 20 µm from −60 to +60 deg; from the corner sensors 1.24–1.31 times larger, matching the rotator pairs.'
 uses:
-  bounce_aba: d13-A_50_50_i_rbr_5rot-rbr_50_50@20261121, d13-batoid-22_12@20261121, d14s-A_50_50_i_rbr_fsm_with22-rbr_50_50@20261206, d14s-batoid-22_12@20261206, d14s-batoid-T724-cam_5_5@20261206
+  bounce_aba: d13-A_50_50_i_rbr_5rot-rbr_50_50@20261121, d13-batoid-22_12@20261121, d14s-A_50_50_i_rbr_fsm_with22-rbr_50_50@20261206, d14s-batoid-22_12@20261206, d14s-batoid-T724-22_12@20261209, d14s-batoid-T724-cam_5_5@20261206, d14s-cwfs-22_12@20261213, d14s-cwfs-T724-22_12@20261213, d14s-cwfs-T724-cam_5_5@20261213, d14sr-batoid-T724multi-22_12@20261209, d14sr-batoid-T724multi-cam_5_5@20261209, d14sr-cwfs-T724multi-22_12@20261213, d14sr-cwfs-T724multi-cam_5_5@20261213
   fam_tables: d14-sparse@20261203, danish_1_3@20261028b
   fitted_smatrix: sparse_with22@20261114
   miw: d13-A_50_50_i_rbr_5rot@20261028b, d14s-A_50_50_i_rbr_fsm_with22@20261203
@@ -22,7 +22,7 @@ Do the elevation and rotator bounce tests show repeatable, gravity-driven change
 
 ## Current answer
 
-Yes in trend for camera dx, rx and ry and for the M2 dz + camera dz sum. Camera dy is not yet measured. Not yet a look-up table (LUT). Summaries: [`notes/20261206-aos-bounce-aba-d14s/`](../../notes/20261206-aos-bounce-aba-d14s/note.md) (Danish 1.4 sparse, both bounces) and [`notes/20261122-aos-bounce-aba/`](../../notes/20261122-aos-bounce-aba/note.md) (Danish 1.3, method).
+Yes in trend for camera dx, rx and ry and for the M2 dz + camera dz sum. Camera dy is not yet measured. The LUT itself now comes from science-visit pairs (`visit_pairs_lut v23post-cells-extrap140`, LUT v24); the bounces are its check. Summaries: [`notes/20261206-aos-bounce-aba-d14s/`](../../notes/20261206-aos-bounce-aba-d14s/note.md) (Danish 1.4 sparse, both bounces) and [`notes/20261122-aos-bounce-aba/`](../../notes/20261122-aos-bounce-aba/note.md) (Danish 1.3, method).
 
 - A–B–A differencing (each B visit minus the neighbouring A visits interpolated in time) removes the drift within a night.
 - Under 22/12 on the Danish 1.4 sparse fit (d14s) and the fitted `sparse_with22` matrix, at 30 deg against 70 deg:
@@ -39,8 +39,30 @@ Yes in trend for camera dx, rx and ry and for the M2 dz + camera dz sum. Camera 
 - BLOCK-T724 rotator bounce, 60 deg against 0 deg, camera hexapod 5/5, two nights pooled:
   - Cam_dx +1050 ± 22 µm, Cam_dy +541 ± 24 µm and Cam_ry −0.00345 ± 0.00007 deg, each with chi2/dof ≤ 2.0/1 between nights;
   - Cam_dz −10.1 ± 1.0 µm (chi2/dof 7.2/1).
+- BLOCK-T724 at four angles (d14sr, cam_5_5, B − A against 0 deg at 70 deg elevation): Cam_dx −1,206 ± 58, −871 ± 49, +691 ± 51 and +1,054 ± 20 µm at −60, −30, +30 and +60 deg; Cam_dy +95 to +547 µm (even in angle); Cam_ry +0.00127 to −0.00329 deg. At +60 deg over three nights Cam_dx and dy repeat (chi2/dof 1.4/2, 2.3/2), Cam_ry does not (38/2).
+- Recovered from the in-focus corner sensors instead of FAM (`bounce_aba d14s-cwfs-*`, `d14sr-cwfs-*`), the rotator bounce is larger: CWFS/FAM weighted slope 1.24–1.31 for Cam_dx and 1.53 for Cam_dy (dimensionless). It then lands on the rotator pairs (Cam_dx about −1,750 µm at −60 deg in both). The elevation bounce gives 0.9–1.1 for most hexapod DOF.
 
 ## Log
+
+### 2026-12-18 — four-angle rotator bounce and the corner-sensor source
+
+`5fd796a`, `3790fb9`; runs `20261209_rotator_aba_multi`, `20261213_bounce_report_fam_cwfs`.
+State in `aos/docs/status/lut_bounce_pairs_handoff.md`.
+
+- **BLOCK-T724 at four angles** (`fam_tables d14-sparse_rotstab`, `bounce_aba
+  d14sr-batoid-T724multi-{cam_5_5,22_12}`), B − A against 0 deg, 70 deg elevation, cam_5_5:
+  Cam_dx −1,206 ± 58, −871 ± 49, +691 ± 51, +1,054 ± 20 µm at −60, −30, +30, +60 deg;
+  Cam_dy +95, +194, +103, +547 µm (about ±40 µm); Cam_ry +0.00127, +0.00174, −0.00137,
+  −0.00329 deg (about ±0.00016 deg). The 20261205 +60 deg leg is lost to the 1.2 arcsec blur
+  cut. At +60 deg over three nights Cam_dx and dy repeat (chi2/dof 1.4/2 and 2.3/2), Cam_ry does
+  not (38/2).
+- **Corner-sensor source** (`aba.CornerRecovery`; variants `d14s-cwfs-*`, `d14sr-cwfs-*`,
+  built 20261213). CWFS/FAM weighted slopes (dimensionless): elevation bounce 0.9–1.1 for most
+  hexapod DOF, Cam_dy 0.62, Cam_ry 0.67; rotator bounce Cam_dx 1.24–1.31, Cam_dy 1.53, M2 dx
+  and dy 1.5–1.7. FAM and CWFS split dz between M2 and the camera differently; their sum
+  agrees (rotator bounce −14.6 against −14.0 µm).
+- The LUT is now built from science-visit pairs (`visit_pairs_lut`, LUT v24); the bounces
+  check it in the AOS LUT deck (`notes/20261213-aos-lut-deck/`).
 
 ### 2026-12-06 — Danish 1.4 sparse rerun and the BLOCK-T724 rotator bounce
 
