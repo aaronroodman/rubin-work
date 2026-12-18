@@ -3,10 +3,10 @@ study: slew_iq
 topic: aos
 status: answered
 question: What image-quality cost does the v23 LUT error put on the first science visit after each slew, from the ΔLUT change between consecutive visits?
-answer: Median AOS FWHM of the LUT error per slew 0.012 arcsec (v23post), 90th percentile 0.035, 2% above 0.1; about 0.005 arcsec per deg of sqrt(ΔEl² + ΔRot²); delivered-FWHM cost median 0.0001 arcsec. Elevation visit pairs confirm the prediction.
+answer: Median AOS FWHM of the LUT error per slew 0.012 arcsec (v23post), 90th percentile 0.035, 2% above 0.1; about 0.005 arcsec per deg of sqrt(ΔEl² + ΔRot²); delivered-FWHM cost median 0.0001 arcsec. Beyond prediction and time-matched noise, a fudge factor of 0.0056 arcsec/deg × |ΔEl| describes elevation pairs; one linear in elevation fits worse.
 uses:
   fitted_smatrix: sparse_with22@20261114
-  value_added: v1@snapshots/20261214
+  value_added: v1@snapshots/20261214, v1@snapshots/20261217b
   visit_pairs_lut: v23post-cells-extrap140@20261217, v23post-wf10_8@20261216
 started: 2026-12-17
 ---
@@ -31,7 +31,40 @@ median 0.0001 arcsec of delivered FWHM, 0.0006 at the 90th percentile.
 The visit pairs confirm it: for elevation pairs, the predicted ΔAOS FWHM equals the part of
 the measured change it explains, from 0.017 arcsec at 2.5–5 deg to 0.092 arcsec at 20–30 deg.
 
+The measured change is more than the prediction plus a noise matched in lower elevation and
+time between visits. A fudge factor X, added in quadrature, describes the rest:
+X = 0.0056 arcsec/deg × |ΔEl| (elevation pairs), 0.0044 arcsec/deg × |ΔRot| (rotator pairs).
+A fudge factor linear in elevation fits worse: the binned rms of (model − measured) is
+0.019 arcsec, against 0.007 for the angle fudge and 0.025 with none. The measured change
+also grows with the time between visits, from 0.074 to 0.114 arcsec over 0–1 to 4–5 min at
+2.5–5 deg |ΔEl|.
+
 ## Log
+
+### 2026-12-18 — analysis 3: fudge factors, and time between visits
+
+Aaron's question: is the elevation-pair extra a low-elevation effect (air currents in the TMA
+tube) rather than a slew-size effect? `18e36d4`, run `20261218_slew_iq` (rerun).
+
+- **Noise matched in time.** The measured change grows with the time between visits at fixed
+  angle: elevation pairs at 2.5–5 deg |ΔEl|, median AOS FWHM 0.074 arcsec at 0–1 min to
+  0.114 arcsec at 4–5 min; rotator pairs 0.077 to 0.114 arcsec. Large-angle pairs are
+  farther apart in time (median 3.7–3.9 min above 10 deg |ΔEl|, against 2.1 min at 2.5–5
+  deg). The noise drawn from small-angle pairs is now matched in lower elevation (5 deg
+  cells) and time between visits (0.5 min cells). The fudge factor X drops from 0.0078 to
+  0.0056 arcsec/deg (elevation pairs) and from 0.0056 to 0.0044 arcsec/deg (rotator pairs).
+  At 15–30 deg |ΔEl| the change does not depend on time (0.18–0.19 arcsec at every time).
+- **Elevation fudge.** Fitted to the elevation-pair medians in |ΔEl| × lower-El bins, in
+  quadrature: angle fudge 0.0064 arcsec/deg × |ΔEl|; elevation fudge
+  max(0, 0.108 − 0.0010 × El) arcsec. Rms of (model − measured) over the bins: 0.025
+  arcsec with no fudge, 0.0072 with the angle fudge, 0.019 with the elevation fudge. At
+  fixed lower El, X grows with |ΔEl| (45–55 deg: 0, 0.026, 0.047, 0.074, 0.110 arcsec for
+  the bins from 2.5 to 30 deg). At fixed |ΔEl| it depends weakly on El. Worse wavefront at
+  low El is real, but it is already in the noise term: prediction + noise is 0.116 arcsec at
+  El 25–35 deg against 0.097 at 65–85 deg.
+- New pages: the change against time between visits (page 9), and the fudge-factor page
+  (page 11). The decomposition pages now call X a fudge factor, a description of the data
+  and not a model of its cause.
 
 ### 2026-12-18 — decomposition pages in the PDF
 
