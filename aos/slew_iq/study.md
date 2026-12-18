@@ -33,6 +33,47 @@ the measured change it explains, from 0.017 arcsec at 2.5–5 deg to 0.092 arcse
 
 ## Log
 
+### 2026-12-18 — analysis 2: the slew change the ΔLUT does not predict
+
+Aaron asked why the measured change in DOF correction required (blue) and the predicted
+δDOF (red) differ by a near-constant 0.075 arcsec, not in quadrature. Runs
+`20261218_quadrature_check` and `20261218_extra_component` (`quadrature_check.py`,
+`extra_component.py`). All numbers are medians of AOS FWHM over v23post visit pairs.
+
+**Constant noise plus the prediction is not enough.** Each pair's prediction plus the
+measured − predicted vector of a random small-angle pair (< 5 deg) at the same elevation
+gives:
+
+| elevation pairs, 10/8 | measured (arcsec) | prediction + noise (arcsec) |
+|---|---|---|
+| 10–15 deg | 0.143 | 0.108 |
+| 15–30 deg | 0.184 | 0.129 |
+
+The missing part is 0.093 and 0.131 arcsec in quadrature, about 0.007–0.009 arcsec per deg.
+Rotator pairs need about 0.005 arcsec per deg. The prediction itself is about 0.005 arcsec
+per deg.
+
+**Ruled out:**
+- Mirror bending aliasing into 10/8: the 22/12 hexapod part gives the same (0.140 against
+  0.107 arcsec at 10–15 deg).
+- A consistent El-dependent error in the ΔLUT: a median residual slope per El band adds
+  0.001 arcsec.
+- Slew-direction hysteresis: per El band and direction, also 0.001 arcsec.
+- Mean squares are not usable: outlier pairs dominate them (rms 0.2–0.34 arcsec against
+  medians of 0.09–0.18). The cross term ⟨measured − predicted, predicted⟩ is about 0, and
+  the slope of the measured wavefront change on the predicted one is 0.87–0.95.
+
+**Part of it changes from night to night.** A median residual slope per night and El band
+recovers 0.128 arcsec at 10–15 deg, against 0.113 with shuffled night labels. That is about
+40% of the missing variance (0.40–0.51 for elevation pairs, 0.23–0.53 for rotator pairs).
+The rest varies within a night.
+
+**Conclusion.** measured² ≈ N² + predicted² + X². N is about 0.09 arcsec, constant: noise
+and turbulence at both visits. X is a per-slew part with zero mean that grows with the
+angle: about 0.008 arcsec per deg for elevation pairs, about 40% of it night to night. No
+LUT can remove X. The near-constant blue − red difference is how these combine out to
+about 15 deg; beyond that it grows (0.098, 0.114 arcsec).
+
 ### 2026-12-17 — summary page and combined check
 
 `slew_iq.pdf` page 2 now summarizes v23post. It holds the ΔAOS FWHM vs. Δangle heat map, the
