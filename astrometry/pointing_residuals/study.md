@@ -3,8 +3,9 @@ study: pointing_residuals
 topic: astrometry
 status: active
 question: What patterns in elevation, camera rotator angle and azimuth do the per-exposure pointing-model errors (encoder-derived minus plate-solved boresight) show since the MTAOS pointing correction started on 2026-06-01?
-answer: 'The 2026-02-17 TPOINT model fits its own epoch except AW, which is about 6 arcsec too large in every epoch since (AW change -6.6 to -4.3 arcsec, Huber fits). Since the MTAOS collimation offset began, TF needs about -10.4 arcsec (it had absorbed the uncorrected Trim pointing), and after the shutdown the constants moved (IE +9.0, CA -15.2 arcsec). Fit residuals are 2.3 to 3.3 arcsec nMAD per axis; the signed rotation error reaches -100 arcsec at rotator -70 deg.'
+answer: 'The 2026-02-17 TPOINT model fits its own epoch except AW, which is about 6 arcsec too large in every epoch since (AW change -6.6 to -4.3 arcsec, Huber fits). Since the MTAOS collimation offset began, TF needs about -10.4 arcsec (it had absorbed the uncorrected Trim pointing), and after the shutdown the constants moved (IE +9.0, CA -15.2 arcsec). Fit residuals are 2.3 to 3.3 arcsec nMAD per axis; the signed rotation error reaches -100 arcsec at rotator -70 deg. With the v24 LUT, TPOINT terms alone leave 23.7 arcsec nMAD cross-elevation; adding the TCSpk rotator terms PSR1, PSR2, PZR1, PZR2 brings epoch C + v24 to 2.8 and 2.9 arcsec (proposed models in epoch_c_tpoint.pdf).'
 uses:
+  lut_astrometry: v24-cells-extrap140@20261217
   rubintv_metadata: lsstcam@live
   value_added: v1@snapshots/20261217
 started: 2026-12-17
@@ -18,7 +19,7 @@ What patterns in elevation, camera rotator angle and azimuth do the per-exposure
 
 ## Current answer
 
-The 2026-02-17 TPOINT model fits its own epoch except AW, which is about 6 arcsec too large in every epoch since (AW change -6.6 to -4.3 arcsec, Huber fits). Since the MTAOS collimation offset began, TF needs about -10.4 arcsec (it had absorbed the uncorrected Trim pointing), and after the shutdown the constants moved (IE +9.0, CA -15.2 arcsec). Fit residuals are 2.3 to 3.3 arcsec nMAD per axis; the signed rotation error reaches -100 arcsec at rotator -70 deg.
+The 2026-02-17 TPOINT model fits its own epoch except AW, which is about 6 arcsec too large in every epoch since (AW change -6.6 to -4.3 arcsec, Huber fits). Since the MTAOS collimation offset began, TF needs about -10.4 arcsec (it had absorbed the uncorrected Trim pointing), and after the shutdown the constants moved (IE +9.0, CA -15.2 arcsec). Fit residuals are 2.3 to 3.3 arcsec nMAD per axis; the signed rotation error reaches -100 arcsec at rotator -70 deg. With the v24 LUT, TPOINT terms alone leave 23.7 arcsec nMAD cross-elevation; adding the TCSpk rotator terms PSR1, PSR2, PZR1, PZR2 brings epoch C + v24 to 2.8 and 2.9 arcsec (proposed models in epoch_c_tpoint.pdf).
 
 ## Log
 
@@ -200,3 +201,29 @@ included, to 5e-7 arcsec per arcsec of coefficient. The proposed model,
 `model_epochC_v24_polyR.mod` in the run directory, loads through tcsIntpm. Not checked:
 the IE versus TF sign inside tcsPmt, which needs SLALIB; the fit uses the TPOINT
 definitions (ΔE = +IE, ΔZD = +TF sin ZD).
+
+### 2026-12-18 — epoch C TPOINT report and standalone notebook
+
+`code/epoch_c_tpoint_report.py`, run
+[20261218_epoch_c_tpoint](output/20261218_epoch_c_tpoint/): `epoch_c_tpoint.pdf` (12 pages)
+for the pointing-model team, with the per-exposure table it is made from,
+`epoch_c_pointing.parquet` (`code/epoch_c_data.py`: 11,434 A2 and 12,915 C exposures, the
+Trim, the MTAOS offsets, the v24 change; the MTAOS matrix, v24 grid and loaded model in the
+file metadata), and the two model files. Pages: method; term tables; model files; sign
+test (slopes +0.79 and −0.92); epoch C before and after the refit, maps against azimuth
+and rotator angle and histograms; the v24 change next to the applied MTAOS offset; epoch
+C + v24 before, after TPOINT only and after TPOINT + R terms. ΔRot is left out: our
+rotator fit of it is not a TPOINT term. Both model files load through tcsIntpm.
+
+Proposed models [arcsec]:
+
+| model | IA | CA | NPAE | AN | AW | IE | TF | PSR1 | PSR2 | PZR1 | PZR2 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| epoch C refit, current LUT | −9.60 | +26.04 | +4.30 | +1.50 | +26.87 | −162.15 | −56.42 | | | | |
+| epoch C + v24, R terms | +5.40 | +24.54 | +1.71 | +1.14 | +26.80 | −157.83 | −45.06 | −61.62 | +4.84 | −0.74 | +65.91 |
+
+`notebooks/epoch_c_tpoint_check_v1.ipynb` reproduces the sign test, both fits, the maps
+and histograms from the parquet alone (numpy, pandas, pyarrow, scipy, statsmodels,
+matplotlib; no rubin-work code); its term values match the report to 0.0000 arcsec. The
+value-added database has no Trim for 2026-12-13 to 12-16 (1,435 C exposures), which only
+blanks their MTAOS offset columns.
