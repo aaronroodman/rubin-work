@@ -1,9 +1,9 @@
 ---
 study: map_state_recovery
 topic: aos
-status: active
+status: parked
 question: Does a maximum a posteriori (MAP) state recovery, with the measured DZ noise covariance and a Gaussian prior on the DoFs, give optical states inside the DoF ranges, without the RBR bimodality and with a good MIW?
-answer: ''
+answer: 'Partly: MAP at c = 0.5 gives good states (0.051 of DoF values out of range, 4 of 40 bending DoF bimodal against RBR''s 35) but a worse MIW (9-bin Z4 scatter 0.153 against RBR''s 0.056 um), because a slow night-level signal lands in the bins. Parked while Aaron weighs the options.'
 uses:
   fam_covariance: d14s-T614@20261204
   ogk_covariance: d14s-T614@20261209
@@ -23,12 +23,21 @@ Does a maximum a posteriori (MAP) state recovery, with the measured DZ noise cov
 
 The method, at a basic level: `method.md`.
 
-Not yet answered. On the d14s MIW triplets, with w from the RBR MIW, MAP with a prior of
-half each range matches RBR's predictive AOS FWHM (0.124 against 0.119 arcsec), puts
-0.051 of DoF values out of range against RBR's 0.012, and has 4 of 40 bending DoF
-bimodal against 35 (pure noise: 0 against 35). It also returns DoF errors. Results
-depend strongly on which MIW w comes from, so MAP needs its own MIW before a final
-comparison. A flat-bottom range penalty brings back the pile-up, at the range edge.
+Partly. MAP with a prior of half each range (c = 0.5) gives good per-triplet states but
+not a good MIW.
+
+- States, on the d14s MIW triplets with w from the RBR MIW: predictive AOS FWHM 0.124
+  arcsec against RBR's 0.119; fraction of DoF values out of range 0.051 against 0.012;
+  4 of 40 bending DoF bimodal against 35. MAP also returns DoF errors and a resolution
+  matrix.
+- MIW built with MAP (`miw/d14s-A_50_50_i_map_c05_fsm_with22@20261209`): 9-bin scatter
+  1.5-4 times RBR's (Z4 0.153 against 0.056 µm), farther from Batoid, and 7 of 9 bins
+  above 5e-3 µm at iteration 3. A slow, night-level signal in the weak whitened modes,
+  which the prior refuses as state, lands in each bin's MIW.
+- A flat-bottom range penalty brings back the pile-up, at the range edge.
+
+Parked: Aaron is weighing RBR MIW with MAP states, a separate term for the slow signal,
+or a wider prior.
 
 ## Log
 
