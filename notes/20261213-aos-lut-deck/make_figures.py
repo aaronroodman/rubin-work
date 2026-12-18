@@ -2032,6 +2032,26 @@ def fig_dlut_direct_pages():
         print(png, [(b[0], b[-1]) for b in bands])
 
 
+SLEW_IQ_PDF = STUDY / "slew_iq/20261218_slew_iq/slew_iq.pdf"
+
+
+def fig_slew_iq_summary():
+    """Page 2 (summary) of the aos/slew_iq study PDF, trimmed of its margins and suptitle."""
+    import fitz
+    from PIL import Image, ImageChops
+
+    png = OUT / "fig_slew_iq_summary.png"
+    fitz.open(SLEW_IQ_PDF)[1].get_pixmap(dpi=200).save(png)
+    im = Image.open(png).convert("RGB")
+    ink = np.asarray(ImageChops.difference(im, Image.new("RGB", im.size, "white"))
+                     .convert("L")) > 16
+    rows = np.flatnonzero(ink.any(axis=1))
+    bands = np.split(rows, np.flatnonzero(np.diff(rows) > 20) + 1)
+    top, bottom = bands[1][0], rows[-1] + 1
+    cols = np.flatnonzero(ink[top:bottom].any(axis=0))
+    im.crop((cols[0], top, cols[-1] + 1, bottom)).save(png)
+    print(png, [(b[0], b[-1]) for b in bands])
+
 if __name__ == "__main__":
     for name in sys.argv[1:]:
         globals()[name]()

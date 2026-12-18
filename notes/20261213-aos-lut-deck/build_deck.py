@@ -1625,6 +1625,19 @@ def s_direct_cam_vs_cells(slide):
     small_title(slide, 22)
 
 
+def s_slew_iq(slide):
+    """Content from Aaron, 2026-12-18: slew_iq study PDF page 2, title only."""
+    figure_slide(slide, "fig_slew_iq_summary.png", None,
+                 "aos/slew_iq run 20261218_slew_iq, slew_iq.pdf page 2 (its own title cropped). "
+                 "Consecutive v23post science visits < 10 min apart; δDOF = ΔLUT(El2, Rot2) − "
+                 "ΔLUT(El1, Rot1), 10 hexapod DOF, ΔLUT = visit_pairs_lut "
+                 "v23post-cells-extrap140@20261217; ΔAOS FWHM = AOS FWHM of δDOF. Check panel: "
+                 "visit_pairs_lut v23post-wf10_8 pairs. Source: make_figures.py "
+                 "fig_slew_iq_summary.",
+                 title="Image Quality Cost of the v23 LUT Error per Slew", width_in=9.6,
+                 top_in=0.98, max_bottom_in=5.12)
+    small_title(slide, 24)
+
 def s_lut_m2(slide):
     keep_brief_and_drop_body(slide)
     figure_slide(
@@ -1645,7 +1658,7 @@ ORDER = ["title", "intro", "bounce_samples", "bounce_z7", "bounce_dz_sequence",
          "pairs_scheme_fwhm", "lut_decisions", "dlut_fit_method", "pairs_grid",
          "cells_cam_el", "cells_cam_el_abs", "cells_m2_el", "cells_cam_rot", "dlut_cam_maps", "dlut_m2",
          "lut_cam_dz", "lut_cam_dx", "lut_cam_dy", "lut_cam_rx", "lut_cam_ry", "lut_m2",
-         "direct_cam_epochs", "direct_cam_vs_cells"]
+         "direct_cam_epochs", "direct_cam_vs_cells", "slew_iq"]
 # Aaron dropped the last twelve slides on 2026-12-16.
 OBSOLETE = ["old_elev_vs_bounce", "old_rot_vs_bounce", "old_proposed", "old_coeffs",
             "fits_compared", "pairs_10_8", "pairs_10_vs_22", "installation",
@@ -1685,7 +1698,7 @@ DRAFTED = {"intro": slide_02_introduction, "bounce_samples": slide_03_bounce_sam
            "lut_cam_ry": s_lut_cam_ry, "lut_m2": s_lut_m2,
            "cells_cam_el_abs": s_cells_cam_el_abs,
            "direct_cam_epochs": s_direct_cam_epochs,
-           "direct_cam_vs_cells": s_direct_cam_vs_cells}
+           "direct_cam_vs_cells": s_direct_cam_vs_cells, "slew_iq": s_slew_iq}
 DRAFTED = {k: v for k, v in DRAFTED.items() if k not in OBSOLETE}
 
 
