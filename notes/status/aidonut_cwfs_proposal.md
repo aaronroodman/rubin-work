@@ -106,3 +106,28 @@ estimator.
    - Recommended: keep the pairs and use the median, as for Danish, so the combination
      does not confound the comparison. Store the `average` row as well, and show on one
      study page how mean against median changes the covariance diagonal.
+
+## Handoff (2026-12-18)
+
+Done and pushed: b9e297c (reader and variants), ed4b544 (builds 20261215, first
+comparison), ddac02a (d14s against AIDonut; Z6 is the nights), 5624b40
+(`20261218_compare_ai_d13`, recovery and covariance), b2e23eb (`blocks/aidonut_coverage`,
+missing-visit notebook for Bryce and Hurum). Results: `aos/cwfs_covariance/study.md` Log.
+
+Next, Aaron's call:
+- Send Bryce the under-response (gain 0.88 median; Z9, Z10, Z18 0.72-0.76; M1M3 B20
+  ladder 0.46 ± 0.12) and the missing-visit notebook.
+- When AIDonut covers the 2025 T614 nights and the S-matrix tests, rebuild the
+  `d13-ai_donut_t614` chain and rerun `compare_ai_d13.py`; the ladder gain test then
+  gets the large 2025 steps.
+
+Tried and rejected:
+- Reading AIDonut through the `u/brycek/aos_ai_test_main/20261008` chain: its aggregates
+  are scichris's Danish runs. Read the RUN `20261008T181652Z` per-detector `zernikes`.
+- The old `d12-ai_donut` reader: needs `aggregateZernikesRaw`, which this run lacks; the
+  old AIDonut model also differs from v2 by up to 0.32 µm.
+- "AIDonut Z6 offset depends on blur": within nights the slope is −0.04 ± 0.04 µm/arcsec;
+  it was the nights, and the real cause is the gain below 1.
+- Pearson r and Huber on the 4-corner-mean d14s d2: 19 trios carry d14s fit outliers
+  (worst R44 Z10 −43.8 µm); use Spearman or cut at 8 nMAD.
+- Mean of the used pairs as the corner value: √var 0.991 of the median's; kept the median.
