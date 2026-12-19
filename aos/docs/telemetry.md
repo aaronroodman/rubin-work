@@ -607,8 +607,13 @@ pointing through the exposure in mid-2025, and mostly no longer does.
 
 Consumers of the wrong LUT: `optical_state.v_modes_lut` (`build_optical_state`), the
 `fam_tables` `visits.parquet` `lut_dof*` (`run_attach_telemetry`), `thermal_focus`, and
-`blocks/t539_closedloop`. `common/ess_telemetry.py` also passes `convert_influx_index=True`
-for the ESS temperatures and wind it serves to `olr`; those 0.2 s windows sit 37 s early.
+`blocks/t539_closedloop`. `common/ess_telemetry.py` also passed `convert_influx_index=True`
+for the ESS temperatures, wind and truss temperatures it serves to `olr` and
+`blocks/t539_closedloop`, so its 0.2 s windows read samples from 37 s later; fixed
+2026-12-19 (`4c4ff59`). Old minus new on 60 science visits each of 20260420 and 20260513
+(count): air temperatures at most 0.136 deg C, truss at most 0.014 deg C, wind speed a
+median 0.08 to 0.35 m/s (max 1.71 m/s), outside wind direction a median 3.7 to 6.3 deg
+(max 177 deg).
 **Code fixed 2026-10-20; the database is not rebuilt.** `dof_telemetry._asof_rows_by_night`
 reads the raw index. `visit_telemetry.fetch_camera` takes `mjd_scale='tai'` and converts to
 UTC. `build_efd_db.fetch_turbulence` converts `obs_start_mjd` to UTC and reads the raw
