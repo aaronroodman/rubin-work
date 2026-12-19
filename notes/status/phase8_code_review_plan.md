@@ -86,7 +86,9 @@ every reader.
    `assign_blocks`, unchanged, so its reference was not rerun.
 3. `rubinwork.aos_state` and `rubinwork.smatrix` (the v-modes, DOF sets, SVD). Check: the
    `miw`, `dof_lut` and `bounce_tables` references, and the smatrix study numbers.
-   **Done 2026-12-19** (safe fixes; the RBR fix is Aaron's decision, backlog S2).
+   **Done 2026-12-19**, including the RBR IRLS weight (backlog S2, closed: rubinwork
+   `9ff901e`, ts_ofc `729da51` on `tickets/RSO-1007`; RBR builds are rebuilt when next
+   needed).
    `corner_recovery_basis` caches on the estimator instead of on `id()`; the
    `vmodes_from_dofs` guard counts active DOF; `DOF22` is a copy; the ConsDB corner check
    uses `pd.isna`; one wrong comment; `N_MODES` and `compute_f_legacy` deleted (0 callers,
@@ -97,9 +99,9 @@ every reader.
    of 518 snapshot outputs (count) identical, both `bounce_tables` rebuilds match, the
    three `fitted_smatrix` matrices differ by 0 µm per DOF unit, 71 tests pass, the
    `thermal_focus` analysis and calculator output identical. Backlog S1
-   (`recover_optical_state` caps `n_modes` silently) and S2 (the RBR IRLS weight lacks
-   the factor `p`; `aos/rbr_dof_bimodality` run `20261219_fixed_irls` shows the fix
-   reaches the minimum but leaves the bimodality).
+   (`recover_optical_state` caps `n_modes` silently) stays open. `aos/rbr_dof_bimodality`
+   run `20261219_fixed_irls`: the fixed weight reaches the minimum but leaves the
+   bimodality.
 4. `rubinwork.common` (`utils.py`, `FocalPlaneInterpolator.py`, `telemetry_clients.py`,
    `ess_telemetry.py`, `visit_telemetry.py`). Check: the full pytest.
 5. `rubinwork.hsm_moments`: shared by guider and science-CCD moments on purpose. Check:
