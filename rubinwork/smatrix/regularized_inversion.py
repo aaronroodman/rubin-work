@@ -293,9 +293,11 @@ def invert_range_penalty(dW, svd, ranges, *, kappa=0.5, power=2, lam0=0.0,
     IRLS linearizes the penalty as a quadratic ``sum_j q_j d_j^2`` whose weight
     ``q_j`` is recomputed from the previous iterate::
 
-        q_j = (kappa r_j)^(-2p) * |d_j|^(2p - 2)
+        q_j = p * (kappa r_j)^(-2p) * |d_j|^(2p - 2)
 
-    so the normal equations stay linear and each iteration is one symmetric solve.
+    so the normal equations stay linear and each iteration is one symmetric solve. The
+    factor ``p`` makes the quadratic's gradient ``2 q_j d_j`` equal the penalty's, so
+    the iteration's fixed point is the minimum.
     The solve is done in the ``r`` retained mode coefficients ``b`` with ``x = V_r b``,
     not in ``x`` directly: the rank-``r`` operator leaves ``n_dof - r`` null
     directions in which a solve in ``x`` would return noise, whereas the truncated
@@ -305,11 +307,9 @@ def invert_range_penalty(dW, svd, ranges, *, kappa=0.5, power=2, lam0=0.0,
 
     For ``power=1`` the weight is constant and the first iteration is exact. For
     ``power >= 2`` the objective is convex in ``b`` (a sum of even powers plus a
-    quadratic), so the iteration has a unique minimum, but the reweighting is only a
-    local model and a full step can overshoot: measured at ``power=3``, a fixed
-    half-step enters a limit cycle that never converges. Each step is therefore
-    backtracked until the objective decreases, which makes the iteration monotone and
-    convergent for every ``power`` tested.
+    quadratic), so it has a unique minimum, but the reweighting is only a local model
+    and a full step can overshoot. Each step is therefore backtracked until the
+    objective decreases, which makes the iteration monotone.
     """
     dW = np.nan_to_num(np.asarray(dW, float))
     r_j = np.asarray(ranges, float)
@@ -349,17 +349,14 @@ def invert_range_penalty(dW, svd, ranges, *, kappa=0.5, power=2, lam0=0.0,
     for it in range(int(n_iter)):
         used = it + 1
         mag = np.maximum(np.abs(d), eps)
-        q = scale ** (-2 * p) * mag ** (2 * p - 2)   # penalty curvature in d-units
+        q = p * scale ** (-2 * p) * mag ** (2 * p - 2)   # penalty curvature in d-units
         # Penalty sum_j q_j d_j^2 with d = WV b becomes b^T (WV^T diag(q) WV) b.
         A = np.diag(sig2 + float(lam0) ** 2) + WV.T @ (q[:, None] * WV)
         b = np.linalg.solve(A, rhs)
         d_full = WV @ b
-        # Backtrack on the true objective. The weight q is evaluated at the previous
-        # iterate, so for a steep penalty (power >= 3) a full or fixed-fraction step
-        # overshoots into a limit cycle -- measured: at relax=0.5, power=3 the step
-        # stalls at a relative change of 1.6e-2 forever and returns a max |d_j|/r_j
-        # of 0.585 against the converged 0.537. Halving until the objective actually
-        # decreases makes the iteration monotone and removes the tuning knob.
+        # Backtrack on the true objective: q is evaluated at the previous iterate, so
+        # for a steep penalty a full step can overshoot. Halving until the objective
+        # decreases makes the iteration monotone and removes the step-size knob.
         step = float(relax)
         for _ in range(40):
             cand = d + step * (d_full - d)

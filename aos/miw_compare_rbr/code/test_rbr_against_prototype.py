@@ -107,7 +107,10 @@ class TestRbrAgainstPrototype(unittest.TestCase):
         Compared relative to the largest recovered amplitude rather than per
         element: the state spans many orders of magnitude across DOF, so a
         per-element relative tolerance would be dominated by DOF recovered near
-        zero.
+        zero. Both solvers stop when no step lowers the objective any further;
+        along weakly constrained directions the objective is flat enough that
+        this leaves the two states about 2e-07 apart on that scale, whatever the
+        tolerance on the relative change.
         """
         for wavefront in self.wavefronts():
             mine = invert_range_penalty(
@@ -124,7 +127,7 @@ class TestRbrAgainstPrototype(unittest.TestCase):
                 wavefront, self.svd, self.ranges_prototype, kappa=KAPPA, power=POWER
             )
             scale = np.max(np.abs(theirs))
-            self.assertLess(float(np.max(np.abs(mine - theirs)) / scale), 1e-10)
+            self.assertLess(float(np.max(np.abs(mine - theirs)) / scale), 1e-6)
 
     def test_range_penalty_agrees_across_settings(self) -> None:
         """Agreement holds away from the defaults, including the easy power 1.
