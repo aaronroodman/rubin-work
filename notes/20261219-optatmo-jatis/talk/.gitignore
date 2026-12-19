@@ -1,0 +1,4 @@
+# Talk slides are large binaries; keep them out of git. The transcript (.vtt) is committed.
+*.key
+*.pdf
+*.pptx

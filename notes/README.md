@@ -16,6 +16,7 @@ plain* (see Conventions).
 | [20261122-aos-bounce-aba](20261122-aos-bounce-aba/) | 2026-11 | draft | — | — (BLOCK-T720 A–B–A bounce, 22/12 recovery) |
 | [20261122-aos-elevation-pairs](20261122-aos-elevation-pairs/) | 2026-11 | draft | — | — (elevation dependence of Deviation − Trim from science visit pairs, against the bounce test) |
 | [20261206-aos-bounce-aba-d14s](20261206-aos-bounce-aba-d14s/) | 2026-12 | draft | — | — (bounce tests on the Danish 1.4 sparse fit: BLOCK-T720 22/12 against d13, BLOCK-T724 camera hexapod) |
+| [20261219-optatmo-jatis](20261219-optatmo-jatis/) | 2026-12 | draft | — | JATIS paper (optics and atmosphere PSF-moment wavefront fitting, against the CWFS) |
 
 *Status:* draft → posted (Slack) → in-technote. Fill the Slack column with the message
 permalink once posted.
