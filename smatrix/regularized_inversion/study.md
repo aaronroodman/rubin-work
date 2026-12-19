@@ -29,6 +29,22 @@ Details, tables and the rigid-body degeneracy caveat in [`regularized_inversion.
 
 ## Log
 
+### 2026-12-19 — range penalty: IRLS weight corrected
+
+The range-penalty (Method B) iteratively reweighted least squares (IRLS) weight in
+`rubinwork/smatrix/regularized_inversion.py` lacked the factor p: the barrier's gradient
+is 2p (κ r)^(-2p) |d|^(2p-1), the quadratic weight used (κ r)^(-2p) |d|^(2p-2). The
+iteration then stopped short of the minimum while reporting converged. Fixed (`9ff901e`) and in
+ts_ofc `729da51` (`tickets/RSO-1007`), found in the phase 8 code review.
+
+- Before, on 150 `d13-A_50_50_i_rbr_5rot` visits (count; 50/50, κ 4, p 3): objective a
+  median 4.6 % above the minimum (max 17 %, dimensionless); worst DoF a median 0.30 of its
+  range off.
+- After: within 4.8e-6 of the range of a direct minimization, objective excess below
+  1e-12 (dimensionless); iterations median 32, max 40.
+
+The Current answer's numbers were computed with the old weight and are not rerun.
+
 ### 2026-10-12 — backfilled from docs and history
 
 Backfilled 2026-10-18 from [`regularized_inversion.md`](regularized_inversion.md) (formerly `smatrix/docs/studies/`) and the commits from 2026-09-23 to 2026-10-12. Converted as active in the phase 5 triage. The solvers are the library `rubinwork.smatrix.regularized_inversion` (shared with the aos bounce study through `rubinwork.bounce`); the two runners moved here from `smatrix/code/regularized_inversion/` and now import the library directly instead of the shim. They still reach `aos/code/aos_fwhm.py` by `sys.path` (a known cross-topic reach). The RBR studies stay separate (triage decision 7).
