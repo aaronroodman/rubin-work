@@ -107,6 +107,8 @@ against the intent ConsDB records in `observation_reason`.
 
 - [`docs/schema.md`](docs/schema.md) — the eight tables, every column group, its source and
   its units
+- [`docs/psf_field.md`](docs/psf_field.md) — definitions, frames and fits of the per-visit
+  PSF field metrics: ellipticity, size, anisotropy, FWHM, coma, trefoil, e4 and kurtosis
 - [`docs/status/build_progress.md`](docs/status/build_progress.md) — what has been built,
   which columns are sparse, and the nights that failed
 
