@@ -82,22 +82,12 @@ def compute_f_quadrature(sens, rings=5, spokes=6, field_radius=1.75,
     """
     field_angles, fw = make_quadrature_grid(rings, spokes, field_radius)
     ev = evaluate_field(sens, field_angles, field_outer=field_radius)
-    ev = ev[:, znmin:znmax + 1, :]                     # Noll 4..28
+    ev = ev[:, znmin:znmax + 1, :]                     # Noll znmin..znmax
     fwhm = np.zeros_like(ev)
     for i in range(ev.shape[0]):
         fwhm[i] = convertZernikesToPsfWidth(ev[i].T).T
     fwhm_per_field = np.sqrt(np.sum(fwhm**2, axis=1))  # (nfield, ndof)
     return np.sqrt(np.sum(fw[:, None] * fwhm_per_field**2, axis=0))
-
-
-def compute_f_legacy(sens, field_angles, znmin=4, znmax=28):
-    """Legacy: RMS over the given field points and Noll of the PSF-width."""
-    ev = evaluate_field(sens, field_angles)[:, znmin:znmax + 1, :]
-    fwhm = np.zeros_like(ev)
-    for i in range(ev.shape[0]):
-        fwhm[i] = convertZernikesToPsfWidth(ev[i].T).T
-    flat = fwhm.reshape(-1, fwhm.shape[-1])            # (nfield*nzk, ndof)
-    return np.sqrt(np.sum(flat**2, axis=0))
 
 
 # ---- range (r) weights --------------------------------------------------

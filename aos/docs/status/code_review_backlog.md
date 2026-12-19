@@ -1,6 +1,6 @@
 # AOS code review — open backlog
 
-> **Status:** current; the one review backlog · **Last updated:** 2026-11-15 · **Kind:** working state (review backlog)
+> **Status:** current; the one review backlog · **Last updated:** 2026-12-19 · **Kind:** working state (review backlog)
 
 The single list of known code defects in `aos/`, the `rubinwork` products it uses and the
 `ts_intrinsic_wavefront` package (`W` below is `python/lsst/ts/intrinsic/wavefront/` in that
@@ -17,6 +17,8 @@ needing regeneration are tracked in [`rerun_needed.md`](rerun_needed.md).
 | B1 | Thermal correlations have no detrending and no caveat that slowly drifting quantities correlate through time alone | `aos/correlations/code/run_thermal_correlations.py` | deferred (Aaron 2026-10-28): revisit with the whole correlations analysis, rerun on the Danish 1.3 unpaired FAM |
 | D19 | `merge_rotator_to_tables` has no callers; `merge_rotator_to_visit_info` is the live one | `W/intrinsics_lib.py:2282` | Aaron 2026-10-28: delete it, once the open ts_intrinsic_wavefront PR is merged |
 | T1 | The thermal-focus PDF's Data Sample page types the hot-truss exclusion ("217 visits on 20251118 and 20251119"), though its comment says the counts are computed. The analysis stage cannot compute it: the build stage already removed those visits, so its own funnel counts 0 | `thermal_focus/thermal_focus/code/run_thermal_focus_analysis.py:3464` | carry the build-stage hot-truss count in the cache, or drop the claim from the comment (found 2026-11-15, phase 8 Tier 1.1) |
+| S1 | `recover_optical_state` caps `n_modes` at the corner basis's mode count without saying so (`k = min(k, len(s))`), where `vmodes_from_dofs` and `CornerSvdShim` raise. A caller asking for 34 modes of the 22-DOF set gets 22 | `rubinwork/aos_state.py:559` | raise instead; check the callers first (found 2026-12-19, phase 8 Tier 1.3) |
+| S2 | The RBR IRLS weight lacks the factor `p` (the barrier's gradient is `2p` times `(kappa r)^(-2p) |d|^(2p-1)`), so the iteration stops short of the minimum and still reports converged. On 150 `d13` 50/50 visits (count; kappa 4, power 3) the objective is a median 4.6 % above the minimum (dimensionless) | `rubinwork/smatrix/regularized_inversion.py:352`; ts_ofc `range_bounded_recovery.py:385` (`tickets/RSO-1007`) | Aaron's decision: fixing changes every RBR build (found 2026-12-19, phase 8 Tier 1.3) |
 
 Closed 2026-10-28: D4 (`rubinwork/bounce/legs.py` `filter_visits` raises `KeyError` when a
 program filter is asked for and `science_program` is missing); the bounce NaN error bars

@@ -28,9 +28,8 @@ _CACHE = {}
 def _estimator(dof_set, n_modes):
     """One estimator per (dof_set, n_modes), held for the process.
 
-    Held deliberately: `aos_state.corner_recovery_basis` caches on
-    ``id(state_estimator)`` and CPython reuses an id after garbage collection, so a
-    short-lived estimator could be handed another scheme's basis.
+    Held so each estimator's cached corner basis (`aos_state.corner_recovery_basis`)
+    is built once per process rather than once per test.
     """
     key = (dof_set, n_modes)
     if key not in _CACHE:

@@ -72,7 +72,7 @@ ZK_NOLL = [z for z in range(4, 27) if z not in (20, 21)]
 REQUIRED_NORM_YAML = "range0.5_fwhm-0.15.yaml"
 OBSOLETE_NORM_YAML = "range-fwhm.yaml"
 
-# DOF subsets (indices into the 50-DOF OFC state) and their v-mode truncation
+# DOF subsets (indices into the 50-DOF OFC state)
 DOF_SETS = {
     "hexapod_10": list(range(0, 10)),
     "camera_hexapod_5": list(range(5, 10)),
@@ -80,17 +80,15 @@ DOF_SETS = {
     "standard_22": sorted(list(range(0, 17)) + list(range(30, 35))),
     "all_50": list(range(0, 50)),
 }
-N_MODES = {"hexapod_10": 10, "camera_hexapod_5": 5, "m2_hexapod_5": 5, "standard_22": 12,
-           "all_50": 20}
 
 # Canonical 22-DOF reduced set, as an explicit index list for
 # ``ofc_svd.build_ofc_svd(..., n_dof=DOF22)``. It is NOT the first 22 contiguous
 # indices: passing the scalar 22 silently selects DOF 0-21, i.e. 10 rigid + the first
 # 12 M1M3 bending modes, instead of 10 rigid + 7 M1M3 + 5 M2. Always pass this list.
-DOF22 = DOF_SETS["standard_22"]
+DOF22 = list(DOF_SETS["standard_22"])
 
 __all__ = [
-    "CORNERS", "SENSOR_NAMES", "ZK_NOLL", "DOF_SETS", "N_MODES", "DOF22",
+    "CORNERS", "SENSOR_NAMES", "ZK_NOLL", "DOF_SETS", "DOF22",
     "REQUIRED_NORM_YAML", "OBSOLETE_NORM_YAML", "SMATRIX_ROTATION_ANGLE_DEG",
     "ZK_FRAME",
     "resolve_ofc_config_dir", "make_state_estimator", "vmodes_from_dofs",
@@ -242,30 +240,42 @@ def make_state_estimator(config_dir=None, dof_set="standard_22", version="v13",
 
 
 def vmodes_from_dofs(dof_state, state_estimator, n_modes=12):
-    """v-modes via ``StateEstimator.get_vmodes_from_dofs`` (canonical method).
+    """v-mode amplitudes of physical DOF vectors, via
+    ``StateEstimator.get_vmodes_from_dofs``.
 
     Parameters
     ----------
-    dof_state : array (50,) or (n, 50)  -- physical DOF vector(s) / trim.
-    state_estimator : from make_state_estimator.
-    n_modes : int, default 12.
+    dof_state : `numpy.ndarray`
+        Physical DOF, ``(50,)`` or ``(n, 50)``: µm for translations and bending-mode
+        amplitudes, deg for the hexapod tilts.
+    state_estimator : `lsst.ts.ofc.state_estimator.StateEstimator`
+        From `make_state_estimator`.
+    n_modes : `int`, optional
+        Number of v-modes returned. At most the estimator's ``truncate_index`` and its
+        DOF count.
 
     Returns
     -------
-    ndarray (n, n_modes). Rows with any non-finite active DOF -> NaN.
+    vmodes : `numpy.ndarray`
+        ``(n, n_modes)`` v-mode amplitudes, dimensionless. A row whose active DOF
+        are not all finite is NaN.
+
+    Raises
+    ------
+    ValueError
+        If `n_modes` exceeds what the estimator returns.
     """
-    # The estimator's own truncate_index, not n_modes, decides how many v-modes
-    # get_vmodes_from_dofs returns, and OFC defaults it to 12. Asking for more than the
-    # estimator was built for used to surface as a bare numpy broadcast error naming
-    # neither knob; check it here so the message says which call to fix.
-    n_avail = int(getattr(state_estimator, "truncate_index", n_modes))
+    # get_vmodes_from_dofs returns min(truncate_index, number of active DOF) v-modes;
+    # OFC defaults truncate_index to 12, above the 10- and 5-DOF sets' DOF counts.
+    # Check here so the error names the knob instead of a numpy broadcast failure.
+    idx = state_estimator.ofc_data.dof_idx
+    n_avail = min(int(getattr(state_estimator, "truncate_index", n_modes)), len(idx))
     if n_modes > n_avail:
         raise ValueError(
             f"asked for {n_modes} v-modes but the StateEstimator returns {n_avail} "
-            f"(its truncate_index). Pass n_modes={n_modes} to make_state_estimator "
-            f"as well, so the estimator and this call agree."
+            f"(the smaller of its truncate_index and its {len(idx)} active DOF). Pass "
+            f"n_modes <= {n_avail}, and the same n_modes to make_state_estimator."
         )
-    idx = state_estimator.ofc_data.dof_idx
     arr = np.atleast_2d(np.asarray(dof_state, dtype=float))
     out = np.full((len(arr), n_modes), np.nan)
     for k, d in enumerate(arr):
@@ -306,7 +316,8 @@ SMATRIX_ROTATION_ANGLE_DEG = 0.0
 # +81.5 µm at rotator 0 deg to -12.1 µm at 90 deg, against a +100.0 µm truth).
 ZK_FRAME = "ocs"
 
-_CORNER_BASIS_CACHE = {}
+# Attribute holding each estimator's corner basis; see corner_recovery_basis.
+_CORNER_BASIS_ATTR = "_rubinwork_corner_basis"
 
 
 def corner_recovery_basis(state_estimator):
@@ -349,11 +360,13 @@ def corner_recovery_basis(state_estimator):
     -----
     `get_sensitivity_matrix` costs about 270 ms per call because it evaluates the DZ
     polynomial, so the result is cached per `state_estimator`. Uncached, a per-visit
-    rebuild would cost roughly 5.8 hours over 76,577 visits.
+    rebuild would cost roughly 5.8 hours over 76,577 visits. The cache is an attribute
+    of the estimator, so it lives as long as the estimator and no other estimator can
+    receive it.
     """
-    key = id(state_estimator)
-    if key in _CORNER_BASIS_CACHE:
-        return _CORNER_BASIS_CACHE[key]
+    cached = getattr(state_estimator, _CORNER_BASIS_ATTR, None)
+    if cached is not None:
+        return cached
 
     idx = [int(d) for d in state_estimator.ofc_data.dof_idx]
     field_angles = [state_estimator.ofc_data.sample_points[s] for s in SENSOR_NAMES]
@@ -365,7 +378,7 @@ def corner_recovery_basis(state_estimator):
     basis = dict(U=U, s=s, V=Vh.T, dof_indices=idx,
                  norm_vector=norm_vector, n_modes=len(s),
                  rotation_angle=SMATRIX_ROTATION_ANGLE_DEG)
-    _CORNER_BASIS_CACHE[key] = basis
+    setattr(state_estimator, _CORNER_BASIS_ATTR, basis)
     return basis
 
 
@@ -557,14 +570,31 @@ def recover_optical_state(z_dev, state_estimator, n_modes=None, zk_frame=ZK_FRAM
 
 def fetch_corner_zernikes_consdb(cdb_client, visit_ids, instrument="lsstcam",
                                  zk_noll=None, corners=None):
-    """Per-corner retrieved-wavefront OPD Zernikes from ConsDB ccdvisit1_quicklook.
+    """Per-corner retrieved-wavefront OPD Zernikes from ConsDB ``ccdvisit1_quicklook``.
 
-    The corner WFS (dets 191/195/199/203) produce donut Zernikes for every
-    on-sky exposure; ConsDB stores them per-CCD in ccdvisit1_quicklook.z4..z28,
-    already associated with the visit. These are the total OPD (microns), not the
-    intrinsic-subtracted deviation.
+    The corner wavefront sensors (detectors 191, 195, 199 and 203) give donut Zernikes
+    for every on-sky exposure; ConsDB stores them per CCD in
+    ``ccdvisit1_quicklook.z4``..``z28``, already associated with the visit. They are the
+    total optical path difference (OPD), not the intrinsic-subtracted deviation.
 
-    Returns a DataFrame indexed by visit_id with columns ``z{noll}_{corner}``.
+    Parameters
+    ----------
+    cdb_client : `lsst.summit.utils.ConsDbClient`
+        ConsDB client; only its ``query`` method is used.
+    visit_ids : sequence of `int`
+        Visits to fetch.
+    instrument : `str`, optional
+        ConsDB schema suffix, ``cdb_<instrument>``.
+    zk_noll : sequence of `int`, optional
+        Noll indices returned. Default `ZK_NOLL`.
+    corners : `dict` [`int`, `str`], optional
+        Detector id to corner name. Default `CORNERS`.
+
+    Returns
+    -------
+    zk : `pandas.DataFrame`
+        Indexed by ``visit_id``, columns ``z{noll}_{corner}`` in µm of wavefront. Empty
+        if `visit_ids` is empty.
     """
     import pandas as pd
 
@@ -592,7 +622,7 @@ def fetch_corner_zernikes_consdb(cdb_client, visit_ids, instrument="lsstcam",
         row = {}
         for _, r in g.iterrows():
             cname = r["corner"]
-            if cname is None:
+            if pd.isna(cname):
                 continue
             for z in zk_noll:
                 row[f"z{z}_{cname}"] = r[f"z{z}"]

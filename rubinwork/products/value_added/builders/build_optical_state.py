@@ -44,9 +44,9 @@ Notes
 rigid-body plus M1M3 bending 1–7 plus M2 bending 1–5. It is **not** the first 22 contiguous
 indices, so a scalar 22 would silently select DOF 0–21 instead.
 
-The 50/34 scheme passes ``n_modes=34`` explicitly. `aos_state.N_MODES['all_50']` is 20, but
-that is only a default: the decomposition for ``all_50`` offers all 50 modes and ``n_modes``
-sets `StateEstimator.truncate_index`, so 34 is well-defined.
+The 50/34 scheme passes ``n_modes=34`` explicitly: the decomposition for ``all_50`` offers
+all 50 modes and ``n_modes`` sets `StateEstimator.truncate_index`, whose controller default
+is 12.
 
 Every v-mode stored here — measured, LUT and Trim — comes from
 `aos_state.make_state_estimator`, the single sanctioned engine. The *inversion* of the

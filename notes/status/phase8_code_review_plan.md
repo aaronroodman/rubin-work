@@ -1,6 +1,6 @@
 # Phase 8 plan: code review in the new layout
 
-> **Status:** C1 done 2026-10-25; Tier 1.1 and 1.2 done 2026-11-15; 1.3 next · **Last updated:** 2026-11-15 · **Kind:** plan
+> **Status:** C1 done 2026-10-25; Tier 1.1 and 1.2 done 2026-11-15; 1.3 done 2026-12-19, 1.4 next · **Last updated:** 2026-12-19 · **Kind:** plan
 
 Part C of the old plan (`notes/status/reorg_review_plan_2026-09.md` at tag
 `pre-products-reorg-2026-10-09`, sections C1–C4) applied to the products, libraries and
@@ -86,19 +86,20 @@ every reader.
    `assign_blocks`, unchanged, so its reference was not rerun.
 3. `rubinwork.aos_state` and `rubinwork.smatrix` (the v-modes, DOF sets, SVD). Check: the
    `miw`, `dof_lut` and `bounce_tables` references, and the smatrix study numbers.
-   **In progress 2026-12-19, no code edited yet; waiting on Aaron's decisions.**
-   `dof_lut` imports neither library, so its reference tests nothing here. The October
-   references no longer match HEAD in the bounce RBR columns (750 rows, count), because
-   `rubinwork/bounce/analysis.py` changed after them, so the baseline is a rebuild at HEAD:
-   `$RUBINWORK_DATA/../_phase2_refbuild/_phase8_tier13/` (`snapshot_libs.py`, 524
-   outputs of every public function, repeatable exactly; `run_bounce_tables.sh` for two
-   variants; `check_fitted_smatrix.py`; the `thermal_focus` analysis and calculator
-   output). Main finding: the RBR solver's IRLS weight lacks the factor `p`
-   (`regularized_inversion.py:352`, and `ts_ofc` `range_bounded_recovery.py:385` on
-   `tickets/RSO-1007`), so it stops short of the minimum while reporting converged. On
-   150 real `d13` visits (count; 50/50, kappa 4, power 3) the objective is above the
-   true minimum by a median 4.6 % (dimensionless); the fixed weight matches direct
-   minimization. Fixing it changes every RBR build.
+   **Done 2026-12-19** (safe fixes; the RBR fix is Aaron's decision, backlog S2).
+   `corner_recovery_basis` caches on the estimator instead of on `id()`; the
+   `vmodes_from_dofs` guard counts active DOF; `DOF22` is a copy; the ConsDB corner check
+   uses `pd.isna`; one wrong comment; `N_MODES` and `compute_f_legacy` deleted (0 callers,
+   count). `dof_lut` imports neither library. The October `bounce_tables` builds no
+   longer match HEAD in the RBR columns (750 rows, count) because
+   `rubinwork/bounce/analysis.py` changed after them, so the reference is a rebuild at
+   HEAD, in `$RUBINWORK_DATA/../_phase2_refbuild/_phase8_tier13/`. After the edits: 518
+   of 518 snapshot outputs (count) identical, both `bounce_tables` rebuilds match, the
+   three `fitted_smatrix` matrices differ by 0 µm per DOF unit, 71 tests pass, the
+   `thermal_focus` analysis and calculator output identical. Backlog S1
+   (`recover_optical_state` caps `n_modes` silently) and S2 (the RBR IRLS weight lacks
+   the factor `p`; `aos/rbr_dof_bimodality` run `20261219_fixed_irls` shows the fix
+   reaches the minimum but leaves the bimodality).
 4. `rubinwork.common` (`utils.py`, `FocalPlaneInterpolator.py`, `telemetry_clients.py`,
    `ess_telemetry.py`, `visit_telemetry.py`). Check: the full pytest.
 5. `rubinwork.hsm_moments`: shared by guider and science-CCD moments on purpose. Check:
