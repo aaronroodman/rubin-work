@@ -30,6 +30,10 @@ Each visit is identified by ``(day_obs, seq)`` and its International Atomic Time
 
 Notes
 -----
+EFD reads use the raw influx index, which is UTC, and convert the TAI ``obs_start`` /
+``obs_end`` to UTC first. ``convert_influx_index=True`` would label every sample 37 s early
+(``aos/docs/telemetry.md`` section 7).
+
 The M1M3-gradient and TMA-truss loads must be done **per night** — a multi-night span
 times out — and every EFD call is wrapped so that a timeout or a missing sensor yields
 NaN for that piece rather than aborting the run. Pass ``progress=True`` (the default) for
@@ -45,6 +49,8 @@ import warnings
 import numpy as np
 import pandas as pd
 from astropy.time import Time, TimeDelta
+
+from .telemetry_clients import PAD_SEC
 
 # ThermocoupleAnalysis (M1M3 bulk gradients) lives in lsst.ts.m1m3.utils on the
 # RSP stack; guard the import so this module can at least be imported off-stack.
@@ -79,7 +85,8 @@ OUTSIDE_AIRFLOW_INDEX = 301
 # these per visit.
 INSIDE_AIRTURB_INDICES = (110, 123, 124, 125, 126)
 
-DEFAULT_TEMP_WINDOW = TimeDelta(0.2, format="sec")
+DEFAULT_TEMP_WINDOW = TimeDelta(PAD_SEC["ess_temperature"], format="sec")
+DEFAULT_WIND_WINDOW = TimeDelta(PAD_SEC["wind"], format="sec")
 
 # The four M1M3 bulk gradient columns, in degrees Celsius per metre. Named without a
 # unit suffix here; callers writing them to a database rename them.
@@ -203,7 +210,7 @@ async def _query_tma_truss(client, start_date, end_date):
         Time(start_date).utc,
         Time(end_date).utc,
         index=TRUSS_ESS_INDEX,
-        convert_influx_index=True,
+        convert_influx_index=False,
     )
     out = pd.DataFrame(index=getattr(d, "index", None))
     for src, name in cols.items():
@@ -285,7 +292,7 @@ async def fetch_thermal_telemetry(
                 Time(rec_start, scale="tai").utc,
                 Time(rec_end, scale="tai").utc + temp_window,
                 index=index,
-                convert_influx_index=True,
+                convert_influx_index=False,
             )
             return d["temperatureItem0"].mean() if ("temperatureItem0" in d and len(d)) else np.nan
         except Exception:
@@ -322,8 +329,9 @@ async def fetch_thermal_telemetry(
                 warnings.warn(f"M1M3 gradients failed for day_obs={day}: "
                               f"{type(e).__name__}: {e}")
                 parts.append(_nan_cols(sub, GRAD_COLS))
-        out = out.merge(pd.concat(parts, ignore_index=True),
-                        on=["day_obs", "seq"], how="left")
+        if parts:                      # empty when day_seq has no visits
+            out = out.merge(pd.concat(parts, ignore_index=True),
+                            on=["day_obs", "seq"], how="left")
 
     # --- TMA truss temps, loaded per night ---
     if include_truss:
@@ -342,8 +350,9 @@ async def fetch_thermal_telemetry(
                 warnings.warn(f"TMA truss failed for day_obs={day}: "
                               f"{type(e).__name__}: {e}")
                 parts.append(_nan_cols(sub, tcols))
-        out = out.merge(pd.concat(parts, ignore_index=True),
-                        on=["day_obs", "seq"], how="left")
+        if parts:                      # empty when day_seq has no visits
+            out = out.merge(pd.concat(parts, ignore_index=True),
+                            on=["day_obs", "seq"], how="left")
 
     return out
 
@@ -356,7 +365,7 @@ async def fetch_dome_wind(
     day_seq,
     inside_indices=INSIDE_AIRTURB_INDICES,
     outside_index=OUTSIDE_AIRFLOW_INDEX,
-    wind_window=DEFAULT_TEMP_WINDOW,
+    wind_window=DEFAULT_WIND_WINDOW,
     progress=True,
 ):
     """Per-visit inside- and outside-dome wind.
@@ -388,7 +397,7 @@ async def fetch_dome_wind(
                 Time(rec_start, scale="tai").utc,
                 Time(rec_end, scale="tai").utc + wind_window,
                 index=outside_index,
-                convert_influx_index=True,
+                convert_influx_index=False,
             )
             speed = d["speed"].mean() if ("speed" in d and len(d)) else np.nan
             direction = d["direction"].mean() if ("direction" in d and len(d)) else np.nan
@@ -405,7 +414,7 @@ async def fetch_dome_wind(
                 ["salIndex", "speedMagnitude"],
                 Time(rec_start, scale="tai").utc,
                 Time(rec_end, scale="tai").utc + wind_window,
-                convert_influx_index=True,
+                convert_influx_index=False,
             )
             if "speedMagnitude" not in d or len(d) == 0:
                 return np.nan
