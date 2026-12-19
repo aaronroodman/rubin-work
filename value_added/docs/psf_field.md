@@ -87,6 +87,17 @@ a PSF that is round on the sky has a pixel-frame |e| of 0.0036 (0.0011 at 1.0 de
 fake pattern is radial and grows as r², so it would land entirely in a20 of section 3.
 Applying J removes it. The existing `psf_shape` table uses the rotation only.
 
+**Sources of the pixel scale.**
+- J comes from the camera model (afw `PIXELS` → `FIELD_ANGLE`), which is static.
+- ConsDB per-CCD `pixel_scale` and visit-level `pixel_scale_median` are empty for every
+  month. The RubinTV sidecar metadata has no pixel scale either.
+- The fitted WCS scale is in the Butler `preliminary_visit_summary` column `pixelScale`,
+  one value per CCD (collection `LSSTCam/runs/nightlyValidation`). On visit 2026041500332
+  it runs from 0.20029 arcsec/pixel at the field centre to 0.19985 beyond 1.6 deg (188
+  CCDs). That is about 0.1% above the camera model, with the same radial trend.
+- `pixelScale` is isotropic, so it cannot replace J for the radial/tangential
+  anisotropy.
+
 With Ixx, Iyy, Ixy now the elements of M_AzEl:
 
 | quantity | definition | units | spin |
@@ -141,8 +152,16 @@ moments. The only change of frame needed is
 q_AzEl = e^{i·s·ψ} · q_pix
 ```
 
-for a complex quantity of spin s. The Jacobian at a corner CCD has a rotation part below
-10⁻³ rad, which is ignored.
+for a complex quantity of spin s. The Jacobian is symmetric to 10⁻³ (R30_S20: off-diagonal
+0.00017 against diagonal 0.1996 arcsec/pixel), so it has no rotation part to include.
+
+**RubinTV coma and trefoil are not in Az/El.** The RubinTV `psf_shape_azel` page
+(`summit_extras` `makeAzElPlot`) rotates e1, e2 and the positions into Az/El, but draws
+coma and trefoil with the pixel-frame values. Its coma arrows match ConsDB pixel-frame
+coma to a median axial difference of 5 to 20 deg on four visits, against 32 to 58 deg for
+the Az/El values, where chance gives 45 deg
+([`psf_shape_frame`](../psf_shape_frame/study.md), 2026-12-19). To compare with RubinTV,
+undo the rotation: q_pix = e^{−i·s·ψ}·q_AzEl.
 
 ## 3. The field fit
 
