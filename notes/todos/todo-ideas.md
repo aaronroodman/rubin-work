@@ -26,6 +26,7 @@ follow.
 | [9](#9-fix-the-rubintv-azel-coma-and-trefoil-whiskers) | Fix the RubinTV Az/El coma and trefoil whiskers | not started |
 | [10](#10-carry-the-rapid-analysis-psf-and-pointing-quantities-into-consdb) | Carry the Rapid Analysis PSF and pointing quantities into ConsDB | not started |
 | [11](#11-measure-the-focal-plane-pixel-scale-against-focus-as-an-optical-handle) | Measure the focal-plane pixel scale against focus, as an optical handle | not started |
+| [12](#12-rebuild-the-value-added-turbulence-and-camera-groups-with-the-corrected-efd-time-anchor) | Rebuild the value-added turbulence and camera groups with the corrected EFD time anchor | not started |
 
 Recently closed and moved out: the Danish 1.3 blitz Full Array Mode (FAM) processing, the
 July bounce test and its note for Guillem, the `thermal_focus` study, the `visit_telemetry`
@@ -1706,5 +1707,45 @@ purpose.
 `pixelScale`; a larger Butler read.
 
 **A:** _unanswered_
+
+</details>
+
+## 12. Rebuild the value-added turbulence and camera groups with the corrected EFD time anchor
+
+**Status:** not started · **Blocked on:** the iq-plots session's value-added work landing
+
+Rebuild the `turbulence` (`ESS.airTurbulence`) and `camera` (`MTCamera.utiltrunk_body`)
+groups of the value-added database over every night from 20250415, so each exposure's
+values come from the EFD over that exposure.
+
+**Goals:** a value-added database whose every EFD-read column uses the same, correct time
+anchor.
+
+<details>
+
+### The bug
+
+Until 2026-10-20 (`53de533`) the builder read ConsDB's TAI `obs_start_mjd` as UTC, and the
+turbulence read also passed `convert_influx_index=True`. The turbulence window sat 74 s
+late (median error 0.10 m/s in `speed0`), the camera window 37 s late (at most 0.011 deg C);
+`aos/docs/telemetry.md` section 7. `lut` and `hexhist` were rebuilt on 2026-11-04; these two
+groups were not (`value_added/docs/status/build_progress.md`, "Still open").
+
+### What the audit found (2026-12-19)
+
+In `snapshots/20261217b`, 213,704 of 239,088 rows (count) of each group were built before the
+fix, on 366 of 401 nights. Nothing reads the `turb*` columns. The `cam_*` columns are read by
+`aos/cwfs_blur_intra_extra` (done), `nightlyiq/iq_environment`, `aos/giant_donut_pupil`,
+`aos/unpaired_intra_vs_extra` and `aos/miw_origin`; at 0.011 deg C none needs a rerun.
+
+### Scope
+
+A batch build of the two groups (`./run_build.sh --what telemetry --groups turbulence,camera`,
+sharded; a full group rebuild takes about 2 h of wall time), then a snapshot. Show Aaron the
+submit command first.
+
+### Open questions
+
+None.
 
 </details>
