@@ -13,7 +13,11 @@ image, centred on the HSM centroid.  Naming matches PIFF:
     radial: M22, M33, M44 (+ normalised M22n, M33n, M44n)
 
 Moments are returned in arcsec^n (world units), using the image pixel scale.
-Optionally returns per-moment variances given a per-pixel noise variance.
+Optionally returns per-moment variances given a per-pixel noise variance. The moments
+follow PIFF's current code; the variances use PIFF's earlier fixed correction factors
+(2.26 for e0, 2.13 for e1 and e2, ...), not its current analytic propagation. Against the
+scatter of 400 noise draws, these are within 2 % for a Moffat star and 11 to 22 % high for
+a Gaussian; PIFF's current form is within 2 to 9 % for both.
 """
 
 import numpy as np
@@ -27,23 +31,48 @@ MOMENT_NAMES_R = ['M22r', 'M33r', 'M44r', 'M22n', 'M33n', 'M44n']
 
 def measure_hsm_moments(img, third_order=True, fourth_order=True, radial=True,
                         noise_var=None, weight=None):
-    """Measure HSM-weighted moments of a drawn PSF image.
+    """Measure HSM-weighted moments of a PSF image.
 
-    :param img:          galsim.Image of the PSF (with .scale set, arcsec/pix).
-    :param third_order:  include 3rd-order moments.
-    :param fourth_order: include 4th-order moments.
-    :param radial:       include higher radial moments.
-    :param noise_var:    per-pixel variance (scalar or array) for error
-                         estimates; None disables error output.
-    :param weight:       optional inverse-variance weight array (0 = masked).
+    Parameters
+    ----------
+    img : `galsim.Image`
+        The PSF or star stamp, with a `galsim.PixelScale` WCS (``scale`` set, arcsec per
+        pixel).
+    third_order : `bool`, optional
+        Include the third-order moments.
+    fourth_order : `bool`, optional
+        Include the fourth-order moments.
+    radial : `bool`, optional
+        Include the higher radial moments.
+    noise_var : `float` or `numpy.ndarray`, optional
+        Per-pixel noise variance, in the image's units squared, scalar or of the image's
+        shape; `None` returns no errors.
+    weight : `numpy.ndarray`, optional
+        Pixel mask of the image's shape: 0 marks a masked pixel. Nonzero values are not used
+        as weights. Masked pixels are left out of the HSM fit and replaced by the fitted
+        weight profile in the moment sums.
 
-    :returns: (moments_dict, errors_dict_or_None).  Moments in arcsec^n;
-              'e1'/'e2' entries are the *raw* M20/M02 (PIFF naming), and
-              'e1n'/'e2n' are the normalised ellipticities M20/M11, M02/M11.
+    Returns
+    -------
+    moments : `dict` [`str`, `float`] or `None`
+        Moments in arcsec^n. ``e1`` and ``e2`` are the raw M20 and M02 (PIFF naming);
+        ``e1n`` and ``e2n`` are M20/M11 and M02/M11 (dimensionless). `None` if the HSM fit
+        fails.
+    errors : `dict` [`str`, `float`] or `None`
+        Variances of the moments, in arcsec^(2n); `None` without `noise_var` or if the fit
+        fails.
     """
     scale = img.scale
+    if weight is not None:
+        w = np.asarray(weight, dtype=float)
+        mask = (w == 0.0).flatten()
+        hsm_weight = galsim.Image(w.reshape(img.array.shape), xmin=img.bounds.xmin,
+                                  ymin=img.bounds.ymin)
+    else:
+        mask = np.zeros(img.array.size, dtype=bool)
+        hsm_weight = None
     try:
-        amom = img.FindAdaptiveMom()
+        amom = img.FindAdaptiveMom(weight=hsm_weight)
     except galsim.GalSimError:
         return None, None
     if amom.moments_status != 0:
@@ -69,15 +98,9 @@ def measure_hsm_moments(img, third_order=True, fourth_order=True, radial=True,
     u = (X.flatten() - cen.x) * scale
     v = (Y.flatten() - cen.y) * scale
 
-    if weight is not None:
-        w = np.asarray(weight, dtype=float).flatten()
-        mask = w == 0.0
-        if np.any(mask):
-            good = ~mask
-            data[mask] = kernel[mask] * data[good].sum() / kernel[good].sum()
-    else:
-        w = None
-        mask = np.zeros(data.shape, dtype=bool)
+    if np.any(mask):
+        good = ~mask
+        data[mask] = kernel[mask] * data[good].sum() / kernel[good].sum()
 
     WI = kernel * data
     M00 = WI.sum()

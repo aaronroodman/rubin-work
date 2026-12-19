@@ -1,6 +1,6 @@
 # Phase 8 plan: code review in the new layout
 
-> **Status:** C1 done 2026-10-25; Tier 1.1 and 1.2 done 2026-11-15; 1.3 and 1.4 done 2026-12-19, 1.5 next · **Last updated:** 2026-12-19 · **Kind:** plan
+> **Status:** C1 done 2026-10-25; Tier 1.1 and 1.2 done 2026-11-15; Tier 1 done 2026-12-19; Tier 2 next · **Last updated:** 2026-12-19 · **Kind:** plan
 
 Part C of the old plan (`notes/status/reorg_review_plan_2026-09.md` at tag
 `pre-products-reorg-2026-10-09`, sections C1–C4) applied to the products, libraries and
@@ -114,6 +114,11 @@ every reader.
    Aaron's decision).
 5. `rubinwork.hsm_moments`: shared by guider and science-CCD moments on purpose. Check:
    the `guider_moments` reference.
+   **Done 2026-12-19.** The `weight` mask now reaches the HSM fit (it reached only the
+   moment sums); no caller passes it, and the 48-case offline snapshot (count) is
+   unchanged, so the `guider_moments` reference was not rebuilt (it needs a Butler read).
+   Docstrings to the DM standard. Backlog H1: the variances use PIFF's older correction
+   factors; no fit reads them.
 
 **Tier 2, product builders and readers.** Results are pinned by the references, so these
 are the safest to refactor.
