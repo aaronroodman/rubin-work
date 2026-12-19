@@ -15,6 +15,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 from matplotlib.backends.backend_pdf import PdfPages  # noqa: E402
+from astropy.time import Time  # noqa: E402
 from scipy import stats  # noqa: E402
 
 from rubinwork.common import study_run  # noqa: E402
@@ -58,9 +59,13 @@ def main():
     coll[:, MTAOS_COLLIMATION_DOF] = trim[:, MTAOS_COLLIMATION_DOF]
     v[["ca_trim", "ce_trim"]] = SCALE * coll @ mat
 
-    # The collOffset in force at each visit's start, from the EFD.
-    t = pd.to_datetime(v.obs_start, utc=True, format="ISO8601")
-    efd = efd_colloffset(t.min().tz_localize(None).isoformat(), t.max().tz_localize(None).isoformat()).sort_index()
+    # The collOffset in force at each visit's start, from the EFD. obs_start is TAI and the
+    # EFD index is UTC (aos/docs/telemetry.md section 7); the window starts 2 h early so the
+    # first visit finds the command already in force.
+    t = pd.to_datetime(Time(v.obs_start.astype(str).tolist(), format="isot", scale="tai").utc.isot,
+                       utc=True)
+    t_lo = (t.min() - pd.Timedelta("2h")).tz_localize(None).isoformat()
+    efd = efd_colloffset(t_lo, t.max().tz_localize(None).isoformat()).sort_index()
     m = pd.merge_asof(v.assign(t=t).sort_values("t"), efd.rename(columns={"ca": "ca_efd",
                       "ce": "ce_efd"}), left_on="t", right_index=True, direction="backward",
                       tolerance=pd.Timedelta("2h"))
