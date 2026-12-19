@@ -251,6 +251,14 @@ slaciana/sdfiana batch nodes. The `/home/r/roodman/u/LSST/...` form is **RSP-onl
 and silently fails in a Slurm job. Where the stack sets
 `$TS_CONFIG_MTTCS_DIR`, prefer it and keep the hardcoded path as fallback.
 
+### EFD and ConsDB time scales
+**Any new code that reads the EFD checks the time scale of every timestamp it compares.**
+ConsDB and value-added `obs_start`, `obs_end` and `obs_start_mjd` are TAI; the raw EFD index
+is UTC, 37 s behind. Convert TAI to UTC (`Time(x, scale='tai').utc`) before building a
+window or an as-of match, and leave `convert_influx_index=False` (the default): `True`
+labels every EFD sample 37 s early. Say in a comment which scale each time is in. The
+audit and its numbers: `aos/docs/telemetry.md` section 7.
+
 ### Reporting numbers
 **Every numerical value carries (a) the name of the quantity and (b) its units** —
 or an explicit "dimensionless" with the ratio's numerator and denominator named. No
