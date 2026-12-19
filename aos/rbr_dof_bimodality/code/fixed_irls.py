@@ -1,11 +1,11 @@
 """RBR DoF bimodality with the IRLS reweighting weight corrected.
 
-The ts_ofc Range-Bounded Recovery (RBR) solver linearizes the barrier
+Until ts_ofc 729da51 the Range-Bounded Recovery (RBR) solver linearized the barrier
 ``lambda * sum (|d_j| / (kappa r_j))^(2p)`` with the curvature
 ``lambda (kappa r)^(-2p) |d|^(2p-2)``; the gradient of the barrier needs ``p`` times
-that. This script re-solves every FAM triplet of one MIW build with the corrected weight
-and scores the per-triplet DoF with this study's bimodality measures, against the stored
-(as-built) states and against the damped-Newton minimum of `locate_split`.
+that. This script re-solves every FAM triplet of one MIW build with both weights and
+scores the per-triplet DoF with this study's bimodality measures, against the stored
+(as-built, old-weight) states and against the damped-Newton minimum of `locate_split`.
 
     python aos/rbr_dof_bimodality/code/fixed_irls.py \
         --miw d14s-A_50_50_i_rbr_fsm_with22@20261203
@@ -32,15 +32,26 @@ NEW = ("curvature = exponent * lam * scale ** (-2 * exponent)"
        " * magnitude ** (2 * exponent - 2)")
 
 
-def fixed_solver():
-    """ts_ofc's `invert_range_penalty` with the curvature multiplied by ``p``."""
+def solvers():
+    """ts_ofc's `invert_range_penalty` with the old weight and with the corrected one.
+
+    Built from the installed source, whichever of the two it holds (ts_ofc 729da51
+    corrected it), so the comparison reruns either side of that commit.
+    """
     from lsst.ts.ofc import range_bounded_recovery as rbr
     src = inspect.getsource(rbr.invert_range_penalty)
-    if src.count(OLD) != 1:
-        raise RuntimeError("ts_ofc invert_range_penalty no longer has the expected line")
-    ns = dict(vars(rbr))
-    exec(src.replace(OLD, NEW), ns)
-    return ns["invert_range_penalty"]
+    if src.count(OLD) == 1:
+        sources = (src, src.replace(OLD, NEW))
+    elif src.count(NEW) == 1:
+        sources = (src.replace(NEW, OLD), src)
+    else:
+        raise RuntimeError("ts_ofc invert_range_penalty has neither expected weight line")
+    out = []
+    for code in sources:
+        ns = dict(vars(rbr))
+        exec(code, ns)
+        out.append(ns["invert_range_penalty"])
+    return tuple(out)
 
 
 def solve_all(est, W, settings, solver):
@@ -113,8 +124,7 @@ def main():
     noise = np.random.default_rng(3).normal(0, np.nanstd(d[cols].to_numpy(float), 0),
                                             W.shape)
 
-    fixed = fixed_solver()
-    from lsst.ts.ofc.range_bounded_recovery import invert_range_penalty as current
+    current, fixed = solvers()
     X_cur, info_cur = solve_all(est, W, settings, current)
     X_fix, info_fix = solve_all(est, W, settings, fixed)
     X_fix_noise, _ = solve_all(est, noise, settings, fixed)
@@ -149,7 +159,7 @@ def main():
                                             if k not in ("pc1", "bm", "sel")}),
         dict(states="fixed IRLS", **{k: v for k, v in s_fix_own.items()
                                      if k not in ("pc1", "bm", "sel")}),
-        dict(states="current IRLS, pure-noise DZ", **{k: v for k, v in s_noise_cur.items()
+        dict(states="old-weight IRLS, pure-noise DZ", **{k: v for k, v in s_noise_cur.items()
                                                       if k not in ("pc1", "bm", "sel")}),
         dict(states="fixed IRLS, pure-noise DZ", **{k: v for k, v in s_noise_fix.items()
                                                     if k not in ("pc1", "bm", "sel")}),
@@ -162,15 +172,15 @@ def main():
         f"{variant}@{build}: {n} FAM triplets (count); RBR kappa {kap:g}, power {p}, "
         f"penalty weight {lam:g} (dimensionless), full-DoF solve, as built", "",
         "Solver checks",
-        f"  current ts_ofc IRLS re-run vs stored states: max |diff| / range {repro:.2g}",
-        f"  current IRLS objective over the Newton minimum: median "
+        f"  old-weight IRLS re-run vs stored states: max |diff| / range {repro:.2g}",
+        f"  old-weight IRLS objective over the Newton minimum: median "
         f"{np.median(f_cur / f_new):.4f}, max {np.max(f_cur / f_new):.4f}",
         f"  fixed IRLS objective over the Newton minimum: median "
         f"{np.median(f_fix / f_new):.6f}, max {np.max(f_fix / f_new):.6f}",
         f"  fixed IRLS vs Newton, max over DoF of |diff| / range: median "
         f"{np.median(fix_vs_newton):.2g}, max {np.max(fix_vs_newton):.2g}",
         f"  fixed IRLS: converged {int(conv_fix.sum())} of {n}; iterations median "
-        f"{np.median(n_iter_fix):.0f}, max {n_iter_fix.max()} (current: median "
+        f"{np.median(n_iter_fix):.0f}, max {n_iter_fix.max()} (old weight: median "
         f"{np.median(n_iter_cur):.0f}, max {n_iter_cur.max()})",
         f"  fixed vs stored, max over DoF of |diff| / range: median {np.median(shift):.3f},"
         f" 95th pct {np.percentile(shift, 95):.3f}, max {np.max(shift):.3f}", "",
@@ -208,7 +218,7 @@ def main():
         fig.text(0.04, 0.90, "\n".join([
             "Each panel is one bending DoF, in units of its range, clipped to +-1; one entry",
             "per FAM triplet. Columns: the eight DoF with the largest Ashman D among the",
-            "stored states' bimodal DoF. Rows: the stored states (current ts_ofc IRLS), the",
+            "stored states' bimodal DoF. Rows: the stored states (old-weight IRLS), the",
             "same triplets re-solved with the corrected weight, and the corrected solver on",
             "pure-noise DZ (Gaussian, each DZ term's standard deviation over triplets).",
             "If the two peaks at about +-0.5 of the range were an IRLS stopping artifact,",
