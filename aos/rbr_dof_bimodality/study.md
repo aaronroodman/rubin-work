@@ -3,7 +3,7 @@ study: rbr_dof_bimodality
 topic: aos
 status: active
 question: Why do the per-visit DoF recovered by 50/50 Range-Bounded Recovery (RBR) on the d14s MIW build split between two values for bending modes B1_3, B1_4-B1_20, B2_5 and above?
-answer: 'The two values are made by the RBR barrier, not by two optical states: each weakly constrained bending DoF is pushed to about +-0.5 of its range, its sign set by the data; pure-noise input gives the same peaks (35 of 40 bending DoF) and penalty power p = 1 removes them (4 of 40).'
+answer: 'The two values are made by the RBR barrier, not by two optical states: each weakly constrained bending DoF is pushed to about +-0.5 of its range, its sign set by the data; pure-noise input gives the same peaks (35 of 40 bending DoF), p = 1 removes them (4 of 40), and solving RBR exactly with the corrected IRLS weight keeps them (30 of 40).'
 uses:
   fam_tables: d14-sparse@20261203
   fitted_smatrix: sparse_with22@20261114
@@ -24,10 +24,38 @@ The two values are an artifact of the Range-Bounded Recovery barrier
 Along a nearly flat direction of the fit the steep barrier stops each DoF at about the
 same |d|, about ±0.5 of its range, whatever the size of the data's push; only the sign
 comes from the data. Pure-noise DZ gives the same peaks in 35 of 40 bending DoF, and
-p = 1 removes them (4 of 40). The signs do carry a block-level signal: the population
+p = 1 removes them (4 of 40). Solving RBR exactly, with the IRLS weight corrected, keeps
+them: 30 of 40 bending DoF with a dip, against 33 in the stored states. The signs do carry a block-level signal: the population
 from PC1 is constant over 19 of 25 FAM Trim blocks.
 
 ## Log
+
+### 2026-12-19 — fixed IRLS weight: the bimodality stays
+
+`code/fixed_irls.py`, run `20261219_fixed_irls`, on the d14s 50/50 RBR build (301 FAM
+triplets, count; kappa 4, power 3, penalty weight 1, full-DoF solve).
+
+The RBR IRLS weight lacked the factor p: the barrier's gradient is 2p (κ r)^(-2p) |d|^(2p-1)
+and the quadratic weight used (κ r)^(-2p) |d|^(2p-2). That is why the stored states stop
+short of the minimum (the 1.0497 of the previous entry). Fixed in ts_ofc `729da51`
+(`tickets/RSO-1007`) and in `rubinwork.smatrix.regularized_inversion` (`9ff901e`); script
+`a1fdd5b`, `db050f9`.
+
+- With the corrected weight IRLS reaches the Newton minimum: objective ratio 1.000000
+  (dimensionless), DoF within 1.3e-6 of the range; 301 of 301 converged, iterations median
+  38, max 47 (old weight: 15, 36).
+- Against the stored states the worst DoF per triplet moves a median 0.22 of its range
+  (95th pct 0.57).
+- The bimodality stays. Bimodal DoF 37 → 34 of 50; bending DoF with a dip 33 → 30 of 40;
+  median |DoF|/range of the bending DoF 0.525 → 0.449; PC1 Ashman D 3.51 → 3.37, Pearson r
+  with the stored PC1 0.999 (n = 301). Pure-noise DZ with the corrected weight: 35 of 40
+  bending DoF with a dip. Out-of-range (triplet, DoF) fraction 0.012 → 0.002.
+
+So the two levels come from the p = 3 barrier, not from IRLS stopping early, as the
+Newton results of 2026-12-03 indicated. Existing RBR builds used the old weight; they are
+rebuilt when next needed, not now (Aaron, 2026-12-19).
+
+![Per-triplet DoF over range: stored, corrected IRLS, corrected IRLS on pure noise](figures/fixed_irls_histograms.png)
 
 ### 2026-12-03 — the bimodal modes carry field curvature of focus
 
