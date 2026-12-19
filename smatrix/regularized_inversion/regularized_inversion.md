@@ -1,6 +1,6 @@
 # Study: `regularized_inversion` — bounding the recovered optical state to the allowed range
 
-> **Status:** current · **Last updated:** 2026-10-01 · **Kind:** reference (study)
+> **Status:** current · **Last updated:** 2026-12-19 · **Kind:** reference (study)
 
 > **Solvers:** `code/regularized_inversion.py` (shared) · **Runners:**
 > `code/regularized_inversion/` · **Output:** `output/regularized_inversion/<data>/`
@@ -69,10 +69,14 @@ Two implementation points that are load-bearing:
   machine precision in that limit, which is the test the code carries.
 - **Each IRLS step is backtracked on the objective.** The reweighting is a local model, and
   for `p >= 3` a fixed-fraction step enters a limit cycle rather than converging: measured
-  at `p = 3`, a half-step stalls at a relative change of 1.6e-2 indefinitely and reports a
-  largest `|d_j| / r_j` of 0.585 against the converged 0.537. Halving the step until the
-  objective decreases makes the iteration monotone; all 180 range-penalty solves reported
-  here converge, in 2 to 43 iterations.
+  at `p = 3` on the ts_ofc test wavefront, a half-step stalls at a relative change of
+  3.8e-2 and reports a largest `|d_j| / r_j` of 1.304 against the converged 1.099.
+  Halving the step until the objective decreases makes the iteration monotone.
+- **The IRLS weight carries the factor `p`**, `q_j = p (kappa r_j)^(-2p) |d_j|^(2p-2)`, so
+  the quadratic's gradient equals the barrier's and the fixed point is the minimum. The
+  solves reported here were made without it (corrected 2026-12-19, `9ff901e`): they stop
+  short of the minimum while reporting converged, on `d13` 50/50 visits with the objective
+  a median 4.6 % above it (dimensionless).
 
 ## The image-quality metric measures the achieved correction, not the subspace
 

@@ -87,9 +87,11 @@ Effect, from the commit message, on one representative wavefront: the largest
 `|d_j| / r_j` (dimensionless) falls from 59.30 under truncation to 1.28 under RBR. The
 achieved residual rises by 5.5e-02 (dimensionless, fractional increase).
 
-Solver (`invert_range_penalty`): IRLS with a backtracking line search. A fixed half-step
-at `p = 3` falls into a limit cycle and stalls at a relative change of 1.6e-02
-(dimensionless).
+Solver (`invert_range_penalty`): iteratively reweighted least squares (IRLS) with weight
+`q_j = p (kappa r_j)^(-2p) |d_j|^(2p-2)`, so the iteration's fixed point is the minimum,
+and a backtracking line search. A fixed half-step at `p = 3` does not converge: on the
+test wavefront its relative change stalls at 3.8e-02 and its largest `|d_j| / r_j` is
+1.304, against 1.099 converged (both dimensionless).
 
 Two solve modes:
 
@@ -100,9 +102,10 @@ Two solve modes:
   barrier term is around 1e-10 (dimensionless).
 - **Full-DOF** (`full_dof=True`, or `forward_operator=` to the solver): solves over all
   used DOF, with the barrier as the only regularizer, from a cold start at `d = 0`.
-  This removes the coupling. The barrier is flat below the knee, so different starts
-  give DOF differing by a few tenths of `r_j` while the wavefront `S d` agrees to well
-  under 1 %. Use it to subtract a wavefront, not to quote a DOF amplitude.
+  This removes the coupling. The objective is strictly convex, so the minimum is unique,
+  but the barrier is flat below the knee: along weakly constrained directions it, not
+  the data, sets the DOF, and pure-noise FAM wavefronts put them near `+-0.5 r_j`. Use
+  it to subtract a wavefront, not to quote a DOF amplitude.
 
 `lambda` matters: the data term is µm² of wavefront and the barrier is dimensionless.
 `lambda = 1` suits inputs whose worst DOF is about 10 times its range. At about 50 times,
