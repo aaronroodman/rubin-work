@@ -1103,6 +1103,27 @@ FETCHERS = {
 }
 
 
+def _retry_5xx(fn, *args, tries=3, wait_s=30.0):
+    """Call ``fn(*args)``, retrying an HTTP 5xx error from ConsDB up to `tries` times.
+
+    ConsDB returns transient 502 and 504 errors under load; without a retry one of them
+    ends a whole batch shard when it hits the spine query.
+    """
+    import time
+
+    import requests
+    for i in range(tries):
+        try:
+            return fn(*args)
+        except requests.exceptions.HTTPError as e:
+            code = getattr(e.response, 'status_code', None)
+            if code is None or code < 500 or i == tries - 1:
+                raise
+            print(f'    ConsDB HTTP {code}; retry {i + 1} of {tries - 1} in {wait_s:.0f} s',
+                  flush=True)
+            time.sleep(wait_s)
+
+
 def build_night(con, cdb, efd, day_obs, groups, refetch=False, done=(), verbose=True):
     """Fetch and store the requested groups for one night.
 
@@ -1132,7 +1153,7 @@ def build_night(con, cdb, efd, day_obs, groups, refetch=False, done=(), verbose=
     remaining groups for the night still run. Derived groups whose input group was skipped
     raise, which is deliberate — a silently wrong Tweak is worse than a missing one.
     """
-    spine = visit_spine(cdb, day_obs)
+    spine = _retry_5xx(visit_spine, cdb, day_obs)
     if spine.empty:
         if verbose:
             print(f'{day_obs}: no exposures', flush=True)
@@ -1152,7 +1173,7 @@ def build_night(con, cdb, efd, day_obs, groups, refetch=False, done=(), verbose=
             continue
         fn, _needs_efd = FETCHERS[g]
         try:
-            df = fn(spine, ctx)
+            df = _retry_5xx(fn, spine, ctx)
             n = efd_db.upsert_visits(con, df, g) if df is not None else 0
             efd_db.log_fetch(con, day_obs, g, 'ok' if n else 'empty', n)
             if verbose:
