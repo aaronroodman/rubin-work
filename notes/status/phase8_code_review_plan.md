@@ -86,6 +86,19 @@ every reader.
    `assign_blocks`, unchanged, so its reference was not rerun.
 3. `rubinwork.aos_state` and `rubinwork.smatrix` (the v-modes, DOF sets, SVD). Check: the
    `miw`, `dof_lut` and `bounce_tables` references, and the smatrix study numbers.
+   **In progress 2026-12-19, no code edited yet; waiting on Aaron's decisions.**
+   `dof_lut` imports neither library, so its reference tests nothing here. The October
+   references no longer match HEAD in the bounce RBR columns (750 rows, count), because
+   `rubinwork/bounce/analysis.py` changed after them, so the baseline is a rebuild at HEAD:
+   `$RUBINWORK_DATA/../_phase2_refbuild/_phase8_tier13/` (`snapshot_libs.py`, 524
+   outputs of every public function, repeatable exactly; `run_bounce_tables.sh` for two
+   variants; `check_fitted_smatrix.py`; the `thermal_focus` analysis and calculator
+   output). Main finding: the RBR solver's IRLS weight lacks the factor `p`
+   (`regularized_inversion.py:352`, and `ts_ofc` `range_bounded_recovery.py:385` on
+   `tickets/RSO-1007`), so it stops short of the minimum while reporting converged. On
+   150 real `d13` visits (count; 50/50, kappa 4, power 3) the objective is above the
+   true minimum by a median 4.6 % (dimensionless); the fixed weight matches direct
+   minimization. Fixing it changes every RBR build.
 4. `rubinwork.common` (`utils.py`, `FocalPlaneInterpolator.py`, `telemetry_clients.py`,
    `ess_telemetry.py`, `visit_telemetry.py`). Check: the full pytest.
 5. `rubinwork.hsm_moments`: shared by guider and science-CCD moments on purpose. Check:
