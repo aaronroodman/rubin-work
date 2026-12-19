@@ -21,6 +21,26 @@ Without rotator terms, the best change is ΔIA +14.4, ΔIE −2.1, ΔCA −1.2, 
 
 ## Log
 
+### 2026-12-19 — collOffset match used TAI as UTC: answer unaffected
+
+`code/colloffset_check.py` read the value-added `obs_start`, which is TAI, as UTC, so each
+visit was matched to the `collOffset` in force 37 s after its start. Fixed in `d4398f0`
+(TAI → UTC, and the EFD window starts 2 h early); run `20261219_colloffset_check`.
+
+What it changed: only the per-visit EFD `collOffset` match (`ca_efd`, `ce_efd`). The
+match moved on 7,623 of 28,320 visits (count), by a median 1.7 arcsec (max 34 arcsec in ca,
+66 arcsec in ce). With it fixed, the EFD `collOffset` differs from 20·Mᵀ·Trim by more than
+0.01 arcsec on 0.42 % of visits, against 26.8 % before (both medians and nMADs 0.000 arcsec).
+
+What it did not change: everything the answer and the reports use. The binned Trim
+`collOffset` and the ΔLUT pointing are identical in all 151 bins of the 2026-12-17 run (max
+difference 0 arcsec); `el_only_fit` takes only the bin visit counts, `pointing_report` only
+the Trim and ΔLUT columns, and `pointing_model_delta` its weights from the value-added
+database. The sign scripts and the report read EFD times only. The printed binned fit now
+gives ca Pearson r +0.933 over 156 bins against +0.939 over 151, because the value-added
+database holds 28,322 visits for 20260601–20261216 against 26,797 on 2026-12-17, not because
+of the fix. No rerun of the pointing-model delta or the report is needed.
+
 ### 2026-12-17 — started
 
 Study created.
