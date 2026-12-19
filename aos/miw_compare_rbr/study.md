@@ -29,6 +29,14 @@ On Danish 1.3 (`danish_1_3` FAM tables, 9 rotator bins, 301 visits):
 
 ## Log
 
+### 2026-12-19 — RBR builds used the old IRLS weight
+
+The RBR builds this study compares used a Range-Bounded Recovery (RBR) weight without the
+factor p (fixed 2026-12-19, ts_ofc `729da51`; see `smatrix/regularized_inversion`), so
+their per-visit states stop short of the RBR minimum: on `d14s-A_50_50_i_rbr_fsm_with22`
+the objective is a median 1.050 times the minimum (dimensionless, 301 triplets, count).
+The Current answer is from those builds; it is rerun when the RBR builds are rebuilt.
+
 ### 2026-10-08 — backfilled from docs and history
 
 Split from aos `miw` (triage row `miw_compare_rbr`). The four scripts moved from `aos/code/miw/`; the MIW build itself is the `miw` product and `ts_intrinsic_wavefront`. Converted 2026-10-23 in phase 5.
