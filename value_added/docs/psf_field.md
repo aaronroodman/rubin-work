@@ -1,6 +1,6 @@
 # PSF field metrics: definitions, coordinate frames and fits
 
-> **Status:** current (code in `rubinwork.psf_field`; group `psf_field` of `visit_telemetry`, backfill pending) · **Last updated:** 2026-12-19 · **Kind:** reference (definitions)
+> **Status:** current (code in `rubinwork.psf_field`; group `psf_field` of `visit_telemetry`, built 20250415 to 20261218) · **Last updated:** 2026-12-19 · **Kind:** reference (definitions)
 
 Definitions behind the `psf_field` group of the value-added database (`visit_telemetry`
 columns `pf_*`, code `rubinwork.psf_field`). Each

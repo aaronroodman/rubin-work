@@ -1,6 +1,6 @@
 # Build progress
 
-> **Status:** current · **Last updated:** 2026-12-06 · **Kind:** working state (build log)
+> **Status:** current · **Last updated:** 2026-12-19 · **Kind:** working state (build log)
 
 What has been built into the value-added database, what is known sparse, and what failed.
 Row counts and spans read from the live database's `fetch_log` and `column_coverage` on
@@ -16,6 +16,7 @@ Row counts and spans read from the live database's `fetch_log` and `column_cover
 - [`louvers`, added 2026-11-05](#louvers-added-2026-11-05)
 - [`m1m3_support`, added 2026-12-04](#m1m3_support-added-2026-12-04)
 - [`dlut`, added 2026-12-06](#dlut-added-2026-12-06)
+- [`psf_field`, added 2026-12-19](#psf_field-added-2026-12-19)
 - [Mirror LUT zero-fill on a dropped actuator](#mirror-lut-zero-fill-on-a-dropped-actuator)
 - [`m1m3_thermal_r2` coverage](#m1m3_thermal_r2-coverage)
 - [Corrupt `vt_day_obs` index — fixed in `v1/live`](#corrupt-vt_day_obs-index--fixed-in-v1live-2026-11-04)
@@ -340,6 +341,30 @@ have no LSSTCam exposures in ConsDB. Snapshot `snapshots/20261217b` (md5
 The backfill also wrote identity rows for 20261213 to 20261217, which have no other group
 yet; `update_nightly` picks new nights by `trim`, so it will fill them. After each push of
 new RubinTV files, run the group again for the pushed nights with `--refetch`.
+
+## `psf_field`, added 2026-12-19
+
+Low-order field fits of the ConsDB per-CCD PSF quantities in the Az/El frame (schema:
+`psf_field`; definitions: [`psf_field.md`](../psf_field.md); code `rubinwork.psf_field`,
+commit `6fdd99b`). 119 columns `pf_*` in `visit_telemetry`.
+
+**Backfilled 2026-12-19** into `v1/live`, `--groups psf_field`, 20250415 to 20261218: 17
+batch shards (Slurm 50217498 to 50217515, `logs/batch_telemetry_20261219_084219_*.out`,
+2 to 11 min each), merged with `merge_db_shards --db .../v1/live/aos_efd.duckdb`.
+
+- 318 nights `ok`, 89 `empty` (no ConsDB per-CCD rows), 0 `error`. 143,067 exposures have
+  the ε fit (`psf_shape` has 141,477; it was last refreshed 20261208). 61,117 have coma,
+  trefoil, e4 and kurtosis, from 202603 on.
+- Shards 03, 05 and 06 died on a ConsDB `502 Bad Gateway` in the spine query, and nights
+  20250515 and 20260318 logged the same error inside the group. The 41 nights were rerun
+  locally into `output/shards/telemetry_20261219_084219_retry*.duckdb` and merged with the
+  rest. `build_efd_db` now retries ConsDB 5xx errors three times (`c44299a`).
+- Median fraction of the mean-square ellipticity the ε fit carries (`pf_eps_frac`,
+  dimensionless): 0.89 to 0.94 by month through 202602, 0.85 to 0.89 from 202603.
+- `current` still points to snapshot 20261217b, which has no `pf_*` columns; the next
+  `update_nightly` snapshot carries them. `update_nightly` builds `psf_field` on new nights
+  and refetches it on the redo nights.
+- The 19 shard files (385 MB) are still in `output/shards/`.
 
 ## Mirror LUT zero-fill on a dropped actuator
 
