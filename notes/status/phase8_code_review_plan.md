@@ -1,6 +1,6 @@
 # Phase 8 plan: code review in the new layout
 
-> **Status:** C1 done 2026-10-25; Tier 1.1 and 1.2 done 2026-11-15; 1.3 done 2026-12-19, 1.4 next · **Last updated:** 2026-12-19 · **Kind:** plan
+> **Status:** C1 done 2026-10-25; Tier 1.1 and 1.2 done 2026-11-15; 1.3 and 1.4 done 2026-12-19, 1.5 next · **Last updated:** 2026-12-19 · **Kind:** plan
 
 Part C of the old plan (`notes/status/reorg_review_plan_2026-09.md` at tag
 `pre-products-reorg-2026-10-09`, sections C1–C4) applied to the products, libraries and
@@ -104,6 +104,14 @@ every reader.
    bimodality.
 4. `rubinwork.common` (`utils.py`, `FocalPlaneInterpolator.py`, `telemetry_clients.py`,
    `ess_telemetry.py`, `visit_telemetry.py`). Check: the full pytest.
+   **Done 2026-12-19** (`6632d24`), all 14 modules, `scripts/` excluded. Clear errors for
+   zero-scale covariance input and an empty detector list; one warning when DOF lookups
+   fail; 8 unused helpers removed (count); `optatmo` uses the one
+   `dvcs_to_ccs_field`. Offline snapshot of 73 outputs (count) unchanged, in
+   `$RUBINWORK_DATA/../_phase2_refbuild/_phase8_tier14/`; the full pytest has only the
+   variant-pin and missing-file failures other work caused. Open: backlog C1
+   (`FocalPlaneInterpolator` weights unused) and C2 (`ess_telemetry` EFD index flag,
+   Aaron's decision).
 5. `rubinwork.hsm_moments`: shared by guider and science-CCD moments on purpose. Check:
    the `guider_moments` reference.
 
