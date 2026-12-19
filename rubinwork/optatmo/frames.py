@@ -18,6 +18,9 @@ fitted OCS DZ to agree across exposures at different rotator angles.
 
 import numpy as np
 
+# One definition, in rubinwork.common.frames; re-exported for the optatmo callers.
+from rubinwork.common.frames import dvcs_to_ccs_field  # noqa: F401
+
 # (index_a, index_b, spin) for the paired moments; e0=0,M22=7 are spin-0
 _PAIRS = [(1, 2, 2), (3, 4, 1), (5, 6, 3), (8, 9, 2), (10, 11, 4)]
 
@@ -52,11 +55,6 @@ _PAIRS = [(1, 2, 2), (3, 4, 1), (5, 6, 3), (8, 9, 2), (10, 11, 4)]
 #   e0 +   e1 -   e2 +   M21<->M12   M30<->-M03   M22 +   M31 -   M13 +   M40 +   M04 -
 # (indices in the MOMENT_LABELS order [e0,e1,e2,M21,M12,M30,M03,M22,M31,M13,M40,M04]).
 # ----------------------------------------------------------------------------
-
-def dvcs_to_ccs_field(thx, thy):
-    """DVCS field angle (cameraGeom FIELD_ANGLE) -> CCS: the x<->y swap."""
-    return thy, thx
-
 
 def dvcs_to_ccs_moments(mom):
     """DVCS -> CCS moment vector(s), shape (..., 12) in MOMENT_LABELS order."""

@@ -61,8 +61,17 @@ def ogk_cov(Z, n_iter=1):
     -------
     C : `numpy.ndarray`, shape (p, p)
         In the unit of `Z`, squared.
+
+    Raises
+    ------
+    ValueError
+        If a column's nMAD is zero or not finite, for example a constant column.
     """
     s = np.array([nmad(Z[:, a]) for a in range(Z.shape[1])])
+    bad = np.flatnonzero(~(np.isfinite(s) & (s > 0)))
+    if bad.size:
+        raise ValueError(f"ogk_cov: columns {bad.tolist()} have zero or non-finite nMAD "
+                         f"(constant or empty); drop them before estimating")
     Y = Z / s
     U = robust_cov(Y)
     np.fill_diagonal(U, 1.0)
@@ -99,8 +108,17 @@ def nearest_psd_cov(C, eig_floor=1e-3, n_iter=500, tol=1e-10):
         Same unit as `C`.
     n_done : `int`
         Iterations used.
+
+    Raises
+    ------
+    ValueError
+        If a diagonal entry of `C` is not positive and finite.
     """
     s = np.sqrt(np.diag(C))
+    bad = np.flatnonzero(~(np.isfinite(s) & (s > 0)))
+    if bad.size:
+        raise ValueError(f"nearest_psd_cov: diagonal entries {bad.tolist()} are not "
+                         f"positive and finite; drop those rows and columns first")
     R = (C + C.T) / 2 / np.outer(s, s)
     Y, dS = R.copy(), np.zeros_like(R)
     for n_done in range(1, n_iter + 1):

@@ -1,4 +1,4 @@
-"""Shared EFD and ConsDB client construction, and EFD query-window helpers.
+"""Shared EFD and ConsDB client construction, and the EFD query padding per quantity.
 
 Every topic in this repository that reads telescope telemetry needs the same three
 things: an Engineering Facility Database (EFD) client, a Consolidated Database (ConsDB)
@@ -27,9 +27,7 @@ Two ConsDB server bugs to route around, both returning HTTP 500:
 import os
 from pathlib import Path
 
-# The retired internal host is kept as a name so old imports and configs still work;
-# make_consdb_client remaps it to the ingress.
-IN_POD_CONSDB_URL = 'http://consdb-pq.consdb:8080/consdb'
+# make_consdb_client remaps the retired in-pod host, consdb-pq.consdb, to this ingress.
 EXTERNAL_CONSDB_URL = 'https://usdf-rsp.slac.stanford.edu/consdb'
 DEFAULT_CONSDB_URL = EXTERNAL_CONSDB_URL
 DEFAULT_TOKEN_FILE = Path.home() / '.lsst' / 'consdb_token'
@@ -58,9 +56,9 @@ PAD_SEC = {
 }
 
 __all__ = [
-    'IN_POD_CONSDB_URL', 'EXTERNAL_CONSDB_URL', 'DEFAULT_CONSDB_URL',
+    'EXTERNAL_CONSDB_URL', 'DEFAULT_CONSDB_URL',
     'DEFAULT_EXPOSURE_TABLE', 'DEFAULT_EFD_NAME', 'DEFAULT_TOKEN_FILE', 'PAD_SEC',
-    'in_rsp', 'make_efd_client', 'make_consdb_client', 'efd_window',
+    'in_rsp', 'make_efd_client', 'make_consdb_client',
 ]
 
 
@@ -180,54 +178,3 @@ def make_consdb_client(url='auto', token_file=None):
             ' or set $ACCESS_TOKEN')
     from lsst.summit.utils import ConsDbClient
     return ConsDbClient(url, token=token)
-
-
-def efd_window(obs_start, obs_end=None, kind='ess_temperature',
-               pre_sec=None, post_sec=None, scale='tai'):
-    """EFD query window around an exposure, as a (begin, end) pair of `astropy.time.Time`.
-
-    Parameters
-    ----------
-    obs_start : `str` or `astropy.time.Time`
-        Exposure start. A string is parsed as ISOT in `scale` — this is the ConsDB
-        ``obs_start`` convention.
-    obs_end : `str` or `astropy.time.Time`, optional
-        Exposure end. Defaults to `obs_start`, giving a window centred on the start.
-    kind : `str`, optional
-        Key into `PAD_SEC` selecting the padding appropriate to the topic's publication
-        rate. Ignored where `pre_sec` or `post_sec` is given.
-    pre_sec, post_sec : `float`, optional
-        Explicit padding in seconds before `obs_start` and after `obs_end`, overriding
-        `kind`.
-    scale : `str`, optional
-        Time scale for string inputs; ConsDB ``obs_start``/``obs_end`` are TAI.
-
-    Returns
-    -------
-    begin : `astropy.time.Time`
-        Window start, in UTC — what the EFD client expects.
-    end : `astropy.time.Time`
-        Window end, in UTC.
-
-    Notes
-    -----
-    This exists because `lsst.summit.utils.efdUtils.getEfdData` builds its window from a
-    Butler `~lsst.daf.butler.DimensionRecord`, and the code here anchors on ConsDB
-    ``obs_start``/``obs_end`` instead, frequently with no Butler client available. Prefer
-    ``getEfdData`` for a genuine single-window query where a record is in hand; use this
-    when working from ConsDB times, and query **once per night in bulk** rather than once
-    per visit when there are thousands of visits.
-    """
-    from astropy.time import Time, TimeDelta
-    t0 = obs_start if isinstance(obs_start, Time) else Time(str(obs_start),
-                                                            format='isot', scale=scale)
-    if obs_end is None:
-        t1 = t0
-    else:
-        t1 = obs_end if isinstance(obs_end, Time) else Time(str(obs_end),
-                                                            format='isot', scale=scale)
-    pad = PAD_SEC.get(kind, 0.2)
-    pre = pad if pre_sec is None else pre_sec
-    post = pad if post_sec is None else post_sec
-    return (t0.utc - TimeDelta(pre, format='sec'),
-            t1.utc + TimeDelta(post, format='sec'))

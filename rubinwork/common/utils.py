@@ -4,8 +4,6 @@ common/utils.py — Shared utility functions for rubin-work notebooks.
 Add reusable functions here to avoid duplicating code across notebooks.
 """
 
-import os
-from pathlib import Path
 
 import numpy as np
 import matplotlib.pyplot as plt
@@ -27,61 +25,6 @@ def setup_plotting(figsize=(10, 6), dpi=100, style='default'):
         'ytick.labelsize': 11,
         'figure.constrained_layout.use': True,
     })
-
-
-def detect_rsp_location():
-    """Detect which Rubin Science Platform we are running on.
-
-    Returns
-    -------
-    str
-        'summit' if on the Summit RSP (/home/aroodman/),
-        'usdf' if on the USDF RSP (/home/r/roodman/),
-        'local' otherwise.
-    """
-    home = str(Path.home())
-    if home.startswith('/home/aroodman'):
-        return 'summit'
-    elif '/roodman' in home and '/home/r/' in home:
-        return 'usdf'
-    else:
-        return 'local'
-
-
-def get_packages_dir(location=None):
-    """Return the path to the user packages directory for the given RSP location.
-
-    Parameters
-    ----------
-    location : str, optional
-        'summit', 'usdf', or 'local'. If None, auto-detected via
-        detect_rsp_location().
-
-    Returns
-    -------
-    str
-        Absolute path to the packages directory.
-
-    Raises
-    ------
-    ValueError
-        If location is 'local' (no RSP packages directory available).
-    """
-    if location is None:
-        location = detect_rsp_location()
-
-    packages_dirs = {
-        'summit': '/home/aroodman/packages',
-        'usdf': '/sdf/group/rubin/u/roodman/LSST/packages',
-    }
-
-    if location in packages_dirs:
-        return packages_dirs[location]
-    else:
-        raise ValueError(
-            f"No packages directory for location='{location}'. "
-            f"Set ofc_config_dir manually. Known locations: {list(packages_dirs.keys())}"
-        )
 
 
 def repo_root(start=None):
@@ -133,15 +76,6 @@ def repo_root(start=None):
     raise FileNotFoundError(
         f"Could not find the rubin-work repo root above {base} "
         "(looking for a directory with both CLAUDE.md and common/)")
-
-
-def add_repo_root_to_path():
-    """Deprecated alias for repo_root(); returns the root as a str.
-
-    Kept so existing callers keep working. Prefer repo_root(), which accepts a
-    ``__file__`` and so does not depend on the current working directory.
-    """
-    return str(repo_root())
 
 
 def nmad(x, min_n=3):
@@ -350,14 +284,6 @@ def evening_twilight_mjd(day_obs, alt_deg=0.0, location=None):
     return solved.reindex(nights).to_numpy(float)
 
 
-def fixed_width_edges(lo, hi, width):
-    """Bin edges of fixed `width` spanning [lo, hi], aligned to multiples of width
-    (bin *edges* fall on 0, width, 2*width, ...)."""
-    start = np.floor(lo / width) * width
-    stop = np.ceil(hi / width) * width
-    return np.arange(start, stop + 0.5 * width, width)
-
-
 def centered_edges(lo, hi, step):
     """Bin edges of width `step` whose bin *centers* fall on multiples of `step`
     (..., -step, 0, step, ...), covering [lo, hi].
@@ -386,8 +312,8 @@ def text_hist2d(x, y, *, ax=None, xbins=20, ybins=20, range=None, weights=None,
     ax : matplotlib Axes, optional
         Target axes (default: current axes).
     xbins, ybins : int or sequence
-        Bin count or explicit bin edges (as for numpy.histogram2d).  For fixed
-        bin *width*, pass edges from :func:`fixed_width_edges`.
+        Bin count or explicit bin edges (as for numpy.histogram2d).  For a fixed
+        bin width with centres on multiples of it, pass edges from :func:`centered_edges`.
     range, weights : passed through to numpy.histogram2d.
     fmt : str
         Format for each printed value (default integer counts).

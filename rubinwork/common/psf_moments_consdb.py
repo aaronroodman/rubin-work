@@ -27,6 +27,11 @@ class PSFMomentsTable:
         Maximum sequence number. Default 9999.
     consdb_url : str, optional
         ConsDB endpoint URL.
+
+    Raises
+    ------
+    ValueError
+        If `detectors` is empty.
     """
 
     def __init__(
@@ -39,6 +44,8 @@ class PSFMomentsTable:
     ) -> None:
         self.day_obs = day_obs
         self.detectors = detectors if detectors is not None else [191, 195, 199, 203]
+        if len(self.detectors) == 0:
+            raise ValueError("detectors is empty; the ConsDB query needs at least one")
         self.seq_min = seq_min
         self.seq_max = seq_max
         self.client = make_consdb_client(consdb_url)

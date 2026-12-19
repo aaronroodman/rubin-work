@@ -45,6 +45,7 @@ module imports cleanly without the LSST stack.
 """
 from __future__ import annotations
 
+import warnings
 
 import numpy as np
 
@@ -56,16 +57,16 @@ N_DOF = 50
 # unchanged, so that the aos/code/aos_trim.py shim can keep offering the surface untracked
 # notebooks expect. New code should take them from rubinwork.common.telemetry_clients directly.
 from .telemetry_clients import (
-    IN_POD_CONSDB_URL, EXTERNAL_CONSDB_URL, DEFAULT_CONSDB_URL,
-    DEFAULT_EXPOSURE_TABLE, in_rsp, make_efd_client, make_consdb_client, efd_window,
+    EXTERNAL_CONSDB_URL, DEFAULT_CONSDB_URL,
+    DEFAULT_EXPOSURE_TABLE, in_rsp, make_efd_client, make_consdb_client,
     PAD_SEC,
 )
 
 __all__ = [
-    'DOF_TOPIC', 'N_DOF', 'DEFAULT_CONSDB_URL', 'IN_POD_CONSDB_URL',
+    'DOF_TOPIC', 'N_DOF', 'DEFAULT_CONSDB_URL',
     'EXTERNAL_CONSDB_URL', 'DEFAULT_EXPOSURE_TABLE', 'in_rsp',
-    'make_efd_client', 'make_consdb_client', 'efd_window', 'PAD_SEC',
-    'fetch_obs_start', 'fetch_aggregated_dof', 'fetch_aggregated_dof_for_visits',
+    'make_efd_client', 'make_consdb_client', 'PAD_SEC',
+    'fetch_obs_start', 'fetch_aggregated_dof_for_visits',
     'fetch_hexapod_lut_for_visits', 'fetch_mirror_lut_for_visits',
     'LUT_PROPS', 'bending_modes_from_forces', 'fetch_lut_forces', 'derive_tweak',
 ]
@@ -106,6 +107,7 @@ def _dof_at_times(times_utc, efd_client, topic=DOF_TOPIC, n_dof=N_DOF):
 
     out = np.full((len(times_utc), n_dof), np.nan)
     event_ids = np.full(len(times_utc), np.nan)
+    n_fail, first_exc = 0, None
     for i, t in enumerate(times_utc):
         if t is None:
             continue
@@ -117,28 +119,15 @@ def _dof_at_times(times_utc, efd_client, topic=DOF_TOPIC, n_dof=N_DOF):
                 event_ids[i] = float(ev.get('visitId', np.nan))
             except Exception:
                 pass
-        except Exception:
-            continue
+        except Exception as exc:
+            # One warning for the call, not one per row: a visit with no earlier event
+            # is routine, but a broken topic would otherwise return all NaN silently.
+            n_fail += 1
+            first_exc = first_exc or exc
+    if n_fail:
+        warnings.warn(f"{n_fail} of {len(times_utc)} anchor times got no {topic} event "
+                      f"and are NaN; first error {type(first_exc).__name__}: {first_exc}")
     return out, event_ids
-
-
-def fetch_aggregated_dof(times_mjd, efd_client, scale='tai', topic=DOF_TOPIC,
-                         n_dof=N_DOF):
-    """Per-visit aggregated DOF (Trim) from the EFD, anchored on MJD times.
-
-    Each visit uses the most-recent ``degreeOfFreedom`` event *before* its
-    time.  ``scale`` is the MJD time scale ('tai' matches the ConsDB /
-    obs_start convention).  Rows with no event found stay NaN.  Returns
-    (n_visits, n_dof).
-    """
-    from astropy.time import Time
-
-    times_mjd = np.asarray(times_mjd, dtype=float)
-    times = [None if not np.isfinite(m)
-             else Time(float(m), format='mjd', scale=scale).utc
-             for m in times_mjd]
-    dof, _ = _dof_at_times(times, efd_client, topic=topic, n_dof=n_dof)
-    return dof
 
 
 def fetch_aggregated_dof_for_visits(fit_table, efd_client=None,
@@ -295,21 +284,6 @@ def _tqdm(iterable, total=None, desc=None):
         return tqdm(iterable, total=total, desc=desc)
     except Exception:
         return iterable
-
-
-def _top1(efd_client, topic, columns, t, index=None):
-    """Most recent single row of ``topic`` at/before ``t`` (fast influx LIMIT 1).
-
-    Uses ``select_top_n(.., 1, time_cut=t)`` -- one row regardless of the topic's
-    sample rate, so it is cheap even for high-rate force telemetry.
-    """
-    try:
-        kw = {} if index is None else {'index': index}
-        df = _run_coro(efd_client.select_top_n(topic, columns, 1, time_cut=t.utc, **kw))
-        return df.iloc[0] if (df is not None and len(df)) else None
-    except Exception as e:
-        print(f'({topic} top1 failed [{type(e).__name__}: {e}])')
-        return None
 
 
 def _resolve_obs_times(fit_table, consdb_client, consdb_url, exposure_table,
