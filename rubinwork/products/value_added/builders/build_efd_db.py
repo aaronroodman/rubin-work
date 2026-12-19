@@ -62,6 +62,12 @@ Groups
     mean and 10/25/50/75/90% points of ``|e|``, ``e1``, ``e2`` over CCDs, and raw
     two-point functions of ``e1e1``, ``e1e2``, ``e2e2`` at 2 and 6 CCD separations
     (`rubinwork.psf_shape`). Reads ConsDB only.
+``psf_field``
+    Value-added from ConsDB per-CCD PSF moments and higher moments: six-term fits over the
+    field, in the Az/El frame, of ellipticity, anisotropy, size, coma, trefoil, e4 and
+    kurtosis on 181 CCDs; FWHM percentiles; and the Times Square nightly report's Z1-Z6
+    fits of |e| and FWHM (`rubinwork.psf_field`, ``value_added/docs/psf_field.md``).
+    Reads ConsDB only.
 ``louvers``
     Dome louver opening over the exposure, ``MTDome.louvers`` ``positionActual0..33``
     [percent open]: louvers more than 50 percent open, the sum of positions / 100, and the
@@ -890,6 +896,52 @@ def fetch_psf_shape(spine, ctx):
     return out.merge(res, on='visit_id', how='left')
 
 
+def fetch_psf_field(spine, ctx):
+    """Per-visit low-order field fits of the ConsDB per-CCD PSF quantities, Az/El frame.
+
+    Ellipticity, anisotropy, size, coma, trefoil, fourth-order ellipticity and kurtosis
+    fit over 181 CCDs, FWHM percentiles, and the nightly report notebook's two Z1-Z6 fits
+    (`rubinwork.psf_field`; definitions in ``value_added/docs/psf_field.md``). Visits with
+    no per-CCD moments are returned with NaN. Reads ConsDB only.
+    """
+    from rubinwork import psf_field
+
+    cdb = ctx['cdb']
+    day = int(spine['day_obs'].iloc[0])
+    cols = ('psf_ixx', 'psf_iyy', 'psf_ixy', 'psf_sigma', 'psf_coma_1', 'psf_coma_2',
+            'psf_trefoil_1', 'psf_trefoil_2', 'psf_e4_1', 'psf_e4_2', 'psf_kurtosis')
+    q = (f'SELECT c.visit_id, c.detector, {", ".join("q." + c for c in cols)} '
+         f'FROM cdb_{INSTRUMENT}.ccdvisit1 c '
+         f'JOIN cdb_{INSTRUMENT}.ccdvisit1_quicklook q ON q.ccdvisit_id = c.ccdvisit_id '
+         f'JOIN cdb_{INSTRUMENT}.visit1 v ON v.visit_id = c.visit_id '
+         f'WHERE v.day_obs = {day}')
+    ccd = cdb.query(q).to_pandas()
+    rot = cdb.query(
+        f'SELECT q.visit_id, q.physical_rotator_angle '
+        f'FROM cdb_{INSTRUMENT}.visit1_quicklook q '
+        f'JOIN cdb_{INSTRUMENT}.visit1 v ON v.visit_id = q.visit_id '
+        f'WHERE v.day_obs = {day}').to_pandas()
+    rot = dict(zip(rot['visit_id'].astype('int64'),
+                   pd.to_numeric(rot['physical_rotator_angle'], errors='coerce')))
+    if 'psf_geom' not in ctx:
+        ctx['psf_geom'] = psf_field.camera_geometry()
+    geom = ctx['psf_geom']
+    for c in cols:
+        ccd[c] = pd.to_numeric(ccd[c], errors='coerce')
+    ccd['visit_id'] = ccd['visit_id'].astype('int64')
+    rows = []
+    for vid, g in ccd.groupby('visit_id'):
+        r = rot.get(vid, np.nan)
+        if not np.isfinite(r) or not np.isfinite(g['psf_ixx']).any():
+            continue
+        rows.append({'visit_id': vid, **psf_field.visit_metrics(g, float(r), geom)})
+    res = pd.DataFrame(rows)
+    out = spine[['visit_id', 'day_obs', 'seq_num', 'obs_start']]
+    if res.empty:
+        return None
+    return out.merge(res, on='visit_id', how='left')
+
+
 def derive_wind(spine, ctx):
     """Into-the-wind angle per visit [deg], 0 deg being pointed into the wind.
 
@@ -1047,6 +1099,7 @@ FETCHERS = {
     'm1m3_support': (fetch_m1m3_support, False),
     'dlut': (fetch_dlut, True),
     'pointing': (fetch_pointing, False),
+    'psf_field': (fetch_psf_field, False),
 }
 
 

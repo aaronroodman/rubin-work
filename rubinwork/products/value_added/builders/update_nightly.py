@@ -10,7 +10,7 @@ One run does, in order:
 2. ``build_efd_db --groups all`` on the new nights. Not ``--resume``: ``tweak`` and
    ``hexhist`` need ``trim`` fetched in the same pass, so skipping a done ``trim`` makes
    them fail.
-3. ``build_efd_db --groups psf_shape --refetch`` on the redo nights.
+3. ``build_efd_db --groups psf_shape,psf_field --refetch`` on the redo nights.
 4. ``build_m1m3_thermal_r2 --resume`` on the new nights.
 5. ``build_optical_state`` for every registered variant over redo plus new nights. Skipped
    if step 2 failed, because the commanded v-modes read that step's Trim and LUT.
@@ -54,7 +54,7 @@ __all__ = ["last_finished_night", "select_nights", "snapshot_name",
            "prune_candidates", "main"]
 
 PKG = "rubinwork.products.value_added.builders"
-REDO_GROUPS = ("psf_shape",)
+REDO_GROUPS = ("psf_shape", "psf_field")
 
 
 def last_finished_night(now=None):

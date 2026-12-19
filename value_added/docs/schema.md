@@ -79,6 +79,7 @@ from the same per-night fetch, and none has variants.
 | `hexhist` | 3 | value-added | hexapod motion history [µm, count] |
 | `twilight` | 3 | value-added | time after evening twilight [min] and solar altitude [deg] |
 | `psf_shape` | 28 | value-added | PSF ellipticity over CCDs from ConsDB, Az/El frame: \|e\|, e1, e2 mean and percentiles, raw two-point functions [dimensionless] |
+| `psf_field` | 119 | value-added | low-order field fits in Az/El over 181 CCDs of PSF ellipticity, anisotropy, size, coma, trefoil, e4 and kurtosis; FWHM percentiles; the Times Square nightly report's Z1–Z6 fits of \|e\| and FWHM [dimensionless, arcsec²] |
 | `louvers` | 4 | EFD | dome louver opening over the exposure, `MTDome.louvers`: count > 50 % open, equivalent fully open, open names, samples [dimensionless] |
 | `m1m3_support` | 56 | EFD | M1M3 support over the exposure: mean and RMS of the IMS mirror position [µm, arcsec], balance and hardpoint forces and moments [N, N m]; largest hardpoint force; `detailedState`; the raise the visit is in |
 | `dlut` | 14 | EFD + value-added | hexapod LUT minus the nominal LUT, `dlut_dof0..9` [µm, deg], with the compensation inputs and the filter it was evaluated at |
@@ -221,6 +222,22 @@ whatever its star count. Checked against four RubinTV plots in
   ellipticity gives a large value at both scales. `e1e2` is symmetrized over pair order.
 - `psf_xi_npair_r{2,6}`: pairs in the bin, about 908 and 1918 with all 189 CCDs.
 - `psf_n_ccd`, `psf_rot_deg` [deg].
+
+### `psf_field`: field fits of the PSF quantities, Az/El frame
+
+Definitions, frames, fit method and the link to the nightly report notebook's fits:
+[`psf_field.md`](psf_field.md). From ConsDB `ccdvisit1_quicklook`; code `rubinwork.psf_field`.
+
+- `pf_<field>_a<mn>_re`, `_im`: complex coefficient of w^m w̄^n, w = (ΔAz + i ΔEl) / 1.75 deg,
+  for `eps` (ε, dimensionless), `teps` (Tε, arcsec²), `coma`, `tref`, `e4` (dimensionless).
+- `pf_t_*`, `pf_kurt_*`: scalar fields, `a00`, `a11` real and `a10`, `a20` complex
+  (T in arcsec², kurtosis dimensionless).
+- `pf_<field>_rms`, `_n`, `_n_rej`, `_frac`: remaining RMS, CCDs fit, CCDs rejected,
+  fraction of the signal the model carries.
+- `pf_fwhm_p05`, `_p50`, `_p95`, `_95_05` [arcsec]; `pf_nb_emag_z1..6`, `pf_nb_fwhm_z1..6`:
+  the notebook's own fits; `pf_rot_deg`, `pf_psi_deg` [deg]; `pf_n_ccd`.
+- Coma, trefoil, e4 and kurtosis are NULL before 202603, where ConsDB has no higher moments.
+- **RubinTV draws coma and trefoil in the pixel frame**; these columns are in Az/El.
 
 ### `twilight`: time referenced to sunset, not to the first exposure
 

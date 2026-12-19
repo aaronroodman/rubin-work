@@ -1,8 +1,9 @@
 # PSF field metrics: definitions, coordinate frames and fits
 
-> **Status:** current (specification; the `psf_field` table is not built yet) · **Last updated:** 2026-12-19 · **Kind:** reference (definitions)
+> **Status:** current (code in `rubinwork.psf_field`; group `psf_field` of `visit_telemetry`, backfill pending) · **Last updated:** 2026-12-19 · **Kind:** reference (definitions)
 
-Definitions behind the planned `psf_field` table of the value-added database. Each
+Definitions behind the `psf_field` group of the value-added database (`visit_telemetry`
+columns `pf_*`, code `rubinwork.psf_field`). Each
 quantity measured per CCD by the Rubin pipelines is fit across the LSST Camera
 (LSSTCam) focal plane with a low-order polynomial in field position. The PSF (point
 spread function) quantities are:
@@ -216,8 +217,10 @@ notebook's `fit_zernike_irls`:
 Each fit also reports:
 - the RMS of |r| over CCDs with W_i > 0;
 - the number of CCDs used and the number rejected;
-- the fraction of the mean-square signal the model carries,
-  f = 1 − Σ|r_i|² / Σ|q_i|², over CCDs with W_i > 0 (dimensionless).
+- the fraction of the signal the model carries, over CCDs with W_i > 0
+  (dimensionless). For spin fields it is f = 1 − Σ|r_i|² / Σ|q_i|², about zero, since
+  the mean is itself a pattern term. For scalar fields it is f = 1 − Σr_i² / Σ(q_i − q̄)²,
+  about the CCD mean q̄, since a large constant would otherwise make f near 1.
 
 ### Fields
 

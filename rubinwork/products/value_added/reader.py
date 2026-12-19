@@ -56,6 +56,8 @@ from datetime import datetime, timezone
 import numpy as np
 import pandas as pd
 
+from rubinwork import psf_field as _psf_field
+
 DEFAULT_DB = 'output/aos_efd.duckdb'
 
 PRODUCT = 'value_added'
@@ -379,6 +381,8 @@ GROUPS = {
     ],
     'psf_shape': [(n, t, u, 'derived_from_consdb_ccdvisit1_quicklook')
                   for n, t, u in PSF_SHAPE_COLS],
+    'psf_field': [(n, t, u, 'derived_from_consdb_ccdvisit1_quicklook')
+                  for n, (t, u) in _psf_field.column_names().items()],
     'louvers': [
         ('louvers_n_open', 'DOUBLE',
          'dimensionless (mean count of the 34 louvers > 50 percent open)',
@@ -429,7 +433,7 @@ GROUPS = {
 #: depends on ``lut``/``trim`` already being present, so it is last.
 GROUP_ORDER = ('trim', 'lut', 'camera', 'turbulence', 'gradients', 'tweak',
                'wind_derived', 'hexhist', 'twilight', 'sonic', 'psf_shape', 'louvers',
-               'm1m3_support', 'dlut', 'pointing')
+               'm1m3_support', 'dlut', 'pointing', 'psf_field')
 
 
 def group_columns(group):
