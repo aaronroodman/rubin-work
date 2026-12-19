@@ -1,6 +1,6 @@
 # Rubin AOS — TODO / Ideas
 
-> **Status:** current · **Last updated:** 2026-10-04 · **Kind:** working state (queue)
+> **Status:** current · **Last updated:** 2026-12-19 · **Kind:** working state (queue)
 
 Open ideas and todo items for future Claude Code sessions to work on in
 `~/notebooks/rubin-work` (mostly `aos/`). New and in-process items only — items that are
@@ -23,6 +23,9 @@ follow.
 | [6](#6-guider-star-second-moments-image-and-centroid-motion-into-the-value-added-db) | Guider star second moments, image and centroid motion, into the value-added DB | not started |
 | [7](#7-giant-donuts-pupil-models-spiders-and-the-intraextra-z11-split) | Giant donuts: pupil models, spiders, and the intra/extra Z11 split | not started, supersedes the `wfs/` giant-donut work |
 | [8](#8-check-the-three-nonzero-dlut-visits-of-20261205-against-the-summit-efd) | Check the three nonzero ΔLUT visits of 20261205 against the summit EFD | not started |
+| [9](#9-fix-the-rubintv-azel-coma-and-trefoil-whiskers) | Fix the RubinTV Az/El coma and trefoil whiskers | not started |
+| [10](#10-carry-the-rapid-analysis-psf-and-pointing-quantities-into-consdb) | Carry the Rapid Analysis PSF and pointing quantities into ConsDB | not started |
+| [11](#11-measure-the-focal-plane-pixel-scale-against-focus-as-an-optical-handle) | Measure the focal-plane pixel scale against focus, as an optical handle | not started |
 
 Recently closed and moved out: the Danish 1.3 blitz Full Array Mode (FAM) processing, the
 July bounce test and its note for Guillem, the `thermal_focus` study, the `visit_telemetry`
@@ -1495,5 +1498,213 @@ calculation misses a case.
   v0.24.2 `MTHexapod/v7/_init.yaml`.
 - Aaron's suspicion (2026-12-08): the USDF EFD copy has an issue for those visits.
 - Recorded in `value_added/docs/status/build_progress.md`, section `dlut`.
+
+</details>
+
+---
+
+## 9. Fix the RubinTV Az/El coma and trefoil whiskers
+
+**Status:** not started · **Blocked on:** Aaron's time
+
+The RubinTV `psf_shape_azel` page draws coma and trefoil at Azimuth/Elevation (Az/El)
+positions but with their camera-frame directions. Rotate each by its spin, coma by ψ and
+trefoil by 3ψ, where ψ = −(90° + rotator angle), as the page already does for e1 and e2.
+
+**Goals:** make the RubinTV coma and trefoil whiskers show their true Az/El direction, so
+they can be compared across rotator angles and with the value-added `psf_field` fits.
+
+<details>
+<summary>Details</summary>
+
+### The bug
+
+- `lsst-sitcom/summit_extras`, `python/lsst/summit/extras/plotting/psfPlotting.py`.
+  `makeTableFromSourceCatalogs` rotates the second moments and positions into Az/El
+  (`extendTable(table, aaRot, "aa", ...)`) but writes `coma1/2` and `trefoil1/2` once, in
+  the pixel frame. `makeAzElPlot` then calls `plotHigherOrderMomentsData(axs[2, :], table,
+  prefix="aa_")`, which takes `aa_x`, `aa_y` but the unrotated `coma{i}`, `trefoil{i}`.
+- The same holds for the equatorial page (`makeEquatorialPlot`, `nw_` prefix), if it
+  draws the higher moments.
+- Fix: with q = coma1 + i·coma2 (spin 1) and q = trefoil1 + i·trefoil2 (spin 3), write
+  `aa_` versions q_AzEl = e^{i·s·ψ}·q, where ψ is the angle of the `aaRot` rotation.
+  Kurtosis is spin 0 and needs nothing.
+
+### Evidence
+
+Study `value_added/psf_shape_frame`, Log 2026-12-19, run
+`output/20261219_coma_trefoil_vs_rubintv/`. On 20261027 seq 109, 111, 119 and 131
+(rotator angle −45.7 to +50.9 deg), the RubinTV coma arrow axes match ConsDB per-CCD
+pixel-frame coma to a median axial difference of 5 to 20 deg, against 32 to 58 deg for
+coma rotated to Az/El. Chance gives 45 deg.
+
+### Scope
+
+- Rotate coma and trefoil into Az/El (and equatorial) in `psfPlotting.py`.
+- Add a unit test: a synthetic coma field fixed on the sky looks the same at two rotator
+  angles.
+- Open the PR against `lsst-sitcom/summit_extras`.
+
+### Open questions
+
+Answer by replacing the `_unanswered_` on the `**A:**` line. An answered question stays
+here as the record of the decision.
+
+**Q1. One PR with item 10, or separate?** This fix is in `summit_extras` (RubinTV
+plotting); item 10 touches Rapid Analysis and the ConsDB schema, likely other repos and
+reviewers.
+
+**A:** _unanswered_
+
+</details>
+
+---
+
+## 10. Carry the Rapid Analysis PSF and pointing quantities into ConsDB
+
+**Status:** not started · **Blocked on:** Aaron's time
+
+Rapid Analysis publishes per-exposure quantities to the RubinTV sidecar metadata that the
+Consolidated Database (ConsDB) does not carry, and several ConsDB visit-level columns
+exist but are empty. Open a pull request (PR) that writes the missing quantities to
+ConsDB and fills the empty columns.
+
+**Goals:** make every per-exposure image-quality and pointing quantity shown on RubinTV
+available in ConsDB, so analyses no longer need the RubinTV sidecar files.
+
+<details>
+<summary>Details</summary>
+
+### In the RubinTV sidecar but not in ConsDB
+
+From the keys of the nightly `dayObs_<night>.json` files (value-added product
+`rubintv_metadata lsstcam@live`), checked against the ConsDB `cdb_lsstcam` tables on
+2026-12-19:
+
+| RubinTV key | ConsDB |
+|---|---|
+| `PSF e1`, `PSF e2` | no column (visit-level `psf_ellipticity_*` exist but are empty) |
+| `PSF gradient` | `psf_fwhm_*_gradient` exist but are empty |
+| `PSF FWHM (central CCD, robust measure)` | no column |
+| `PSF FWHM standardized` | likely `seeing_zenith_500nm_*`, which are empty |
+| `delta Ra (arcsec)`, `delta Dec (arcsec)`, `delta Rot (arcsec)` | no column |
+| `PostISR pixel median` | no column |
+| `Witness detector` | no column |
+
+Present and filled in ConsDB: the mount jitter and image-degradation keys
+(`exposure_quicklook.mount_jitter_rms_*`, `mount_motion_image_degradation_*`), focus Z,
+vignetting minimum, can-see-sky, donut blur, residual Active Optics System (AOS) FWHM,
+zeropoint, transparency, sky mean and RMS, astrometric bias and scatter, and PSF star
+count.
+
+The operator keys (`Quality flag`, `Observation annotation`, `Jira ticket`, `Log level`,
+`Log message`) are RubinTV annotations, not Rapid Analysis measurements.
+
+### ConsDB columns that exist but are empty, 202504 to 202612
+
+- `visit1_quicklook`: `psf_ellipticity_median/_05/_95`; `psf_e1_*`, `psf_e2_*` and
+  `psf_fwhm_*` x, y and radial gradients; `psf_sigma_95/_05`; `shapelet_score_*`;
+  `seeing_zenith_500nm_*`; `pixel_scale_*`.
+- `ccdvisit1_quicklook`: `pixel_scale`, `seeing_zenith_500nm`.
+- `ccdvisit1_quicklook` `psf_coma_*`, `psf_trefoil_*`, `psf_kurtosis`, `psf_e4_*` are
+  filled from 202603 on and empty before.
+
+### Existing machinery to build on
+
+| what | where |
+|---|---|
+| RubinTV sidecar copy | value-added external product `rubintv_metadata` (`rubinwork/products/rubintv_metadata`) |
+| pointing offsets from the sidecar | value-added `pointing` group (`value_added/docs/schema.md`) |
+| per-CCD WCS pixel scale | Butler `preliminary_visit_summary` column `pixelScale` |
+
+### Scope
+
+- List, for each missing key, the Rapid Analysis code that computes it and its exact
+  definition.
+- Add the ConsDB columns, and fill the empty ones, in the Rapid Analysis to ConsDB
+  writer.
+- Open the PR.
+
+### Open questions
+
+Answer by replacing the `_unanswered_` on the `**A:**` line. An answered question stays
+here as the record of the decision.
+
+**Q1. Which repositories?** The writer may sit in `rubintv_production` (Rapid Analysis),
+the ConsDB schema in `sdm_schemas`, or both.
+
+**A:** _unanswered_
+
+**Q2. Backfill?** Fill the empty columns for past nights as well, or only going forward.
+
+**A:** _unanswered_
+
+</details>
+
+---
+
+## 11. Measure the focal-plane pixel scale against focus, as an optical handle
+
+**Status:** not started · **Blocked on:** nothing
+
+The LSST Camera (LSSTCam) beam is slightly non-telecentric, so a focus change moves each
+star radially by an amount that grows with field angle, changing the pixel scale across
+the focal plane. Measure the per-CCD World Coordinate System (WCS) pixel scale against the
+camera hexapod and M2 focus positions over many visits.
+
+**Goals:** determine whether the pixel-scale pattern across the field tracks focus, and
+whether it gives an extra handle on the optical state.
+
+<details>
+<summary>Details</summary>
+
+### Known collections
+
+| data | collection | column |
+|---|---|---|
+| per-CCD WCS pixel scale | Butler `/repo/main`, `LSSTCam/runs/nightlyValidation`, `preliminary_visit_summary` | `pixelScale` [arcsec/pixel] |
+
+ConsDB per-CCD `pixel_scale` and visit-level `pixel_scale_median` are empty for every
+month (checked 2026-12-19).
+
+### What the probe found
+
+- Visit 2026041500332: `pixelScale` 0.20029 arcsec/pixel at the field centre falling to
+  0.19985 beyond 1.6 deg (188 CCDs), about 0.1% above the camera model's
+  0.19970–0.20006, with the same radial trend.
+- Camera model (afw `PIXELS` → `FIELD_ANGLE`): at 1.79 deg the radial scale is 0.18%
+  smaller than the tangential one.
+- `pixelScale` is isotropic; the radial and tangential scales need the WCS itself.
+
+### Existing machinery to build on
+
+| what | where |
+|---|---|
+| hexapod positions per visit (LUT, Trim, Tweak) | value-added database |
+| non-telecentricity | `optics/` topic (batoid ray-trace studies of telecentricity) |
+| camera-model Jacobian and frames | `value_added/docs/psf_field.md` |
+
+### Scope
+
+- Read `pixelScale` for a sample of visits spanning a wide range of focus.
+- Fit the scale against field radius per visit; correlate the radial slope with camera
+  hexapod dz and M2 dz.
+- Compare with the batoid prediction of plate scale against focus.
+
+### Open questions
+
+Answer by replacing the `_unanswered_` on the `**A:**` line. An answered question stays
+here as the record of the decision.
+
+**Q1. Which visits?** Ordinary survey visits, which span the thermal focus range, or
+dedicated focus scans and FAM (Full Array Mode) ladders, which span a wider range on
+purpose.
+
+**A:** _unanswered_
+
+**Q2. Radial and tangential scales?** These need the WCS of each CCD, not just
+`pixelScale`; a larger Butler read.
+
+**A:** _unanswered_
 
 </details>
