@@ -116,6 +116,12 @@ def compare_table(path_a, path_b, key, rtol=0.0, atol=0.0):
             if va.dtype.kind in "fc" and vb.dtype.kind in "fc":
                 if not np.allclose(va, vb, rtol=rtol, atol=atol, equal_nan=True):
                     rep["differing"].append((col, float(np.nanmax(np.abs(va - vb)))))
+            elif va.dtype.kind in "iu" and vb.dtype.kind in "iu":
+                # Counts and ids compare exactly; float only for the reported size, since
+                # unsigned subtraction wraps.
+                if not np.array_equal(va, vb):
+                    rep["differing"].append(
+                        (col, float(np.max(np.abs(va.astype(float) - vb.astype(float))))))
             elif not xa.equals(xb):
                 rep["differing"].append((col, None))
         except (ValueError, TypeError):
@@ -145,8 +151,16 @@ def main(argv=None):
             print(f"    MISSING: {pa if not pa.exists() else pb}")
             failed = True
             continue
-        rep = compare_table(pa, pb, TABLE_KEYS.get(table, []),
-                            rtol=args.rtol, atol=args.atol)
+        key = TABLE_KEYS.get(table, [])
+        for side, path in (("a", pa), ("b", pb)):
+            unique, n_unique, n_rows = key_is_unique(path, key)
+            print(f"    key {'+'.join(key)} on {side}: {n_unique} unique of {n_rows} rows"
+                  f" (counts, dimensionless) -> {'unique' if unique else 'NOT UNIQUE'}")
+            if not unique:
+                print("    ERROR: the key does not separate every row, so a value "
+                      "comparison would be meaningless")
+                failed = True
+        rep = compare_table(pa, pb, key, rtol=args.rtol, atol=args.atol)
         print(f"    rows: a={rep['rows_a']:,} b={rep['rows_b']:,}"
               f"{'  MISMATCH' if rep['rows_a'] != rep['rows_b'] else ''}")
         print(f"    columns compared: {rep['compared']} (count, dimensionless)"
@@ -161,7 +175,9 @@ def main(argv=None):
             print("    WARNING: key columns do not align, so value diffs are unreliable")
         if rep["rows_a"] != rep["rows_b"] or rep["differing"]:
             failed = True
-        if rep["differing"]:
+        if rep["rows_a"] != rep["rows_b"]:
+            print("    values: not compared (row counts differ)")
+        elif rep["differing"]:
             print(f"    differing: {len(rep['differing'])} columns")
             for col, mx in rep["differing"]:
                 print(f"      {col}: max abs difference "

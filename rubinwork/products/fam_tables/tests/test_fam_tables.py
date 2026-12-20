@@ -65,10 +65,11 @@ def make_fam_build(data_root, variant="danish_1_2", build="20261009", n_rows=4,
 
 # ---- variants.yaml -------------------------------------------------------------
 
-def test_variants_are_the_in_use_six():
-    """The registered variants are the six in-use ones, and not the obsolete names."""
-    assert fam_tables.variants() == ["d13-sparse", "d14-sparse", "danish_1_2", "danish_1_3",
-                                     "danish_1_3_test", "danish_1_3_v1000"]
+def test_variants_are_the_in_use_ones():
+    """The registered variants are the in-use ones, and not the obsolete names."""
+    assert fam_tables.variants() == ["d13-sparse", "d14-sparse", "d14-sparse_rotstab",
+                                     "danish_1_2", "danish_1_3", "danish_1_3_test",
+                                     "danish_1_3_v1000"]
 
 
 def test_obsolete_variants_absent():
@@ -459,3 +460,71 @@ def test_pair_outliers_flags_one_diverged_side():
     extra[20] = np.nan
     flagged = pair_outliers(intra, extra)
     assert np.flatnonzero(flagged).tolist() == [10]
+
+
+def _write_parquet(path, frame):
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+    pq.write_table(pa.Table.from_pandas(frame, preserve_index=False), str(path))
+
+
+def test_compare_builds_reports_integer_differences_and_row_mismatch(tmp_path, capsys):
+    from rubinwork.products.fam_tables import compare_builds
+    a, b = tmp_path / "a", tmp_path / "b"
+    a.mkdir(), b.mkdir()
+    base = pd.DataFrame({"day_obs": [1, 1], "seq_num": [1, 2], "n_donuts": [10, 20]})
+    _write_parquet(a / "visits.parquet", base)
+    _write_parquet(b / "visits.parquet", base.assign(n_donuts=[10, 23]))
+    rep = compare_builds.compare_table(a / "visits.parquet", b / "visits.parquet",
+                                       ["day_obs", "seq_num"])
+    assert rep["differing"] == [("n_donuts", 3.0)]
+
+    _write_parquet(b / "visits.parquet", base.iloc[:1])
+    assert compare_builds.main([str(a), str(b), "--tables", "visits"]) == 1
+    out = capsys.readouterr().out
+    assert "values: not compared (row counts differ)" in out
+    assert "values: identical" not in out
+
+
+def test_compare_builds_fails_on_a_non_unique_key(tmp_path, capsys):
+    from rubinwork.products.fam_tables import compare_builds
+    a, b = tmp_path / "a", tmp_path / "b"
+    a.mkdir(), b.mkdir()
+    dup = pd.DataFrame({"day_obs": [1, 1], "seq_num": [1, 1], "x": [0.5, 0.5]})
+    _write_parquet(a / "visits.parquet", dup)
+    _write_parquet(b / "visits.parquet", dup)
+    assert compare_builds.main([str(a), str(b), "--tables", "visits"]) == 1
+    assert "NOT UNIQUE" in capsys.readouterr().out
+
+
+def test_write_pair_cut_raises_on_a_null_zernike(tmp_path):
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+    from rubinwork.products.fam_tables.builders.refit_build import write_pair_cut
+    zk = [[0.1, 0.2]] * 4
+    table = pa.table({"day_obs": [1] * 4, "seq_num": [5] * 4,
+                      "zk_OCS_intra": zk, "zk_OCS_extra": zk})
+    src = tmp_path / "donuts.parquet"
+    pq.write_table(table, str(src))
+    counts = write_pair_cut(src, tmp_path / "cut.parquet", 15.0)
+    assert counts["n_donuts_pair_cut"].tolist() == [0]
+
+    with_null = table.set_column(3, "zk_OCS_extra",
+                                 pa.array(zk[:3] + [None], pa.list_(pa.float64())))
+    pq.write_table(with_null, str(src))
+    with pytest.raises(ValueError, match="null"):
+        write_pair_cut(src, tmp_path / "cut.parquet", 15.0)
+
+
+def test_merge_sidecars_raises_on_a_visit_in_two_chunks(tmp_path):
+    from rubinwork.products.fam_tables.builders.run_attach_telemetry import merge_sidecars
+    visits = pd.DataFrame({"day_obs": [1, 1], "seq_num": [1, 2]})
+    _write_parquet(tmp_path / "visits.parquet", visits)
+    for name, seqs in (("c0", [1, 2]), ("c1", [2])):
+        (tmp_path / "chunks" / name).mkdir(parents=True)
+        _write_parquet(tmp_path / "chunks" / name / "telemetry.parquet",
+                       pd.DataFrame({"day_obs": [1] * len(seqs), "seq_num": seqs,
+                                     "cam_x": [0.0] * len(seqs)}))
+    with pytest.raises(ValueError, match="more than once"):
+        merge_sidecars(tmp_path, verbose=False)
+    assert len(pd.read_parquet(tmp_path / "visits.parquet")) == 2

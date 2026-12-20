@@ -1,6 +1,6 @@
 # Phase 8 plan: code review in the new layout
 
-> **Status:** C1 done 2026-10-25; Tier 1.1 and 1.2 done 2026-11-15; Tier 1 done 2026-12-19; Tier 2 next · **Last updated:** 2026-12-19 · **Kind:** plan
+> **Status:** C1 done 2026-10-25; Tier 1.1 and 1.2 done 2026-11-15; Tier 1 done 2026-12-19; Tier 2 item 7 done 2026-12-19 · **Last updated:** 2026-12-19 · **Kind:** plan
 
 Part C of the old plan (`notes/status/reorg_review_plan_2026-09.md` at tag
 `pre-products-reorg-2026-10-09`, sections C1–C4) applied to the products, libraries and
@@ -127,6 +127,20 @@ are the safest to refactor.
    `build_efd_db.py`). Check: the `value_added` reference.
 7. `products/fam_tables` (`blitz_reader.py`, `run_blitz_mktable.py`, Snakemake builders)
    and `products/cwfs_tables`. Check: both `fam_tables` references and `cwfs_tables`.
+   **Done 2026-12-19.** `run_wfs_mktable` raises when a visit's Noll list differs from
+   the first visit's, which its remap assumes; its pre-phase-3 `--param-set` route is
+   gone. `write_pair_cut` and `merge_sidecars` raise on a null Zernike and on a visit in
+   two sidecars, which they passed silently; no current build has either. The build
+   comparators report a row-count mismatch as not compared, give integer differences a
+   size, and the `fam_tables` one checks its key. Checks, in
+   `$RUBINWORK_DATA/../_phase2_refbuild/_phase8_tier2_7/`: the one-night `cwfs_tables`
+   rebuild (Butler, 171 donuts and 6 visits, count) matches the phase-3a rerun before and
+   after; the pair cut on `d14-sparse_rotstab` is identical; 110 product tests pass (count).
+   The `fam_tables` references were not rebuilt: no fix touches the mktable or the fit.
+   Refuted on the data: the ConsDB rotator fallback (no visit uses it) and an OCS-only
+   intrinsic check letting non-finite CCS through (0 rows, count). A rebuild of a
+   multi-collection variant (`d12-refitWcs`, `d13-blitz_unpaired`) now stops if its
+   collections carry different Noll lists, which would mean its current build is wrong.
 8. `products/coadds`, `products/miw`, `products/dof_lut`, `products/bounce_tables`,
    `rubinwork/bounce`. Check: their references.
 9. `products/guider_moments` (`guiderMoments.py`). Check: its reference.

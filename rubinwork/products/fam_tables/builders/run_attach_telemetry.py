@@ -412,6 +412,31 @@ def _merge_into(table_path, tel, verbose_label=None):
     return len(newc)
 
 
+def _require_unique_visits(tel, label):
+    """Raise if a visit appears twice in sidecar rows, which the left join would copy.
+
+    Parameters
+    ----------
+    tel : `pandas.DataFrame`
+        Telemetry sidecar rows.
+    label : `str`
+        Where the rows came from, for the error message.
+
+    Raises
+    ------
+    ValueError
+        If ``day_obs, seq_num`` (or ``visit`` where those are absent) repeats.
+    """
+    on = (['day_obs', 'seq_num'] if {'day_obs', 'seq_num'} <= set(tel.columns)
+          else ['visit'])
+    dup = tel.duplicated(on, keep=False)
+    if dup.any():
+        keys = tel.loc[dup, on].drop_duplicates()
+        raise ValueError(f'{label}: {len(keys)} visits appear more than once, so the '
+                         f'merge would duplicate their rows; first: '
+                         f'{keys.head(5).to_dict("records")}')
+
+
 def merge_sidecars(base, verbose=True, chunks_dir=None):
     """Join every chunk's telemetry.parquet into the per-chunk and combined tables.
 
@@ -430,6 +455,12 @@ def merge_sidecars(base, verbose=True, chunks_dir=None):
     chunks_dir : `pathlib.Path`, optional
         Directory holding the per-chunk subdirectories. Defaults to
         ``base / 'chunks'``.
+
+    Raises
+    ------
+    ValueError
+        If a visit appears twice in one sidecar or across sidecars. Checked before
+        each write, so a duplicate across chunks stops before the combined tables.
     """
     chunks_dir = Path(chunks_dir) if chunks_dir else base / 'chunks'
     chunks = sorted(p for p in chunks_dir.iterdir() if p.is_dir())
@@ -439,6 +470,7 @@ def merge_sidecars(base, verbose=True, chunks_dir=None):
         if not sc.exists():
             continue
         tel = pq.read_table(str(sc)).to_pandas()
+        _require_unique_visits(tel, str(sc))
         frames.append(tel)
         for name in MERGE_TARGETS:
             _merge_into(ch / name, tel,
@@ -447,6 +479,7 @@ def merge_sidecars(base, verbose=True, chunks_dir=None):
         print('  no sidecars found -- nothing to merge')
         return
     allt = pd.concat(frames, ignore_index=True)
+    _require_unique_visits(allt, f'the sidecars under {chunks_dir}')
     for name in MERGE_TARGETS:
         _merge_into(base / name, allt, verbose_label=f'the combined {name}')
 

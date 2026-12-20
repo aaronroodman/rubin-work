@@ -120,7 +120,9 @@ def main(argv=None):
             print("    WARNING: key columns do not align, so value diffs are unreliable")
         if rep["rows_a"] != rep["rows_b"] or rep["differing"]:
             failed = True
-        if rep["differing"]:
+        if rep["rows_a"] != rep["rows_b"]:
+            print("    values: not compared (row counts differ)")
+        elif rep["differing"]:
             print(f"    differing: {len(rep['differing'])} columns")
             for col, mx in rep["differing"]:
                 print(f"      {col}: max abs difference "

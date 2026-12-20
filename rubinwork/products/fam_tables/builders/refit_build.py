@@ -74,8 +74,30 @@ def reflag(src_fits, out_fits):
 def write_pair_cut(src_donuts, out_donuts, n_nmad):
     """Copy a donut table without the donuts whose intra and extra fits disagree.
 
-    One row group per visit is kept, as the fitter's row-group lookup needs. Returns a
-    `pandas.DataFrame` of day_obs, seq_num and n_donuts_pair_cut (count).
+    One row group per visit is kept, as the fitter's row-group lookup needs.
+
+    Parameters
+    ----------
+    src_donuts : `pathlib.Path` or `str`
+        Source ``donuts.parquet``, with ``zk_<PAIR_CUT_FRAME>_intra`` and ``_extra``
+        list columns in µm of wavefront.
+    out_donuts : `pathlib.Path` or `str`
+        Path to write the cut table to.
+    n_nmad : `float`
+        Threshold for `quality.pair_outliers`, in units of the per-Noll nMAD
+        (dimensionless).
+
+    Returns
+    -------
+    counts : `pandas.DataFrame`
+        One row per visit: ``day_obs``, ``seq_num`` and ``n_donuts_pair_cut``
+        (donuts dropped, count).
+
+    Raises
+    ------
+    ValueError
+        If a visit spans more than one row group, or has a null intra or extra
+        Zernike entry, which would leave its donuts uncut.
     """
     import numpy as np
     import pandas as pd
@@ -98,8 +120,10 @@ def write_pair_cut(src_donuts, out_donuts, n_nmad):
                 m = (day == d) & (seq == q)
                 sub = t.filter(pa_mask(m))
                 zi, ze = (stack_lists(sub[c]) for c in (intra, extra))
-                flagged = np.zeros(m.sum(), bool) if zi is None or ze is None \
-                    else quality.pair_outliers(zi, ze, n_nmad)
+                if zi is None or ze is None:
+                    raise ValueError(f"visit {d} {q} has a null {intra} or {extra} "
+                                     "entry, so its pair cut cannot be made")
+                flagged = quality.pair_outliers(zi, ze, n_nmad)
                 keep[np.flatnonzero(m)[flagged]] = False
                 rows.append(dict(day_obs=d, seq_num=q, n_donuts_pair_cut=int(flagged.sum())))
             writer.write_table(t.filter(pa_mask(keep)), row_group_size=max(t.num_rows, 1))

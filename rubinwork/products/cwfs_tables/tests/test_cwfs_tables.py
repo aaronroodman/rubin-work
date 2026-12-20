@@ -23,12 +23,17 @@ from rubinwork.products.cwfs_tables import write_manifest  # noqa: E402
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[4]
 
 EXPECTED_VARIANTS = {"d12-refitWcs", "d12-paired_3mm", "d12-ai_donut", "d12-tarts",
-                     "d13-blitz_unpaired", "d14s-fam_infocus"}
-"""The registered variants: the four that pair with the ``danish_1_2`` FAM build.
+                     "d13-blitz_unpaired", "d13-ai_donut_t614", "d14s-fam_infocus",
+                     "d14s-fam_infocus_rotstab"}
+"""The registered variants.
 
 ``d12-refitWcs_2025`` was folded into ``d12-refitWcs`` as a date-keyed collection list in
 phase 3b, and the unregistered ``d10-wep17_3_0`` was retired in the same change.
 """
+
+NAME_RULE_EXCEPTIONS = {"d14s-fam_infocus_rotstab"}
+"""Variants kept despite the short-code prefix rule: ``d14s-fam_infocus_rotstab`` is named
+after its parent ``d14s-fam_infocus``, not its FAM variant's ``d14sr`` (Aaron, 2026-12-19)."""
 
 
 @pytest.fixture
@@ -61,7 +66,7 @@ def _write_build(root, variant="d12-refitWcs", build="20261010", rows=4):
 
 # ---- variants ------------------------------------------------------------------
 
-def test_variants_are_the_registered_six():
+def test_variants_are_the_registered_ones():
     assert set(cwfs_tables.variants()) == EXPECTED_VARIANTS
 
 
@@ -82,7 +87,8 @@ def test_variant_names_follow_the_rules():
     for name in cw_reader.variants(registered_only=False):
         assert len(name) <= 24, f"{name} is {len(name)} characters"
         code = fam_tables.variant_config(cwfs_tables.variant_config(name)["fam_variant"])
-        assert name.startswith(code["short_code"] + "-"), name
+        assert (name in NAME_RULE_EXCEPTIONS
+                or name.startswith(code["short_code"] + "-")), name
         assert " " not in name
 
 

@@ -33,9 +33,7 @@ import argparse
 import pathlib
 import sys
 
-import pyarrow.parquet as pq
-
-from ..fam_tables.compare_builds import compare_table
+from ..fam_tables.compare_builds import compare_table, key_is_unique
 from .reader import DONUT_KEY, VISIT_KEY
 
 TABLE_KEYS = {
@@ -46,31 +44,6 @@ TABLE_KEYS = {
 
 PDF_NAME = "wfs_mktable_validation.pdf"
 """The validation plot, size-checked rather than byte-compared."""
-
-
-def key_is_unique(path, key):
-    """Whether `key` makes every row of a table unique.
-
-    Parameters
-    ----------
-    path : `pathlib.Path`
-        A parquet file.
-    key : `list` [`str`]
-        Candidate key columns.
-
-    Returns
-    -------
-    unique : `bool`
-        `True` if the key columns present in the table separate every row.
-    n_unique : `int`
-        Distinct key tuples (count, dimensionless).
-    n_rows : `int`
-        Rows in the table (count, dimensionless).
-    """
-    usable = [k for k in key if k in pq.ParquetFile(str(path)).schema.names]
-    df = pq.read_table(path, columns=usable).to_pandas()
-    n_unique = len(df.drop_duplicates())
-    return n_unique == len(df), n_unique, len(df)
 
 
 def main(argv=None):
@@ -119,7 +92,9 @@ def main(argv=None):
             print("    WARNING: key columns do not align, so value diffs are unreliable")
         if rep["rows_a"] != rep["rows_b"] or rep["differing"]:
             failed = True
-        if rep["differing"]:
+        if rep["rows_a"] != rep["rows_b"]:
+            print("    values: not compared (row counts differ)")
+        elif rep["differing"]:
             print(f"    differing: {len(rep['differing'])} columns")
             for col, mx in rep["differing"]:
                 print(f"      {col}: max abs difference "

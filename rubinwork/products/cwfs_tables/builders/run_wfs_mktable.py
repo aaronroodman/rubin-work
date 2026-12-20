@@ -8,7 +8,7 @@ seq_num is the EXTRA-focal exposure, so the in-focus exposure is **FAM_seq + 1**
 (verified against the Butler: FAM aggregate seqs …122,125,128; cwfs in-focus
 seqs …123,126,129).
 
-This walks the already-built FAM ``output/fam_processing/<P>/visits.parquet``, reads each
+This walks the FAM build's ``visits.parquet`` in ``--tables-dir``, reads each
 in-focus exposure's ``aggregateAOSVisitTableRaw`` from the param_set's
 ``wfs_collection`` (reusing intrinsics_lib.get_aggregate_zernikes — the cwfs
 table has the same schema as FAM, plus per-corner intra/extra positions), tags
@@ -22,12 +22,11 @@ WFS and FAM share the same rotator binning), and writes:
 
 Validation (default on): mean WFS Zernike_j vs ordinal in-focus image, with the
 FAM k=1 (field-mean) DZ coefficient z{prefix}_z{j}_c1 overlaid per image →
-<out-dir>/wfs_mktable_validation.pdf .  The pipeline passes
-output/wfs_ingest/<P>/<cwfs>/ as --out-dir.  RSP-only (Butler).
+<out-dir>/wfs_mktable_validation.pdf .  The cwfs_tables Snakefile passes the build
+directory as --out-dir.  Needs the Butler.
 """
 import argparse
 import re
-import sys
 from pathlib import Path
 
 import numpy as np
@@ -447,44 +446,25 @@ def collection_for_day_obs(ranges, day_obs):
 def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    # Either --variant (the cwfs_tables variant, which carries both the collection and
-    # its upstream FAM param_set) or the original --param-set plus --wfs-name pair, which
-    # reads the same configuration through the external package's param_sets.yaml.
-    ap.add_argument('--variant', default=None,
-                    help='cwfs_tables variant name (e.g. d12-refitWcs); an alternative '
-                         'to --param-set plus --wfs-name')
-    ap.add_argument('--param-set', default=None)
-    ap.add_argument('--wfs-name', default=None,
-                    help='CWFS variant key in the param_set wfs_collections map')
-    ap.add_argument('--output-root', default='output')
-    # The caller (the Snakefile) owns the output layout and may name directories
-    # differently from the param_set / wfs_name keys, so each path this script
-    # needs can be supplied directly rather than derived from those keys.
-    ap.add_argument('--tables-dir', default=None,
-                    help='dir holding the phase-1 fits/visits.parquet '
-                         '(default: output/<ps>)')
-    ap.add_argument('--out-dir', default=None,
-                    help='directory to write into '
-                         '(default: output/<ps>/wfs/<wfs-name>)')
+    ap.add_argument('--variant', required=True,
+                    help='cwfs_tables variant name (e.g. d12-refitWcs)')
+    # The caller (the Snakefile) owns the output layout, so both paths are given.
+    ap.add_argument('--tables-dir', required=True,
+                    help='dir holding the phase-1 fits/visits.parquet')
+    ap.add_argument('--out-dir', required=True, help='directory to write into')
     ap.add_argument('--coord-sys', default='OCS', choices=['OCS', 'CCS'])
     ap.add_argument('--dz-prefix', default='z1toz6')
     ap.add_argument('--no-plot', action='store_true')
     args = ap.parse_args()
     coord = args.coord_sys
 
-    param_set, wfs_name = args.param_set, args.wfs_name
-    if args.variant:
-        if param_set or wfs_name:
-            raise SystemExit('--variant is exclusive with --param-set / --wfs-name')
-        # The variant names its upstream FAM variant and the key this entry has in that
-        # variant's wfs_collections map; the configuration itself is still read below
-        # through load_param_sets(), so both routes resolve identically.
-        from rubinwork.products import cwfs_tables, fam_tables
-        cwfs_cfg = cwfs_tables.variant_config(args.variant)
-        wfs_name = cwfs_cfg['upstream_name']
-        param_set = fam_tables.variant_config(cwfs_cfg['fam_variant'])['param_set']
-    elif not (param_set and wfs_name):
-        raise SystemExit('give --variant, or both --param-set and --wfs-name')
+    # The variant names its upstream FAM variant and the key this entry has in that
+    # variant's wfs_collections map; the configuration itself is read below through
+    # load_param_sets().
+    from rubinwork.products import cwfs_tables, fam_tables
+    cwfs_cfg = cwfs_tables.variant_config(args.variant)
+    wfs_name = cwfs_cfg['upstream_name']
+    param_set = fam_tables.variant_config(cwfs_cfg['fam_variant'])['param_set']
 
     pset = load_param_sets()[param_set]
     repo = pset['butler_repo']
@@ -504,10 +484,7 @@ def main():
         wfs_coll, seq_offset = entry, 1             # bare string -> in-focus (fam+1)
         dataset_type, reader, combine_offsets = 'aggregateAOSVisitTableRaw', None, None
         defocused_only = False
-    ps_base = Path(args.output_root) / param_set
-    tables = Path(args.tables_dir) if args.tables_dir else ps_base
-    out = (Path(args.out_dir) if args.out_dir
-           else ps_base / 'wfs' / wfs_name)
+    tables, out = Path(args.tables_dir), Path(args.out_dir)
     fam_visits = QTable.read(str(tables / 'visits.parquet'))
     print(f'[wfs_mktable] {param_set}: {len(fam_visits)} FAM visits; '
           f'cwfs collection {wfs_coll}')
@@ -562,6 +539,7 @@ def main():
     combine = [int(o) for o in combine_offsets] if combine_offsets else None
     fam_noll = _fam_noll(tables, args.dz_prefix)   # target Noll order for the zk remap
     zk_idx, out_noll = None, None                  # set from the first CWFS table's Noll
+    first_noll = None
     donut_tabs, vrows, n_miss = [], [], 0
     n_no_coll = 0
     for v in fam_visits:
@@ -597,8 +575,15 @@ def main():
             tbl, meta = get_aggregate_zernikes(butler, d, infocus, coord, camera)
         if tbl is None:
             n_miss += 1; continue
-        if out_noll is None and meta.get('nollIndices') is not None:
-            cwfs_noll = [int(x) for x in meta['nollIndices']]
+        cwfs_noll = (None if meta.get('nollIndices') is None
+                     else [int(x) for x in meta['nollIndices']])
+        if cwfs_noll is not None and first_noll is not None and cwfs_noll != first_noll:
+            # zk_idx is built from the first table only, so a different list here would
+            # put this visit's Zernikes under the wrong Noll index.
+            raise ValueError(f'visit {d} {infocus}: CWFS Noll {cwfs_noll} differs from '
+                             f'{first_noll} of the first visit read')
+        if out_noll is None and cwfs_noll is not None:
+            first_noll = cwfs_noll
             if fam_noll and set(fam_noll) <= set(cwfs_noll) and cwfs_noll != fam_noll:
                 zk_idx = [cwfs_noll.index(j) for j in fam_noll]   # subset/reorder (e.g. 25->21)
                 out_noll = fam_noll
