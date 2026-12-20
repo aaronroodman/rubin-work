@@ -17,6 +17,7 @@ Generated from each `<study>/study.md`; edit those, not this table.
 | [iq_environment](iq_environment/study.md) | active | 2026-11-11 | How do science-visit FWHM, AOS_FWHM, ellipticity and donut blur correlate with airflow, thermal telemetry and the intra - extra donut blur difference? |
 | [iq_stochastic](iq_stochastic/study.md) | active | 2026-11-16 | Seeing, not the AOS, sets most of the per-visit FWHM. The donut blur tracks FWHM with Spearman rho 0.78 to 0.90, per band. In u through z, FWHM is close to the blur and AOS_FWHM added in quadrature: what is left has median -0.015 to +0.014 arcsec and nMAD 0.08 to 0.11 arcsec, against an FWHM nMAD of 0.21 to 0.29 arcsec. At fixed seeing, FWHM and median ellipticity both still rise with AOS_FWHM. Two open issues: FWHM minus blur drifts by about 0.2 arcsec between epochs, and the y band sits about 0.2 arcsec below the other bands. |
 | [nightly_aos_tables](nightly_aos_tables/study.md) | dropped | 2026-07-13 | Dropped: superseded by the value-added database. |
+| [psf_field_check](psf_field_check/study.md) | answered | 2026-12-19 | Yes. Over 141,346 exposures the psf_field model mean e1, e2 matches RubinTV PSF e1, e2 to Spearman rho 0.993, 0.992 with nmad difference 0.003 (dimensionless); FWHM to rho 0.994, nmad 0.009 arcsec; gradient to rho 0.87, nmad 0.023 arcsec. The 20261027 per-CCD Az/El maps match the RubinTV per-star maps. |
 
 <!-- END generated -->
 
