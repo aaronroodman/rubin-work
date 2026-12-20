@@ -409,6 +409,7 @@ simultaneously, as two variants over the same visits rather than two columns or 
 |---|---|---|
 | `v50_34__batoid__consdb_v1` | batoid ray-trace prediction from `lsst.ts.ofc` | `ofc_v13` |
 | `v50_34__miw__consdb_v1` | Measured Intrinsic Wavefront from FAM data | `pathA_50_34_i_5rot` |
+| `v22_12__miw__d14s_rso1224` | MIW `d14s-A_50_34_i_fsm_with22_5rot@20261203`, built from Danish 1.4 sparse (d14s) FAM fits | `miw:d14s-A_50_34_i_fsm_with22_5rot@20261203` |
 
 Neither overwrites the other, `state_variant.intrinsic_ref` records which intrinsic produced
 each, and comparing them is a self-join on `visit_id`:
@@ -419,6 +420,8 @@ FROM optical_state a JOIN optical_state b USING (visit_id)
 WHERE a.variant_id = 'v50_34__batoid__consdb_v1'
   AND b.variant_id = 'v50_34__miw__consdb_v1' AND a.ok AND b.ok
 ```
+
+`v22_12__miw__d14s_rso1224` also differs in its corner wavefront and its sensitivity matrix. Its total OPD is the `cwfs_science` product `d14-sparse_rso1224@20261202` (Danish 1.4 sparse fits, 15 Zernike terms: Noll 4-11, 14, 15, 20, 21, 22, 27, 28), not the ConsDB quicklook, and its state is solved on the fitted S-matrix `sparse_with22@20261114`, recorded in `state_variant.opd_source` and `ofc_config_version`. Its v-modes are in that matrix's basis, not the `ts_ofc` one, so compare it with the ConsDB variants through the DOF, not the v-modes.
 
 or `efd_db.compare_variants(a, b)`. A further MIW build is a new `intrinsic_ref` and so a new
 variant, which is why the build name is registered rather than assumed.

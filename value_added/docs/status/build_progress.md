@@ -1,6 +1,6 @@
 # Build progress
 
-> **Status:** current · **Last updated:** 2026-12-19 · **Kind:** working state (build log)
+> **Status:** current · **Last updated:** 2026-12-20 · **Kind:** working state (build log)
 
 What has been built into the value-added database, what is known sparse, and what failed.
 Row counts and spans read from the live database's `fetch_log` and `column_coverage` on
@@ -101,12 +101,15 @@ drops them. Four variants are **registered** in `state_variant`:
 | `v50_34__batoid__consdb_v1` | 102,463 | built full span, item 2 vintage; replaced the 90,695 pre-item-2 rows |
 | `v50_34_rbr__batoid__consdb_v1` | 102,463 | built full span, item 2 vintage |
 | `v50_34__miw__consdb_v1` | 98,831 | built 2026-10-06, `day_obs` 20250728 to 20260713 |
+| `v22_12__miw__d14s_rso1224` | 191,294 | built 2026-12-20, `day_obs` 20250415 to 20261114, 311 nights; 133,189 recovered |
 
 96,278 rows per batoid variant (94.0%) carry a recovered optical state and so a
 `fwhm_cwfs_arcsec`; the other 6,185 are per-visit recovery failures. The **same** visits
 succeed and fail in all three batoid variants, so cross-scheme comparisons are paired
 without further filtering — but `fwhm_cwfs_arcsec IS NOT NULL` is still the screen to apply, since
 an unrecovered row stores NaN rather than NULL in the array columns.
+
+**`v22_12__miw__d14s_rso1224`** was built 2026-12-20 from the `cwfs_science` d14s corner wavefront. It starts at 20250415, before the ConsDB quicklook, because the d14s product does. Two batch submissions failed (2026-12-19 and 2026-12-20, 16 of 17 and 16 of 16 shards, exit code 1 with no traceback; jobs on one node died together). The same nights ran clean in one local process writing to `/lscratch`, which was merged. The leading suspect is writes to the home file system (shard databases and job logs), unconfirmed.
 
 **The Measured Intrinsic Wavefront (MIW) route IS built**, corrected 2026-10-12: it was
 built on 2026-10-06, three days after the paragraph above was written for the batoid
