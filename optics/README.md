@@ -14,6 +14,7 @@ Generated from each `<study>/study.md`; edit those, not this table.
 | [fresnel_donuts](fresnel_donuts/study.md) | done | 2026-10-04 | batoid huygensPSF is correct, and a NUFFT evaluation makes it about 1e6 times faster (dimensionless, wall-clock ratio). Diffraction moves about 13% of donut flux (fraction of total flux) against geometric optics, but gives at most 0.002 arcsec intra/extra difference in fitted blur. |
 | [spot_through_focus](spot_through_focus/study.md) | done | 2026-11-14 | A batoid through-focus spot diagram in the Zemax layout: 4 field points (0 to 1.75 deg) by 5 detector shifts (-14 to +14 µm), at 552, 620 and 691 nm, in a 40 µm box. |
 | [telecentricity](telecentricity/study.md) | done | 2026-09-04 | Rubin is non-telecentric: the chief-ray angle grows linearly at 76.45 arcsec/mm of focal-plane radius, to 6.71 deg at r = 315 mm. As-built v3.14 equals the design to < 4.5 arcsec once the telecentricity null is moved 0.66 mm off centre. |
+| [vignetting_vs_angle](vignetting_vs_angle/study.md) | done | 2026-12-20 | A batoid-traced surviving-ray-fraction curve from 0 to 2.02 deg field angle (LSST_r.yaml, 622 nm), falling to half the on-axis value by about 1.9 deg. The committed rubinwork/vignetting_vs_angle.npz reproduces this study's regenerated curve to 0.0 (dimensionless, max \|difference\| in surviving-ray fraction). |
 
 <!-- END generated -->
 
@@ -24,6 +25,7 @@ Generated from each `<study>/study.md`; edit those, not this table.
 | `telecentricity/code/` | chief-ray and flux-weighted-cone tracing (`telecentricity.py`) and the figure driver (`run_telecentricity.py`) |
 | `fresnel_donuts/` | the Fresnel, seeing and sensor notebooks, `fresnel_donuts.md`, the timing script and `batoid_pr_debye_huygens.md` (draft batoid pull request text) |
 | `rubinwork/fresnel/` | library: NUFFT Huygens/Debye donuts (`fresnel_donut.py`), seeing kicks (`donut_seeing.py`), silicon-sensor tracing (`donut_sensor.py`) |
+| `notebooks/lsst_perturbations.ipynb` | interactive batoid widget: spot, wavefront, FFT and Huygens PSF vs rigid-body DOF perturbations; record/tool, not a study |
 | [`../aos/intra_extra/`](../aos/intra_extra/study.md) | the 4 mm hexapod donut notebooks and the intra/extra phase-strip write-up |
 
 ## Diffraction of defocused donuts
