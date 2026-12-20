@@ -1,6 +1,6 @@
 """Downsampled full focal-plane mosaic of LSSTCam detector images.
 
-The method is the one in ``~/notebooks/Camera/CCDImages/run7_imagemosaics-part2.ipynb``:
+The method is the one in ``~/notebooks/Camera/Run7/run7_imagemosaics-part2.ipynb``:
 an image source hands `lsst.afw.cameraGeom.utils.makeImageFromCamera` each detector
 binned and rotated by its ``nQuarter``, and cameraGeom places it on the focal plane.
 The notebook's source reads butler references; this one takes in-memory arrays, so
