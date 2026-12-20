@@ -27,6 +27,7 @@ follow.
 | [10](#10-carry-the-rapid-analysis-psf-and-pointing-quantities-into-consdb) | Carry the Rapid Analysis PSF and pointing quantities into ConsDB | not started |
 | [11](#11-measure-the-focal-plane-pixel-scale-against-focus-as-an-optical-handle) | Measure the focal-plane pixel scale against focus, as an optical handle | not started |
 | [12](#12-rebuild-the-value-added-turbulence-and-camera-groups-with-the-corrected-efd-time-anchor) | Rebuild the value-added turbulence and camera groups with the corrected EFD time anchor | not started |
+| [13](#13-add-a-field-term-for-the-ellipticity-edge-ring-to-psf_field) | Add a field term for the ellipticity edge ring to `psf_field` | not started |
 
 Recently closed and moved out: the Danish 1.3 blitz Full Array Mode (FAM) processing, the
 July bounce test and its note for Guillem, the `thermal_focus` study, the `visit_telemetry`
@@ -1747,5 +1748,46 @@ submit command first.
 ### Open questions
 
 None.
+
+</details>
+
+## 13. Add a field term for the ellipticity edge ring to `psf_field`
+
+**Status:** not started · **Blocked on:** nothing
+
+The quadratic spin-2 fit of the PSF ellipticity ε in the value-added `psf_field` group
+misses a tangential ring at the field edge. Add a term that captures it, and store it.
+
+**Goals:** a `psf_field` ε (and Tε) model whose residual has no ring at the field edge.
+
+<details>
+<summary>Details</summary>
+
+### What was seen
+
+`nightlyiq/psf_field_check`, 20261027 seq 109, 111, 119 and 131: the ε model leaves
+rms|ε − model| = 0.031 to 0.046 (dimensionless) against mean |ε| = 0.12 to 0.20, and the
+residual whiskers are tangential along the outer CCDs (`figures/maps_20261027_109.png`).
+The median `pf_eps_frac` (share of the mean |ε|² the fit captures) is 0.89 to 0.94 per
+month through 202602 and 0.85 to 0.89 from 202603.
+
+### Candidates
+
+A tangential spin-2 pattern is −w²/|w|² times a real radial function, so the natural
+terms are a w² w̄⁰ … family beyond quadratic: the cubic-in-|w| term a21·w²·w̄ or the
+spin-0 coefficient of w²·|w|² (rotation invariant), or a radial step in |w| near the
+outer ring of CCDs. Definitions and the current six terms: `value_added/docs/psf_field.md`.
+
+### Scope
+
+- Test the candidate terms on a few hundred visits; compare `pf_eps_frac` and the edge
+  residual.
+- Add the chosen term to `rubinwork.psf_field`, update `psf_field.md` and
+  `value_added/docs/schema.md`, and rebuild the group (a batch job; show Aaron the submit
+  command first).
+
+### Open questions
+
+None yet.
 
 </details>
