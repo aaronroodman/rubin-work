@@ -52,6 +52,34 @@ Run `output/20261220_drivers/` (`psf_field_drivers.pdf`, CSVs), 143,067 exposure
 
 ## Log
 
+### 2026-12-20 — PSF shape against elevation, rotator, azimuth and wind
+
+Asked after Elana found ellipticity correlated with elevation. `code/pointing.py` →
+`output/20261220_pointing/` (`psf_pointing.pdf`, `pointing_stats.csv`), 143,067 exposures.
+Commits ecb0b2c and this one.
+
+- **No new variables were needed.** `psf_shape` `psf_e{1,2}_azel_p50` are the CCD medians
+  of ε in Az/El; the `psf_field` a00 terms match CCD medians of ε, Tε, coma, trefoil, e4,
+  kurtosis and T at Spearman ρ 0.93–1.00 (20261027, 690 exposures), and the pixel frame is
+  the Az/El value times exp(−isψ). `code/fetch_ccd_medians.py` computed those medians from
+  ConsDB; it is unused.
+- **The elevation trend is Az/El e1, fixed to the telescope:** the PSF is stretched along
+  the elevation direction, more at low elevation. ρ(psf_shape e1 Az/El, elevation) = 0.27
+  over all exposures, 0.29 within night; Tε a00 e1 0.28 and 0.31. Az/El e2 shows none
+  (ρ 0.05). In the pixel frame the same term appears against the rotator instead
+  (ρ(ε pix 2, rotator) 0.27, harmonic fit removes 15% of the power).
+- **Strongest in g and u**, the signature of differential chromatic refraction. Median
+  psf_shape e1 Az/El (dimensionless) at elevation 20–35 deg and 75–90 deg: u −0.102 and
+  +0.008, g −0.163 and +0.012, r −0.060 and +0.015, i −0.063 and +0.009, z −0.058 and
+  0.000, y −0.034 and +0.028. ρ against elevation per band: u 0.47, g 0.45, r 0.24,
+  i 0.24, z 0.25, y 0.28. The r to y trend (−0.03 to −0.06 at low elevation) is larger
+  than DCR alone would suggest; not resolved here.
+- **Higher order:** e4 a00 Az/El 1 ρ −0.32 and trefoil a00 Az/El 2 ρ −0.32 against
+  elevation; T a00 −0.25 (larger PSF at low elevation).
+- **Azimuth and angle into the wind** remove at most 7% of the power of any of these
+  (harmonic Huber fits). The joint fit of all four drivers removes 10% of the power of
+  ε Az/El e1 and 18% of |Tε a00|.
+
 ### 2026-12-20 — first full pass
 
 - Inputs: `code/fetch_inputs.py` → `output/cache/inputs.parquet`, 143,067 exposures × 622

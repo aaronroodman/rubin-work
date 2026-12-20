@@ -1,11 +1,13 @@
 """PSF shape against elevation, rotator angle, azimuth and angle into the wind.
 
-Targets, per exposure:
+Targets, per exposure, from existing value-added columns only:
 
-- medians over the 181 CCDs (``fetch_ccd_medians.py``) of ε and Tε, components 1 and 2
-  and the modulus of the two medians, in the pixel and Az/El frames; the same for coma,
-  trefoil and e4; and the medians of kurtosis and T;
-- every ``psf_field`` coefficient (Az/El), real and imaginary parts and modulus.
+- ``psf_shape``: medians over 189 CCDs of ε1 and ε2 (Az/El), the modulus of the two
+  medians, and the median of per-CCD |ε|;
+- ``psf_field`` a00 terms (about the mean over 181 CCDs) of ε, Tε, coma, trefoil and e4,
+  components in Az/El and in the pixel frame (rotated by exp(−isψ)) and modulus; kurtosis
+  and T a00 and the ε fit fraction;
+- every other ``psf_field`` coefficient, real and imaginary parts and modulus.
 
 Drivers: elevation [deg], rotator angle [deg] (ConsDB physical_rotator_angle), azimuth
 [deg] and angle into the wind [deg] (value-added ``into_wind_deg``).
@@ -20,9 +22,8 @@ Statistics, per target and driver:
 - joint: one Huber fit of y on elevation, rotator angle and the cos/sin of azimuth and
   angle into the wind, standardized coefficients, and its fraction of robust power.
 
-    python nightlyiq/psf_field_drivers/code/pointing.py [--medians ccd_medians.parquet]
+    python nightlyiq/psf_field_drivers/code/pointing.py
 """
-import argparse
 import pathlib
 
 import matplotlib
@@ -36,6 +37,7 @@ from scipy import stats  # noqa: E402
 
 from rubinwork.common import study_run  # noqa: E402
 from rubinwork.common.utils import nmad  # noqa: E402
+from rubinwork.products.value_added import reader  # noqa: E402
 
 CACHE = pathlib.Path(__file__).resolve().parents[1] / 'output' / 'cache'
 DRIVERS = {'elevation': ('altitude_deg', 'elevation [deg]'),
@@ -49,37 +51,62 @@ N_FIT = 40000
 RNG = np.random.default_rng(20261220)
 
 
-def load(medians):
-    m = pd.read_parquet(CACHE / medians).drop(columns=['day_obs'])
-    d = pd.read_parquet(CACHE / 'inputs.parquet')
-    d = d.merge(m, on='visit_id', how='inner')
+PSF_SHAPE = ('psf_e1_azel_p50', 'psf_e2_azel_p50', 'psf_e_azel_p50')
+
+
+def psf_shape():
+    """Value-added ``psf_shape`` medians over 189 CCDs, Az/El, no Jacobian."""
+    con = reader.open_db(reader.catalog_db_path(build='live'))
+    try:
+        return con.execute(f'SELECT visit_id, {", ".join(PSF_SHAPE)} '
+                           f'FROM visit_telemetry').df()
+    finally:
+        con.close()
+
+
+def load():
+    d = pd.read_parquet(CACHE / 'inputs.parquet').merge(psf_shape(), on='visit_id', how='left')
     return d[np.isfinite(d['altitude_deg'])].reset_index(drop=True)
 
 
+def frames(t, name, z, s, u, psi):
+    """Az/El components, pixel-frame components (z·exp(−isψ)) and modulus of z."""
+    zp = z * np.exp(-1j * s * psi)
+    t[f'{name} azel 1'], t[f'{name} azel 2'] = (z.real, s, u), (z.imag, s, u)
+    t[f'{name} pix 1'], t[f'{name} pix 2'] = (zp.real, s, u), (zp.imag, s, u)
+    t[f'{name} mag'] = (np.abs(z), 0, u)
+
+
 def targets(d):
-    """name -> (values, spin, units); units '' means dimensionless."""
+    """name -> (values, spin, units); units '' means dimensionless.
+
+    The pixel frame is the Az/El value rotated by exp(−isψ), exact for psf_shape's
+    component medians up to the median's non-linearity and exact for a00.
+    """
+    psi = np.deg2rad(d['pf_psi_deg'].to_numpy(float))
     t = {}
+    frames(t, 'psf_shape eps p50', d['psf_e1_azel_p50'].to_numpy(float)
+           + 1j * d['psf_e2_azel_p50'].to_numpy(float), 2, '', psi)
+    t['psf_shape p50 of |e|'] = (d['psf_e_azel_p50'].to_numpy(float), 0, '')
     for q, s in SPIN.items():
-        for fr in ('pix', 'azel'):
-            for c in ('1', '2', 'mag'):
-                col = f'med_{q}_{fr}_{c}'
-                if col in d:
-                    t[f'median {q} {fr} {c}'] = (d[col].to_numpy(float), s, UNITS[q])
-    t['median kurt'] = (d['med_kurt'].to_numpy(float), 0, '')
-    t['median T'] = (d['med_t'].to_numpy(float), 0, 'arcsec^2')
+        z = d[f'pf_{q}_a00_re'].to_numpy(float) + 1j * d[f'pf_{q}_a00_im'].to_numpy(float)
+        frames(t, f'{q} a00', z, s, UNITS[q], psi)
+    t['kurt a00'] = (d['pf_kurt_a00'].to_numpy(float), 0, '')
+    t['T a00'] = (d['pf_t_a00'].to_numpy(float), 0, 'arcsec^2')
+    t['eps frac'] = (d['pf_eps_frac'].to_numpy(float), 0, '')
     for col in sorted(c for c in d.columns if c.startswith('pf_') and c.endswith('_re')):
         base = col[:-3]
         field, term = base[3:].split('_', 1)
+        if term == 'a00':
+            continue
         s = SPIN.get(field, 0) - int(term[1]) + int(term[2])
         z = d[col].to_numpy(float) + 1j * d[base + '_im'].to_numpy(float)
         u = UNITS.get(field, '')
         t[f'psf_field {field} {term} re'] = (z.real, s, u)
         t[f'psf_field {field} {term} im'] = (z.imag, s, u)
-        t[f'psf_field {field} {term} mag'] = (np.abs(z), s, u)
-    for col in ('pf_t_a00', 'pf_t_a11', 'pf_kurt_a00', 'pf_kurt_a11', 'pf_eps_frac'):
-        if col in d:
-            field = col[3:].split('_')[0]
-            t[f'psf_field {col[3:]}'] = (d[col].to_numpy(float), 0, UNITS.get(field, ''))
+        t[f'psf_field {field} {term} mag'] = (np.abs(z), 0, u)
+    for col in ('pf_t_a11', 'pf_kurt_a11'):
+        t[f'psf_field {col[3:]}'] = (d[col].to_numpy(float), 0, UNITS[col[3:].split('_')[0]])
     return t
 
 
@@ -103,7 +130,7 @@ def subsample(ok):
 
 def harmonic(y, phi_deg, k):
     ok = np.isfinite(y) & np.isfinite(phi_deg)
-    if ok.sum() < 300:
+    if ok.sum() < 500:
         return None
     i = subsample(ok)
     ph = np.deg2rad(phi_deg[i]) * k
@@ -123,7 +150,7 @@ def joint(y, d):
         cols[f'cos {nm}'], cols[f'sin {nm}'] = np.cos(a), np.sin(a)
     X = np.column_stack(list(cols.values()))
     ok = np.isfinite(y) & np.all(np.isfinite(X), axis=1)
-    if ok.sum() < 300:
+    if ok.sum() < 500:
         return None
     i = subsample(ok)
     Xs = (X[i] - X[i].mean(0)) / X[i].std(0)
@@ -140,7 +167,7 @@ def stats_table(d, tg):
     nights = d['day_obs'].to_numpy()
     rows = []
     for name, (y, s, u) in tg.items():
-        if np.isfinite(y).sum() < 300:
+        if np.isfinite(y).sum() < 1000:
             continue
         row = dict(target=name, units=u or 'dimensionless', spin=s,
                    n=int(np.isfinite(y).sum()), median=np.nanmedian(y), nmad=nmad(y[np.isfinite(y)]))
@@ -248,14 +275,15 @@ def el_rot_page(pdf, d, tg, names):
         n = stats.binned_statistic_2d(rot[ok], el[ok], y[ok], 'count', bins=[rb, eb])
         img = np.where(n.statistic >= 30, s.statistic, np.nan).T
         lim = np.nanpercentile(np.abs(img), 99) if np.isfinite(img).any() else 1
-        cm = 'viridis' if nm.endswith('mag') else 'RdBu_r'
-        vmin = 0 if nm.endswith('mag') else -lim
+        pos = nm.endswith('mag') or '|e|' in nm
+        cm = 'viridis' if pos else 'RdBu_r'
+        vmin = 0 if pos else -lim
         im = ax.pcolormesh(rb, eb, img, cmap=cm, vmin=vmin, vmax=lim)
         fig.colorbar(im, ax=ax, label='median [dimensionless]')
         ax.set_title(nm, fontsize=9)
         ax.set_xlabel('rotator angle [deg]')
         ax.set_ylabel('elevation [deg]')
-    fig.suptitle('Median of the CCD-median ε per (rotator angle, elevation) bin, '
+    fig.suptitle('Median of the psf_shape median ε per (rotator angle, elevation) bin, '
                  'bins with at least 30 exposures')
     fig.tight_layout(rect=(0, 0, 1, 0.96))
     pdf.savefig(fig)
@@ -263,10 +291,7 @@ def el_rot_page(pdf, d, tg, names):
 
 
 def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument('--medians', default='ccd_medians.parquet',
-                    help='file in output/cache from fetch_ccd_medians.py')
-    d = load(ap.parse_args().medians)
+    d = load()
     tg = targets(d)
     print(f'{len(d)} exposures, {len(tg)} targets')
     st = stats_table(d, tg)
@@ -275,14 +300,16 @@ def main():
 
     with PdfPages(run.path / 'psf_pointing.pdf') as pdf:
         st['max |rho|'] = st[['rho elevation', 'rho rotator']].abs().max(axis=1)
-        main_t = st[st.target.str.startswith('median')]
+        main_t = st[~st.target.str.startswith('psf_field')]
         cols = ['target', 'n', 'median', 'rho elevation', 'rho elevation within',
                 'rho rotator', 'rho rotator within', 'frac rotator', 'frac azimuth',
                 'frac into_wind', 'frac_el_only', 'frac_joint']
         w = [24, 7, 8] + [9] * 9
         lines = [f'{len(d)} exposures, day_obs {d.day_obs.min()} to {d.day_obs.max()}.']
-        lines += LEGEND + ['', 'Medians over the 181 CCDs (component 1, 2, modulus of the '
-                           'two medians); median in target units (arcsec^2 for teps and T):', '']
+        lines += LEGEND + ['', 'psf_shape eps p50: medians over 189 CCDs of e1, e2; mag is the',
+                           'modulus of the two medians. "<q> a00": the psf_field constant term',
+                           '(about the mean over 181 CCDs). median column in target units',
+                           '(arcsec^2 for teps and T, else dimensionless):', '']
         lines += fmt_table(main_t, cols, w)
         text_page(pdf, 'PSF shape against pointing: summary', lines, size=6.5)
 
@@ -296,6 +323,7 @@ def main():
         text_page(pdf, 'psf_field coefficients, 60 with the largest |rho| against elevation '
                   'or rotator', lines, size=6.5)
 
+
         bcols = ['target', 'beta elevation', 'beta rotator', 'beta cos azimuth',
                  'beta sin azimuth', 'beta cos into_wind', 'beta sin into_wind', 'frac_joint']
         lines = ['Joint Huber fit, standardized drivers: beta is the change in the target '
@@ -304,24 +332,26 @@ def main():
         text_page(pdf, 'Joint fit: which pointing driver carries the trend', lines, size=6.5)
 
         text_page(pdf, 'Ellipticity against pointing', [
-            'Heat maps (log counts) of the CCD-median ε and Tε against the four drivers,',
-            'pixel frame then Az/El frame. In the pixel frame a telescope-fixed ellipticity',
-            'turns with the rotator; in Az/El a camera-fixed one does.',
-            'Then the (rotator, elevation) map of the median ε: an elevation trend that is',
+            'Heat maps (log counts) of the ellipticity against the four drivers:',
+            'psf_shape median eps in the pixel frame, then Az/El, then the psf_field Teps a00',
+            'term in both frames. In the pixel frame a telescope-fixed ellipticity turns with',
+            'the rotator; in Az/El a camera-fixed one does.',
+            'Then the (rotator, elevation) map of the median eps: an elevation trend that is',
             'the same at every rotator angle in Az/El is fixed to the telescope.'])
-        for fr in ('pix', 'azel'):
-            for q in ('eps', 'teps'):
-                heat_page(pdf, d, tg, [f'median {q} {fr} {c}' for c in ('1', '2', 'mag')],
-                          f'CCD-median {q} ({fr} frame) against pointing')
-        el_rot_page(pdf, d, tg, [f'median eps {fr} {c}' for fr in ('pix', 'azel')
-                                 for c in ('1', '2', 'mag')])
+        for nm in ('psf_shape eps p50', 'teps a00'):
+            for fr in ('pix', 'azel'):
+                heat_page(pdf, d, tg, [f'{nm} {fr} 1', f'{nm} {fr} 2', f'{nm} mag'],
+                          f'{nm} ({fr} frame) against pointing')
+        el_rot_page(pdf, d, tg, [f'psf_shape eps p50 {fr} {c}' for fr in ('pix', 'azel')
+                                 for c in ('1', '2')] + ['psf_shape eps p50 mag',
+                                                         'psf_shape p50 of |e|'])
 
         text_page(pdf, 'Higher-order moments against pointing', [
-            'CCD-median modulus of coma, trefoil and e4 (Az/El), median kurtosis and T;',
+            'Modulus of the psf_field a00 terms of coma, trefoil and e4, then kurtosis and T;',
             'coma, trefoil, e4 and kurtosis exist from 202603 only.'])
-        heat_page(pdf, d, tg, ['median coma azel mag', 'median tref azel mag',
-                               'median e4 azel mag'], 'CCD-median higher-order moduli')
-        heat_page(pdf, d, tg, ['median kurt', 'median T'], 'CCD-median kurtosis and T')
+        heat_page(pdf, d, tg, ['coma a00 mag', 'tref a00 mag', 'e4 a00 mag'],
+                  'psf_field higher-order a00 moduli')
+        heat_page(pdf, d, tg, ['kurt a00', 'T a00'], 'psf_field kurtosis and T a00')
     print(run.path)
 
 
