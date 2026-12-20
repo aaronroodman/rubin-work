@@ -466,10 +466,14 @@ def plot_tanz(pdf, d, ycorr_all):
 def plot_best_wavefront(pdf, d, p3, feats_by_src, y_ocs_all):
     best = (p3.sort_values('r', ascending=False).groupby(['target', 'source']).head(1))
     targets = [t for t in TARGETS if t in set(best.target)]
-    for src_pair in [('cdb corner', 'd14 corner')]:
-        fig, axes = plt.subplots(len(targets), 2, figsize=(8.5, 2.0 * len(targets)))
-        axes = np.atleast_2d(axes)
-        for i, t in enumerate(targets):
+    src_pair = ('cdb corner', 'd14 corner')
+    for chunk in (targets[:6], targets[6:]):
+        if not chunk:
+            continue
+        fig, axes = plt.subplots(6, 2, figsize=(8.5, 11))
+        for ax in axes[len(chunk):].flat:
+            ax.axis('off')
+        for i, t in enumerate(chunk):
             for j, src in enumerate(src_pair):
                 ax = axes[i, j]
                 b = best[(best.target == t) & (best.source == src)]
@@ -483,10 +487,13 @@ def plot_best_wavefront(pdf, d, p3, feats_by_src, y_ocs_all):
                 x = np.conj(x) if b.conj else x
                 y = y_ocs_all[t]
                 ok = np.isfinite(x) & np.isfinite(y)
-                if np.iscomplexobj(y):
+                if np.iscomplexobj(y) and np.iscomplexobj(x):
                     ph = np.exp(-1j * np.radians(b.phase_deg))
                     xx = np.r_[x[ok].real, x[ok].imag]
                     yy = np.r_[(y[ok] * ph).real, (y[ok] * ph).imag]
+                elif np.iscomplexobj(y):
+                    xx = x[ok].real
+                    yy = (y[ok] * np.exp(-1j * np.radians(b.phase_deg))).real
                 else:
                     xx, yy = x[ok].real, y[ok]
                 lo = np.nanpercentile(xx, [1, 99])
@@ -496,10 +503,10 @@ def plot_best_wavefront(pdf, d, p3, feats_by_src, y_ocs_all):
                 ax.set_title(f'{t} vs {src}: {b.feature}  r={b.r:.2f} ρ={b.rho:.2f} '
                              f'n={b.n}', fontsize=7)
                 ax.tick_params(labelsize=6)
-        fig.suptitle('Best spin-matched corner-wavefront feature per target, '
-                     'ConsDB (left) and d14s (right); complex: Re and Im stacked, '
-                     'target rotated by the fitted phase', fontsize=8)
-        fig.tight_layout()
+        fig.suptitle('Best spin-matched corner-wavefront feature per target, ConsDB (left) '
+                     'and d14s (right)\ncomplex: Re and Im stacked, target rotated by the '
+                     'fitted phase; units: target as in TARGETS, wavefront um', fontsize=8)
+        fig.tight_layout(rect=(0, 0, 1, 0.96))
         pdf.savefig(fig)
         plt.close(fig)
 
@@ -526,7 +533,8 @@ def main():
         feats_by_src[f'{tag} corner']['aos_fwhm' if tag == 'cdb' else 'fwhm_cwfs'] = (
             (d['aos_fwhm'].to_numpy(float) if tag == 'cdb'
              else d['d14_fwhm_cwfs_arcsec'].to_numpy(float)), 0)
-    feats_by_src['cdb corner']['donut_blur'] = (d['donut_blur_fwhm'].to_numpy(float), 0)
+    blur = d['donut_blur_fwhm'].to_numpy(float)
+    feats_by_src['cdb corner']['donut_blur'] = (np.where(blur > 0, blur, np.nan), 0)
     common = common_mask(feats_by_src)
     print(f'common corner-wavefront sample: {int(common.sum())} exposures')
 
@@ -691,7 +699,9 @@ def write_pdf(run, d, p1, p2, p3, p3c, p4s, p4f, budget, feats_by_src, ycorr_all
             'Spearman rho over all exposures and within night (nightly medians removed).',
             'Forward selection: Huber, standardized drivers, night-grouped 5-fold CV,',
             'score robust R^2 = 1 - nmad(held-out residual)^2 / nmad(y)^2, 10000 exposures,'
-            ' over the 15 drivers with the largest within-night |rho|.'])
+            ' over the 15 drivers with the largest within-night |rho|.',
+            'n falls when a driver with less coverage (the sonics) enters, so later',
+            'steps are scored on fewer exposures.'])
         top = (p4s.assign(a=p4s.rho_within.abs()).sort_values('a', ascending=False)
                .groupby('target').head(4).sort_values(['target', 'a'], ascending=[True, False]))
         text_page(pdf, 'Part 4: largest within-night Spearman rho per target', table_lines(

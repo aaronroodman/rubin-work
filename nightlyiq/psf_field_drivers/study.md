@@ -1,9 +1,9 @@
 ---
 study: psf_field_drivers
 topic: nightlyiq
-status: active
+status: answered
 question: Which wavefront (ConsDB and Danish 1.4 sparse corner Zernikes and 22/12 optical states), pointing (elevation, azimuth, rotator), airflow and thermal quantities drive the psf_field focal-plane fit coefficients of PSF size, anisotropy, coma, trefoil and kurtosis?
-answer: ''
+answer: 'Wavefront terms explain little of the psf_field shape: the best spin-matched corner feature gives complex Pearson r 0.12 to 0.35; seeing (donut blur, r = 0.80) sets T. d14s beats ConsDB for ellipticity (Tε a00 r 0.26 vs 0.15, a10 0.30 vs 0.12). Camera-fixed terms carry about 1% of the power; environment adds at most 7% (20% for the T-gradient imaginary part).'
 uses:
   cwfs_science: d14-sparse_rso1224@20261202
   value_added: v1@live
@@ -18,9 +18,57 @@ Which wavefront (ConsDB and Danish 1.4 sparse corner Zernikes and 22/12 optical 
 
 ## Current answer
 
-None yet.
+Run `output/20261220_drivers/` (`psf_field_drivers.pdf`, CSVs), 143,067 exposures, day_obs
+20250424 to 20261218; 127,356 with both corner wavefronts. Fractions are of robust power
+(nmad², dimensionless).
+
+- **The PSF field terms follow the telescope, not the camera.** The camera-fixed term
+  B·exp(iσψ) carries about 1% of the power of every spin-carrying coefficient.
+- **Size.** T a00 tracks donut blur (Pearson r 0.80, Spearman ρ 0.79, n = 122,230) and
+  tan z (ρ 0.18 to 0.33 by band). Rotator, tan z, band and the three best wavefront terms
+  explain 83% of its power.
+- **Ellipticity is weakly tied to the corner wavefront.** Best spin-matched features
+  (complex r, dimensionless):
+
+  | target | ConsDB | d14s |
+  |---|---|---|
+  | Tε a00 (σ 2) | Z4 × astig a0, 0.15 | Z4 × astig a0, 0.26 |
+  | Tε a10 (σ 1) | Z4 gradient, 0.12 | Z4 × coma k0, 0.30 |
+  | Tε a20 (σ 0) | AOS_FWHM, 0.35 | Z11, 0.35 |
+  | T a10 (σ −1) | Z4 × Z4 gradient, 0.18 | Z4 × Z4 gradient, 0.21 |
+  | coma a00 (σ 1) | coma k0, 0.13 | astig a1, 0.15 |
+  | trefoil a00 (σ 3) | trefoil t0, 0.18 | trefoil t0, 0.18 |
+
+  With the wavefront added, rotator, tan z and band explain 19% of the Tε a00 power, 9% of
+  a10 and 30% of a20. Tε a00 also grows with tan z (ρ 0.24 to 0.52 by band).
+- **The 22/12 DOF do no better** than the corner terms (best r 0.09 to 0.36).
+- **Environment on the residuals is small.** Night-grouped cross-validated R² is at most 7%,
+  except the T-gradient imaginary part, 20% (M1M3 r² temperature coefficient, truss minus
+  outside temperature, M1M3 z gradient), and trefoil a00 imaginary part, 19% (sonic wind,
+  only 4,406 exposures).
+- **ConsDB and d14s corner astigmatism and coma disagree.** Spearman ρ 0.18 to 0.67 per
+  corner for Z5 to Z10, with median offsets up to 0.5 µm (Z6 at R04 and R44); Z4 and Z11
+  agree (ρ 0.80 to 0.96).
 
 ## Log
+
+### 2026-12-20 — first full pass
+
+- Inputs: `code/fetch_inputs.py` → `output/cache/inputs.parquet`, 143,067 exposures × 622
+  columns; 110,698 with the complete ConsDB corner wavefront, 129,612 with d14s (22 min).
+- Analysis: `code/analyze.py` → `output/20261220_drivers/`. Commits ee1e368, 12fa38d.
+- Corner sensors ride the camera: their OCS field position is the rotator-zero position
+  times exp(+i·rotator angle). That sign makes the corner w² astigmatism constant over
+  rotator angle (−0.23 µm ConsDB, −0.15 µm d14s, OCS); the other sign and no rotation
+  both make it rotate. Field terms (Z4 gradient, astig a1, am1, a2) use it.
+- Complex correlations are outlier-driven without clipping (coma and trefoil r about 0.3
+  with ρ about 0.02); rows beyond 6 robust sigma are dropped before each fit.
+- Figure: [best feature per target](figures/best_wavefront_features.png).
+- The d14s optical state was not built by Slurm jobs 50261101 to 50261117, as the plan
+  entry says: 16 of 17 shards failed in two submissions (exit code 1, no traceback). It
+  was built in one local process and merged into `v1/live` (191,294 exposures).
+- Open: why ConsDB and d14s corner astigmatism differ by up to 0.5 µm; a quartic edge-ring
+  term (todo item 13) may change the Tε a20 result.
 
 ### 2026-12-19 — plan agreed
 
