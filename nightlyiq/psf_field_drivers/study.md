@@ -62,7 +62,7 @@ Commits ecb0b2c and this one.
   of ε in Az/El; the `psf_field` a00 terms match CCD medians of ε, Tε, coma, trefoil, e4,
   kurtosis and T at Spearman ρ 0.93–1.00 (20261027, 690 exposures), and the pixel frame is
   the Az/El value times exp(−isψ). `code/fetch_ccd_medians.py` computed those medians from
-  ConsDB; it is unused.
+  ConsDB; it was removed (unused).
 - **The elevation trend is Az/El e1, fixed to the telescope:** the PSF is stretched along
   the elevation direction, more at low elevation. ρ(psf_shape e1 Az/El, elevation) = 0.27
   over all exposures, 0.29 within night; Tε a00 e1 0.28 and 0.31. Az/El e2 shows none
