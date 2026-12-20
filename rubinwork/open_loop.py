@@ -255,7 +255,7 @@ def make_fwhm_converter():
     return convertZernikesToPsfWidth
 
 
-def cwfs_fwhm(zk_residual, conv, reduce=np.nanmedian):
+def cwfs_fwhm(zk_residual, conv, reduce=np.nanmedian, zk_noll=None):
     """PSF FWHM contribution of a corner residual wavefront, median over the four CWFS.
 
     Parameters
@@ -268,6 +268,9 @@ def cwfs_fwhm(zk_residual, conv, reduce=np.nanmedian):
         From `make_fwhm_converter`.
     reduce : `callable`, optional
         Reduction over the four corners. Default `numpy.nanmedian`.
+    zk_noll : `list` [`int`], optional
+        Noll indices of each corner's block. Default `aos_state.ZK_NOLL`; a fitted
+        sensitivity matrix with a sparse fit set (``fitted_smatrix``) has fewer.
 
     Returns
     -------
@@ -302,7 +305,8 @@ def cwfs_fwhm(zk_residual, conv, reduce=np.nanmedian):
         sys.path.insert(0, str(code))
     import aos_fwhm
     z = np.atleast_2d(np.asarray(zk_residual, dtype=float))
-    n_z = len(aos_state.ZK_NOLL)
+    zk_noll = list(aos_state.ZK_NOLL if zk_noll is None else zk_noll)
+    n_z = len(zk_noll)
     n_corners = len(aos_state.SENSOR_NAMES)
     if z.shape[1] != n_corners * n_z:
         raise ValueError(
@@ -313,7 +317,7 @@ def cwfs_fwhm(zk_residual, conv, reduce=np.nanmedian):
         if not np.isfinite(row).all():
             continue
         per_corner = aos_fwhm.zj_to_fwhm(row.reshape(n_corners, n_z),
-                                         aos_state.ZK_NOLL, conv)
+                                         zk_noll, conv)
         out[i] = float(reduce(per_corner))
     return out
 

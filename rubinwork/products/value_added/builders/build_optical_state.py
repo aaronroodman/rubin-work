@@ -29,6 +29,19 @@ Fill only the gaps in an existing variant::
     python value_added/code/build_optical_state.py --variant v50_34__batoid__consdb_v1 \\
         --day-obs 20251023-20260913 --resume
 
+Build a variant from a ``cwfs_science`` corner wavefront (here Danish 1.4 sparse) on a
+``fitted_smatrix`` sensitivity matrix, whose Noll set must equal the product's::
+
+    python -m rubinwork.products.value_added.builders.build_optical_state \\
+        --scheme 22_12 --intrinsic miw --opd-version d14s_rso1224 \\
+        --intrinsic-ref miw:d14s-A_50_34_i_fsm_with22_5rot@20261203 \\
+        --opd-source cwfs_science:d14-sparse_rso1224@20261202 \\
+        --ofc-version fitted_smatrix:sparse_with22@20261114 --day-obs 20250415-20261114
+
+The deviation is then the product's OCS total, averaged over the donuts the MTAOS used,
+minus the MIW (or, with ``--intrinsic batoid``, minus the product's own intrinsic). The
+v-modes are in the fitted matrix's basis, not ts_ofc's.
+
 List what is registered::
 
     python value_added/code/build_optical_state.py --list
@@ -107,6 +120,84 @@ DEFAULT_OFC_VERSION = 'v13'
 #: that convention -- the bounce-test tables in particular.
 HEX_TILT_DOF = [3, 4, 8, 9]
 
+#: ``ofc_config_version`` prefix naming a ``fitted_smatrix`` build.
+FITTED_SMATRIX_PREFIX = 'fitted_smatrix:'
+
+#: ``opd_source`` of the ConsDB route, and the prefix naming a ``cwfs_science`` build.
+CONSDB_OPD_SOURCE = 'consdb_ccdvisit1_quicklook'
+CWFS_SCIENCE_PREFIX = 'cwfs_science:'
+
+
+def _split_spec(spec):
+    """``'VARIANT@BUILD'`` -> ``(variant, build)``; the build is required."""
+    variant, sep, build = str(spec).partition('@')
+    if not sep or not variant or not build:
+        raise ValueError(f'expected VARIANT@BUILD, got {spec!r}')
+    return variant, build
+
+
+class CwfsScienceDeviation:
+    """Per-corner OCS Zernike deviation from a ``cwfs_science`` build.
+
+    The measured wavefront per raft is ``zk_OCS_mtaos`` of the ``raft_visits`` table: the
+    mean over the donuts the MTAOS used, both halves, of the total Zernike. The intrinsic
+    subtracted is the product's own (``zk_intrinsic_OCS_mtaos``, the Butler intrinsic the
+    Danish fit used) or, with `miw_lookup`, a Measured Intrinsic Wavefront (MIW).
+
+    Parameters
+    ----------
+    spec : `str`
+        ``'VARIANT@BUILD'`` of ``cwfs_science``.
+    zk_noll : `list` [`int`]
+        Noll indices, in the recovery's row order; must equal the variant's ``noll``.
+    miw_lookup : `rubinwork.miw_corner.MiwCornerLookup`, optional
+        MIW intrinsic in OCS at the observed rotator angle; default the product's own.
+
+    Notes
+    -----
+    Called as ``dev(visit_ids, rot_angles)`` -> ``(z_dev, n_opd, opd)`` like
+    `measured_deviation`, with ``rot_angles`` the ConsDB ``physical_rotator_angle`` [deg]:
+    ``(n_visits, 4 * len(zk_noll))`` arrays [µm of wavefront, OCS], corner-major in
+    `aos_state.SENSOR_NAMES` order, NaN for a visit missing any raft.
+    """
+
+    def __init__(self, spec, zk_noll, miw_lookup=None):
+        from rubinwork import aos_state
+        from rubinwork.products import cwfs_science
+        self.variant, self.build = _split_spec(spec)
+        noll = [int(j) for j in cwfs_science.variant_config(self.variant)['noll']]
+        if noll != [int(j) for j in zk_noll]:
+            raise ValueError(f'cwfs_science {self.variant} fits Noll {noll}, but the '
+                             f'sensitivity matrix rows are {list(zk_noll)}')
+        tot = [f'zk_OCS_mtaos_z{j}' for j in zk_noll]
+        intr = [f'zk_intrinsic_OCS_mtaos_z{j}' for j in zk_noll]
+        r = cwfs_science.load_table('raft_visits', self.variant, build=self.build)
+        rafts = [n[:3] for n in aos_state.SENSOR_NAMES]
+        r = r[r['raft'].isin(rafts)]
+        t = r.pivot(index='visit', columns='raft', values=tot)
+        i = r.pivot(index='visit', columns='raft', values=intr)
+        order_t = [(c, rf) for rf in rafts for c in tot]
+        order_i = [(c, rf) for rf in rafts for c in intr]
+        self.visits = t.index.to_numpy('int64')
+        self.total = t.reindex(columns=pd.MultiIndex.from_tuples(order_t)).to_numpy(float)
+        self.intrinsic = i.reindex(columns=pd.MultiIndex.from_tuples(order_i)).to_numpy(float)
+        self._row = pd.Series(np.arange(len(self.visits)), index=self.visits)
+        self.zk_noll = list(zk_noll)
+        self.miw_lookup = miw_lookup
+
+    def __call__(self, visit_ids, rot_angles):
+        pos = self._row.reindex(np.asarray(visit_ids, 'int64')).to_numpy()
+        n_z = self.total.shape[1]
+        opd = np.full((len(pos), n_z), np.nan)
+        intr = np.full((len(pos), n_z), np.nan)
+        have = np.isfinite(pos)
+        opd[have] = self.total[pos[have].astype(int)]
+        intr[have] = self.intrinsic[pos[have].astype(int)]
+        if self.miw_lookup is not None:
+            intr = np.asarray(self.miw_lookup(visit_ids, rot_angles, self.zk_noll), float)
+        n_opd = int(np.isfinite(opd).all(axis=1).sum())
+        return opd - intr, n_opd, opd
+
 
 def build_state_estimator(scheme, ofc_version=DEFAULT_OFC_VERSION):
     """The OFC `StateEstimator` for one scheme — the single v-mode engine.
@@ -118,6 +209,8 @@ def build_state_estimator(scheme, ofc_version=DEFAULT_OFC_VERSION):
     ofc_version : `str`, optional
         ts_ofc configuration version. Must be one whose controller selects
         `aos_state.REQUIRED_NORM_YAML`; `aos_state.make_state_estimator` raises otherwise.
+        ``'fitted_smatrix:VARIANT@BUILD'`` uses that ``fitted_smatrix`` build instead, with
+        ``zn_selected`` set to its fitted Noll indices.
 
     Returns
     -------
@@ -128,8 +221,14 @@ def build_state_estimator(scheme, ofc_version=DEFAULT_OFC_VERSION):
     """
     from rubinwork import aos_state
     dof_set, _n_dof, n_modes = SCHEMES[scheme]
-    se = aos_state.make_state_estimator(dof_set=dof_set, version=ofc_version,
+    if str(ofc_version).startswith(FITTED_SMATRIX_PREFIX):
+        from rubinwork.products.fitted_smatrix import reader as fsm_reader
+        fsm_variant, fsm_build = _split_spec(ofc_version[len(FITTED_SMATRIX_PREFIX):])
+        se = fsm_reader.state_estimator(fsm_variant, fsm_build, dof_set=dof_set,
                                         n_modes=n_modes)
+    else:
+        se = aos_state.make_state_estimator(dof_set=dof_set, version=ofc_version,
+                                            n_modes=n_modes)
     avail = aos_state.corner_recovery_basis(se)['n_modes']
     if avail < n_modes:
         raise RuntimeError(f'scheme {scheme} wants {n_modes} modes but {dof_set!r} '
@@ -490,7 +589,7 @@ def _empty_night(n_modes):
 def recover_night(cdb, day_obs, state_estimator, n_modes, intrinsic_route, zk_noll,
                   ofc_version=DEFAULT_OFC_VERSION, cache=None, miw_lookup=None,
                   img_type=None, verbose=True, recover=None, trim_dof=None,
-                  fwhm_conv=None, sens_mat=None):
+                  fwhm_conv=None, sens_mat=None, deviation_fn=None):
     """Recover the optical state, and the open-loop state, for every visit of one night.
 
     Parameters
@@ -523,6 +622,9 @@ def recover_night(cdb, day_obs, state_estimator, n_modes, intrinsic_route, zk_no
     sens_mat : `numpy.ndarray`, optional
         From `open_loop.olr_sensitivity_matrix`, used only for the per-visit forward
         identity check.
+    deviation_fn : `callable`, optional
+        ``deviation_fn(visit_ids, rot_angles)`` -> ``(z_dev, n_opd, opd)``, replacing the ConsDB
+        `measured_deviation`; e.g. a `CwfsScienceDeviation`.
 
     Returns
     -------
@@ -556,9 +658,12 @@ def recover_night(cdb, day_obs, state_estimator, n_modes, intrinsic_route, zk_no
                 print(f'{day_obs}: no {",".join(want)} exposures')
             return _empty_night(n_modes)
     vids = meta['visit_id'].to_numpy('int64')
-    z_dev, n_opd, zk_opd = measured_deviation(
-        cdb, vids, meta['band'].tolist(), meta['rotator_angle_deg'].to_numpy(float),
-        intrinsic_route, zk_noll, ofc_version, cache, miw_lookup)
+    if deviation_fn is not None:
+        z_dev, n_opd, zk_opd = deviation_fn(vids, meta['rotator_angle_deg'].to_numpy(float))
+    else:
+        z_dev, n_opd, zk_opd = measured_deviation(
+            cdb, vids, meta['band'].tolist(), meta['rotator_angle_deg'].to_numpy(float),
+            intrinsic_route, zk_noll, ofc_version, cache, miw_lookup)
 
     # No exposure has a complete set of corner Zernikes, so there is no optical state to
     # recover for any visit of this night. Record it empty rather than writing rows whose
@@ -625,7 +730,7 @@ def recover_night(cdb, day_obs, state_estimator, n_modes, intrinsic_route, zk_no
 
     fwhm = np.full(n, np.nan)
     if fwhm_conv is not None and ok.any():
-        fwhm[ok] = open_loop.cwfs_fwhm(zk_resid[ok], fwhm_conv)
+        fwhm[ok] = open_loop.cwfs_fwhm(zk_resid[ok], fwhm_conv, zk_noll=zk_noll)
 
     if verbose:
         n_iq = int(np.isfinite(fwhm).sum())
@@ -727,6 +832,9 @@ def main(argv=None):
     p.add_argument('--opd-version', default='consdb_v1',
                    help='provenance tag for the measured OPD; a reprocessing gets a new '
                         'value so old and new coexist')
+    p.add_argument('--opd-source', default=CONSDB_OPD_SOURCE,
+                   help=f'{CONSDB_OPD_SOURCE} (default) or '
+                        f'{CWFS_SCIENCE_PREFIX}VARIANT@BUILD')
     p.add_argument('--intrinsic-ref', default=None,
                    help="MIW build name for --intrinsic miw, e.g. pathA_50_34_i_5rot; "
                         "defaults to the ts_ofc config version for the batoid route")
@@ -794,6 +902,7 @@ def main(argv=None):
         scheme, route, opd_version = r['scheme'], r['intrinsic_route'], r['opd_version']
         ofc_version = r['ofc_config_version'] or a.ofc_version
         intrinsic_ref = r['intrinsic_ref']
+        opd_source = r['opd_source'] or CONSDB_OPD_SOURCE
         vid = a.variant
     else:
         if not (a.scheme and a.intrinsic):
@@ -801,8 +910,13 @@ def main(argv=None):
             p.error('give either --variant, or both --scheme and --intrinsic')
         scheme, route, opd_version = a.scheme, a.intrinsic, a.opd_version
         ofc_version = a.ofc_version
-        intrinsic_ref = a.intrinsic_ref or (
-            f'ofc_{ofc_version}' if route == 'batoid' else None)
+        opd_source = a.opd_source
+        if opd_source.startswith(CWFS_SCIENCE_PREFIX) and route == 'batoid':
+            # The deviation subtracts the product's own intrinsic.
+            default_ref = opd_source
+        else:
+            default_ref = f'ofc_{ofc_version}' if route == 'batoid' else None
+        intrinsic_ref = a.intrinsic_ref or default_ref
         if route == 'miw' and not intrinsic_ref:
             con.close()
             p.error('--intrinsic miw needs --intrinsic-ref naming the MIW build')
@@ -810,8 +924,17 @@ def main(argv=None):
 
     from rubinwork import aos_state
     from rubinwork import open_loop
-    zk_noll = aos_state.ZK_NOLL
     se, n_modes = build_state_estimator(scheme, ofc_version)
+    zk_noll = [int(j) for j in se.ofc_data.zn_selected]
+    if opd_source.startswith(CWFS_SCIENCE_PREFIX):
+        pass
+    elif opd_source != CONSDB_OPD_SOURCE:
+        con.close()
+        p.error(f'unknown --opd-source {opd_source!r}')
+    elif zk_noll != list(aos_state.ZK_NOLL):
+        con.close()
+        p.error(f'the ConsDB route needs the {len(aos_state.ZK_NOLL)}-term Noll set; '
+                f'{ofc_version} selects {zk_noll}')
 
     # Resolve the solver BEFORE registering, so the variant's notes record which solver
     # and which residual its rows hold -- no column describes either. The RBR guard lives
@@ -822,8 +945,8 @@ def main(argv=None):
         _dof_set, n_dof, _nm = SCHEMES[scheme]
         vid = efd_db.register_variant(
             con, scheme, route, opd_version, n_dof, n_modes,
-            intrinsic_ref=intrinsic_ref, ofc_config_version=ofc_version,
-            notes=solver_notes)
+            intrinsic_ref=intrinsic_ref, opd_source=opd_source,
+            ofc_config_version=ofc_version, notes=solver_notes)
         print(f'registered variant {vid}')
     else:
         con.execute('UPDATE state_variant SET notes = ? WHERE variant_id = ?',
@@ -861,6 +984,14 @@ def main(argv=None):
         if miw_lookup.z4_height_um is not None:
             print(f'  corner CCD-height Zernike 4 added [µm of wavefront]: '
                   + ', '.join(f'{v:+.4f}' for v in miw_lookup.z4_height_um))
+
+    # batoid route: the product's own intrinsic; miw route: the MIW looked up above.
+    deviation_fn = None
+    if opd_source.startswith(CWFS_SCIENCE_PREFIX):
+        deviation_fn = CwfsScienceDeviation(opd_source[len(CWFS_SCIENCE_PREFIX):],
+                                            zk_noll, miw_lookup=miw_lookup)
+        print(f'  corner deviation from {opd_source}: {len(deviation_fn.visits)} visits, '
+              f'intrinsic {intrinsic_ref}')
 
     from rubinwork.products.value_added.builders.build_efd_db import parse_day_obs
     cdb = make_consdb_client(a.consdb_url)
@@ -927,7 +1058,7 @@ def main(argv=None):
             cdb, day, se, n_modes, route, zk_noll, ofc_version, cache,
             miw_lookup=miw_lookup, img_type=img_types, verbose=not a.quiet,
             recover=recover, trim_dof=_trim_for, fwhm_conv=fwhm_conv,
-            sens_mat=sens_mat)
+            sens_mat=sens_mat, deviation_fn=deviation_fn)
         vids = res['visit_ids']
         if not len(vids):
             continue

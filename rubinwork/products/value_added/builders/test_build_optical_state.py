@@ -200,3 +200,36 @@ def _main():
 
 if __name__ == '__main__':
     sys.exit(_main())
+
+
+def test_cwfs_science_deviation_layout(monkeypatch):
+    """Corner-major in SENSOR_NAMES order, total minus intrinsic, NaN for a missing raft."""
+    from rubinwork.products import cwfs_science
+    noll = [4, 5]
+    rafts = ['R00', 'R04', 'R40', 'R44']
+    rows = []
+    for v in (1, 2):
+        for k, rf in enumerate(rafts):
+            if v == 2 and rf == 'R44':
+                continue
+            row = {'visit': v, 'raft': rf}
+            for j in noll:
+                row[f'zk_OCS_mtaos_z{j}'] = 100 * v + 10 * k + j
+                row[f'zk_intrinsic_OCS_mtaos_z{j}'] = 0.5
+            rows.append(row)
+    monkeypatch.setattr(cwfs_science, 'variant_config', lambda v: {'noll': noll})
+    monkeypatch.setattr(cwfs_science, 'load_table',
+                        lambda t, v, build=None: pd.DataFrame(rows))
+    dev = bos.CwfsScienceDeviation('x@y', noll)
+    z, n_opd, opd = dev(np.array([2, 1, 3]), np.zeros(3))
+    want = [100 + 10 * k + j - 0.5 for k in range(4) for j in noll]
+    np.testing.assert_allclose(z[1], want)
+    assert np.isnan(z[0, -2:]).all() and np.isfinite(z[0, :-2]).all()
+    assert np.isnan(z[2]).all()
+    assert n_opd == 1
+
+    def miw(visit_ids, rot, zk):
+        return np.full((len(visit_ids), 4 * len(zk)), 2.0)
+    dev = bos.CwfsScienceDeviation('x@y', noll, miw_lookup=miw)
+    z, _, opd = dev(np.array([1]), np.zeros(1))
+    np.testing.assert_allclose(z[0], opd[0] - 2.0)

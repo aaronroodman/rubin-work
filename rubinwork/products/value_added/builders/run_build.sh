@@ -138,7 +138,7 @@ import sys
 from rubinwork.products.value_added import reader as efd_db
 con = efd_db.open_db(sys.argv[2], readonly=True)
 r = con.execute('SELECT scheme, intrinsic_route, opd_version, intrinsic_ref, '
-                'ofc_config_version FROM state_variant WHERE variant_id = ?',
+                'ofc_config_version, opd_source FROM state_variant WHERE variant_id = ?',
                 [sys.argv[1]]).fetchall()
 con.close()
 if not r:
@@ -151,6 +151,7 @@ PY
                    --opd-version "${vrow[2]}")
     [ -n "${vrow[3]}" ] && variant_flags+=(--intrinsic-ref "${vrow[3]}")
     [ -n "${vrow[4]}" ] && variant_flags+=(--ofc-version "${vrow[4]}")
+    [ -n "${vrow[5]}" ] && variant_flags+=(--opd-source "${vrow[5]}")
     # state_variant has no column for the MIW param_set, and the module default does not
     # exist on disk, so the miw route needs this passed explicitly or every shard dies on
     # FileNotFoundError.
