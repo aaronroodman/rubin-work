@@ -1,6 +1,6 @@
 # Phase 8 plan: code review in the new layout
 
-> **Status:** C1 done 2026-10-25; Tier 1.1 and 1.2 done 2026-11-15; Tier 1 done 2026-12-19; Tier 2 items 7 and 8 done 2026-12-19 · **Last updated:** 2026-12-19 · **Kind:** plan
+> **Status:** C1 done 2026-10-25; Tier 1.1 and 1.2 done 2026-11-15; Tier 1 done 2026-12-19; Tier 2 items 7 to 9 done 2026-12-20 · **Last updated:** 2026-12-20 · **Kind:** plan
 
 Part C of the old plan (`notes/status/reorg_review_plan_2026-09.md` at tag
 `pre-products-reorg-2026-10-09`, sections C1–C4) applied to the products, libraries and
@@ -157,6 +157,16 @@ are the safest to refactor.
    M3 (`miw` dry run writes the MAP noise covariance) and P1 (coadds plot shading fixed
    to `d12`).
 9. `products/guider_moments` (`guiderMoments.py`). Check: its reference.
+   **Done 2026-12-20.** `n_missing_stamps` (and `gm_n_missing_stamps`) carry
+   `GuiderData.nMissingStamps`, not 0; the HSM coadd pass masks non-finite pixels instead
+   of counting them as zero flux; a failed moment decomposition gets a `FAILED` marker and
+   its own line in `skipped_visits.txt`, not "no tracked stars". No v6 night was built
+   before these, so v6 has one definition. The 3-exposure 20260706 build (Butler) at HEAD
+   matches the 3a rerun to 4.0e-9 (dimensionless, largest difference; a newer stack) and
+   is identical before and after, in
+   `$RUBINWORK_DATA/../_phase2_refbuild/_phase8_tier2_9/`; its 3 exposures have 0
+   missing stamps and no non-finite pixel in an HSM cutout, so neither change shows
+   there. 31 tests pass (count). Backlog G5 (`frac_Q*_static` unbounded).
 10. `products/catalog.py` and `rubinwork/studies`. Check: `rubinwork/products/tests`,
     `rubinwork/studies/tests`, and `/review` output unchanged.
 

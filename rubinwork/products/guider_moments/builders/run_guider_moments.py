@@ -85,10 +85,12 @@ def makeHsmFunc():
     except Exception:  # noqa: BLE001
         return None
 
-    def hsmFunc(arr, scale):
+    def hsmFunc(arr, scale, weight=None):
+        if weight is not None:
+            weight = np.asarray(weight, dtype=float)
         mom, _ = measure_hsm_moments(
             galsim.Image(np.ascontiguousarray(arr, dtype=float), scale=scale),
-            third_order=True, fourth_order=False, radial=False)
+            third_order=True, fourth_order=False, radial=False, weight=weight)
         return mom
 
     return hsmFunc
@@ -153,9 +155,10 @@ def main(argv=None):
     stars = GuiderStarTracker(guiderData, config).trackGuiderStars(refCatalog=None)
 
     os.makedirs(args.outdir, exist_ok=True)
-    stale = os.path.join(args.outdir, f"{args.seq_num}_SKIPPED.txt")
-    if os.path.exists(stale):
-        os.remove(stale)
+    for marker in ("SKIPPED", "FAILED"):
+        stale = os.path.join(args.outdir, f"{args.seq_num}_{marker}.txt")
+        if os.path.exists(stale):
+            os.remove(stale)
 
     if stars.empty:
         for p in out.values():
@@ -171,7 +174,7 @@ def main(argv=None):
 
     # (2) summit_utils per-exposure metrics (Jackie)
     try:
-        metrics = GuiderMetricsBuilder(stars, nMissingStamps=0,
+        metrics = GuiderMetricsBuilder(stars, nMissingStamps=int(guiderData.nMissingStamps),
                                        residualScale=args.residual_scale).buildMetrics(expId)
         metrics = metrics.copy()
         metrics["expId"] = expId
@@ -201,6 +204,10 @@ def main(argv=None):
         if args.strict:
             raise
         print(f"{expId}: moment decomposition failed: {exc}", file=sys.stderr)
+        # A marker, so the combine step does not report this visit as starless.
+        with open(os.path.join(args.outdir, f"{args.seq_num}_FAILED.txt"), "w") as fh:
+            fh.write(f"{expId}\t{args.day_obs}\t{args.seq_num}\t"
+                     f"{type(exc).__name__}: {exc}\n")
         summary = pd.DataFrame()
     if summary.empty:
         summary = pd.DataFrame(columns=["expId", "dayObs", "seqNum", "detector"])

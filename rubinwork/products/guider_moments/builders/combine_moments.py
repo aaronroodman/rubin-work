@@ -9,7 +9,8 @@ Concatenates the per-seq tables in --seqdir into three per-day files under
   guider_metrics_<dayObs>.parquet   (summit_utils per-exposure metrics)
 
 and writes skipped_visits.txt listing visits with missing data (from the
-per-seq SKIPPED markers) and visits with no tracked stars.
+per-seq SKIPPED markers), visits whose moment decomposition failed (the FAILED
+markers) and visits with no tracked stars.
 
     python -m rubinwork.products.guider_moments.builders.combine_moments \
         --seqdir <night>/seq --outdir <night> --dayobs 20260709
@@ -64,13 +65,20 @@ def main(argv=None):
     missing = []
     for m in sorted(glob.glob(os.path.join(args.seqdir, "*_SKIPPED.txt"))):
         missing.append(open(m).read().strip())
+    failed = []
+    for m in sorted(glob.glob(os.path.join(args.seqdir, "*_FAILED.txt"))):
+        failed.append(open(m).read().strip())
     _, nostar = combineProduct(args.seqdir, "moments")
-    nostar = [s for s in nostar if s not in {mm.split("\t")[2] for mm in missing if "\t" in mm}]
+    marked = {mm.split("\t")[2] for mm in missing + failed if "\t" in mm}
+    nostar = [s for s in nostar if s not in marked]
 
     lines = []
     if missing:
         lines.append(f"# {len(missing)} visit(s) SKIPPED -- missing/insufficient data:")
         lines += [f"  {m}" for m in missing]
+    if failed:
+        lines.append(f"# {len(failed)} visit(s) with a failed moment decomposition:")
+        lines += [f"  {m}" for m in failed]
     if nostar:
         lines.append(f"# {len(nostar)} visit(s) with no tracked stars: {', '.join(sorted(nostar))}")
     report = "\n".join(lines) if lines else "no skipped visits"

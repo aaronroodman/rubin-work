@@ -34,7 +34,7 @@ SHIMMED_BUILDERS = ("run_guider_moments", "combine_moments", "list_guider_exposu
 HSM_IMPORTERS = (
     "rubinwork/products/guider_moments/builders/run_guider_moments.py",
     "guider/code/extract_adjacent_psf_moments.py",
-    "optatmo/code/extract_psf_moments.py",
+    "rubinwork/products/psf_star_moments/builders/build.py",
 )
 """Every code file that uses the shared galsim-HSM estimator."""
 
@@ -395,3 +395,20 @@ def test_v4_holds_the_pre_reorganization_nights():
     """The copied nights keep their own schema; the builders still write only v6."""
     assert gm_reader.schema_version("v4") == 4
     assert gm_reader.PRODUCT_VARIANT == "v6"
+
+
+def test_combine_reports_a_failed_decomposition_apart_from_no_stars(tmp_path):
+    from rubinwork.products.guider_moments.builders import combine_moments
+    seq = tmp_path / "seq"
+    seq.mkdir()
+    empty = pd.DataFrame(columns=["expId", "dayObs", "seqNum", "detector"])
+    for s in (44, 45):
+        for product in combine_moments.PRODUCTS:
+            empty.to_parquet(seq / f"{s}_{product}.parquet", index=False)
+    (seq / "45_FAILED.txt").write_text("2026070600045\t20260706\t45\tValueError: bad\n")
+    combine_moments.main(["--seqdir", str(seq), "--outdir", str(tmp_path),
+                          "--dayobs", "20260706"])
+    report = (tmp_path / "skipped_visits.txt").read_text()
+    assert "1 visit(s) with a failed moment decomposition" in report
+    assert "ValueError: bad" in report
+    assert "1 visit(s) with no tracked stars: 44" in report

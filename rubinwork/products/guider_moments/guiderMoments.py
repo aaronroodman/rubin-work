@@ -425,6 +425,11 @@ def decomposeDetector(
         Guide sensor name to process.
     config : `MomentConfig`, optional
         Measurement configuration.
+    hsmFunc : callable, optional
+        ``hsmFunc(image, scale, weight)`` returning HSM moments of the coadd cutout,
+        with `image` a `numpy.ndarray` in ADU (NaN filled with 0), `scale` in
+        arcsec/pixel and `weight` a `bool` array that is `False` on the filled pixels.
+        The ``hsm_*`` columns are absent when `None`.
 
     Returns
     -------
@@ -516,7 +521,9 @@ def decomposeDetector(
     hsm = {}
     if hsmFunc is not None:
         try:
-            mom = hsmFunc(np.nan_to_num(csub, nan=0.0), pixscale)
+            # Mask the non-finite pixels (ROI-edge padding) rather than count them as
+            # zero flux, as the unweighted moments above exclude them.
+            mom = hsmFunc(np.nan_to_num(csub, nan=0.0), pixscale, np.isfinite(csub))
             hsm = _hsmToDict(mom)
         except Exception as exc:  # noqa: BLE001 - HSM is best-effort, never fatal
             _LOG.warning("Coadd HSM measurement failed for %s: %s", detector, exc)
@@ -553,6 +560,11 @@ def decomposeExposure(
         Tracked-star table from `GuiderStarTracker`.
     config : `MomentConfig`, optional
         Measurement configuration.
+    hsmFunc : callable, optional
+        ``hsmFunc(image, scale, weight)`` passed to `decomposeDetector`,
+        with `image` a `numpy.ndarray` in ADU (NaN filled with 0), `scale` in
+        arcsec/pixel and `weight` a `bool` array that is `False` on the filled pixels.
+        The ``hsm_*`` columns are absent when `None`.
 
     Returns
     -------
@@ -941,7 +953,7 @@ def summarizeExposure(
     # exposure-level defaults (GuiderMetricsBuilder), broadcast to all sensors
     gmRow: dict[str, float] = {}
     try:
-        gm = GuiderMetricsBuilder(stars, nMissingStamps=0,
+        gm = GuiderMetricsBuilder(stars, nMissingStamps=int(guiderData.nMissingStamps),
                                   residualScale=residualScale).buildMetrics(expId)
         if not gm.empty:
             gmRow = {f"gm_{c}": gm.iloc[0][c] for c in gm.columns}
