@@ -3,11 +3,15 @@
 Used by the ``fam_covariance`` and ``cwfs_covariance`` products. Import as
 ``from rubinwork.common import covariance``.
 """
+import pathlib
+
 import numpy as np
 
 from rubinwork.common.utils import nmad
 
-__all__ = ["covm86", "nearest_psd_cov", "ogk_cov", "robust_cov", "trio_index"]
+__all__ = ["COVM86_PATH", "covm86", "nearest_psd_cov", "ogk_cov", "robust_cov", "trio_index"]
+
+COVM86_PATH = pathlib.Path(__file__).resolve().parent / "covM86.mat"
 
 
 def robust_cov(Z):
@@ -169,13 +173,13 @@ def trio_index(day_obs, mjd, trim, max_gap_min):
     return i[ok]
 
 
-def covm86(path):
+def covm86(path=None):
     """The old LSST simulation's corner wavefront sensor (CWFS) covariance, ``covM86.mat``.
 
     Parameters
     ----------
-    path : `str` or `pathlib.Path`
-        The ``.mat`` file; ``covM`` in it is 76 x 76, nm^2, 4 CWFS x Noll 4-22,
+    path : `str` or `pathlib.Path`, optional
+        The ``.mat`` file; default `COVM86_PATH`, the committed copy. ``covM`` in it is 76 x 76, nm^2, 4 CWFS x Noll 4-22,
         sensor-major.
 
     Returns
@@ -186,6 +190,6 @@ def covm86(path):
         µm^2 of wavefront.
     """
     import scipy.io
-    c = scipy.io.loadmat(path)["covM"]
+    c = scipy.io.loadmat(COVM86_PATH if path is None else path)["covM"]
     labels = [(a, j) for a in range(4) for j in range(4, 23)]
     return labels, np.asarray(c, float) / 1e6

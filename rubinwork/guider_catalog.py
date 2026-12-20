@@ -12,13 +12,16 @@ magnitude change and its amplifier position, and checks that the star found in t
 is that star.
 """
 
+import pathlib
+
 import numpy as np
 
 __all__ = ["CATALOG_DIR", "VIGNETTING_NPZ", "CsvGuiderROIs", "make_guider_rois",
            "match_visit"]
 
 CATALOG_DIR = "/sdf/home/s/shuang92/rubin-user/Monster_guide"
-VIGNETTING_NPZ = "/sdf/home/r/roodman/notebooks/Guider/vignetting_vs_angle.npz"
+# Made by optics/vignetting_vs_angle; a committed copy.
+VIGNETTING_NPZ = pathlib.Path(__file__).resolve().parent / "vignetting_vs_angle.npz"
 MATCH_PX = 20.0   # found star within this of the TCS position, amplifier pixels
 
 

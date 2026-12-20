@@ -10,7 +10,7 @@ Usage::
 
     python aos/fam_covariance/code/compare_variants.py \\
         --variant d14s-T614 --variant d13-T614 --variant d12-T614 \\
-        --covm86 /sdf/home/r/roodman/notebooks/AOS/covM86.mat
+        --covm86 rubinwork/common/covM86.mat
 """
 
 import argparse

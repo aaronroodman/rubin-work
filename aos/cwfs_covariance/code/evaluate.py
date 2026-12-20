@@ -6,7 +6,7 @@ Writes ``evaluate.pdf`` into the run directory. Zernikes in µm of wavefront.
 Usage::
 
     python aos/cwfs_covariance/code/evaluate.py --variant d14s-T614 \\
-        --covm86 /sdf/home/r/roodman/notebooks/AOS/covM86.mat
+        --covm86 rubinwork/common/covM86.mat
 """
 
 import argparse

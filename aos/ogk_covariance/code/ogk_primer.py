@@ -25,7 +25,6 @@ from rubinwork.products.ogk_covariance.builders.build_ogk_covariance import fam_
 
 BUILD = "20261209"
 FRAME = "CCS"
-COVM86 = "/sdf/home/r/roodman/notebooks/AOS/covM86.mat"
 NAMES = {"d14s-T614": "d14s (Danish 1.4 sparse)", "d13-T614": "d13 (Danish 1.3 dense)"}
 SPREAD = (1, 7)
 # The most correlated pair of the d14s d2 CCS OGK matrix: the field tilts of x and y coma.
@@ -58,7 +57,7 @@ def caption(fig, s):
 
 def covm86_parts():
     """covM86 per Noll j: sigma of the part common to the 4 CWFS, and the mean per-corner sigma."""
-    labels, c = covm86(COVM86)
+    labels, c = covm86()
     idx = {q: n for n, q in enumerate(labels)}
     common, single = {}, {}
     for j in range(4, 23):

@@ -11,7 +11,7 @@ Writes ``evaluate.pdf`` into the run directory.
 Usage::
 
     python aos/fam_covariance/code/evaluate.py --variant d14s-T614 --build 20261204 \\
-        --covm86 /sdf/home/r/roodman/notebooks/AOS/covM86.mat
+        --covm86 rubinwork/common/covM86.mat
 """
 
 import argparse
