@@ -1773,10 +1773,10 @@ month through 202602 and 0.85 to 0.89 from 202603.
 
 ### Candidates
 
-A tangential spin-2 pattern is −w²/|w|² times a real radial function, so the natural
-terms are a w² w̄⁰ … family beyond quadratic: the cubic-in-|w| term a21·w²·w̄ or the
-spin-0 coefficient of w²·|w|² (rotation invariant), or a radial step in |w| near the
-outer ring of CCDs. Definitions and the current six terms: `value_added/docs/psf_field.md`.
+A tangential spin-2 pattern is −(w²/|w|²)·f(|w|) with f real, so the candidates have
+the form w²·g(|w|²) beyond the existing a20·w²: the quartic a31·w³·w̄ = a31·w²·|w|²
+(coefficient spin 0, so rotation invariant), or a radial step near the outer CCD ring.
+Definitions and the current six terms: `value_added/docs/psf_field.md`.
 
 ### Scope
 
