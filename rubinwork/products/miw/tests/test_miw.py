@@ -387,9 +387,10 @@ def test_manifest_records_the_fam_build_as_an_input(data_root):
 def test_manifest_of_a_build_from_variant_records_its_parent(data_root):
     d = miw.build_dir("d12-A_50_34_i_5rot", "20261011")
     d.mkdir(parents=True)
-    write_manifest.write("d12-A_50_34_i_5rot", build_dir=d, fam_build="20260920")
+    write_manifest.write("d12-A_50_34_i_5rot", build_dir=d, fam_build="20260920",
+                         build_options={"src_build": "20261010"})
     man = json.loads((d / "manifest.json").read_text())
-    assert man["inputs"]["miw"] == "d12-A_50_34_i"
+    assert man["inputs"]["miw"] == "d12-A_50_34_i@20261010"
 
 
 def test_manifest_of_a_self_building_variant_names_no_parent(data_root):

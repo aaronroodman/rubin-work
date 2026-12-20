@@ -44,6 +44,10 @@ Yes in trend for camera dx, rx and ry and for the M2 dz + camera dz sum. Camera 
 
 ## Log
 
+### 2026-12-19 — phase 8 review of `rubinwork.bounce`
+
+Unused `visit_list_str`, `diff_stats` and `diff_of_deltas` dropped from `code/bounce_lib.py`'s re-exports. The library now stops on a failed SVD build and reports failed solves. Two `bounce_tables` variants rebuilt before and after match at zero tolerance; no result here changes.
+
 ### 2026-12-18 — four-angle rotator bounce and the corner-sensor source
 
 `5fd796a`, `3790fb9`; runs `20261209_rotator_aba_multi`, `20261213_bounce_report_fam_cwfs`.

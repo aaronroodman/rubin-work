@@ -396,3 +396,12 @@ def test_compare_key_uniqueness_check(data_root):
     unique, n_unique, n_rows = compare_builds.key_is_unique(
         d / "lut.parquet", ["dof_index"])
     assert unique and n_unique == n_rows == 4
+
+
+def test_good_fit_mask_raises_without_a_flag_column():
+    from astropy.table import QTable
+    from rubinwork.products.dof_lut.builders.run_build_lut import _good_fit_mask
+    flagged = QTable({"z1toz6_bad_fit": [False, True, False]})
+    assert _good_fit_mask(flagged, "z1toz6").tolist() == [True, False, True]
+    with pytest.raises(KeyError, match="bad_fit"):
+        _good_fit_mask(QTable({"day_obs": [1, 2]}), "z1toz6")

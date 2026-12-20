@@ -53,17 +53,18 @@ import sys
 import pyarrow.parquet as pq
 
 from ..fam_tables.compare_builds import compare_table
+from .reader import DECOMP_KEY, FIT_KEY, MAP_KEY, RMS_KEY
 
 DONUT_SIDECAR_KEY = ["day_obs", "seq_num", "detector",
                      "centroid_x_extra", "centroid_y_extra"]
 """Row key for either ``zk_intrinsic`` table: detector alone is not unique."""
 
 TABLE_KEYS = {
-    "intrinsic_split_maps": ["thx_deg", "thy_deg"],
-    "intrinsic_split_decomp": ["j", "part"],
-    "intrinsic_split_rms": ["j"],
+    "intrinsic_split_maps": list(MAP_KEY),
+    "intrinsic_split_decomp": list(DECOMP_KEY),
+    "intrinsic_split_rms": list(RMS_KEY),
     "zk_intrinsic": DONUT_SIDECAR_KEY,
-    "fits": ["day_obs", "seq_num"],
+    "fits": list(FIT_KEY),
 }
 """Row key per build-level table: the columns that make a row unique, for alignment."""
 

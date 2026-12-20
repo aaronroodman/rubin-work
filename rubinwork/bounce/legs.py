@@ -24,7 +24,8 @@ deliberately not copied, so the two cannot drift.
 import numpy as np
 import pandas as pd
 
-from rubinwork.common.utils import alt_to_deg as _alt_to_deg
+from rubinwork import aos_state as _aos_state
+from rubinwork.common.utils import alt_to_deg as _alt_to_deg, nmad
 
 # The bounce legs of the two FAM telescope-position blocks, as the study ran
 # them: BLOCK-T720 throws elevation at fixed rotator angle, BLOCK-T724 throws
@@ -45,12 +46,11 @@ DEFAULT_BOUNCES = [
      'comparisons': [{'label': 'Rot=60', 'rotator_range': [57.0, 63.0], 'alt_range': [67.0, 73.0]}]},
 ]
 # Camera-hexapod DOF indices in LABELS_50DOF (Cam_dz/dx/dy/rx/ry) for the 5/5 scheme.
-CAM_HEX_DOF = [5, 6, 7, 8, 9]
+CAM_HEX_DOF = list(_aos_state.DOF_SETS["camera_hexapod_5"])
 # The AOS reduced DOF set for the 22/12 scheme: 10 rigid-body, the first 7 M1M3
 # bending modes, the first 5 M2 bending modes.  An *index set*, NOT the first 22
-# contiguous indices -- see the root CLAUDE.md's terminology section.
-# Passed to build_ofc_svd as an explicit list, which carries it on OFCSvd.dof_idx.
-DOF22 = list(range(0, 10)) + list(range(10, 17)) + list(range(30, 35))
+# contiguous indices; passed to build_ofc_svd as an explicit list.
+DOF22 = list(_aos_state.DOF22)
 
 # The full bounce configuration schema: every knob both halves read, with the
 # settings the study ran.  `analysis_config.yaml`'s `bounce:` section overrides
@@ -212,34 +212,6 @@ def filter_visits(fit_table, *, alt_range=None, rotator_range=None,
     return keep
 
 
-def visit_list_str(fit_table, mask, max_per_day=20):
-    """Pretty-print summary of which (day_obs, seq_num) visits survive a mask.
-
-    Returns a string with one line per day_obs.  Truncates the seq_num
-    list if it has more than `max_per_day` entries.
-    """
-    if not np.any(mask):
-        return '    (no visits)'
-    sub = fit_table[mask]
-    dobs = np.asarray(sub['day_obs']).astype(int)
-    snum = np.asarray(sub['seq_num']).astype(int)
-    order = np.lexsort((snum, dobs))
-    dobs = dobs[order]; snum = snum[order]
-    lines = []
-    for d in sorted(set(dobs.tolist())):
-        s_list = sorted(snum[dobs == d].tolist())
-        if len(s_list) > max_per_day:
-            shown = (', '.join(str(x) for x in s_list[:max_per_day // 2])
-                     + ', …, '
-                     + ', '.join(str(x) for x in s_list[-max_per_day // 2:]))
-            lines.append(f'    {d}: {len(s_list):3d} seq_num — '
-                         f'[{shown}]')
-        else:
-            lines.append(f'    {d}: {len(s_list):3d} seq_num — '
-                         f'{s_list}')
-    return '\n'.join(lines)
-
-
 def stats_per_kj(fit_table, mask, prefix, k_range, j_range):
     """Per-(k, j) median, robust RMS (1.4826*MAD), SEM of the median, n.
 
@@ -262,31 +234,11 @@ def stats_per_kj(fit_table, mask, prefix, k_range, j_range):
                     'sem': np.nan, 'n': n}
                 continue
             med = float(np.median(vals))
-            mad = float(np.median(np.abs(vals - med)))
-            sigma_mad = 1.4826 * mad
+            sigma_mad = float(nmad(vals))
             sem = 1.2533 * sigma_mad / np.sqrt(n)
             out[(int(k), int(j))] = {
                 'median': med, 'sigma_mad': sigma_mad,
                 'sem': sem, 'n': n}
-    return out
-
-
-def diff_stats(stats_comp, stats_ref):
-    """Difference (comparison - reference) per (k, j) with quadrature errors."""
-    out = {}
-    keys = set(stats_comp.keys()) & set(stats_ref.keys())
-    for kj in keys:
-        a = stats_comp[kj]; b = stats_ref[kj]
-        if not (np.isfinite(a['median']) and np.isfinite(b['median'])):
-            out[kj] = {'delta': np.nan, 'err': np.nan,
-                       'sig': np.nan,
-                       'n_comp': a['n'], 'n_ref': b['n']}
-            continue
-        delta = a['median'] - b['median']
-        err = float(np.sqrt(a['sem'] ** 2 + b['sem'] ** 2))
-        sig = delta / err if err > 0 else np.nan
-        out[kj] = {'delta': delta, 'err': err, 'sig': sig,
-                   'n_comp': a['n'], 'n_ref': b['n']}
     return out
 
 
@@ -556,23 +508,6 @@ def bounce_nights(fit_table, b, prefix, k_list, j_list, min_visits=3,
     return out
 
 
-def diff_of_deltas(deltas_a, deltas_b):
-    """Difference of two Δ-DZ dicts (night A − night B) per (k, j), with
-    quadrature-combined errors and significance."""
-    out = {}
-    for kj in set(deltas_a) & set(deltas_b):
-        a, b = deltas_a[kj], deltas_b[kj]
-        if not (np.isfinite(a.get('delta', np.nan))
-                and np.isfinite(b.get('delta', np.nan))):
-            out[kj] = {'delta': np.nan, 'err': np.nan, 'sig': np.nan}
-            continue
-        d = a['delta'] - b['delta']
-        e = float(np.sqrt(a.get('err', np.nan) ** 2 + b.get('err', np.nan) ** 2))
-        out[kj] = {'delta': d, 'err': e,
-                   'sig': (d / e if e > 0 else np.nan)}
-    return out
-
-
 def passing_terms(deltas, delta_th, nsigma_th, sigma_only_th=None):
     """Set of (k, j) passing the significance cut.
 
@@ -648,7 +583,7 @@ def paired_delta(values, pairs):
     if n < 1:
         return {'delta': np.nan, 'err': np.nan, 'sig': np.nan, 'n': 0}
     delta = float(np.median(diffs))
-    sigma_mad = 1.4826 * float(np.median(np.abs(diffs - delta)))
+    sigma_mad = float(nmad(diffs, min_n=1))
     err = 1.2533 * sigma_mad / np.sqrt(n)        # SEM of a *median* (not mean)
     sig = delta / err if err > 0 else np.nan
     return {'delta': delta, 'err': float(err), 'sig': sig, 'n': n}
@@ -711,14 +646,18 @@ def solver_dof_per_pair(W_all, pairs, svd, solver):
     """
     W = np.asarray(W_all, dtype=float)
     out = np.full((len(pairs), int(svd.V.shape[0])), np.nan)
+    n_fail, first_err = 0, None
     for i, (ref, comp) in enumerate(pairs):
         dW = W[comp] - W[ref]
         if not np.all(np.isfinite(dW)):
             continue
         try:
             out[i] = solver(dW, svd)
-        except Exception:
-            continue
+        except Exception as e:
+            n_fail, first_err = n_fail + 1, first_err or e
+    if n_fail:
+        print(f'  ({n_fail} of {len(pairs)} pair solves raised, rows left NaN; '
+              f'first [{type(first_err).__name__}: {first_err}])')
     return out
 
 
@@ -763,7 +702,7 @@ def solver_deltas(W_all, pairs, svd, solver, keys=None):
             out[ks[i]] = {'delta': np.nan, 'err': np.nan, 'sig': np.nan, 'n': 0}
             continue
         delta = float(np.median(v))
-        sigma_mad = 1.4826 * float(np.median(np.abs(v - delta)))
+        sigma_mad = float(nmad(v, min_n=1))
         err = 1.2533 * sigma_mad / np.sqrt(n)    # SEM of a median, as elsewhere
         out[ks[i]] = {'delta': delta, 'err': float(err),
                       'sig': (delta / err if err > 0 else np.nan), 'n': n}

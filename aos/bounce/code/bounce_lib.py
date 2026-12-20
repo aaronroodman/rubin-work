@@ -21,11 +21,10 @@ from rubinwork.common.utils import alt_to_deg as _alt_to_deg  # noqa: E402
 from rubinwork.bounce.legs import (  # noqa: F401,E402
     CAM_HEX_DOF, DEFAULT, DEFAULT_BOUNCES, DOF22, RBR_DEFAULTS, RBR_METHOD_NAME,
     _kj_to_array, ab_position_table, bounce_nights, bounce_program_mask,
-    diff_of_deltas, diff_stats, filter_visits, form_pairs, leg_axis_name,
-    leg_b_value, leg_night_coverage, leg_pointing, paired_delta,
-    paired_deltas_kj, paired_deltas_matrix, passing_terms, rbr_deltas,
-    rbr_dof_per_pair, rbr_module, resolve_config, run_bounce, solver_deltas,
-    solver_dof_per_pair, stats_per_kj, to_long_df, visit_list_str,
+    filter_visits, form_pairs, leg_axis_name, leg_b_value, leg_night_coverage,
+    leg_pointing, paired_delta, paired_deltas_kj, paired_deltas_matrix,
+    passing_terms, rbr_deltas, rbr_dof_per_pair, rbr_module, resolve_config,
+    run_bounce, solver_deltas, solver_dof_per_pair, stats_per_kj, to_long_df,
 )
 
 try:

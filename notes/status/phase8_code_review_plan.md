@@ -1,6 +1,6 @@
 # Phase 8 plan: code review in the new layout
 
-> **Status:** C1 done 2026-10-25; Tier 1.1 and 1.2 done 2026-11-15; Tier 1 done 2026-12-19; Tier 2 item 7 done 2026-12-19 · **Last updated:** 2026-12-19 · **Kind:** plan
+> **Status:** C1 done 2026-10-25; Tier 1.1 and 1.2 done 2026-11-15; Tier 1 done 2026-12-19; Tier 2 items 7 and 8 done 2026-12-19 · **Last updated:** 2026-12-19 · **Kind:** plan
 
 Part C of the old plan (`notes/status/reorg_review_plan_2026-09.md` at tag
 `pre-products-reorg-2026-10-09`, sections C1–C4) applied to the products, libraries and
@@ -143,6 +143,19 @@ are the safest to refactor.
    collections carry different Noll lists, which would mean its current build is wrong.
 8. `products/coadds`, `products/miw`, `products/dof_lut`, `products/bounce_tables`,
    `rubinwork/bounce`. Check: their references.
+   **Done 2026-12-19.** `rubinwork.bounce` stops on a failed SVD build (only a missing
+   package skips the v-mode and DOF sections) and reports failed per-pair and per-visit
+   solves; three unused helpers removed; `DOF22`, `CAM_HEX_DOF` and the nMAD come from
+   `aos_state` and `rubinwork.common`. `dof_lut` raises when it cannot drop bad fits; a
+   `miw` `build_from` manifest records its parent as `variant@build`; the `coadds` and
+   `miw` comparators reuse the shared key helpers. HEAD rebuilds before and after match
+   at zero tolerance, in `$RUBINWORK_DATA/../_phase2_refbuild/_phase8_tier2_8/`: two
+   `bounce_tables` variants, `coadds` on the staged 3a slice (which also matches the 3a
+   rerun), `dof_lut` on its current inputs; 188 tests pass (count). The current
+   `bounce_tables` builds predate the RBR weight fix (`delta_rbr` moves by up to 305 in
+   each DOF's unit); not rebuilt, as the bounce test uses 22/12 and 5/5 (Aaron). Backlog
+   M3 (`miw` dry run writes the MAP noise covariance) and P1 (coadds plot shading fixed
+   to `d12`).
 9. `products/guider_moments` (`guiderMoments.py`). Check: its reference.
 10. `products/catalog.py` and `rubinwork/studies`. Check: `rubinwork/products/tests`,
     `rubinwork/studies/tests`, and `/review` output unchanged.

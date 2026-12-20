@@ -334,6 +334,13 @@ def run_analysis(fits_path, cfg, *, min_detectors=None):
     vmode_labels = vmode5_labels = vmode22_labels = []
     try:
         from lsst.ts.intrinsic.wavefront.ofc_svd import build_ofc_svd, project_dz_table
+    except ImportError as e:
+        # Only a missing package skips these sections; a failed SVD build raises, so
+        # one broken scheme cannot silently drop the others.
+        print(f'  (OFC SVD unavailable [{type(e).__name__}: {e}]; '
+              f'v-mode/DOF sections skipped)')
+        _svd_ok = False
+    else:
         svd = build_ofc_svd(iZs, int(min(k_list)), int(max(k_list)),
                             cfg['n_keep'], n_dof=cfg['n_dof'],
                             ofc_normalization_yaml=cfg['ofc_normalization_yaml'])
@@ -379,10 +386,6 @@ def run_analysis(fits_path, cfg, *, min_detectors=None):
                   f'n_keep={svd22.n_keep_eff}, n_dof={svd22.n_dof}; '
                   f'DOF indices {DOF22}; v-modes '
                   f'{vmode22_labels[0]}..{vmode22_labels[-1]}')
-    except Exception as e:
-        print(f'  (OFC SVD unavailable [{type(e).__name__}: {e}]; '
-              f'v-mode/DOF sections skipped)')
-        _svd_ok = False
 
     # ---- differential correctable-FWHM metric tooling (RSS of the median Δ-DZ
     # aberrations -> PSF FWHM; residual after each scheme's OFC projection) ----
@@ -499,12 +502,16 @@ def run_analysis(fits_path, cfg, *, min_detectors=None):
     # Solved visit by visit: the inversion is nonlinear.
     if dof_ranges is not None and _W is not None:
         DOFRBR_all = np.full((_W.shape[0], svd_rbr.n_dof), np.nan)
+        n_fail, first_err = 0, None
         for i in range(_W.shape[0]):
             if np.all(np.isfinite(_W[i])):
                 try:
                     DOFRBR_all[i] = _solve_rbr(_W[i], svd_rbr)
-                except Exception:
-                    pass
+                except Exception as e:
+                    n_fail, first_err = n_fail + 1, first_err or e
+        if n_fail:
+            print(f'  (per-visit RBR: {n_fail} of {_W.shape[0]} solves raised, rows '
+                  f'left NaN; first [{type(first_err).__name__}: {first_err}])')
 
     # ---- optional AOS Trim (aggregatedDoF) (cell 14) ----
     DOFSUM_all = TRIM_segment = None

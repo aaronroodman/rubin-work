@@ -86,11 +86,29 @@ def _filter_program(visits, programs):
 
 
 def _good_fit_mask(fits_table, prefix):
-    """Boolean mask of visits NOT flagged as bad (all True if no flag)."""
+    """Boolean mask of the visits not flagged as a bad DZ fit.
+
+    Parameters
+    ----------
+    fits_table : `astropy.table.QTable`
+        Per-visit DZ fits, carrying ``<prefix>_bad_fit`` or ``bad_fit``.
+    prefix : `str`
+        DZ fit prefix, e.g. ``z1toz6``.
+
+    Returns
+    -------
+    good : `numpy.ndarray` of `bool`, (n_visits,)
+
+    Raises
+    ------
+    KeyError
+        If neither flag column exists, which would otherwise keep every fit.
+    """
     for cand in (f'{prefix}_bad_fit', 'bad_fit'):
         if cand in fits_table.colnames:
             return ~np.asarray(fits_table[cand]).astype(bool)
-    return np.ones(len(fits_table), dtype=bool)
+    raise KeyError(f'fits table has neither {prefix}_bad_fit nor bad_fit, so bad fits '
+                   'cannot be dropped; set drop_bad_fit: false to keep them all')
 
 
 def _reduce(arr, how):

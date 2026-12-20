@@ -115,8 +115,10 @@ def write(variant, build=None, build_dir=None, status="complete",
     source = reader.build_source(variant)
     if source != variant:
         # A build_from entry runs only the split, so its grids ARE the parent's: record
-        # which parent, or the provenance of the maps is unrecoverable from the manifest.
-        all_inputs["miw"] = source
+        # which parent build, or the provenance of the maps is unrecoverable from the
+        # manifest. The Snakefile passes the build read as the src_build option.
+        src_build = (build_options or {}).get("src_build")
+        all_inputs["miw"] = f"{source}@{src_build}" if src_build else source
     smatrix = reader.fitted_smatrix(variant)
     if smatrix:
         all_inputs["fitted_smatrix"] = "@".join(smatrix)

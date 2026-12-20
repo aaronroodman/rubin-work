@@ -33,9 +33,8 @@ import pathlib
 import sys
 
 import numpy as np
-import pyarrow.parquet as pq
 
-from ..fam_tables.compare_builds import compare_table
+from ..fam_tables.compare_builds import compare_table, key_is_unique
 from . import reader
 
 TABLE_KEYS = {
@@ -46,31 +45,6 @@ TABLE_KEYS = {
 
 PDF_GLOBS = ("*.pdf",)
 """Plots to size-check rather than byte-compare."""
-
-
-def key_is_unique(path, key):
-    """Whether `key` makes every row of a table unique.
-
-    Parameters
-    ----------
-    path : `pathlib.Path`
-        A parquet file.
-    key : `list` [`str`]
-        Candidate key columns.
-
-    Returns
-    -------
-    unique : `bool`
-        `True` if the key columns present in the table separate every row.
-    n_unique : `int`
-        Distinct key tuples (count, dimensionless).
-    n_rows : `int`
-        Rows in the table (count, dimensionless).
-    """
-    usable = [k for k in key if k in pq.ParquetFile(str(path)).schema.names]
-    df = pq.read_table(path, columns=usable).to_pandas()
-    n_unique = len(df.drop_duplicates())
-    return n_unique == len(df), n_unique, len(df)
 
 
 def compare_npz(path_a, path_b, rtol=0.0, atol=0.0):
