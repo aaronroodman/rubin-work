@@ -1,6 +1,6 @@
 # Phase 8 plan: code review in the new layout
 
-> **Status:** C1 done 2026-10-25; Tier 1.1 and 1.2 done 2026-11-15; Tier 1 done 2026-12-19; Tier 2 items 7 to 9 done 2026-12-20 · **Last updated:** 2026-12-20 · **Kind:** plan
+> **Status:** C1 done 2026-10-25; Tier 1.1 and 1.2 done 2026-11-15; Tier 1 done 2026-12-19; Tier 2 items 7 to 10 done 2026-12-20; item 6 waits on value_added work · **Last updated:** 2026-12-20 · **Kind:** plan
 
 Part C of the old plan (`notes/status/reorg_review_plan_2026-09.md` at tag
 `pre-products-reorg-2026-10-09`, sections C1–C4) applied to the products, libraries and
@@ -169,6 +169,18 @@ are the safest to refactor.
    there. 31 tests pass (count). Backlog G5 (`frac_Q*_static` unbounded).
 10. `products/catalog.py` and `rubinwork/studies`. Check: `rubinwork/products/tests`,
     `rubinwork/studies/tests`, and `/review` output unchanged.
+    **Done 2026-12-20.** `parse_uses` reads a YAML-list `uses:` value (it split the list's
+    `str()` into junk, 8 `check` errors (count) in `smatrix/ladder_slopes` and
+    `aos/m1m3_forces`); wrap-gather counts a run as cited only on a whole-name match (2 runs
+    of `aos/giant_donut_pupil` were hidden); `catalog.register` refuses to rewrite a
+    complete build. A `live` build (value_added `v1`, rubintv_metadata `lsstcam`), rewritten
+    in place: a run that reads one records its manifest time under `live_states` in
+    `run.json`, and `PRODUCTS.md` lists it apart and keeps it out of the latest build and the
+    date (Aaron's option B). Six unresolvable `uses:` pins in 4 studies (count) corrected;
+    `stage_scratch_product.py` deleted. Before and after in clean worktrees, in
+    `$RUBINWORK_DATA/../_phase2_refbuild/_phase8_tier2_10/`: `check` errors 24 to 0
+    (count), the regenerated indexes change only in those studies' rows; 177 tests pass
+    (count). Backlog R1 (the rule scan does not see f-string paths or `importlib`).
 
 **Tier 3, active studies.** Each in its own sitting, folded into the next real work on
 it, not reviewed cold: `aos/intra_extra`, `aos/cwfs_lut`, `aos/miw_compare_rbr`,

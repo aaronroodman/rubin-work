@@ -528,3 +528,19 @@ def test_register_refuses_to_rewrite_a_complete_build(data_root):
         catalog.register("fam_tables", "danish_1_2", "20261007")
     assert (build_dir / "manifest.json").read_text() == before
     catalog.register("fam_tables", "danish_1_2", "20261007", overwrite=True)
+
+
+def test_a_live_build_is_listed_apart_and_its_state_recorded(data_root, monkeypatch):
+    from rubinwork.common import runs
+    monkeypatch.setattr(runs, "_reads", {})
+    monkeypatch.setattr(runs, "_states", {})
+    make_build(data_root, "value_added", "v1", "20261201")
+    live = make_build(data_root, "value_added", "v1", catalog.LIVE, current=False)
+    stamp = json.loads((live / "manifest.json").read_text())["created"]
+    catalog.path("value_added", "v1", catalog.LIVE)
+    assert runs.live_states() == {"value_added=v1@live": [stamp]}
+    assert "v1@live" in runs.builds_read()["value_added"]
+    text = catalog.products_markdown()
+    row = next(ln for ln in text.splitlines() if ln.startswith("| value_added"))
+    assert row.split("|")[4].strip() == "20261201"
+    assert "Live builds, named `live`" in text and "value_added `v1`" in text

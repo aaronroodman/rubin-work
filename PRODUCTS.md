@@ -150,3 +150,5 @@ Size is the total of the current build's files, or of the latest build when none
 | wfs_corner_compare | `d13-ai_donut_t614` | 20261215 | 20261215 | 2026-12-15 | 1 | 1.8 |
 | wfs_corner_compare | `d13-blitz_unpaired` | 20261206 | 20261206 | 2026-12-06 | 2 | 6.2 |
 | wfs_corner_compare | `d14s-fam_infocus` | 20261202 | 20261202 | 2026-12-02 | 1 | 7.8 |
+
+Live builds, named `live` and rewritten in place rather than frozen: rubintv_metadata `lsstcam` (current), value_added `v1`. A study run that reads one records the manifest time it read under `live_states` in its `run.json`.

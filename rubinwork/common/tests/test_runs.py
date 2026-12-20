@@ -15,6 +15,7 @@ from rubinwork.products import catalog, manifest
 def _clean(tmp_path, monkeypatch):
     monkeypatch.setenv("RUBINWORK_DATA", str(tmp_path))
     monkeypatch.setattr(runs, "_reads", {})
+    monkeypatch.setattr(runs, "_states", {})
     monkeypatch.setattr(runs, "_active", [])
     monkeypatch.setattr(manifest, "stack_state", lambda *a, **k: {})
 

@@ -1,6 +1,6 @@
 # AOS code review — open backlog
 
-> **Status:** current; the one review backlog · **Last updated:** 2026-12-19 · **Kind:** working state (review backlog)
+> **Status:** current; the one review backlog · **Last updated:** 2026-12-20 · **Kind:** working state (review backlog)
 
 The single list of known code defects in `aos/`, the `rubinwork` products it uses and the
 `ts_intrinsic_wavefront` package (`W` below is `python/lsst/ts/intrinsic/wavefront/` in that
@@ -23,6 +23,7 @@ needing regeneration are tracked in [`rerun_needed.md`](rerun_needed.md).
 | M3 | The `miw` Snakefile exports a MAP variant's DZ noise covariance at top level, not in a rule, so a dry run (`-n`) writes `<build>/_work/noise_covariance.npz` into the products tree. The file is outside the manifest, so no output changes | `rubinwork/products/miw/Snakefile` MAP_FLAG block | move the export into a rule the build depends on, when MAP work resumes (found 2026-12-19, phase 8 Tier 2.8) |
 | P1 | The coadds timeseries PDF shades the "MIW build" blocks from limits fixed for `d12-A_50_34_i_5rot` (`BUILD_BANDS`, `BUILD_ALT_MIN/MAX`, `BUILD_DAY_MAX`), so for any other variant the shading is wrong. Plot only; no table or array uses it | `rubinwork/products/coadds/builders/run_coadd_blocks_miw.py` `_build_used` | read the limits from the variant's MIW build config (found 2026-12-19, phase 8 Tier 2.8) |
 | G5 | `frac_Q1_static` and `frac_Q2_static` divide the stamp-mean shear by the signed sum of stamp-mean and motion shear, so a near-round star makes them unbounded (dimensionless ratios). Read only by `guider/guider_ellipticity_ensemble/notebooks/guider_moments_ensemble.ipynb` | `rubinwork/products/guider_moments/guiderMoments.py` `summarizeExposure` | a bounded definition (e.g. a ratio of magnitudes) at the next schema change (found 2026-12-20, phase 8 Tier 2.9) |
+| R1 | The `/review` rule scan reads only literal strings and `import` statements: a path built with an f-string (`f"{topic}/output/..."`, `f"products/{p}/..."`), an `importlib.import_module` call or a relative import is not checked, so rules 2-4 can be broken unseen. No current code is missed (the only f-string `products/{...}` strings are HTML links in `site.py`) | `rubinwork/studies/review.py` `_strings`, `_imports` | check `JoinedStr` with a placeholder and `importlib` calls, with an allow-list for the links (found 2026-12-20, phase 8 Tier 2.10) |
 
 Closed 2026-12-19: C2, `rubinwork/common/ess_telemetry.py` reads the raw EFD index (`convert_influx_index=False`) and takes its 0.2 s windows from `PAD_SEC`. Old minus new on 60 science visits (count) each of 20260420 and 20260513: air temperatures median at most 0.031 deg C, max 0.136 deg C (outside); TMA truss max 0.014 deg C; wind speed median 0.08 to 0.35 m/s, max 1.71 m/s; outside wind direction median 3.7 to 6.3 deg, max 177 deg. Callers: `olr/olr_pipeline` (dropped), `blocks/t539_closedloop` (parked).
 

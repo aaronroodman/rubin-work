@@ -10,7 +10,7 @@ started: 2026-09-05
 
 # `infra`
 
-> **Code:** `rubinwork/common/scripts/` (`check_threads.py`, `migrate_output_layout.py`, `phase2_reference_build.sh`, `stage_scratch_product.py`) · **Write-up:** [`infra.md`](infra.md)
+> **Code:** `rubinwork/common/scripts/` (`check_threads.py`, `migrate_output_layout.py`, `phase2_reference_build.sh`) · **Write-up:** [`infra.md`](infra.md)
 
 ## Question
 

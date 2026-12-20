@@ -57,6 +57,10 @@ MANIFEST_NAME = "manifest.json"
 COMPLETE = "complete"
 """The only manifest ``status`` that puts a build in the catalog."""
 
+LIVE = "live"
+"""Name of a build rewritten in place (value_added ``v1/live``), not frozen when complete.
+A run that reads one records its manifest time; ``PRODUCTS.md`` lists it apart."""
+
 
 class ProductNotFound(FileNotFoundError):
     """A requested product, variant or build is not in the catalog."""
@@ -242,7 +246,10 @@ def _resolve_build(product, variant, build):
     except ValueError:
         # A build directory symlinked from outside the variant: keep its own name.
         resolved = build
-    record_read(product, variant, resolved)
+    state = None
+    if resolved == LIVE:
+        state = (_read_manifest(build_dir) or {}).get("created")
+    record_read(product, variant, resolved, state=state)
     return build_dir
 
 
@@ -593,7 +600,9 @@ def products_markdown(builds=None):
 
     Deterministic: the text depends only on the manifests, so regenerating with no
     new build gives the same file. The "last updated" date is the newest build's
-    ``created`` date, not today's.
+    ``created`` date, not today's. A `LIVE` build is left out of that date and of the
+    latest-build column, since its manifest is rewritten in place, and is listed in a
+    line of its own.
 
     Parameters
     ----------
@@ -609,7 +618,9 @@ def products_markdown(builds=None):
     variants = {}
     for row in builds:
         variants.setdefault((row["product"], row["variant"]), []).append(row)
-    created = [r["created"] for r in builds if r.get("created")]
+    # A live build's manifest is rewritten in place, so its time would change this file
+    # every night; it counts neither as the latest build nor for the date.
+    created = [r["created"] for r in builds if r.get("created") and r["build"] != LIVE]
     updated = max(created)[:10] if created else "never"
     lines = [
         "# Products",
@@ -633,7 +644,8 @@ def products_markdown(builds=None):
     ]
     for (product, variant), rows in sorted(variants.items()):
         current = [r for r in rows if r["current"]]
-        latest = max(rows, key=lambda r: (r.get("created") or "", r["build"]))
+        frozen = [r for r in rows if r["build"] != LIVE] or rows
+        latest = max(frozen, key=lambda r: (r.get("created") or "", r["build"]))
         shown = current[0] if current else latest
         lines.append(
             f"| {product} | `{variant}` | {current[0]['build'] if current else ''} "
@@ -641,6 +653,14 @@ def products_markdown(builds=None):
             f"| {len(rows)} | {_size_mb(shown.get('bytes'))} |")
     if not variants:
         lines.append("| | | | | | | |")
+    live = sorted((r["product"], r["variant"], r["current"]) for r in builds
+                  if r["build"] == LIVE)
+    if live:
+        lines += ["", f"Live builds, named `{LIVE}` and rewritten in place rather than "
+                  "frozen: " + ", ".join(f"{p} `{v}`{' (current)' if c else ''}"
+                                         for p, v, c in live)
+                  + ". A study run that reads one records the manifest time it read "
+                  "under `live_states` in its `run.json`."]
     return "\n".join(lines) + "\n"
 
 

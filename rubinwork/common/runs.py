@@ -26,7 +26,7 @@ import subprocess
 import sys
 
 __all__ = ["DATA_ROOT_DEFAULT", "data_root", "record_read", "builds_read",
-           "StudyRun", "study_run", "RUN_FILE"]
+           "live_states", "StudyRun", "study_run", "RUN_FILE"]
 
 DATA_ROOT_DEFAULT = "/sdf/group/rubin/u/roodman/LSST/rubin-work"
 """Default data root on S3DF, overridden by ``$RUBINWORK_DATA``."""
@@ -37,6 +37,7 @@ _REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 _LABEL_RE = re.compile(r"[a-z0-9][a-z0-9_]*")
 
 _reads = {}
+_states = {}
 _active = []
 
 
@@ -51,11 +52,11 @@ def data_root():
     return pathlib.Path(os.environ.get("RUBINWORK_DATA", DATA_ROOT_DEFAULT))
 
 
-def record_read(product, variant, build):
+def record_read(product, variant, build, state=None):
     """Note that this process read one product build.
 
     Called by the catalog for every build it resolves. Rewrites the ``run.json`` of
-    any open `StudyRun` when the build is new to it.
+    any open `StudyRun` when the build, or a live build's state, is new to it.
 
     Parameters
     ----------
@@ -65,13 +66,19 @@ def record_read(product, variant, build):
         Variant name.
     build : `str`
         Build name, with ``current`` already resolved.
+    state : `str`, optional
+        For a live build, rewritten in place, the ``created`` time of the manifest
+        read, so the run says which state of the build it saw.
     """
     key = (product, variant, build)
-    if key in _reads:
-        return
+    new = key not in _reads
     _reads[key] = True
-    for run in _active:
-        run.write()
+    if state is not None and state not in _states.setdefault(key, set()):
+        _states[key].add(state)
+        new = True
+    if new:
+        for run in _active:
+            run.write()
 
 
 def builds_read():
@@ -86,6 +93,18 @@ def builds_read():
     for product, variant, build in _reads:
         grouped.setdefault(product, set()).add(f"{variant}@{build}")
     return {p: sorted(v) for p, v in sorted(grouped.items())}
+
+
+def live_states():
+    """The manifest times of the live builds this process read.
+
+    Returns
+    -------
+    states : `dict` [`str`, `list` [`str`]]
+        ``{"product=variant@build": [created, ...]}``, sorted; empty if no live build
+        was read.
+    """
+    return {f"{p}={v}@{b}": sorted(s) for (p, v, b), s in sorted(_states.items())}
 
 
 def _git(*args):
@@ -148,6 +167,7 @@ class StudyRun:
             "git_dirty": self.git_dirty,
             "command": self.command,
             "uses": builds_read(),
+            **({"live_states": live_states()} if _states else {}),
         }
 
     def write(self):
