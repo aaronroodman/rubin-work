@@ -200,7 +200,9 @@ def gather(study_dir, root=None):
     last_md = _git(root, "log", "-1", "--format=%h", "--",
                    str(study_md.relative_to(root))).strip() or None
     commits = _commits(root, directory, after=last_md)
-    runs = [r for r in _runs(directory) if r.name not in text]
+    # Whole-name match: a run whose name begins a longer cited run's name is not cited.
+    runs = [r for r in _runs(directory)
+            if not re.search(rf"(?<![\w-]){re.escape(r.name)}(?![\w-])", text)]
     entries = [UsesEntry(p, *spec.split("@", 1))
                for r in runs for p, specs in r.uses.items() for spec in specs]
     return Gathered(key, True, study.last_log_date(), commits, runs,

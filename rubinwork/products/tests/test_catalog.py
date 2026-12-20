@@ -519,3 +519,12 @@ def test_products_index_is_deterministic(data_root, tmp_path):
 
 def test_products_markdown_empty(data_root):
     assert "Last updated:** never" in catalog.products_markdown()
+
+
+def test_register_refuses_to_rewrite_a_complete_build(data_root):
+    build_dir = catalog.register("fam_tables", "danish_1_2", "20261007")
+    before = (build_dir / "manifest.json").read_text()
+    with pytest.raises(FileExistsError, match="already a complete build"):
+        catalog.register("fam_tables", "danish_1_2", "20261007")
+    assert (build_dir / "manifest.json").read_text() == before
+    catalog.register("fam_tables", "danish_1_2", "20261007", overwrite=True)

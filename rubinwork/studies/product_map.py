@@ -23,6 +23,7 @@ import re
 import warnings
 
 from .core import find_studies, load_study, repo_root
+from .index import _cell
 from .review import _source, _tracked
 
 __all__ = ["scan_readers", "product_map_markdown", "write_map"]
@@ -226,10 +227,6 @@ def scan_readers(root=None):
                 continue
             readers[product].append((kind, owner, rel, sorted(variants)))
     return {p: sorted(v) for p, v in sorted(readers.items())}
-
-
-def _cell(text):
-    return " ".join(str(text or "").split()).replace("|", "\\|")
 
 
 def product_map_markdown(root=None, builds=None, readers=None):

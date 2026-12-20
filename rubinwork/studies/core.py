@@ -298,7 +298,7 @@ def parse_uses(uses):
     ----------
     uses : `dict` or `None`
         ``{product: "variant@build"}``; several builds of one product are
-        comma-separated. A missing ``@build`` means ``current``.
+        comma-separated, or a YAML list. A missing ``@build`` means ``current``.
 
     Returns
     -------
@@ -317,8 +317,10 @@ def parse_uses(uses):
                          f"not {type(uses).__name__}")
     entries = []
     for product, spec in uses.items():
-        for item in str(spec).split(","):
-            item = item.strip()
+        # A YAML list must not go through str(): "['a@1', 'b@2']" splits into junk.
+        items = spec if isinstance(spec, (list, tuple)) else str(spec).split(",")
+        for item in items:
+            item = str(item).strip()
             if not item:
                 continue
             variant, _, build = item.partition("@")

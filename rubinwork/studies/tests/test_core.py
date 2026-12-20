@@ -176,3 +176,9 @@ def test_studies_index_is_deterministic(tmp_path):
     first = (tmp_path / "STUDIES.md").read_text()
     assert index.write_index(tmp_path) is False
     assert (tmp_path / "STUDIES.md").read_text() == first
+
+
+def test_parse_uses_takes_a_yaml_list():
+    meta, _ = studies.parse_front_matter("uses:\n  miw: [a@1, b@2]\n  fam_tables:\n  - x@3\n")
+    entries = studies.parse_uses(meta["uses"])
+    assert [str(e) for e in entries] == ["a@1", "b@2", "x@3"]

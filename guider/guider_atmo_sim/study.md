@@ -6,8 +6,8 @@ question: "Does a phase-screen atmosphere simulation reproduce the guide-star si
 answer: "Partly: over 6 visits of 20260706 the guider centroid-motion size matches on average (median T_motion sim over data 1.31, dimensionless) but per visit ranges 0.33 to 2.41; the motion direction does not match (median angle difference 48 deg over 48 sensor-visits, against 45 deg for no relation), with either ERA5 or weather-station ground wind."
 uses:
   guider_moments: v4@nights/20260706
-  atmo_sim: v2@visits/20260706{00195,00372,00603,00688,00726,00908}
-  atmo_sim_moments: v2@visits/20260706{00195,00372,00603,00688,00726,00908}
+  atmo_sim: v2@visits/2026070600195, v2@visits/2026070600372, v2@visits/2026070600603, v2@visits/2026070600688, v2@visits/2026070600726, v2@visits/2026070600908
+  atmo_sim_moments: v2@visits/2026070600195, v2@visits/2026070600372, v2@visits/2026070600603, v2@visits/2026070600688, v2@visits/2026070600726, v2@visits/2026070600908
 started: 2026-08-06
 ---
 

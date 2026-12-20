@@ -524,7 +524,7 @@ def set_current(product, variant, build):
 
 
 def register(product, variant, build, location=None, config=None, inputs=None,
-             status=COMPLETE):
+             status=COMPLETE, overwrite=False):
     """Register a build that exists outside the product tree, or on disk already.
 
     Used for an external variant -- an official release, a Butler collection -- and
@@ -550,11 +550,19 @@ def register(product, variant, build, location=None, config=None, inputs=None,
         Upstream builds, as ``{product: "variant@build"}``.
     status : `str`, optional
         Manifest ``status``, ``"complete"`` by default.
+    overwrite : `bool`, optional
+        Rewrite the manifest of a build that is already complete. Off by default: a
+        complete build is never edited.
 
     Returns
     -------
     build_dir : `pathlib.Path`
         The registered build directory.
+
+    Raises
+    ------
+    `FileExistsError`
+        If the build is already complete and `overwrite` is not set.
     """
     # Imported here, by full name: this module's own `manifest` function shadows
     # the submodule, and importing it at the top would be circular.
@@ -562,6 +570,9 @@ def register(product, variant, build, location=None, config=None, inputs=None,
     manifest_module = importlib.import_module("rubinwork.products.manifest")
 
     build_dir = products_root() / product / variant / build
+    if not overwrite and is_complete(build_dir):
+        raise FileExistsError(f"{product}/{variant}/{build} is already a complete build; "
+                              "pass overwrite=True to rewrite its manifest")
     build_dir.mkdir(parents=True, exist_ok=True)
     manifest_module.write(
         build_dir, product=product, variant=variant, build=build,

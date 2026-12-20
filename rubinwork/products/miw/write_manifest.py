@@ -164,9 +164,10 @@ def register_external(variant):
         raise KeyError(f"{variant!r} is not an external miw variant; defined: "
                        f"{reader.external_variants()}")
     config = reader.variant_config(variant)
+    # An external build holds only its manifest, so re-registering refreshes it.
     return catalog.register(reader.PRODUCT, variant, EXTERNAL_BUILD,
                             location=config["location"],
-                            config=dict(config, variant=variant))
+                            config=dict(config, variant=variant), overwrite=True)
 
 
 def main(argv=None):

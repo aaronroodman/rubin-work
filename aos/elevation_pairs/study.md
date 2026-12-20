@@ -8,7 +8,7 @@ uses:
   bounce_aba: d13-batoid-22_12@20261121, d14s-batoid-22_12@20261206, d14s-cwfs-22_12@20261213
   cwfs_science: d13-blitz_rso1071@20261026, d14-sparse_rso1224@20261202
   fitted_smatrix: sparse_with22@20261114
-  value_added: v1@20261118, v1@20261204, v1@snapshots/20261206
+  value_added: v1@snapshots/20261118, v1@snapshots/20261204, v1@snapshots/20261206
 started: 2026-10-29
 ---
 

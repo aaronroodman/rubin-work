@@ -5,7 +5,7 @@ status: active
 question: Do the ConsDB per-CCD PSF moments, rotated to Az/El, reproduce the RubinTV psf_shape_azel whiskers, and do the ConsDB sonic-anemometer values agree with the raw EFD?
 answer: 'Yes to both (e1, e2). RubinTV coma and trefoil are drawn in the pixel frame, not Az/El (coma axes match pixel-frame ConsDB coma to 5-20 deg median on 4 visits, 32-58 deg if rotated). ConsDB per-CCD moments rotated to Az/El match the RubinTV whiskers on 4 visits (rotator -45.7 to +50.9 deg), with |e| quartiles within 0.004 of RubinTV and a WCS check within 0.0038. The AOS OCS is Az/El mirrored in elevation (e2_ocs = -e2_azel). Raw-EFD sonic means equal ConsDB to 0.0000 m/s (median, 2 nights).'
 uses:
-  value_added: v1@20261025b
+  value_added: v1@snapshots/20261025b
 started: 2026-11-04
 ---
 
