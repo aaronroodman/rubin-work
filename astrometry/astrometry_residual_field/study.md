@@ -27,6 +27,14 @@ on a per-CCD grid, for one visit and stacked over a night's in-focus visits.
 
 ## Log
 
+### 2026-12-20 — moved in astrometry_consdb_study.ipynb
+
+Copied `notebooks/astrometry_consdb_study.ipynb` in from
+`~/notebooks/Commissioning/WCS/astrometry_consdb_study.ipynb` (record only, not
+converted). Per-CCD ConsDB `astrom_offset`/`pixel_scale` medians vs EFD telemetry,
+Jun-Jul 2025, exploratory, no conclusion recorded. Resembles this study's per-CCD
+residual-field approach; its query is a candidate follow-up if this study resumes.
+
 ### 2026-08-14 — backfilled from docs and history
 
 Backfilled 2026-10-18 from the notebook's own description and its commits (`db09ac5` to
