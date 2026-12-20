@@ -436,6 +436,71 @@ def plot_rotator(pdf, p1):
     plt.close(fig)
 
 
+ELEV_PANELS = (('T a00', 'pf_t_a00', 'arcsec^2'),
+               ('Teps a00 e1 (+Az / -El)', 'pf_teps_a00_re', 'arcsec^2'),
+               ('eps a00 e1 (+Az / -El)', 'pf_eps_a00_re', 'dimensionless'),
+               ('eps a00 e2 (diagonal)', 'pf_eps_a00_im', 'dimensionless'))
+
+
+def plot_elevation(pdf, d):
+    """psf_field a00 terms against elevation: heat maps with Huber line, then per band."""
+    el = d['altitude_deg'].to_numpy(float)
+    rows = []
+    fig, axes = plt.subplots(2, 2, figsize=(11, 8.5))
+    for ax, (lab, col, u) in zip(axes.flat, ELEV_PANELS):
+        y = d[col].to_numpy(float)
+        ok = np.isfinite(y) & np.isfinite(el)
+        yl = np.percentile(y[ok], [0.5, 99.5])
+        ax.hist2d(el[ok], y[ok], bins=[70, 70], range=[[15, 90], yl], cmap='Greys',
+                  norm=matplotlib.colors.LogNorm())
+        e = np.arange(15, 91, 5)
+        k = np.digitize(el[ok], e)
+        med = [np.median(y[ok][k == b]) if (k == b).sum() > 50 else np.nan
+               for b in range(1, len(e))]
+        ax.plot(0.5 * (e[1:] + e[:-1]), med, 'ro-', ms=3, lw=1.5, label='median per 5 deg')
+        p, _ = real_huber(y[ok], np.column_stack([el[ok], np.ones(ok.sum())]))
+        xx = np.array([15, 90])
+        ax.plot(xx, p[0] * xx + p[1], 'c--', lw=1.5,
+                label=f'Huber: {p[0]:+.2e} [{u}/deg]')
+        r, rho = stats.pearsonr(el[ok], y[ok])[0], stats.spearmanr(el[ok], y[ok])[0]
+        rows.append(dict(quantity=lab, units=u, n=int(ok.sum()), slope_per_deg=p[0],
+                         at_30deg=p[0] * 30 + p[1], at_80deg=p[0] * 80 + p[1], r=r, rho=rho))
+        ax.axhline(0, color='k', lw=0.5)
+        ax.set_title(f'{lab}: r={r:.2f}, rho={rho:.2f}, n={ok.sum()}', fontsize=9)
+        ax.set_xlabel('elevation [deg]')
+        ax.set_ylabel(f'[{u}]')
+        ax.legend(fontsize=7, loc='best')
+    fig.suptitle('psf_field a00 (Az/El) against elevation, all bands: '
+                 'heat map (log counts), median per bin, Huber line')
+    fig.tight_layout(rect=(0, 0, 1, 0.96))
+    pdf.savefig(fig)
+    plt.close(fig)
+
+    fig, axes = plt.subplots(2, 2, figsize=(11, 8.5))
+    e = np.arange(20, 91, 5)
+    for ax, (lab, col, u) in zip(axes.flat, ELEV_PANELS):
+        y = d[col].to_numpy(float)
+        for b in BANDS:
+            m = (d['band'] == b).to_numpy() & np.isfinite(y) & np.isfinite(el)
+            if m.sum() < 500:
+                continue
+            k = np.digitize(el[m], e)
+            med = [np.median(y[m][k == i]) if (k == i).sum() > 30 else np.nan
+                   for i in range(1, len(e))]
+            rho = stats.spearmanr(el[m], y[m])[0]
+            ax.plot(0.5 * (e[1:] + e[:-1]), med, 'o-', ms=3, label=f'{b} rho={rho:.2f}')
+        ax.axhline(0, color='k', lw=0.5)
+        ax.set_title(f'{lab}: median per 5 deg bin, per band', fontsize=9)
+        ax.set_xlabel('elevation [deg]')
+        ax.set_ylabel(f'[{u}]')
+        ax.legend(fontsize=7, ncol=2)
+    fig.suptitle('psf_field a00 (Az/El) against elevation, per band')
+    fig.tight_layout(rect=(0, 0, 1, 0.96))
+    pdf.savefig(fig)
+    plt.close(fig)
+    return pd.DataFrame(rows)
+
+
 def plot_tanz(pdf, d, ycorr_all):
     tanz = np.tan(np.deg2rad(90 - d['altitude_deg'].to_numpy(float)))
     names = ['t_a00', 'teps_a00', 'teps_a20', 'coma_a00', 'kurt_a00', 'tref_a00']
@@ -655,6 +720,21 @@ def write_pdf(run, d, p1, p2, p3, p3c, p4s, p4f, budget, feats_by_src, ycorr_all
                   'frac_power_B'],
             [(9, ''), (5, '.0f'), (5, '.0f'), (6, ''), (9, '.4f'), (11, '.0f'), (9, '.4f'),
              (11, '.0f'), (12, '.3f')]), size=7)
+
+        text_page(pdf, 'Ellipticity, anisotropy and size against elevation', [
+            'psf_field a00 terms in Az/El (+x azimuth, +y elevation): e1 > 0 is a PSF',
+            'stretched along azimuth, e1 < 0 along elevation (altitude), e2 the 45 deg',
+            'diagonal. T a00 [arcsec^2] is the size, Teps a00 [arcsec^2] the anisotropy,',
+            'eps a00 = about Teps/T (dimensionless). Huber line in elevation [deg];',
+            'r Pearson, rho Spearman, over all exposures, then median curves per band.'])
+        el_tab = plot_elevation(pdf, d)
+        el_tab.to_csv(run.path / 'elevation.csv', index=False)
+        text_page(pdf, 'Elevation fits', table_lines(
+            el_tab, ['quantity', 'units', 'n', 'slope_per_deg', 'at_30deg', 'at_80deg', 'r',
+                     'rho'],
+            [(24, ''), (13, ''), (7, ''), (13, '.3e'), (9, '.4f'), (9, '.4f'), (6, '.2f'),
+             (6, '.2f')]) + ['', 'slope_per_deg in units per deg; at_30deg, at_80deg: the '
+                             'Huber line at elevation 30 and 80 deg, in units.'])
 
         text_page(pdf, 'Part 2: telescope-fixed part against tan z', [
             'The global camera-fixed term is removed; y = A0 + A1 tan z per band (Huber).',

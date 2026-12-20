@@ -74,6 +74,12 @@ Commits ecb0b2c and this one.
   0.000, y −0.034 and +0.028. ρ against elevation per band: u 0.47, g 0.45, r 0.24,
   i 0.24, z 0.25, y 0.28. The r to y trend (−0.03 to −0.06 at low elevation) is larger
   than DCR alone would suggest; not resolved here.
+- **ε itself, not only Tε, follows elevation** (`analyze.py` elevation pages in
+  `output/20261220_drivers/psf_field_drivers.pdf`, `elevation.csv`). Huber lines over all
+  143,067 exposures: ε a00 e1 −0.071 at elevation 30 deg to −0.004 at 80 deg
+  (dimensionless; r 0.16, ρ 0.22); ε a00 e2 −0.002 to +0.011 (ρ 0.06); Tε a00 e1
+  −0.039 to +0.003 arcsec² (ρ 0.28); T a00 0.62 to 0.35 arcsec² (ρ −0.25). Per band ρ of
+  ε e1: u 0.43, g 0.40, r 0.22, i 0.15, z 0.24, y 0.28; g reaches −0.16 at 25–35 deg.
 - **Higher order:** e4 a00 Az/El 1 ρ −0.32 and trefoil a00 Az/El 2 ρ −0.32 against
   elevation; T a00 −0.25 (larger PSF at low elevation).
 - **Azimuth and angle into the wind** remove at most 7% of the power of any of these
