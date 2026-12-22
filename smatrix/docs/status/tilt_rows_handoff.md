@@ -1,6 +1,6 @@
 # Handoff: Z2/Z3 (image-position) rows and the astrometric state study
 
-> **Status:** current · **Last updated:** 2026-12-22 (trace done, rows analysed) · **Kind:** working state (handoff)
+> **Status:** current · **Last updated:** 2026-12-22 (Danish-shift test done) · **Kind:** working state (handoff)
 
 Plan approved by Aaron 2026-12-22. Studies: `smatrix/tilt_rows` (steps 1-2),
 `aos/astro_state` (step 3). Rows are G-tilt (ray centroid) by default; Z-tilt and the
@@ -20,9 +20,12 @@ new variants will be `*_astro` with pupil rows j = 2, 3 filled.
 
 ## Running
 
-- Nothing. Trace job 50576850 finished, all 50 tasks (14-23 min, 0.72 GB each). Output
-  `studies/smatrix/tilt_rows/20261222_trace/dof_NN.npz`; analysis run `20261222_rows`
-  (`rows.npz`, `tilt_rows.pdf`) by `analyze_rows.py` (`77593b6`).
+- Nothing. Trace 50576850 and Danish-shift job 50585683 both finished in every task.
+  Trace output `tilt_rows/20261222_trace`, analysis `tilt_rows/20261222_rows`
+  (`77593b6`). Danish-shift output `sparse_fit/20261222_refit_shift` (`refit_shift.py`,
+  `5dd9953`), analysis `sparse_fit/20261222_shift_analysis` (`analyze_shift.py`,
+  `62fab5a`).
+- Aaron chose Z-tilt for rows j = 2, 3 (2026-12-22), before the Danish-shift result.
 
 ## Results so far
 
@@ -53,6 +56,22 @@ new variants will be `*_astro` with pupil rows j = 2, 3 filled.
   0.2%); bending modes up to 0.2 µm per step.
 - **Dense against sparse**: the traced positions do not depend on the fit set. A fit-set
   dependence can enter only through Danish's fitted shift; that is the Danish-shift test.
+- **Danish-shift test** (228 configurations, k = ±1, Danish position = chief + 50 µm per
+  arcsec × fitted shift; median over FAM configurations of |difference| per scan step):
+  - hexapods: dense21 follows Z-tilt to 0.07-0.09 µm of image (steps move the image 0.1-871
+    µm); prod to 0.05-0.95 µm (M2 dx worst). dense21 against prod up to 1.0 µm.
+    CWFS corners: dense21 0.3-0.6 µm, prod 0.1-0.9 µm.
+  - bending modes: Danish follows neither Z-tilt nor G-tilt where the mode carries
+    high-order or coma terms: 2-4 µm per step for M1M3 B6/B7/B15/B16/B20 and M2 B6/B7,
+    11-17 µm for M2 B19/B20 (G-tilt 0.2 µm there); fit-set dependent (dense21 against prod
+    up to 6 µm). The shift absorbs what the fitted Zernikes do not model.
+  - sign: stamp rolled +1 column gives dx +0.400 arcsec, +1 row dy +0.400 arcsec. Danish's
+    nominal position is (−10, −10) µm from the chief ray (half a binned pixel), constant.
+- **Corner points**: the 2026-11-10 scan traced its 152 corner points in DVCS (x, y swapped
+  against CCS); fixed in the code 2026-11-20 (`f919e4c`) but the scan was not rerun. Trace and
+  Danish-shift test use the same swapped points, so they are consistent; FAM rows are not
+  affected. `rubinwork.smatrix.scan_points.configs(corner_frame="dvcs")` reproduces them
+  (`0ffecdc`).
 - Danish fit shift sign (blitz `fit_dx`, `fit_dy`): +CCS x, +CCS y, no swap. Huber slope
   against the stamp light centroid +0.84 ± 0.01 and +0.81 ± 0.01 arcsec/arcsec, Spearman
   rho +0.76, cross terms −0.04 to 0.00 (1,419 donuts, 20260713). Measured donut position =
@@ -76,12 +95,12 @@ new variants will be `*_astro` with pupil rows j = 2, 3 filled.
 
 ## Next concrete actions
 
-1. Aaron to choose the row definition for `*_astro`: Z-tilt rows j = 2, 3 (consistent with
-   the Zernike basis; G-tilt then from the coma rows by g_j) or G-tilt rows.
-2. Danish-shift test on a subset (needs batch; ask): which measure Danish's fitted shift
-   follows (expected Z-tilt, since its model already carries the coma), and whether it
-   changes between dense21 and prod.
-3. Build `fitted_smatrix *_astro` variants; then `aos/astro_state` 3a-3c.
+1. Aaron to decide, given the Danish-shift result, whether the `*_astro` rows j = 2, 3 are
+   Z-tilt (his choice before the test) or the fitted Danish-shift response per fit set
+   (like rows j ≥ 4, which are fitted responses). The latter needs a full-FAM refit-shift
+   batch (ask first).
+2. Build `fitted_smatrix *_astro` variants; then `aos/astro_state` 3a-3c.
+3. Later (todo 14): sub-pixel astrometric effects on the joint DOF recovery.
 
 ## Tried and rejected
 
@@ -90,6 +109,8 @@ new variants will be `*_astro` with pupil rows j = 2, 3 filled.
 - Per-point DOF steps in the trace: one telescope build per point, out of memory.
 - Several array tasks calling `study_run` at once: race on `run.json.tmp`.
 - Caching the seeing-blurred template of every field point: out of memory at 4 GB.
+- `pos[:, :, None, 0]` to broadcast the chief ray over fit sets: k and fit-set axes
+  both have length 3, so numpy lined up the wrong axes silently.
 - Z2 calibration from an OPD screen used as the batoid Zernike sign: opposite sign.
 - Linearity as a ratio to the per-point slope: blows up where a bending-mode slope is
   near zero; reported in µm instead.
