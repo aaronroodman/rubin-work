@@ -43,7 +43,6 @@ import pyarrow.parquet as pq
 from rubinwork.common.utils import nmad, robust_fit  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))          # same-study siblings
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'code'))      # aos/code (flat shared modules)
 
 CORNERS = ['R00_SW0', 'R04_SW0', 'R40_SW0', 'R44_SW0']
 FP_RADIUS = 1.75

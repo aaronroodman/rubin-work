@@ -11,24 +11,18 @@ What follows is only the things that are easy to get wrong.
 ## Code layout
 
 Each study is a directory `aos/<study>/` with `study.md`, `code/` and `notebooks/`; the
-Studies table in `README.md` is generated from the `study.md` files. What remains in `code/`
-is the shared modules below. The shims at moved paths were removed on 2026-10-24; import
-from `rubinwork` only.
+Studies table in `README.md` is generated from the `study.md` files. The shims at moved
+paths were removed on 2026-10-24; import from `rubinwork` only.
 
 The focus-from-temperature work is **not here**: it lives in the top-level `thermal_focus/`
 topic, which reads the value-added database rather than `aos/` output.
-
-Four modules stay **flat at `code/`**, used by more than one study:
-
-| module | why |
-|---|---|
-| `aos_fwhm.py`, `dz_plotting.py`, `psf_maps_lib.py` | used by more than one study |
-| `test_m1m3.py` | manual EFD probe, no study of its own |
 
 Where moved code went, for reading old notes:
 
 | old path | now |
 |---|---|
+| `code/aos_fwhm.py`, `code/dz_plotting.py`, `code/psf_maps_lib.py` | `rubinwork.aos_fwhm`, `rubinwork.dz_plotting`, `rubinwork.psf_maps_lib` |
+| `code/test_open_loop.py` | `rubinwork/tests/test_open_loop.py` |
 | `code/aos_state.py`, `code/open_loop.py` | `rubinwork.aos_state`, `rubinwork.open_loop` |
 | `code/output_paths.py` | `rubinwork.common.output_paths` |
 | `code/fam_selection.py` | `correlations/code/` |
@@ -89,8 +83,8 @@ failure mode.
 ## The library lives outside this repo
 
 The core measured-intrinsic library and its runners are in the LSST-TS package
-**`ts_intrinsic_wavefront`** (`lsst.ts.intrinsic.wavefront`), not in `aos/code/`.
-`aos/code/` holds only analysis, WFS, and study scripts. The Snakefile imports the
+**`ts_intrinsic_wavefront`** (`lsst.ts.intrinsic.wavefront`), not in this repo. The
+studies here hold only analysis, WFS, and study scripts. The Snakefile imports the
 package and calls its built `bin/` runners via `$TS_INTRINSIC_WAVEFRONT_DIR`.
 
 Consequence for editing: a fix to build/fit/split *logic* usually belongs in the
@@ -100,7 +94,7 @@ package, `scons` must be re-run — it generates the gitignored `version.py` and
 `No module named 'lsst.ts.intrinsic.wavefront.version'`.
 
 ### `common` is ambiguous in this directory — read the import
-In `aos/code/`, `common` almost always means the **external package's** submodule:
+In `aos/` study code, `common` almost always means the **external package's** submodule:
 
 ```python
 from lsst.ts.intrinsic.wavefront.common.zernike_names import NOLL_NAMES

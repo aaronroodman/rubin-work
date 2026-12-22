@@ -148,7 +148,7 @@ results note.
 
 Every FWHM in this study is a **differential** quantity in arcsec — the FWHM contribution of
 the *change* in optical state between the two legs of a bounce. It is not the FWHM of any
-image. The chain, per (night, leg), from `bounce_lib.paired_delta` into `aos/code/aos_fwhm.py`:
+image. The chain, per (night, leg), from `bounce_lib.paired_delta` into `rubinwork/aos_fwhm.py`:
 
 1. **Paired Δ wavefront.** For each time-ordered (ref, comp) visit pair, Δ = comp − ref on
    every double-Zernike (DZ) coefficient; the median over the leg's pairs gives `dW`, a vector

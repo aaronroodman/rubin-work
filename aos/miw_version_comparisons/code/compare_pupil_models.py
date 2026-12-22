@@ -50,7 +50,6 @@ import sys
 import numpy as np
 import pandas as pd
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / 'code'))  # aos/code (flat shared modules)
 
 from rubinwork.common.utils import nmad  # noqa: E402
 from rubinwork.products.miw import JS_DEFAULT  # noqa: E402
@@ -127,7 +126,7 @@ def fwhm_per_point(Z, js):
     """
     from lsst.ts.wep.utils import convertZernikesToPsfWidth
 
-    from aos_fwhm import zj_to_fwhm
+    from rubinwork.aos_fwhm import zj_to_fwhm
     return zj_to_fwhm(np.asarray(Z, float), list(js), convertZernikesToPsfWidth)
 
 

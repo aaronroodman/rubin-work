@@ -297,13 +297,7 @@ def cwfs_fwhm(zk_residual, conv, reduce=np.nanmedian, zk_noll=None):
     PSF width and not the seeing floor — it is the AOS wavefront contribution alone, which
     adds in quadrature on top of the delivered image quality.
     """
-    # aos_fwhm is still a flat aos/code/ module, not part of the package.
-    import sys
-    from pathlib import Path
-    code = Path(__file__).resolve().parents[1] / 'aos' / 'code'
-    if str(code) not in sys.path:
-        sys.path.insert(0, str(code))
-    import aos_fwhm
+    from rubinwork import aos_fwhm
     z = np.atleast_2d(np.asarray(zk_residual, dtype=float))
     zk_noll = list(aos_state.ZK_NOLL if zk_noll is None else zk_noll)
     n_z = len(zk_noll)
@@ -350,7 +344,7 @@ def check_olr_identity(zk_olr_deviation, zk_olr_opd, zk_intrinsic, atol=1e-9):
     cancels from both sides, so the identity holds whether the Trim wavefront is added or
     subtracted. It catches corner-ordering, Zernike-selection and shape errors. The sign
     is fixed by the argument in the module docstring and guarded by the round-trip test in
-    ``aos/code/test_open_loop.py``.
+    ``rubinwork/tests/test_open_loop.py``.
     """
     lhs = np.asarray(zk_olr_deviation, dtype=float)
     rhs = np.asarray(zk_olr_opd, dtype=float) - np.asarray(zk_intrinsic, dtype=float)

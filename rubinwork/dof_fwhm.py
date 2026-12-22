@@ -1,6 +1,6 @@
 """AOS FWHM of a DOF vector: its wavefront through the sensitivity matrix, as a PSF FWHM.
 
-The metric is `aos/code/aos_fwhm.py` (via `rubinwork.bounce.analysis._aos_fwhm`): the
+The metric is `rubinwork.aos_fwhm` (via `rubinwork.bounce.analysis._aos_fwhm`): the
 Double Zernike (DZ) wavefront a DOF offset makes, evaluated on a focal-plane grid, each
 pupil Zernike converted to a PSF width (ts_wep ``convertZernikesToPsfWidth``) and summed in
 quadrature, then the median over the grid. It is an added blur, combining in quadrature

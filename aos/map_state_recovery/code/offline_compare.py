@@ -5,7 +5,7 @@ MIW build's ``dz_fits``, and every method is solved on them: truncation (50/34, 
 RBR (50/50, 22/22), MAP and GLS without a prior (50 and 22 DoF). MAP uses the fitted
 S-matrix, the OGK second-difference noise covariance (OCS) scaled per night, and a
 zero-mean prior of width c x range. Each is scored by the AOS FWHM of its residual
-(``aos/code/aos_fwhm.py``), the DoF out of range and the residual chi2. Writes ``offline_compare.pdf``,
+(`rubinwork.aos_fwhm`), the DoF out of range and the residual chi2. Writes ``offline_compare.pdf``,
 ``states.parquet`` and ``scales.json`` into the run directory.
 
 Usage::
@@ -29,8 +29,7 @@ from scipy.stats import chi2 as chi2_dist  # noqa: E402
 import sys  # noqa: E402
 import pathlib  # noqa: E402
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "code"))  # aos/code
-import aos_fwhm as afw  # noqa: E402
+from rubinwork import aos_fwhm as afw  # noqa: E402
 
 from rubinwork import map_state as ms  # noqa: E402
 from rubinwork.common import study_run  # noqa: E402

@@ -14,7 +14,7 @@ by pointing bins of `bin_deg` (default 1 deg) in (elevation, rotator, azimuth).
 So a T614 block (12 triplets, one pointing) -> one coadd; a T720/T724 bounce
 block -> one coadd per elevation/rotator value (the two values never combine).
 
-Reuses: aos/code/dz_plotting (block detection helper), the MIW sidecar
+Reuses: rubinwork.dz_plotting (block detection helper), the MIW sidecar
 (row-aligned to donuts.parquet), and the scipy binned_statistic_2d + imshow
 RdBu_r map pattern from dz_plotting.plot_zernike_trio.
 """

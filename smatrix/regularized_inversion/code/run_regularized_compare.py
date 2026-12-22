@@ -52,16 +52,13 @@ from astropy.table import QTable
 
 _HERE = Path(__file__).resolve()
 sys.path.insert(0, str(_HERE.parent))                 # same-study siblings
-# aos_fwhm is still a flat module in the aos topic.
-_AOS = _HERE.parents[3] / 'aos' / 'code'
-sys.path.insert(0, str(_AOS))
 
 from rubinwork.smatrix import regularized_inversion as RI            # noqa: E402
 # The bounce leg definitions and the pairing are a library, so this study reuses
 # them rather than restating the legs, and the Δ scored here is byte-identical to
 # the Δ in the committed bounce products.
 from rubinwork.bounce import legs as bl                               # noqa: E402
-import aos_fwhm as afw                                                # noqa: E402
+from rubinwork import aos_fwhm as afw                                 # noqa: E402
 from lsst.ts.intrinsic.wavefront import mi_config as mc               # noqa: E402
 from lsst.ts.intrinsic.wavefront.ofc_svd import (                     # noqa: E402
     build_ofc_svd, dz_table_to_W, LABELS_50DOF, DOF_UNITS_50)

@@ -1,7 +1,7 @@
 """Tests for `open_loop` and `aos_state.CornerSvdShim`.
 
-Run with ``python aos/code/test_open_loop.py`` (or under pytest) in the LSST stack
-environment; needs ``lsst.ts.ofc`` and ``$TS_CONFIG_MTTCS_DIR``.
+Run with ``pytest rubinwork/tests/test_open_loop.py`` (or ``python`` on the file) in the
+LSST stack environment; needs ``lsst.ts.ofc`` and ``$TS_CONFIG_MTTCS_DIR``.
 
 The sign tests are the point of this file. The OLR sign cannot be checked by
 ``run_olr.py``'s identity ``olr_deviation == olr_opd - intrinsic``, which holds for either
@@ -9,14 +9,12 @@ sign because the intrinsic cancels, so it is pinned here instead by a round trip
 known Trim through the forward operator, and check that the open-loop wavefront removes it
 rather than doubling it.
 """
-import pathlib
 import sys
 
 import numpy as np
+import pytest
 
-_HERE = pathlib.Path(__file__).resolve().parent
-_ROOT = _HERE.parents[1]
-sys.path.insert(0, str(_HERE))
+pytest.importorskip('lsst.ts.ofc')
 
 from rubinwork import aos_state          # noqa: E402
 from rubinwork import open_loop          # noqa: E402

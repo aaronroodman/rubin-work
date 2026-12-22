@@ -183,7 +183,7 @@ to all v-modes.
   added columns are the only change.
 - Truncated recovery through `CornerSvdShim` reproduces `aos_state.recover_optical_state` to
   **0.000e+00** µm of wavefront, so the RBR and truncated DOF live in one basis.
-- `aos/code/test_open_loop.py` — 10 tests, including the round trip that pins the OLR sign,
+- `rubinwork/tests/test_open_loop.py` — 10 tests, including the round trip that pins the OLR sign,
   which the carried-over `olr_deviation == olr_opd − intrinsic` identity cannot catch.
 - `value_added/code/test_build_optical_state.py` — 4 tests covering nights with no corner
   wavefront, which crashed four shards per variant on the first full-span run.

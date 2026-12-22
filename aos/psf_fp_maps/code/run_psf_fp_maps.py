@@ -28,11 +28,10 @@ import numpy as np
 os.environ.setdefault('NUMEXPR_MAX_THREADS', '8')   # silence galsim/numexpr thread warning
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))          # same-study siblings
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'code'))      # aos/code (flat shared modules)
 from rubinwork.common import study_run  # noqa: E402
 from rubinwork.common.psf_render import (   # noqa: E402  GalSim render + HSM
     ATM_FWHM, LAM_NM, build_psf_tools, render_measure, optics_fwhm)
-from psf_maps_lib import (   # noqa: E402  shared with the closed_loop study
+from rubinwork.psf_maps_lib import (   # noqa: E402  shared with the closed_loop study
     FP_RADIUS, sample_science_stars, miw_zernikes, measure_zk, psf_page,
     fwhm_optics_hist, build_svd, residual_W, eval_dz_field,
     mimic_corner_matrix, residual_W_mimic, mimic_measurements,

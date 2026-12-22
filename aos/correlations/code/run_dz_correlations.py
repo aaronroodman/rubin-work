@@ -46,11 +46,10 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))          # same-study siblings
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'code'))      # aos/code (flat shared modules)
 
 from lsst.ts.intrinsic.wavefront import mi_config as mc
 from fam_selection import dz_coeff_columns, fam_quality_selection  # noqa: E402
-import dz_plotting as dzp
+from rubinwork import dz_plotting as dzp
 
 try:
     from lsst.ts.intrinsic.wavefront.common.zernike_names import FOCAL_NAMES, PUPIL_NAMES

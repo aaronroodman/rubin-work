@@ -32,10 +32,8 @@ def mode_name(d):
 
 
 def main():
-    import sys
     out = study_run("aos/dlut_fit_method", "mode_iq").path
-    sys.path.insert(0, str(repo_root() / "aos" / "code"))
-    import aos_fwhm as afw
+    from rubinwork import aos_fwhm as afw
     from lsst.ts.intrinsic.wavefront.ofc_svd import build_ofc_svd
     from lsst.ts.wep.utils import convertZernikesToPsfWidth as conv
 

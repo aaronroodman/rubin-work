@@ -29,10 +29,9 @@ import sys
 import numpy as np
 import pandas as pd
 
-# the shared ConsDB client from common/, and the corner-Zernike reader from aos/code
+# the shared ConsDB client from common/
 _HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(_HERE, '..', '..'))                    # repo root
-sys.path.insert(0, os.path.join(_HERE, '..', '..', 'aos', 'code'))
 from rubinwork.common.telemetry_clients import make_consdb_client       # noqa: E402
 from rubinwork.aos_state import fetch_corner_zernikes_consdb, ZK_NOLL   # noqa: E402
 from rubinwork.optatmo import frames                                                 # noqa: E402

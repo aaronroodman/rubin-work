@@ -117,24 +117,10 @@ def _aos_fwhm():
     Returns
     -------
     mod : `module`
-        ``aos/code/aos_fwhm.py``.
-
-    Notes
-    -----
-    A cross-topic reach into `aos/code/`, done by path insert because the topic
-    directories are not a package.  `aos_fwhm` is the one definition of the
-    correctable-FWHM metric in this repository — `rubinwork.open_loop` reaches it
-    the same way, and `rubinwork.smatrix.regularized_inversion` documents against
-    it — so a copy here would be a second definition free to drift.  It is a
-    library by the plan's section 2 rules and should move into `rubinwork/` when
-    the flat `aos/code/` modules do.
+        `rubinwork.aos_fwhm`, the one definition of the correctable-FWHM metric in
+        this repository.
     """
-    import sys
-    from pathlib import Path
-    code = Path(__file__).resolve().parents[2] / 'aos' / 'code'
-    if str(code) not in sys.path:
-        sys.path.insert(0, str(code))
-    import aos_fwhm
+    from rubinwork import aos_fwhm
     return aos_fwhm
 
 

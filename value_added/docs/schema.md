@@ -373,7 +373,7 @@ The PSF FWHM contribution [arcsec] of the residual wavefront this scheme's corre
 **medianed over the four corner wavefront sensors**. It describes the deviation-recovered arm.
 
 This is **not** comparable with any image-quality number produced through
-`aos/code/aos_fwhm.py` (`fp_fwhm`), which evaluates a Double Zernike field on a focal-plane
+`rubinwork/aos_fwhm.py` (`fp_fwhm`), which evaluates a Double Zernike field on a focal-plane
 grid out to 1.75 deg and medians over *that grid*. The ts_wep `convertZernikesToPsfWidth`
 conversion is shared; the evaluation domain is not. The corner domain is used here because
 this work is corner-sensor-only with no Full Array Mode, and four field points do not

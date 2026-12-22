@@ -772,7 +772,7 @@ comparison, legacy against v1000, with the scheme held fixed.
 | how far the current build's states sit outside the allowed range | [aos/miw_compare_rbr/code/check_dof_ranges.py](../../aos/miw_compare_rbr/code/check_dof_ranges.py) |
 | the RBR solver | [smatrix/code/regularized_inversion.py](../../smatrix/code/regularized_inversion.py), `dof_range_vector` and `invert_range_penalty` |
 | the AOS-side RBR wrappers | `aos/bounce/code/bounce_lib.py`, `rbr_module`, `rbr_dof_per_pair`, `rbr_deltas` |
-| residual wavefront to FWHM | [aos/code/aos_fwhm.py](../../aos/code/aos_fwhm.py), `residual_dW`, `zj_to_fwhm`, `fp_fwhm` |
+| residual wavefront to FWHM | [rubinwork/aos_fwhm.py](../../rubinwork/aos_fwhm.py), `residual_dW`, `zj_to_fwhm`, `fp_fwhm` |
 | v-mode engine and DOF sets | `aos/code/aos_state.py`, `make_state_estimator`, `vmodes_from_dofs`, `recover_optical_state`, `DOF_SETS`, `N_MODES` |
 | the equation-level residual derivation | `aos/docs/miw_coadd_equations.md`, section 4 |
 

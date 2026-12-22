@@ -187,7 +187,7 @@ it, not reviewed cold: `aos/intra_extra`, `aos/cwfs_lut`, `aos/miw_compare_rbr`,
 `guider/*` (four active), `smatrix/sparse_fit`, `smatrix/regularized_inversion`,
 `blocks/image_quality_trending`. The C2 warm-up item belongs here:
 `aos/cwfs/code/run_wfs_dof_compare.py` reimplements `zj_to_fwhm` and `fp_grid`
-(`aos/code/aos_fwhm.py`) and `corner_matrix_at` (`aos/code/psf_maps_lib.py`).
+(`rubinwork/aos_fwhm.py`) and `corner_matrix_at` (`rubinwork/psf_maps_lib.py`).
 
 **Not reviewed:** done, parked and dropped studies, unless they are rerun. The 82 files
 (count) `/review` lists as covered by no study are mostly tooling; review one when it is

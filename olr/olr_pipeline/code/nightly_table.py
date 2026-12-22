@@ -17,7 +17,6 @@ Requires the LSST Science Pipelines / summit stack; runs on the Summit RSP.
 """
 
 import os
-import sys
 import logging
 import warnings
 
@@ -27,10 +26,6 @@ import galsim
 import numpy as np
 import pandas as pd
 
-# Shared AOS state helpers (geom v-modes, per-corner Zernikes) live in
-# aos/code/aos_state.py; add it to the path (olr/code -> ../../aos/code).
-_CODE_DIR = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(_CODE_DIR, "..", "..", "..", "aos", "code"))
 from rubinwork import aos_state
 
 pd.set_option("future.no_silent_downcasting", True)

@@ -56,8 +56,6 @@ import sys
 import numpy as np
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))       # this study
-_AOS = pathlib.Path(__file__).resolve().parents[3] / 'aos' / 'code'
-sys.path.insert(0, str(_AOS))              # aos_fwhm
 
 from rubinwork.smatrix import regularized_inversion as ri   # noqa: E402
 from rubinwork.smatrix.regularized_inversion import invert_oic, oic_authority   # noqa: E402
@@ -224,7 +222,7 @@ def report_rho_scan(tab, W, svd, ranges, authority, cfg, k_list, pupil_j,
         `fwhm_arcsec`, and one retention column per `SCAN_GROUPS` group
         (dimensionless).
     """
-    import aos_fwhm as _afw
+    from rubinwork import aos_fwhm as _afw
     from rubinwork.bounce import legs as _bl
     from lsst.ts.wep.utils import convertZernikesToPsfWidth as _conv
 

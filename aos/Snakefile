@@ -780,7 +780,7 @@ rule dz_correlations:
     input:
         fits   = lambda w: f"{miw_dir_for(w.d)}/fits.parquet",
         script = "correlations/code/run_dz_correlations.py",
-        lib    = "code/dz_plotting.py",
+        lib    = "../rubinwork/dz_plotting.py",
         ofc    = f"{WF_LIB}/ofc_svd.py",
     output:
         pdf    = "correlations/output/{d}/dz_correlations.pdf",

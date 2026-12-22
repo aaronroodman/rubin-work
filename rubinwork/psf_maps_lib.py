@@ -4,14 +4,12 @@ Used by the `psf` study (`run_psf_fp_maps.py`, PSF from a given optical state) a
 `closed_loop` study (`run_closed_loop.py`, AOS closed-loop simulation), which need the
 same star sampling, wavefront evaluation, GalSim rendering and page layout.
 
-The GalSim render/measure primitives themselves are in `common/psf_render.py` — nothing
+The GalSim render/measure primitives themselves are in `rubinwork.common.psf_render` — nothing
 in those is AOS-specific. This module holds the parts that are: the MIW wavefront
 lookup, the Double Zernike (DZ) residual evaluation, and the corner-recovery matrices.
 """
 
 import os
-import sys
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -19,9 +17,7 @@ import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))          # aos/code
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))      # repo root -> common/
-from rubinwork.common.psf_render import (   # noqa: E402
+from rubinwork.common.psf_render import (
     PIXSCALE, DIAM, OBSC, ATM_FWHM, STAMP, LAM_NM, LN256,
     build_psf_tools, render_measure, optics_fwhm)
 

@@ -328,7 +328,7 @@ has the same restriction.
   Astig0 (3.363 to 0.582 micrometres of wavefront) and Z10 Trefoil_x (1.749 to 0.346), with
   individual cells moving by up to 2.774. The per-visit residual metrics in
   `dz_fit_check.parquet` are unchanged, since they already used `nmad`. The trio plots in
-  `code/dz_plotting.py` were never affected — they bin with a median — though the `Data σ`
+  `rubinwork/dz_plotting.py` were never affected — they bin with a median — though the `Data σ`
   values that function prints are a plain `np.nanstd` over the raw per-donut cloud rather than
   over the binned medians it draws, so those printed numbers are inflated by the same
   outliers and do not describe the maps above them.

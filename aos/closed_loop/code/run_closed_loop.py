@@ -40,11 +40,10 @@ import pandas as pd
 os.environ.setdefault('NUMEXPR_MAX_THREADS', '8')
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))          # same-study siblings
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'code'))      # aos/code (flat shared modules)
 from rubinwork.common.psf_render import (   # noqa: E402
     LAM_NM, build_psf_tools, render_measure)
 from rubinwork.aos_state import DOF22  # noqa: E402  canonical 22-DOF index list
-from psf_maps_lib import (   # noqa: E402
+from rubinwork.psf_maps_lib import (   # noqa: E402
     FP_RADIUS, MIMIC_OFFSETS, sample_science_stars, miw_zernikes, measure_zk,
     psf_page, build_svd, eval_dz_field,
     corner_matrix_at, _design_intrinsic_at)

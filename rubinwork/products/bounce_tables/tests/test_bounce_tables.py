@@ -277,7 +277,6 @@ def test_default_bounces_is_only_the_fallback():
 
 def test_bounce_lib_reexports_every_moved_name():
     """aos/bounce/code/bounce_lib.py keeps working for its existing callers."""
-    sys.path.insert(0, str(REPO_ROOT / "aos" / "code"))
     sys.path.insert(0, str(REPO_ROOT / "aos" / "bounce" / "code"))
     import bounce_lib
 
@@ -295,8 +294,6 @@ def test_the_library_imports_nothing_from_a_topic():
 
     Checked on the IMPORT statements, not on the prose: the docstrings name
     ``aos/bounce/code/bounce_lib.py`` deliberately, to say where the plotters went.
-    `aos_fwhm` is reached lazily inside `rubinwork.bounce.analysis`, by path insert, and
-    is a library itself.
     """
     for name in ("legs.py", "__init__.py", "analysis.py"):
         text = (REPO_ROOT / "rubinwork" / "bounce" / name).read_text()
@@ -305,11 +302,10 @@ def test_the_library_imports_nothing_from_a_topic():
         for line in imports:
             for banned in ("bounce_lib", "run_bounce", "cwfs_lut", "cwfs_lut_lib"):
                 assert banned not in line, f"{name} imports {banned}: {line}"
-        # No module-level sys.path insert of a topic either: analysis.py's reach into
-        # aos/code for aos_fwhm is inside a function, deliberately and documented.
+        # No path insert of a topic either.
         for line in text.splitlines():
-            if line.startswith("sys.path"):
-                raise AssertionError(f"{name} has a module-level path insert: {line}")
+            if line.strip().startswith("sys.path"):
+                raise AssertionError(f"{name} has a path insert: {line}")
 
 
 def test_the_four_smatrix_imports_no_longer_reach_into_aos_bounce():
