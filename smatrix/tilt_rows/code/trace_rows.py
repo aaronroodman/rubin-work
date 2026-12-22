@@ -64,6 +64,7 @@ def main(argv=None):
     optics = {}
     focus_cache = {}
     for row, i in enumerate(idx):
+        T._templates.clear()           # about 5 MB per point; each is used only here
         config = "fam" if inst[i] == "LsstFamCam" else "cwfs"
         th = (float(resp["thx"][i]), float(resp["thy"][i]))
         use = ks if kind[i] == "check" else np.array([-1, 0, 1])
