@@ -50,3 +50,11 @@ batoid_rubin `ccd_height_map.fits.gz` Zenodo package the AOS MIW fitting uses --
 note its axes are transposed against afw `FOCAL_PLANE`, see
 `aos/docs/ts_wep_zernike_intrinsics.md`), cross-matched by detector and focal-plane
 position, with a robust (Huber) fit of each moment against height.
+
+### 2026-12-22 — metrology moved to the shared calibration area
+
+`cold_a` and `cold_b` now live once, in `<data root>/calibration/fp_metrology/`, beside the
+other external reference inputs; `output/metrology/` is gone. Both are in DocuShare, so the
+copy on `/sdf/data` (not backed up) is enough. `fp_height.ipynb` and
+`notes/status/phase6_ccd_height_sign/ccd_height_sign_v1.ipynb` read them through
+`data_root()`.
