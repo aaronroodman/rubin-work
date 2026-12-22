@@ -1,6 +1,6 @@
 # Handoff: Z2/Z3 (image-position) rows and the astrometric state study
 
-> **Status:** current · **Last updated:** 2026-12-22 · **Kind:** working state (handoff)
+> **Status:** current · **Last updated:** 2026-12-22 (after restart) · **Kind:** working state (handoff)
 
 Plan approved by Aaron 2026-12-22. Studies: `smatrix/tilt_rows` (steps 1-2),
 `aos/astro_state` (step 3). Rows are G-tilt (ray centroid) by default; Z-tilt and the
@@ -20,10 +20,10 @@ new variants will be `*_astro` with pupil rows j = 2, 3 filled.
 
 ## Running
 
-- Batch job 50558248 (array 0-49, torino) writes
-  `studies/smatrix/tilt_rows/20261222_trace/dof_NN.npz`. The first submission
-  (50554011) failed in every task: a run.json race and the per-point-step optics cache
-  (out of memory). Check with `sacct -j 50558248 -X --format=JobID,State,Elapsed -n`.
+- Nothing. Two submissions of `run_trace.sbatch` failed in every task: 50554011 (run.json
+  race; one telescope build per point, out of memory) and 50558248 (template cache, about
+  5 MB per point, never freed: 4.2 GB at about 750 of 940 points). Both fixed; a third
+  submission needs Aaron's OK. Output: `studies/smatrix/tilt_rows/20261222_trace/dof_NN.npz`.
 
 ## Results so far
 
@@ -65,6 +65,7 @@ new variants will be `*_astro` with pupil rows j = 2, 3 filled.
   scan did not save Danish's shift.
 - Per-point DOF steps in the trace: one telescope build per point, out of memory.
 - Several array tasks calling `study_run` at once: race on `run.json.tmp`.
+- Caching the seeing-blurred template of every field point: out of memory at 4 GB.
 - Template match by FFT peak on a 2.5 µm ray histogram: about 2 rays per pixel, jumpy.
   Replaced by a seeing-blurred binary template maximized to sub-pixel.
 - Local stack runs in this session's shell: mixed w_2026_47 EUPS and w_2026_51 python,
