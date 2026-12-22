@@ -9,7 +9,8 @@ from rubinwork.products.cwfs_covariance.builders.build_cwfs_covariance import (
 
 
 def test_variants():
-    assert cc.variants() == ["d14s-T614", "d12-T614", "d13-T614"]
+    assert cc.variants() == ["d14s-T614", "d12-T614", "d13-T614", "d13ai-T614"]
+    assert cc.variant_config("d13ai-T614")["corner_variant"] == "d13-ai_donut_t614"
     assert cc.variant_config("d14s-T614")["corner_variant"] == "d14s-fam_infocus"
 
 

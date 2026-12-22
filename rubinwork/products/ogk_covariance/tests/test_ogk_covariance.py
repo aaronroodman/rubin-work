@@ -5,7 +5,8 @@ from rubinwork.products import ogk_covariance as pc
 
 
 def test_variants():
-    assert pc.variants() == ["d14s-T614", "d13-T614"]
+    assert pc.variants() == ["d14s-T614", "d13-T614", "d12-T614", "d13ai-T614"]
+    assert pc.variant_config("d13ai-T614")["cwfs_variant"] == "d13ai-T614"
 
 
 def test_nearest_psd_cov_keeps_variances_and_is_positive_definite():
