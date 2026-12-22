@@ -3,9 +3,10 @@
 For each of the 940 scan configurations (FAM and CWFS points, intra and extra) and one
 DOF, the image positions of `rubinwork.smatrix.tilt_sensitivity` (chief ray, centroid,
 Z-tilt, template match) of the donut, and of the in-focus star at the same field angle,
-at DOF steps k × the median of the scan's steps for that DOF (k = −1, 0, +1; −2..+2 at
-the 26 check points, for linearity). The optics are the scan's, so these are the rows of the same
-matrix as ``fitted_smatrix``.
+at DOF steps k × `rubinwork.smatrix.scan_points.SCAN_STEP` (k = −1, 0, +1; −2..+2 at
+the 26 check points, for linearity). The optics and field points are the scan's
+(`rubinwork.smatrix.scan_points.configs`, corner points in DVCS as the scan traced
+them), so these are the rows of the same matrix as ``fitted_smatrix``.
 
 Run from the repository root: make the run directory once, then one DOF per call (a batch
 array task each, which must not write ``run.json`` at the same time)::
@@ -23,10 +24,9 @@ import numpy as np
 
 from rubinwork.common import study_run
 from rubinwork.common.utils import repo_root
+from rubinwork.smatrix.scan_points import SCAN_STEP, config_kind, configs
 from rubinwork.smatrix.tilt_sensitivity import PositionTracer
 
-RESPONSES = ("/sdf/group/rubin/u/roodman/LSST/rubin-work/studies/smatrix/sparse_fit/"
-             "20261111_responses_ofcsign/responses.npz")
 MEASURES = ("chief", "centroid", "ztilt", "template")
 CONFIG = {"fam": "fam", "cwfs": "cwfs"}
 
@@ -46,8 +46,11 @@ def main(argv=None):
     out = repo_root() / "smatrix/tilt_rows/output" / f"{a.date or time.strftime('%Y%m%d')}_{a.label}"
     if not out.is_dir():
         raise SystemExit(f"{out} missing: run with --setup first")
-    resp = np.load(RESPONSES)
-    kind, side, inst = resp["kind"], resp["side"], resp["instrument"]
+    cfg = configs("all", corner_frame="dvcs")
+    name = np.array([c[0] for c in cfg])
+    thx, thy = np.array([c[1] for c in cfg]), np.array([c[2] for c in cfg])
+    side, inst = np.array([c[3] for c in cfg]), np.array([c[4] for c in cfg])
+    kind = np.array([config_kind(n) for n in name])
     idx = np.arange(len(kind))
     if a.points:
         idx = np.concatenate([idx[kind == k][:a.points] for k in ("fam", "cwfs", "check")])
@@ -60,13 +63,13 @@ def main(argv=None):
     zrel_d = np.full((n, nk, 2), np.nan)
     zrel_f = np.full((n, nk, 2), np.nan)
     ks = np.arange(-2, 3)
-    step = float(np.median(resp["step"][:, a.dof]))
+    step = SCAN_STEP[a.dof]
     optics = {}
     focus_cache = {}
     for row, i in enumerate(idx):
         T._templates.clear()           # about 5 MB per point; each is used only here
         config = "fam" if inst[i] == "LsstFamCam" else "cwfs"
-        th = (float(resp["thx"][i]), float(resp["thy"][i]))
+        th = (float(thx[i]), float(thy[i]))
         use = ks if kind[i] == "check" else np.array([-1, 0, 1])
         for k in use:
             if k not in optics:
@@ -85,8 +88,8 @@ def main(argv=None):
             focus[row, ik], zrel_f[row, ik] = focus_cache[fkey]
         if row % 50 == 0:
             print(f"dof {a.dof}: {row + 1}/{n} points, {time.time() - t0:.0f} s", flush=True)
-    np.savez(out / f"dof_{a.dof:02d}.npz", index=idx, name=resp["name"][idx],
-             thx=resp["thx"][idx], thy=resp["thy"][idx], side=side[idx], kind=kind[idx],
+    np.savez(out / f"dof_{a.dof:02d}.npz", index=idx, name=name[idx],
+             thx=thx[idx], thy=thy[idx], side=side[idx], kind=kind[idx],
              instrument=inst[idx], step=step, ks=ks, donut=donut,
              focus=focus, zrel_donut=zrel_d, zrel_focus=zrel_f,
              measures=np.array(MEASURES), z2_calibration=T.z2_calibration(),

@@ -46,9 +46,10 @@ from scipy.signal import fftconvolve
 import galsim
 
 from rubinwork.common import study_run
-from rubinwork.common.frames import dvcs_to_ccs_field
 from pupil_masks import danish_clear, stop_uv
 import rubinwork.smatrix.compute_smatrix as cs
+from rubinwork.smatrix.scan_points import (CORNERS, CWFS_GRID, SCI_GRID_DEG,  # noqa: F401
+                                           configs, cwfs_grid as _cwfs_grid)
 
 warnings.simplefilter("ignore")
 
@@ -70,75 +71,7 @@ FIVE_K = (-2, -1, 1, 2)          # five-point mode: steps besides the nominal
 DZ_TARGET_UM = 0.01              # RMS in-focus Noll 4..78 change per DOF step or injection;
                                  # at 0.05 the corner fits are already nonlinear
 
-# Corner half-chip centres, batoid (CCS) field angle (deg): cameraGeom FIELD_ANGLE (DVCS)
-# with x and y swapped. SW0 extra, SW1 intra.
-CORNERS = {
-    "R00_SW0": (-1.1251, -1.1897), "R00_SW1": (-1.2543, -1.1897),
-    "R04_SW0": (-1.1897, 1.1251), "R04_SW1": (-1.1897, 1.2543),
-    "R40_SW0": (1.1897, -1.1251), "R40_SW1": (1.1897, -1.2543),
-    "R44_SW0": (1.1251, 1.1897), "R44_SW1": (1.2543, 1.1897),
-}
-SCI_GRID_DEG = (-0.75, 0.0, 0.75)
 SPIDER_ANGLE = 0.0               # deg; Danish and the ray trace both mask the Spider_3D vanes
-
-
-CWFS_GRID = (6, 3)               # field points per half-chip along pixel x (4072), y (2000)
-
-
-def _cwfs_grid():
-    """6 x 3 cell centres on each corner half-chip, batoid (CCS) field angle (deg)."""
-    from lsst.obs.lsst import LsstCam
-    from lsst.afw.cameraGeom import PIXELS, FIELD_ANGLE
-    import lsst.geom as geom
-    cam = LsstCam.getCamera()
-    out = []
-    for name in CORNERS:
-        det = cam[name]
-        bb = det.getBBox()
-        tr = det.getTransform(PIXELS, FIELD_ANGLE)
-        nx, ny = CWFS_GRID
-        for i in range(nx):
-            for j in range(ny):
-                px = bb.getMinX() - 0.5 + (i + 0.5) * bb.getWidth() / nx
-                py = bb.getMinY() - 0.5 + (j + 0.5) * bb.getHeight() / ny
-                f = tr.applyForward(geom.Point2D(px, py))
-                x, y = dvcs_to_ccs_field(*np.rad2deg([f.getX(), f.getY()]))
-                out.append((f"{name}_x{i}y{j}", x, y))
-    return out
-
-
-def configs(which="check"):
-    """Field point and defocus configurations: (name, thx deg, thy deg, side, instrument).
-
-    ``check``: the 8 half-chip centres and 9 science points (both sides);
-    ``fam``: the dense build's Gauss-Legendre field grid (11 rings x 35 spokes to
-    1.75 deg), camera shifted, both sides; ``cwfs``: a 6 x 3 grid on each corner
-    half-chip, Detector shifted, on that half-chip's side; ``all``: all three.
-    """
-    out = []
-    if which in ("check", "all"):
-        for name, (x, y) in CORNERS.items():
-            side = "extra" if name.endswith("SW0") else "intra"
-            out.append((name, x, y, side, "LsstCam"))
-        tag = {-0.75: "m", 0.0: "0", 0.75: "p"}
-        for x in SCI_GRID_DEG:
-            for y in SCI_GRID_DEG:
-                for side in ("intra", "extra"):
-                    out.append((f"sci_{tag[x]}{tag[y]}_{side}", x, y, side, "LsstFamCam"))
-    if which in ("fam", "all"):
-        li, _ = np.polynomial.legendre.leggauss(cs.RINGS)
-        radii = np.sqrt((1 + li) / 2) * cs.FIELD_RADIUS_DEG
-        azs = np.linspace(0, 2 * np.pi, cs.SPOKES, endpoint=False)
-        for ir, r in enumerate(radii):
-            for ia, a in enumerate(azs):
-                for side in ("intra", "extra"):
-                    out.append((f"fam_r{ir:02d}_a{ia:02d}_{side}", r * np.cos(a),
-                                r * np.sin(a), side, "LsstFamCam"))
-    if which in ("cwfs", "all"):
-        for name, x, y in _cwfs_grid():
-            side = "extra" if "_SW0_" in name else "intra"
-            out.append((name, x, y, side, "LsstCam"))
-    return out
 
 
 # batoid_rubin ZCS and the ts_ofc v13 Smatrix differ by a sign on M2 dy, M2 Ry, Cam dy and
