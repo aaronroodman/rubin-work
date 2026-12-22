@@ -4,17 +4,18 @@
 This repository contains Jupyter notebooks and Python scripts for Vera C. Rubin Observatory work, organized by topic. It is used on both the Rubin Science Platform (Summit and USDF) and locally.
 
 ## Repository Structure
-Each topic directory has `code/`, `notebooks/` and `output/` subdirectories, and `docs/`
-where it has prose documentation. Most topics also carry a `README.md` indexing their
-scope — skim its index when entering an unfamiliar topic rather than reading it whole.
+Each topic directory holds its studies, one directory per study (`<topic>/<study>/`, see
+Conventions), and `docs/` where it has prose documentation. Most topics also carry a
+`README.md` indexing their scope — skim its index when entering an unfamiliar topic rather
+than reading it whole.
 
 AOS / wavefront:
 - `aos/` — the main AOS topic: measured intrinsic wavefront (MIW), FAM coadds, DZ
   fitting, sensitivity/v-mode studies. Largest directory. Key docs:
-  `docs/miw_coadd_equations.md` (derivations), `docs/status/miw_investigation_handoff.md` (portable
-  state of the MIW investigation), `docs/camera_gravity.md`
+  `docs/miw_coadd_equations.md` (derivations), `miw_origin/miw_investigation_handoff.md`
+  (portable state of the MIW investigation), `miw_origin/camera_gravity.md`
 - `smatrix/` — batoid_rubin DZ sensitivity-matrix construction and convention
-  choices (`docs/conventions.md`, `docs/miw_astig_coma_investigation.md`)
+  choices (`docs/conventions.md`, `docs/smatrix_ofc_sign.md`)
 - `wfs/` — corner wavefront sensor (CWFS) studies: sky foreground, ISR-processed
   image inspection, Danish pupil-mask findings, ts_wep dataflow
 - `olr/` — Open Loop Reproduction: a Snakemake pipeline reproducing the open-loop
@@ -23,7 +24,7 @@ AOS / wavefront:
   rebuild of the old PIFF `optatmo3` ideas
 - `thermal_focus/` — prediction of the uniform-defocus error from thermal telemetry, so
   focus can be set open-loop; includes a standalone numpy-only online calculator
-  (`docs/thermal_focus.md`)
+  (`thermal_focus/thermal_focus.md`)
 
 Image quality / PSF / instrument:
 - `psf/`, `guider/`, `camera/`, `nightlyiq/` (image quality image-by-image for a
@@ -49,8 +50,9 @@ Support:
   **service topic**: it maintains a product other topics consume, read through
   `rubinwork.products.value_added` (`docs/schema.md`, `docs/status/build_progress.md`)
 - `rubinwork/` — the installable package: `common/` (shared utilities), the libraries
-  moved out of the topics (`aos_state`, `open_loop`, `smatrix`), and `products/` (the
-  catalog and manifest writer)
+  shared between studies (`aos_state`, `aos_fwhm`, `open_loop`, `smatrix`, `hsm_moments`
+  and others), and `products/` (the catalog, the manifest writer and one directory per
+  product)
 - `notes/` — working notes for Slack posts and Summit-Operations tech notes; each
   note is a self-contained dated directory, drafted in plain Markdown.
   `notes/claude-memory/` is an **archive** of old Claude notes-to-self. The rules in
@@ -96,15 +98,15 @@ One coupling is real and intentional — know it before refactoring:
 - The guider and the science-CCD sides of the moment comparison share one galsim-HSM
   estimator, **`rubinwork.hsm_moments`**. Changing it changes guider results. It was
   `moments_hsm` in `optatmo/code`, reached from `guider/code/` by `sys.path.insert` and so
-  invisible to static import checks; phase 3a made it a library, with a shim at the old
-  path. The sharing is deliberate — a second copy would confound the comparison.
+  invisible to static import checks; phase 3a made it a library. The sharing is
+  deliberate — a second copy would confound the comparison.
 
 `aos_state` used to be the other one: `blocks/`, `olr/`, `optatmo/`, `smatrix/`,
 `thermal_focus/` and `value_added/` all reached into `aos/code` for the v-modes, the DOF
 sets and the per-corner Zernike recovery. It is now `rubinwork.aos_state`, a library, so
 that is no longer a cross-topic reach.
 
-Beware one naming collision: in `aos/code/`, `common` in an import almost always means
+Beware one naming collision: in `aos/` study code, `common` in an import almost always means
 `lsst.ts.intrinsic.wavefront.common` — an **external** package — not this repo's
 `common/`. Read the full import path before acting.
 
@@ -279,7 +281,7 @@ Prefer **robust** methods over plain OLS for Zernike/DZ correlations, corner
 comparisons, and calibration lines — and **ask which robust method** before
 implementing rather than defaulting to OLS. Defaults if he
 doesn't specify: **Huber** for linear fits (statsmodels `RLM(y, X, M=HuberT())`, as
-in `aos/code/dz_fitting.py`); report **both** Pearson r and Spearman rho for
+in `dz_fitting.py` of `ts_intrinsic_wavefront`); report **both** Pearson r and Spearman rho for
 correlations; `nmad(residuals)` for robust scatter RMS.
 
 ### Context hygiene (cost control)
@@ -327,10 +329,10 @@ git commit, the command and the product builds read.
 What each product is: `rubinwork/products/README.md`. `/review` also rebuilds the HTML site,
 `site/index.html` at the repo root (`python -m rubinwork.studies site`), gitignored.
 
-Most topics are not yet in this layout: their code is still in `<topic>/code/<study>/`,
-notebooks in `<topic>/notebooks/<study>/`, docs in `<topic>/docs/studies/` and output in
-`<topic>/output/<study>/`. Work there keeps the old layout until phase 5 converts the
-topic; new work starts a study.
+Every topic is in this layout (phase 5, 2026-10-24). A topic-level `code/`,
+`notebooks/` or `output/` directory is a leftover of the old layout: code shared by more
+than one study goes in `rubinwork/`, and output goes in the study's `output`. What is
+left to move: `notes/status/layout_cleanup_plan.md`.
 
 ### Skills
 Project skills in `.claude/skills/`:
@@ -359,26 +361,15 @@ from rubinwork.products import catalog
 This works in a script, a notebook and a batch job alike, as long as
 `pip install --user -e .` has been run from the repo root once per environment. A
 study's script reaching its own `code/` modules runs from that directory, or adds
-only that directory to `sys.path`.
-
-**Old topic code, until the phase 5 shims go.** Topic directories are not a package,
-and their scripts run as `python code/x.py`, so relative imports fail. Code there that
-reaches a sibling module in the same topic uses, at the top of the file:
-
-```python
-import sys, pathlib
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[N]))  # repo root
-```
-
-`N` is **2** for `<topic>/code/x.py`, **3** for `<topic>/code/<study>/x.py`. In a
-notebook use `rubinwork.common.utils.repo_root()`. Do not add this idiom to new code.
+only that directory to `sys.path`. For the repo root, use
+`rubinwork.common.utils.repo_root()`.
 
 Rules:
 - **Never hardcode `/home/r/roodman/...` or `/sdf/...` in import bootstrapping.** The
   `/home/...` form is RSP-only and fails silently in a Slurm job.
 - Genuinely shared helpers belong in `rubinwork/common/`, not copied between topics.
-- Reaching into a sibling topic's `code/` is a real dependency — see
-  Topic independence above before adding one.
+- A study never imports another study's code. Code two studies share moves into
+  `rubinwork/`.
 
 ### Code style
 - Python code should follow PEP 8

@@ -215,7 +215,7 @@ pupil-model dependence above supports that, but item 7 of `notes/todos/todo-idea
 finds diffraction gives about one third of the Z11 split and a static pupil-model mismatch
 about 0.003 µm of wavefront, roughly 100× too small; the matching blur asymmetry is also
 seen with DECam, which disfavours Rubin- or Danish-specific causes
-(`../../optics/docs/studies/intra_extra_phase_strip.md`).
+(`intra_extra_phase_strip.md`).
 
 ---
 

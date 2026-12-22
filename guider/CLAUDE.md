@@ -51,9 +51,8 @@ It used to be: `guider/code/` reached `moments_hsm` in `optatmo/code` through
 `sys.path.insert(__file__/../../optatmo/code)`. Phase 3a moved it to
 **`rubinwork.hsm_moments`**, so all three importers —
 `rubinwork/products/guider_moments/builders/run_guider_moments.py`,
-`extract_adjacent_psf_moments.py` and `optatmo/code/extract_psf_moments.py` — now do
-`from rubinwork.hsm_moments import measure_hsm_moments`. A shim remains at
-`optatmo/code/moments_hsm.py` and gives the same module object.
+`extract_adjacent_psf_moments.py` and `rubinwork/products/psf_star_moments/builders/build.py`
+— now do `from rubinwork.hsm_moments import measure_hsm_moments`.
 
 A change to `rubinwork/hsm_moments.py` still silently changes guider moments, and that
 matched-estimator property is the *point*: both sides of the guider-vs-CCD comparison must
@@ -123,7 +122,7 @@ s3df node (`slacrd`), never an RSP pod.
 ## Schema version
 
 `guiderMoments.py` — now
-`rubinwork/products/guider_moments/guiderMoments.py`, with a shim at the old path — is at
+`rubinwork/products/guider_moments/guiderMoments.py` — is at
 **schema v6**, which is also the product's **variant** (`v6`), and which added per-detector `cen_var_slow`,
 `cen_var_fast` (arcsec², noise-subtracted) and `cen_smooth_sec`. **These columns are
 unpopulated in already-processed nights** — they need a moments rerun. If an analysis
