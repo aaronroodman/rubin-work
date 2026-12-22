@@ -22,6 +22,7 @@ import json
 import os
 import pathlib
 import re
+import socket
 import subprocess
 import sys
 
@@ -179,7 +180,9 @@ class StudyRun:
             The file written.
         """
         target = self.path / RUN_FILE
-        tmp = target.with_suffix(".json.tmp")
+        # One temporary name per writer, so array tasks sharing a run directory do not
+        # rename each other's file; PIDs repeat across nodes, hence the host.
+        tmp = target.with_name(f"{RUN_FILE}.{socket.gethostname()}.{os.getpid()}.tmp")
         tmp.write_text(json.dumps(self.record(), indent=1, sort_keys=True) + "\n")
         os.replace(tmp, target)
         return target

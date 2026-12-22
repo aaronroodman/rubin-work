@@ -87,5 +87,26 @@ def test_rerun_same_label_reuses_directory():
     assert len(runs._active) == 1
 
 
+def _write_run_json(n):
+    run = study_run("aos/demo", "shared", date="20261016")
+    for _ in range(n):
+        run.write()
+
+
+def test_concurrent_writers_share_a_run_directory(tmp_path):
+    """Array tasks writing one run directory at once must not collide on the temp file."""
+    import multiprocessing as mp
+    ctx = mp.get_context("fork")
+    procs = [ctx.Process(target=_write_run_json, args=(200,)) for _ in range(6)]
+    for p in procs:
+        p.start()
+    for p in procs:
+        p.join()
+    assert [p.exitcode for p in procs] == [0] * 6
+    run_dir = tmp_path / "studies/aos/demo/20261016_shared"
+    assert json.loads((run_dir / "run.json").read_text())["label"] == "shared"
+    assert not list(run_dir.glob("*.tmp"))
+
+
 def test_catalog_shares_data_root(tmp_path):
     assert catalog.data_root() == runs.data_root() == tmp_path
