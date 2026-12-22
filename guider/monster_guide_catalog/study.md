@@ -27,7 +27,9 @@ how do I read the stars around a pointing?
 - To cover a pointing, read its pixel and the 8 neighbours from `healpy.get_all_neighbours`.
 
 `notebooks/read_cat.ipynb` does this for (RA, Dec) = (10, −20) deg and plots the
-magnitude histograms per band. `rubinwork/guider_catalog.py` reads the same files for the
+magnitude histograms per band. `notebooks/Read_guide_star_cat.ipynb` gathers every pixel
+under a field region around (9.9, −20.8) deg and histograms the Gaia G and per-band
+guide-star magnitudes. `rubinwork/guider_catalog.py` reads the same files for the
 ROI selection.
 
 ## Log
@@ -38,3 +40,13 @@ The catalog moved from flat `<pixel>.csv` files into subdirectories `<pixel // 1
 The read paths in the notebook were changed to match, and the default root changed to the
 S3DF path. The read cells run: pixel 8131 holds 321 stars. The plot cells were not
 rerun.
+
+### 2026-12-22 — `Read_guide_star_cat.ipynb` added
+
+Moved from `~/notebooks/Guider/`, with the S3DF catalog root made the default. It stacked
+each HEALPix pixel twice, so every star appeared twice: 2414 rows for 1207 stars over 4
+pixels. The duplicate `vstack` is removed; the saved histogram outputs still show the
+doubled counts, with unchanged shapes. Its markdown states the good-guide-star rule
+(brighter than a magnitude cut, no neighbour within the ROI brighter than the cut + 2),
+but the notebook does not apply it.
+
