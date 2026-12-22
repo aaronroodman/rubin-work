@@ -12,7 +12,8 @@ One run does, in order:
    them fail.
 3. ``build_efd_db --groups psf_shape,psf_field --refetch`` on the redo nights.
 4. ``build_m1m3_thermal_r2 --resume`` on the new nights.
-5. ``build_optical_state`` for every registered variant over redo plus new nights. Skipped
+5. ``build_optical_state`` for every registered variant (less any ``--skip-variant``)
+   over redo plus new nights. Skipped
    if step 2 failed, because the commanded v-modes read that step's Trim and LUT.
 6. ``build_guider_streak --missing``: the ``guider_streaks`` product nights not yet in
    ``guider_streak`` and ``guider_streak_pairs``. That product is built separately (one
@@ -193,6 +194,9 @@ def main(argv=None):
                    help="update live only; do not snapshot or move current")
     p.add_argument("--dry-run", action="store_true",
                    help="print the plan and the commands; write nothing")
+    p.add_argument("--skip-variant", action="append", default=[],
+                   help="optical_state variant to leave out, e.g. one whose corner "
+                        "wavefront source does not reach the new nights; repeatable")
     p.add_argument("--consdb-url", default="auto")
     a = p.parse_args(argv)
 
@@ -213,6 +217,10 @@ def main(argv=None):
                             "WHERE group_name = 'trim' AND status = 'ok'").fetchone()[0]
     variants = [r[0] for r in con.execute(
         "SELECT variant_id FROM state_variant ORDER BY variant_id").fetchall()]
+    unknown = set(a.skip_variant) - set(variants)
+    if unknown:
+        sys.exit(f"--skip-variant names unregistered variants: {', '.join(sorted(unknown))}")
+    variants = [v for v in variants if v not in a.skip_variant]
     con.close()
 
     through = a.through or last_finished_night()
