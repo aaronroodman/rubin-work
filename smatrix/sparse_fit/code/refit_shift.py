@@ -1,7 +1,7 @@
 """Danish fitted shift of the saved scan donuts against ray-traced image positions.
 
 For one DOF, refits a subset of the saved donuts (``donuts_<config>.fits``) at k = −1, 0,
-+1 steps with each fit set, keeping Danish's fitted shift (dx, dy, arcsec), and traces
++1 steps (``--ks``; the five-point −2..2 for the fitted rows) with each fit set, keeping Danish's fitted shift (dx, dy, arcsec), and traces
 the same optics with `rubinwork.smatrix.tilt_sensitivity.PositionTracer`: chief ray,
 ray centroid (G-tilt), chief + Noll 2, 3 (Z-tilt) and template match, µm. A stamp is
 centred on its own chief ray, so the Danish position is chief + 50 µm per arcsec × shift.
@@ -33,9 +33,9 @@ UM_PER_ARCSEC = 50.0
 MEASURES = ("chief", "centroid", "ztilt", "template")
 
 
-def subset(fam_every, cwfs_every):
+def subset(fam_every, cwfs_every, check=True):
     """Configuration names: every `fam_every`-th FAM point (both sides), every
-    `cwfs_every`-th CWFS point, all check points."""
+    `cwfs_every`-th CWFS point (none if 0), and the check points if `check`."""
     names = []
     fam_pts = []
     for c in dl.configs("fam"):
@@ -44,8 +44,10 @@ def subset(fam_every, cwfs_every):
             fam_pts.append(base)
     keep = set(fam_pts[::fam_every])
     names += [c[0] for c in dl.configs("fam") if c[0].rsplit("_", 1)[0] in keep]
-    names += [c[0] for c in dl.configs("cwfs")][::cwfs_every]
-    names += [c[0] for c in dl.configs("check")]
+    if cwfs_every:
+        names += [c[0] for c in dl.configs("cwfs")][::cwfs_every]
+    if check:
+        names += [c[0] for c in dl.configs("check")]
     return names
 
 
@@ -61,14 +63,15 @@ def files_for(dof):
     return out
 
 
-def fit_set_shifts(fac, ref, idx, th, images):
-    """Danish fits of `images` (nominal first), cold start with a warm retry if lost."""
-    f0 = _one(fac, ref, idx, th, images[0])
+def fit_set_shifts(fac, ref, idx, th, images, i0):
+    """Danish fits of `images` (`images[i0]` nominal), cold start with a warm retry from
+    the nominal fit if lost."""
+    f0 = _one(fac, ref, idx, th, images[i0])
     res = []
     for b, img in enumerate(images):
-        c = f0 if b == 0 else _one(fac, ref, idx, th, img)
-        if b and (abs(c["fwhm"] - f0["fwhm"]) > FWHM_TOL
-                  or c["cost"] > RETRY_FACTOR * f0["cost"]):
+        c = f0 if b == i0 else _one(fac, ref, idx, th, img)
+        if b != i0 and (abs(c["fwhm"] - f0["fwhm"]) > FWHM_TOL
+                        or c["cost"] > RETRY_FACTOR * f0["cost"]):
             w = _one(fac, ref, idx, th, img, x0=f0["x"])
             c = w if w["cost"] < c["cost"] else c
         res.append(c)
@@ -83,8 +86,15 @@ def main(argv=None):
     ap.add_argument("--label", default="refit_shift")
     ap.add_argument("--fam-every", type=int, default=6)
     ap.add_argument("--cwfs-every", type=int, default=2)
+    ap.add_argument("--no-check", action="store_true", help="skip the 26 check points")
+    ap.add_argument("--ks", type=int, nargs="+", default=[-1, 0, 1])
+    ap.add_argument("--no-template", action="store_true")
+    ap.add_argument("--chunk", type=int, default=0)
+    ap.add_argument("--nchunks", type=int, default=1)
     ap.add_argument("--max-configs", type=int, default=None)
     a = ap.parse_args(argv)
+    if 0 not in a.ks:
+        raise SystemExit("--ks must include 0")
     if a.setup:
         print(study_run("smatrix/sparse_fit", a.label, date=a.date).path)
         return
@@ -95,13 +105,16 @@ def main(argv=None):
     dl._init(list(range(50)), {})
     T = PositionTracer(grid_nx=256)
     files = files_for(a.dof)
-    names = [n for n in subset(a.fam_every, a.cwfs_every) if n in files][:a.max_configs]
+    names = [n for n in subset(a.fam_every, a.cwfs_every, not a.no_check) if n in files]
+    names = names[a.chunk::a.nchunks][:a.max_configs]
     fsets = list(dl.FIT_SETS)
-    n, nf = len(names), len(fsets)
-    shift = np.full((n, nf, 3, 2), np.nan)       # arcsec, k = −1, 0, +1
-    fwhm = np.full((n, nf, 3), np.nan)
-    cost = np.full((n, nf, 3), np.nan)
-    pos = np.full((n, 3, len(MEASURES), 2), np.nan)
+    ks_run = list(a.ks)
+    i0 = ks_run.index(0)
+    n, nf, nk = len(names), len(fsets), len(ks_run)
+    shift = np.full((n, nf, nk, 2), np.nan)      # arcsec, at ks_run
+    fwhm = np.full((n, nf, nk), np.nan)
+    cost = np.full((n, nf, nk), np.nan)
+    pos = np.full((n, nk, len(MEASURES), 2), np.nan)
     thx, thy, step = np.zeros(n), np.zeros(n), np.zeros(n)
     side, inst = [], []
     roll = {}
@@ -113,42 +126,43 @@ def main(argv=None):
             tab = h["DOFS"].data
             i = list(tab["idof"]).index(a.dof)
             sgn = dl.stored_sign(hdr)[a.dof]
-            images = [h["STEPS"].data[i, ks.index(-1)].astype(float),
-                      h["NOMINAL"].data.astype(float),
-                      h["STEPS"].data[i, ks.index(1)].astype(float)]
+            images = [h["NOMINAL"].data.astype(float) if k == 0
+                      else h["STEPS"].data[i, ks.index(k)].astype(float) for k in ks_run]
             step[row] = tab["step"][i] * sgn          # ts_ofc DOF per k
             thx[row], thy[row] = hdr["THX_DEG"], hdr["THY_DEG"]
             side.append(hdr["SIDE"].strip())
             inst.append(hdr["INSTR"].strip())
         th, fac, refs = _setup(name)
         for f, fs in enumerate(fsets):
-            f0, res = fit_set_shifts(fac, refs[fs], dl.FIT_SETS[fs], th, images)
+            f0, res = fit_set_shifts(fac, refs[fs], dl.FIT_SETS[fs], th, images, i0)
             for b, c in enumerate(res):
                 p = dict(zip(("flux", "dx", "dy"), c["x"][:3]))
                 shift[row, f, b] = p["dx"], p["dy"]
                 fwhm[row, f, b], cost[row, f, b] = c["fwhm"], c["cost"]
             if row == 0:
                 for ax, lab in ((1, "col"), (0, "row")):
-                    r = _one(fac, refs[fs], dl.FIT_SETS[fs], th, np.roll(images[1], 1, ax))
+                    r = _one(fac, refs[fs], dl.FIT_SETS[fs], th, np.roll(images[i0], 1, ax))
                     roll[f"{fs}_{lab}"] = r["x"][1:3] - f0["x"][1:3]
         config = "fam" if inst[-1] == "LsstFamCam" else "cwfs"
         T._templates.clear()
         T._optics.clear()                    # steps differ per configuration
-        for b, k in enumerate((-1, 0, 1)):
+        for b, k in enumerate(ks_run):
             d = np.zeros(50)
             d[a.dof] = k * step[row]
-            m = T.measure(T.optic(d), thx[row], thy[row], config, side[-1], template=True)
-            pos[row, b] = [m[q] for q in MEASURES]
+            m = T.measure(T.optic(d), thx[row], thy[row], config, side[-1],
+                          template=not a.no_template)
+            pos[row, b] = [m.get(q, (np.nan, np.nan)) for q in MEASURES]
         if row % 20 == 0:
             print(f"dof {a.dof}: {row + 1}/{n} configurations, {time.time() - t0:.0f} s",
                   flush=True)
-    np.savez(out / f"shift_dof_{a.dof:02d}.npz", name=np.array(names), thx=thx, thy=thy,
+    tag = f"shift_dof_{a.dof:02d}" + (f"_c{a.chunk:02d}" if a.nchunks > 1 else "")
+    np.savez(out / f"{tag}.npz", name=np.array(names), thx=thx, thy=thy, ks=ks_run,
              side=np.array(side), instrument=np.array(inst), step=step,
              fit_sets=np.array(fsets), shift=shift, fwhm=fwhm, cost=cost, pos=pos,
              measures=np.array(MEASURES), um_per_arcsec=UM_PER_ARCSEC,
              roll_fit_sets=np.array(list(roll)), roll_shift=np.array(list(roll.values())),
              z2_calibration=T.z2_calibration(), seconds=time.time() - t0)
-    print(out / f"shift_dof_{a.dof:02d}.npz", f"{time.time() - t0:.0f} s")
+    print(out / f"{tag}.npz", f"{time.time() - t0:.0f} s")
 
 
 if __name__ == "__main__":
