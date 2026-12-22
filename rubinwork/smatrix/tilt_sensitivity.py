@@ -19,8 +19,10 @@ image is, µm:
   pixels, as ts_wep makes one) that maximizes its correlation with the image blurred by
   1 arcsec FWHM seeing, as ts_wep's donut recentering finds it, solved to sub-pixel.
 
-`z2_calibration` gives the image displacement per µm of stop-plane Noll 2 and 3, which
-converts a displacement into the Z2, Z3 that would make it.
+`z2_calibration` gives the image displacement per µm of Noll 2 and 3 in the sign of
+`batoid.zernike` (and so of the sensitivity matrix), which converts a displacement into
+the Z2, Z3 that would make it. That sign is opposite to a stop-plane `batoid.OPDScreen`:
+a screen of +1 µm Noll j reads back as −1 µm from `batoid.zernikeGQ`.
 """
 import os
 from pathlib import Path
@@ -155,13 +157,14 @@ class PositionTracer:
         return out
 
     def z2_calibration(self):
-        """Image displacement per µm of stop-plane Noll 2 and 3, µm per µm.
+        """Image displacement per µm of Noll 2 and 3, batoid Zernike sign, µm per µm.
 
         Returns
         -------
         cal : `numpy.ndarray`
             Shape (2, 2): column j is the (x, y) centroid displacement per µm of Noll
-            2 (j = 0) or 3 (j = 1), at the field centre, in focus.
+            2 (j = 0) or 3 (j = 1), at the field centre, in focus; about −4.21 on the
+            diagonal.
         """
         if not hasattr(self, "_cal"):
             b = self.batoid
@@ -179,7 +182,7 @@ class PositionTracer:
                                   outMedium=self.fiducial.inMedium)
                 opt = self.fiducial.withInsertedOptic(before="M1", item=scr)
                 cal[:, col] = np.array([m.mean() for m in self._rays(opt, 0.0, 0.0)]) - x0
-            self._cal = cal
+            self._cal = -cal               # screen +1 µm reads as −1 µm in batoid.zernike
         return self._cal
 
 
