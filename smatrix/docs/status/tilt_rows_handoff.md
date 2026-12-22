@@ -1,6 +1,6 @@
 # Handoff: Z2/Z3 (image-position) rows and the astrometric state study
 
-> **Status:** current · **Last updated:** 2026-12-22 (after restart) · **Kind:** working state (handoff)
+> **Status:** current · **Last updated:** 2026-12-22 (trace done, rows analysed) · **Kind:** working state (handoff)
 
 Plan approved by Aaron 2026-12-22. Studies: `smatrix/tilt_rows` (steps 1-2),
 `aos/astro_state` (step 3). Rows are G-tilt (ray centroid) by default; Z-tilt and the
@@ -20,16 +20,39 @@ new variants will be `*_astro` with pupil rows j = 2, 3 filled.
 
 ## Running
 
-- Nothing. Two submissions of `run_trace.sbatch` failed in every task: 50554011 (run.json
-  race; one telescope build per point, out of memory) and 50558248 (template cache, about
-  5 MB per point, never freed: 4.2 GB at about 750 of 940 points). Both fixed; a third
-  submission needs Aaron's OK. Output: `studies/smatrix/tilt_rows/20261222_trace/dof_NN.npz`.
+- Nothing. Trace job 50576850 finished, all 50 tasks (14-23 min, 0.72 GB each). Output
+  `studies/smatrix/tilt_rows/20261222_trace/dof_NN.npz`; analysis run `20261222_rows`
+  (`rows.npz`, `tilt_rows.pdf`) by `analyze_rows.py` (`77593b6`).
 
 ## Results so far
 
-- One point, one step: G-tilt and Z-tilt differ by about 3% (M2 dx: 177.1 against 183.1 µm
-  per 157 µm); template centre 175.5 µm. FAM intra/extra move with the star to 0.1% for the
-  hexapods; M1M3 B1 single-side donut ±17% off the star, intra/extra mean equal to it.
+- **Sign of the Z2 calibration** (`77593b6`): a stop-plane OPD screen of +1 µm Noll j reads
+  back as −1 µm from `batoid.zernikeGQ`. In the batoid Zernike sign (that of the S-matrix),
+  +1 µm of Z2 moves the image −4.208 µm in x. The trace files hold the old sign;
+  `analyze_rows.py` corrects Z-tilt as 2·chief − Z-tilt_old. The "3% G-tilt against Z-tilt"
+  of the first one-point test was this sign error.
+- **Field centre against lut_astrometry and the MTAOS matrix**: the star G-tilt per ts_ofc
+  DOF unit equals −(lut_astrometry sensitivity per hardware DOF) to 0.1%, e.g. M2 dx 1.128
+  µm/µm, Cam dx 1.002 µm/µm, M2 rx −1.34e5 µm/deg, Cam rx −1.77e4 µm/deg (MTAOS −1.754e4).
+- **Measures** (rms over the FAM field of |difference| over rms of |G-tilt|, dimensionless):
+  hexapods Z-tilt 0.0085, template 0.0095, chief 0.019. Bending modes: G-tilt shifts are
+  small, at most 2.3 µm of image (0.05 arcsec) per scan step (0.06-0.13 µm), and the
+  Z-tilt and template differ from G-tilt by as much (up to 2.6 µm per step, coma-like modes
+  M1M3 B6/B7, M2 B6/B7).
+- **G-tilt = chief + Σ_j g_j z_j**, with g_j the mean pupil gradient of Noll j (image µm per
+  µm: Z2/Z3 −4.21, Z7/Z8 −15.4, Z16/Z17 −5.8, others < 0.2). Checked on 5 DOF at 2 field
+  points: 1-2% (10% for M2 B19, terms beyond j = 28). So G-tilt rows follow from Z-tilt
+  rows plus the coma rows already in S.
+- **Donut against star** (G-tilt): side-averaged FAM 0.0002 (hexapods), 0.004 (M1M3), 0.02
+  (M2); one side 0.001 / 0.05 / 0.09; CWFS corner donut 0.002 / 0.04 / 0.04.
+- **Linearity** at ±2 scan steps: star centroid within 0.015 µm; donut centroid within 1.25
+  µm (Cam dx, corner intra, of a 1,675 µm shift); template within 0.1-1.7 µm (its
+  sub-pixel noise).
+- **Field fit** (kmax 30, side-averaged FAM): residual 0.0001 / 0.007 / 0.05 of the rms
+  row; predicting the CWFS corner points, at most 1.8 µm of image per scan step (Cam dx/dy,
+  0.2%); bending modes up to 0.2 µm per step.
+- **Dense against sparse**: the traced positions do not depend on the fit set. A fit-set
+  dependence can enter only through Danish's fitted shift; that is the Danish-shift test.
 - Danish fit shift sign (blitz `fit_dx`, `fit_dy`): +CCS x, +CCS y, no swap. Huber slope
   against the stamp light centroid +0.84 ± 0.01 and +0.81 ± 0.01 arcsec/arcsec, Spearman
   rho +0.76, cross terms −0.04 to 0.00 (1,419 donuts, 20260713). Measured donut position =
@@ -53,10 +76,11 @@ new variants will be `*_astro` with pupil rows j = 2, 3 filled.
 
 ## Next concrete actions
 
-1. When 50558248 finishes: merge `dof_*.npz`, slopes per measure, linearity at the check
-   points, G-tilt/Z-tilt/template and star/donut comparisons, k=1 rows against the MTAOS
-   matrix and `lut_astrometry` sensitivity.
-2. Danish-shift test dense21 against prod on a subset (needs batch; ask).
+1. Aaron to choose the row definition for `*_astro`: Z-tilt rows j = 2, 3 (consistent with
+   the Zernike basis; G-tilt then from the coma rows by g_j) or G-tilt rows.
+2. Danish-shift test on a subset (needs batch; ask): which measure Danish's fitted shift
+   follows (expected Z-tilt, since its model already carries the coma), and whether it
+   changes between dense21 and prod.
 3. Build `fitted_smatrix *_astro` variants; then `aos/astro_state` 3a-3c.
 
 ## Tried and rejected
@@ -66,6 +90,9 @@ new variants will be `*_astro` with pupil rows j = 2, 3 filled.
 - Per-point DOF steps in the trace: one telescope build per point, out of memory.
 - Several array tasks calling `study_run` at once: race on `run.json.tmp`.
 - Caching the seeing-blurred template of every field point: out of memory at 4 GB.
+- Z2 calibration from an OPD screen used as the batoid Zernike sign: opposite sign.
+- Linearity as a ratio to the per-point slope: blows up where a bending-mode slope is
+  near zero; reported in µm instead.
 - Template match by FFT peak on a 2.5 µm ray histogram: about 2 rays per pixel, jumpy.
   Replaced by a seeing-blurred binary template maximized to sub-pixel.
 - Local stack runs in this session's shell: mixed w_2026_47 EUPS and w_2026_51 python,
