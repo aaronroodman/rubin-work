@@ -1791,3 +1791,30 @@ Definitions and the current six terms: `value_added/docs/psf_field.md`.
 None yet.
 
 </details>
+
+## 14. Test whether sub-pixel astrometric definitions change the joint optical-state and astrometric DOF
+
+**Status:** not started · **Blocked on:** the `aos/astro_state` joint recovery
+
+Recover the DOF jointly from the Zernike deviations and the measured ΔZ2, ΔZ3 with each
+image-position definition in turn (Danish fitted shift, Z-tilt, G-tilt, template centre)
+and with perturbations of one pixel (10 µm, 0.2 arcsec) or less added to the measured
+positions, on the same visits.
+
+**Goals:** Determine whether astrometric effects at or below one pixel change the
+recovered DOF; Aaron expects little to no impact.
+
+<details>
+
+### Scope
+
+- Run once the `aos/astro_state` joint recovery (3c) exists; compare the recovered DOF
+  across definitions and perturbations, in DOF units and as image-position change.
+- Expected sizes, from `smatrix/tilt_rows`: hexapod rows differ by about 1% between
+  definitions; bending-mode rows by up to 2.6 µm of image per scan step.
+
+### Open questions
+
+None yet.
+
+</details>
