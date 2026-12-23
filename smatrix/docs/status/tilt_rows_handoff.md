@@ -132,9 +132,10 @@ bending-mode differences are under 0.7 µm of image (0.014 arcsec) at full range
    `090316a`): boresight pointing at 2.5 arcsec per visit cuts the 22-DOF decenter and
    tilt errors to 0.14-0.24 of wavefront-only; corner positions with a free affine add
    nothing.
-2. Step 3b: per visit, the pointing residual after TPOINT against M·R(Dev) from the
-   recovered state; per visit pair, Δ(pointing) against M·Δ(R(Dev) + Π(Trim + ΔLUT)).
-   collOffset bookkeeping explicit, EFD times TAI → UTC. Huber, Pearson r and Spearman rho.
+2. Step 3b: plan proposed in `aos/astro_state/plan_3b.md` (H1 physical dev vs H2
+   wavefront-equivalent dev; maps, per-visit joint fit, visit pairs); awaiting Aaron's
+   approval and his four decisions there. Old *_astro@20261222 builds: Aaron OK'd
+   deletion; rm is blocked in auto mode, so he runs it.
 3. Later (todo 14): sub-pixel astrometric effects on the joint DOF recovery.
 
 ## Tried and rejected
