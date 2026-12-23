@@ -84,6 +84,7 @@ from the same per-night fetch, and none has variants.
 | `m1m3_support` | 56 | EFD | M1M3 support over the exposure: mean and RMS of the IMS mirror position [µm, arcsec], balance and hardpoint forces and moments [N, N m]; largest hardpoint force; `detailedState`; the raise the visit is in |
 | `dlut` | 14 | EFD + value-added | hexapod LUT minus the nominal LUT, `dlut_dof0..9` [µm, deg], with the compensation inputs and the filter it was evaluated at |
 | `pointing` | 6 | RubinTV + value-added | pointing-model error: RubinTV's `delta Ra`, `delta Dec`, `delta Rot` and the offset as an angle on the sky east/north and cross-elevation/elevation [arcsec] |
+| `colloffset` | 7 | EFD | MTAOS collimation offset in force at `obs_start` (`MTPtg.command_collOffset`) [arcsec], and the timing of collOffset commands, hexapod Trim changes and hexapod moves [s, count] |
 
 ### `sonic`: wind during the exposure
 
@@ -178,6 +179,31 @@ where the pointing model says the telescope points, less where it does.
   `build_efd_db --groups pointing --refetch` for those nights.
 - The pointing in these columns includes the MTAOS collimation offset (`collOffset`), which
   MTPtg applies on top of the pointing model.
+
+### `colloffset`: collimation offset and hexapod timing
+
+MTPtg applies the MTAOS collimation offset (collOffset) on top of the pointing model, so the
+`pointing` columns include it. collOffset = 20 arcsec/mm × Mᵀ·Trim over the hexapod DOF, with
+M the `pointing_correction_matrix` of the MTAOS config; ca acts as +CA and ce as +IE.
+
+| column | units | meaning |
+|---|---|---|
+| `colloff_ca_arcsec`, `colloff_ce_arcsec` | arcsec | the last `MTPtg.command_collOffset` at or before `obs_start`, within 2 days; NULL if none (none was sent before 2026-05-21) |
+| `colloff_age_s` | s | `obs_start` minus that command's time |
+| `colloff_n_cmd` | count | collOffset commands during the exposure |
+| `trim_hex_age_s` | s | `obs_start` minus the last change of the hexapod Trim (aggregated DOF 0–9, `MTAOS.logevent_degreeOfFreedom`); an event repeating the previous values is not a change |
+| `trim_hex_n_change` | count | hexapod Trim changes during the exposure |
+| `hex_n_move` | count | `MTHexapod.logevent_uncompensatedPosition` events, either hexapod, during the exposure |
+
+- MTAOS logs a new DOF about 20 s before it sends the collOffset and moves the hexapods
+  (20261110: medians 20.4 s and 21.1 s over 213 changes). A Trim change logged during an
+  exposure, as in about 20 % of science exposures, is applied after it: the `trim` group,
+  as of `obs_start`, is the Trim the hexapods hold during the exposure. `hex_n_move` > 0
+  (1 of 1,541 exposures on 20260501 and 20261110) marks a move during the exposure.
+- The collOffset in force matches the deployed matrix applied to the `trim` group to
+  0.00 arcsec nMAD in 2026-06 to 2026-11; about 0.3 % of exposures differ by more than
+  1 arcsec.
+- `obs_start` and `obs_end` (TAI) are converted to UTC before the comparison.
 
 ### `louvers`: dome louver opening
 
