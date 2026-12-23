@@ -8,6 +8,8 @@
 #   responses   the responses.npz the builder reads (required). It is ray-traced donuts
 #               fit with Danish, made by the sparse_fit study (donut_leakage.py,
 #               refit_images.py, merge_refit.py); the manifest records its md5.
+#   shift_responses  optional: the shift_responses.npz (sparse_fit merge_shift.py)
+#               whose fit-set slopes fill pupil rows Noll 2, 3; md5 in the manifest
 #   kmax        highest field Noll index fitted over the FAM grid
 #   ofc_version the ts_config_mttcs OFC config the build copies, with only the
 #               sensitivity matrix replaced
@@ -33,3 +35,19 @@ variants:
   # sparse_no22 plus Noll 22 (15). The study's "prod_z22".
   sparse_with22:
     fit_set: prod_z22
+
+  # The three fit sets above with pupil rows Noll 2, 3 (image position) added:
+  # shift_responses is the Danish fitted image shift of the same donuts, five points
+  # k = -2..2 per FAM point (sparse_fit refit_shift.py, merge_shift.py). Rows j >= 4 are
+  # identical to the variant without _astro.
+  dense21_astro:
+    fit_set: dense21
+    shift_responses: /sdf/group/rubin/u/roodman/LSST/rubin-work/studies/smatrix/sparse_fit/20261222_shift_responses/shift_responses.npz
+
+  sparse_no22_astro:
+    fit_set: prod
+    shift_responses: /sdf/group/rubin/u/roodman/LSST/rubin-work/studies/smatrix/sparse_fit/20261222_shift_responses/shift_responses.npz
+
+  sparse_with22_astro:
+    fit_set: prod_z22
+    shift_responses: /sdf/group/rubin/u/roodman/LSST/rubin-work/studies/smatrix/sparse_fit/20261222_shift_responses/shift_responses.npz
