@@ -8,6 +8,7 @@ uses:
   cwfs_covariance: d14s-T614@20261206
   fitted_smatrix: sparse_with22_astro@20261222b
   rubintv_metadata: lsstcam@live
+  value_added: v1@snapshots/20261223
   visit_dof: d14s-22_12@20261217
 started: 2026-12-22
 ---
@@ -23,6 +24,62 @@ Do measured image-position terms (ΔZ2, ΔZ3) added to the Zernike deviations co
 None yet.
 
 ## Log
+
+### 2026-12-23 — step 3b: pointing follows the Trim, not the recovered state
+
+Step 3b (plan `plan_3b.md`, approved 2026-12-23). Runs `20261223_pointing_table`
+(`pointing_table.py`), `20261223_pointing_vs_state` (`pointing_vs_state.py`; `bd38bf6`,
+`14682d6`, `d7d7898`). Inputs:
+- `value_added` snapshot 20261223: pointing residual, raw Trim, applied LUT, and the new
+  `colloffset` group (`7babcdc`).
+- `visit_dof d14s-22_12`: dev = R(Dev), hexapod part.
+- Pointing per DOF from the `*_astro` rows at the field centre, which equal the deployed
+  MTAOS matrix to 0.3-0.7 %.
+
+TPOINT terms from `rubinwork.tpoint`, moved from `astrometry/pointing_residuals`
+(`0426a2e`; fits unchanged).
+
+Model: r' = r + Q(collOffset) = TP + α Q(Trim) + β Q(LUT) + γ Q(dev), with Q the
+uncorrected pointing [arcsec]. H1, dev is physical: α = β = 0, γ = −1. H2, dev is not:
+α = β = 1, γ = 0. Huber; night-block bootstrap errors (100 resamples). Epochs A2
+(14 nights), B (23), C (13, to 20261114 where visit_dof ends).
+
+| fit (dimensionless) | B | C |
+|---|---|---|
+| per visit, rotator terms: α (Trim) xel, el | 0.96 ± 0.02, 0.97 ± 0.01 | 0.98 ± 0.02, 0.96 ± 0.02 |
+| per visit, rotator terms: γ (dev) xel, el | +0.01 ± 0.03, +0.00 ± 0.02 | +0.01 ± 0.02, −0.01 ± 0.02 |
+| per visit, IV for the noise in dev: γ | +0.02 ± 0.03, +0.01 ± 0.02 | +0.02 ± 0.03, −0.00 ± 0.03 |
+| rotator pairs (n 2758, 1475): α | 1.01 ± 0.01, 1.02 ± 0.01 | 1.04 ± 0.01, 1.02 ± 0.02 |
+| rotator pairs: γ | +0.04 ± 0.004, +0.04 ± 0.004 | +0.03 ± 0.006, −0.00 ± 0.007 |
+| rotator pairs: β (LUT) | 0.31 ± 0.01, 0.59 ± 0.02 | 0.34 ± 0.02, 0.31 ± 0.04 |
+
+- **H2 holds: the pointing follows the commanded Trim fully and the recovered dev not at
+  all.** Physical fraction f = −γ ≤ 0.04.
+- Split by hexapod, per visit:
+  - Camera: α 0.96-1.00, γ −0.01 to +0.02, so camera f ≈ 0.
+  - M2: α 0.32-0.76, γ −0.24 to −0.33 ± 0.05-0.09. In pairs, M2 α is 1.00-1.10 and
+    γ −0.12 to +0.10.
+  - So slow M2 dev is partly physical (sag that the M2 Trim tracks); over minutes it is
+    not.
+- A2 (no collOffset) agrees in pairs: α 0.88-0.91, γ −0.02 to +0.02. Its per-visit fits
+  carry ±0.3 errors (r' after TPOINT 20-23 arcsec nMAD).
+- β (LUT) is 0.26-0.59 in pairs, so a LUT move is only partly net optical motion: the
+  LUT cancels part of the real sag. A ΔLUT at fixed (El, Rot), as v24 makes, should still
+  move the pointing fully, as a Trim move does.
+- Noise:
+  - Quiet pairs (no Trim change, |ΔRot| < 1 deg, ≤ 5 min): σ_pair 0.74-0.95 arcsec
+    (cross-el) and 0.51-0.71 arcsec (el) nMAD.
+  - Per visit, after TPOINT + rotator terms + model: 1.8-2.1 arcsec.
+- The MTAOS DOF event comes about 20 s before the hexapod move and the collOffset
+  (20261110, 213 changes). So the as-of-start Trim is the one in force; 16 of 36,266
+  exposures had a move during the exposure and were cut.
+- Single-prediction (El, Rot) maps mix Trim and dev, which the closed loop anti-correlates,
+  so they do not separate H1 from H2.
+
+Next:
+- Extend epoch C to 20261217 once visit_dof can be. No Danish 1.4 sparse processing exists
+  after 20261114.
+- 3c: the joint fit, with σ_pair ≈ 0.7 arcsec for visit pairs.
 
 ### 2026-12-22 — step 3a: Fisher observability
 
