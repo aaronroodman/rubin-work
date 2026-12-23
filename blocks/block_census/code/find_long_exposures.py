@@ -6,24 +6,24 @@ never selects exposure time, so it cannot answer "which visits are >= 120 s"
 This queries cdb_<instrument>.visit1 directly for the exposure-time column
 (auto-detected) with no science_program cut, and summarizes by day / program.
 
-    python code/find_long_exposures.py --min-exptime 120
-    python code/find_long_exposures.py --min-exptime 120 --day-min 20260409 --day-max 20260409
-    python code/find_long_exposures.py --min-exptime 120 --out ../blocks/output/long_exposures.csv
+    python blocks/block_census/code/find_long_exposures.py --min-exptime 120
+    python blocks/block_census/code/find_long_exposures.py --min-exptime 120 \
+        --day-min 20260409 --day-max 20260409 --csv
+
+``--csv`` writes the matching visits to ``long_exposures.csv`` in a
+``long_exposures`` run of the study.
 
 Runs on the RSP or S3DF; ConsDB is reached through the USDF RSP ingress with the
-token in ~/.lsst/consdb_token (see common/telemetry_clients.py).
+token in ~/.lsst/consdb_token (see rubinwork/common/telemetry_clients.py).
 """
 import argparse
 import os
 import sys
-from pathlib import Path
 
 import pandas as pd
 
-# reuse the shared ConsDB client, same as build_night_table
-REPO = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(REPO))
-from rubinwork.common.telemetry_clients import make_consdb_client        # noqa: E402
+from rubinwork.common import study_run
+from rubinwork.common.telemetry_clients import make_consdb_client
 
 
 def find_exp_column(client, instrument):
@@ -43,7 +43,8 @@ def main():
     ap.add_argument('--instrument', default='lsstcam')
     ap.add_argument('--consdb-url', default='auto')
     ap.add_argument('--token-file', default=None)
-    ap.add_argument('--out', default=None, help='optional CSV of the matching visits')
+    ap.add_argument('--csv', action='store_true',
+                    help='write the matching visits to long_exposures.csv in a study run')
     args = ap.parse_args()
 
     client = make_consdb_client(url=args.consdb_url, token_file=args.token_file)
@@ -79,9 +80,10 @@ def main():
     print(g.to_string(index=False))
     print('\nscience programs with long exposures:',
           sorted(df.science_program.dropna().astype(str).unique().tolist()))
-    if args.out:
-        df.to_csv(args.out, index=False)
-        print(f'\nwrote {args.out} ({len(df)} rows)')
+    if args.csv:
+        out = study_run('blocks/block_census', 'long_exposures').path / 'long_exposures.csv'
+        df.to_csv(out, index=False)
+        print(f'\nwrote {out} ({len(df)} rows)')
 
 
 if __name__ == '__main__':
