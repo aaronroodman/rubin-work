@@ -1,0 +1,3 @@
+# dirname|log_pattern|title   (dirname relative to /sdf/group/rubin/u/roodman/LSST/aos_processing)
+# Each work directory holds bps_blitz_<chunk>.yaml and nohup_blitz_<chunk>.out per chunk.
+d14_sparse_unpaired/runs/validation_20261110|nohup_blitz|d14 sparse unpaired validation 20261110 (RSO-1224 setup)
