@@ -137,8 +137,7 @@ bending-mode differences are under 0.7 µm of image (0.014 arcsec) at full range
    nights). Needs a reprocessing of 20261115-20261217, then cwfs_science and visit_dof
    rebuilds, then rerun `pointing_table.py` and `pointing_vs_state.py`. Ask Aaron.
 3. value_added `colloffset`: 20260415-20261222 in snapshot 20261223 (current); the
-   20250415-20260414 pass into `v1/live` was running at the end of the session (log
-   `value_added/logs/colloffset_backfill_20250415_20260414.log`); the next
+   20250415-20260414 pass is in `v1/live` (411 nights ok in all); the next
    `update_nightly` snapshot carries it.
 4. Step 3c (joint state + pointing fit): design with Aaron. The data say the
    pointing-sensitive part of the camera dev is not hexapod motion.
