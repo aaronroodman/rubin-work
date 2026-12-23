@@ -30,6 +30,13 @@ whether they reproduce those outputs is todo item 16 in `notes/todos/todo-ideas.
 
 ## Log
 
+### 2026-12-23 — guider PTC gains
+
+`notebooks/get_guider_PTCGains.ipynb` (from `~/notebooks/AOS`) takes the run E1110 PTC
+gains of the guider CCDs (SG0, SG1 on the 4 corner rafts, 128 amplifiers) from
+`eopipe_data_allbseqptc.parquet` and writes `output/notebook_files/guider_PTCGAIN_E1110.parquet`.
+Rerun from the new location: the 128 rows match the old file exactly.
+
 ### 2026-12-22 — started
 
 Moved from `~/notebooks/Camera/Run7/` on 2026-12-22. Edits: `from myutils import *`

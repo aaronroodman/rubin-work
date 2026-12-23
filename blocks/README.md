@@ -11,6 +11,7 @@ Generated from each `<study>/study.md`; edit those, not this table.
 | study | status | last log | answer |
 |---|---|---|---|
 | [aidonut_coverage](aidonut_coverage/study.md) | active | 2026-12-18 | 365 BLOCK-T614_triplets, 508 S-matrix test (BLOCK-T377, T378*, T379_0-3, T380, T598) and 108 bounce (BLOCK-T720, T724) in-focus visits have no AIDonut zernikes; the collection covers only 20260315-20260428. Visit list: notebooks/aidonut_missing_visits_v1.ipynb. |
+| [block_parameter_space](block_parameter_space/study.md) | done | 2026-12-23 | A reference tool, Chris Suberlak's bokeh notebook; pick a BLOCK, target or observation reason and a date range and it plots the ConsDB visits in altitude, airmass, rotator angle and band. |
 | [camera_rotator_survey](camera_rotator_survey/study.md) | done | 2026-09-02 | Use ConsDB physical_rotator_angle, not visitInfo boresightRotAngle, which is the sky position angle of the boresight. Refined in aos/docs/frame_conventions.md. |
 | [fbs_stability_runs](fbs_stability_runs/study.md) | parked | 2026-08-12 | Which visits make up each FBS-driven AOS stability run, and what was the PSF FWHM of each run? |
 | [image_quality_trending](image_quality_trending/study.md) | active | 2026-07-28 | How does delivered image quality (PSF FWHM, ellipticity, AOS contributions) trend night by night across LSSTCam survey visits? |

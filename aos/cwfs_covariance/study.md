@@ -26,6 +26,13 @@ CWFS-FAM and second differences agree (sigma_cf / sqrt(sigma_d2^2 + sigma_d2_fam
 
 ## Log
 
+### 2026-12-23 — old-simulation notebook added
+
+`notebooks/covariance_matrix_simulation.ipynb` (2026-01-27, from `~/notebooks/AOS`) is the
+first look at covM86, the per-corner CWFS wavefront covariance from the old LSST
+simulations (Applied Optics 54, 9045). It now reads `rubinwork/common/covM86.mat`, the copy
+`code/evaluate.py` uses. Not rerun; the load cell was checked.
+
 ### 2026-12-18 — AIDonut against Danish 1.3, recovery and covariance, all dense terms
 
 Run `20261218_compare_ai_d13` (`code/compare_ai_d13.py`): AIDonut paired against Danish
