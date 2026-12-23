@@ -1,6 +1,6 @@
 # Handoff: Z2/Z3 (image-position) rows and the astrometric state study
 
-> **Status:** current · **Last updated:** 2026-12-22 (*_astro variants built) · **Kind:** working state (handoff)
+> **Status:** current · **Last updated:** 2026-12-22 (step 3a done) · **Kind:** working state (handoff)
 
 Plan approved by Aaron 2026-12-22. Studies: `smatrix/tilt_rows` (steps 1-2),
 `aos/astro_state` (step 3). Rows are G-tilt (ray centroid) by default; Z-tilt and the
@@ -24,8 +24,11 @@ new variants will be `*_astro` with pupil rows j = 2, 3 filled.
   Merged into `sparse_fit/20261222_shift_responses` (`merge_shift.py`, `04321bf`): no
   (configuration, DOF) missing; lost points in at most 8 of 38500 scans per fit set, all
   on the outer FAM ring r05, DOF 24-25 (M1M3 B15, B16).
-- `fitted_smatrix` `dense21_astro`, `sparse_no22_astro`, `sparse_with22_astro` @20261222,
-  current (`65020d9`, `1609c6e`). Rows j >= 4 equal the @20261114 builds exactly.
+- `fitted_smatrix` `dense21_astro`, `sparse_no22_astro`, `sparse_with22_astro`: current
+  build 20261222b (`7a6b0d1`), whose OFC yaml keeps Noll 2, 3 at zero so the v-mode basis
+  equals the base variants (max |ΔVh| 0.0). Build 20261222 carried them in the yaml and
+  had an orthogonal v1; its npy equals 20261222b and tilt_rows' comparison read only the
+  npy. 20261222 can be deleted (ask Aaron).
 - Comparison `tilt_rows/20261222_astro_compare` (`compare_astro.py`): rows against
   G-tilt at ± the allowed range, 385 FAM points.
 
@@ -125,9 +128,13 @@ bending-mode differences are under 0.7 µm of image (0.014 arcsec) at full range
 
 ## Next concrete actions
 
-1. `/wrap` tilt_rows and sparse_fit (Log entries, answers).
-2. `aos/astro_state` 3a: observability of the joint optical-state + astrometric fit with
-   the `*_astro` rows (SVD of the stacked Noll 2, 3 and j >= 4 rows).
+1. Both studies wrapped (`14a60c8`, `7023a86`). Step 3a done (`aos/astro_state` Log,
+   `090316a`): boresight pointing at 2.5 arcsec per visit cuts the 22-DOF decenter and
+   tilt errors to 0.14-0.24 of wavefront-only; corner positions with a free affine add
+   nothing.
+2. Step 3b: per visit, the pointing residual after TPOINT against M·R(Dev) from the
+   recovered state; per visit pair, Δ(pointing) against M·Δ(R(Dev) + Π(Trim + ΔLUT)).
+   collOffset bookkeeping explicit, EFD times TAI → UTC. Huber, Pearson r and Spearman rho.
 3. Later (todo 14): sub-pixel astrometric effects on the joint DOF recovery.
 
 ## Tried and rejected
@@ -146,6 +153,13 @@ bending-mode differences are under 0.7 µm of image (0.014 arcsec) at full range
   Replaced by a seeing-blurred binary template maximized to sub-pixel.
 - `refit_shift.py` before `f350ab7` took `images[0]` (k = −1) as nominal for the lost
   check, warm start and roll baseline; nominal is now k = 0. Subset results unaffected.
+- Noll 2, 3 rows in the OFC yaml: `StateEstimator` builds Vh from all 29 pupil rows, so
+  the image-position rows replace the v-mode basis (v1 orthogonal to the base v1).
+- ts_ofc `zn_selected` accepts only Noll 4-28; the 3a astrometric rows are read from the
+  npy directly.
+- The robust cwfs_covariance matrix inverted as is: not positive definite, so the Fisher
+  matrix was indefinite. Eigenvalue floor or diagonal instead.
+- Corner donut positions as an astrometric constraint with a free affine: no gain.
 - A 200-task array: Slurm MaxArraySize is 100 (indices ≤ 99); 2 chunks per DOF instead.
 - Local stack runs in this session's shell: mixed w_2026_47 EUPS and w_2026_51 python,
   `lsst.afw` fails to import; use `source ~/u/LSST/setup.sh` in a subshell.
