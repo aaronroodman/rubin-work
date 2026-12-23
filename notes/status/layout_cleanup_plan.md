@@ -34,9 +34,25 @@ behind the `<topic>/output` symlinks; what is listed here is newer.
    `guider_vs_ccd_moments`'s output, which ends the ensemble notebook's cross-study read.
    A 20-visit rebuild of 20260706 from the Butler matches the copy exactly (160 rows, every
    column). Left: the study's old copies (Aaron deletes).
-4. **Loose code into studies** (Aaron to choose each home):
-   - `smatrix/code/build_full_modes.py`, `smatrix/code/zemax_build/` (8 files) to
-     `smatrix/full_modes`;
+4. **Loose code into studies** (Aaron to choose each home). The rule for each file, by
+   what it does rather than where it sits (Aaron, 2026-12-22): imported and writes nothing
+   goes to a library in `rubinwork/`; writes data other work reads goes to a product
+   builder in `rubinwork/products/<name>/builders/`; used by one study and writing only
+   into it goes to that study's `code/`.
+   - **`full_smatrix` product** (decided 2026-12-22): `smatrix/code/build_full_modes.py`
+     and `smatrix/code/zemax_build/` (6 scripts + README) become its builders. Variants
+     `bend_full` (156 M1M3 + 72 M2 modes, 238 DOF) and `bend_zemax` (153 + 69, 232 DOF);
+     a build holds the mode directory (`bend.yaml` + FITS, the `LSSTBuilder(bend_dir=)`
+     format) and the S-matrix per band (r), computed with
+     `rubinwork.smatrix.compute_smatrix.compute`. Readers to switch to the catalog: the
+     `smatrix/full_modes` and `smatrix/normalization` scripts (they read the old
+     `smatrix/output` tree and `$BATOID_RUBIN_DATA_DIR/bend_zemax`), and
+     `aos/miw_origin` `thermal_sensitivity.py` and `camera_gravity.py`. Facts: only
+     `bend_full/` exists on S3DF; `bend_zemax/` and both full S-matrices do not. One DOF
+     takes 64 to 160 s on sdfiana028, so one variant's 239 ray-trace tasks are 4 to 10
+     CPU-hours: batch. The `zemax_build` flags that gave 153 + 69 modes (`--nkeep`,
+     `--swap`) are not recorded; the README's `--nkeep 20` gives 20. `compute_smatrix`'s
+     own command line still defaults to writing `rubinwork/output`.
    - `blocks/ImageCount.ipynb`, `blocks/locate_test_blocks.ipynb`,
      `blocks/querying_efd_consdb.ipynb`, `blocks/code/find_long_exposures.py`;
    - `guider/guider_centroid_check.ipynb`, `guider/guider_star_detection_demo.ipynb`;
