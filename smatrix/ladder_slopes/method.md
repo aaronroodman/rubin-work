@@ -8,7 +8,7 @@ A **triplet** is three exposures, ConsDB `img_type` `cwfs, cwfs, acq`. Camera he
 (`dof5`) is offset −1500 µm, then +1500 µm, then returned to the in-focus value. A
 **ladder** is a run of triplets that steps one other degree of freedom (DOF) by a
 uniform amount. The DOF and the step come from Trim (`dof0`-`dof49` in the value-added
-database), as in `value_added/notebooks/value_added_db_validation.ipynb` §7.
+database), as in `value_added/db_validation/notebooks/value_added_db_validation.ipynb` §7.
 
 Over day_obs 20250415-20250610, 20250801-20250831 and 20260301-20260531 there are
 **89 ladders and 484 triplets**:

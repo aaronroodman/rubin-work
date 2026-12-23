@@ -60,14 +60,17 @@ behind the `<topic>/output` symlinks; what is listed here is newer.
      correlations of the intra - extra blur start from it): per-visit blur derived from
      `cwfs_science@20261026`; `aos/cwfs_blur_intra_extra`'s `per_visit()` reads it (44 study
      outputs identical before and after), and `cwfs_visit_blur_v1.ipynb` moved into that
-     study. Left: deleting `cwfs_science/builders/export_visit_blur.py` and the old
-     `wfs/output/cwfs_blur/` export (Aaron).
+     study. Aaron deleted the exporter and the old `wfs/output/cwfs_blur/` export (`80ddc13`).
+   - **Done 2026-12-23:** `value_added_db_validation.ipynb` into a new study,
+     `value_added/db_validation`; it opens the catalog build with `connect` (the old-tree
+     database it hardcoded is gone). `querying_efd_consdb.ipynb` into
+     `value_added/compare_trim_consdb` (the phase 5 triage call). Left: the identical
+     `blocks/` copy (Aaron deletes), and `value_added/README.md`'s two links to the
+     validation notebook, which wait for the other session's uncommitted README edits.
    - `blocks/ImageCount.ipynb`, `blocks/locate_test_blocks.ipynb`,
      `blocks/querying_efd_consdb.ipynb`, `blocks/code/find_long_exposures.py`;
    - `guider/guider_centroid_check.ipynb`, `guider/guider_star_detection_demo.ipynb`;
-   - `value_added/notebooks/` (3 notebooks);
-   - `wfs/notebooks/cwfs_blur/cwfs_visit_blur_v1.ipynb` (likely
-     `aos/cwfs_blur_intra_extra`), `wfs/notebooks/wfs_donut_selection_stages.ipynb`;
+   - `wfs/notebooks/wfs_donut_selection_stages.ipynb`;
    - `optics/code/batoid_single_ray.py` and its PDF.
 5. **Code that names the old output trees:**
    - `thermal_focus/thermal_focus/code/run_thermal_focus.py` and
@@ -76,8 +79,6 @@ behind the `<topic>/output` symlinks; what is listed here is newer.
    - `rubinwork/giant_donuts/fit_giant_donut.py` (and `gen_mask_params.py`, and the
      `aos/intra_extra` notebook `giant_donut_radial_profiles.ipynb`) read
      `wfs/output/giant_donuts/maskParams_v1000.yaml`; commit the yaml beside the library;
-   - `rubinwork/products/cwfs_science/builders/export_visit_blur.py` writes
-     `wfs/output/cwfs_blur/`;
    - `rubinwork/common/scripts/package_versions.py` usage text names
      `value_added/output/`;
    - value_added: `builders/run_build.sh` writes shards to `value_added/output/shards`

@@ -230,3 +230,11 @@ the ConsDB client.
 
 Next: todo item 16, check that ConsDB prod now carries the value-added Trim on every
 exposure, so the value-added copy can be dropped.
+
+### 2026-12-23 — the example ConsDB query notebook joins this study
+
+`notebooks/querying_efd_consdb.ipynb` moved here from `value_added/notebooks/`, as the
+phase 5 triage decided. It is one example ConsDB query, with no text: `exposure`,
+`visit1_quicklook`, the per-CCD Zernikes of the eight corner wavefront-sensor CCDs, and the
+transformed-EFD `exposure_efd` rotator angle and temperatures. A copy with the same code
+was in `blocks/`.
