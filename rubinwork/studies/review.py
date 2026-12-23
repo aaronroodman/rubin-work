@@ -265,9 +265,15 @@ def _last_commit_date(root, rel_dir):
 def _current_build(product, variant):
     from rubinwork.products import catalog
     try:
-        return catalog.path(product, variant).name
+        build_dir = catalog.path(product, variant)
     except catalog.ProductNotFound:
         return None
+    # Relative to the variant, so a nested build reads "snapshots/20261223", as in uses:.
+    variant_dir = (catalog.products_root() / product / variant).resolve()
+    try:
+        return build_dir.relative_to(variant_dir).as_posix()
+    except ValueError:
+        return build_dir.name
 
 
 def review(topic=None, root=None, today=None, regenerate=True):

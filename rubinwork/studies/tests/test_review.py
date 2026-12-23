@@ -86,6 +86,14 @@ def test_review(repo, monkeypatch):
     assert all(v is False for v in fresh["regenerated"].values())
 
 
+def test_current_build_nested(tmp_path, monkeypatch):
+    data = tmp_path / "data"
+    monkeypatch.setenv("RUBINWORK_DATA", str(data))
+    make_build(data, "value_added", "v1", "snapshots/20261223")
+    os.symlink("snapshots/20261223", data / "products/value_added/v1/current")
+    assert review._current_build("value_added", "v1") == "snapshots/20261223"
+
+
 def test_answered_without_answer_flagged(repo):
     path = repo / "aos/pinned/study.md"
     path.write_text(path.read_text().replace("status: active", "status: answered"))
