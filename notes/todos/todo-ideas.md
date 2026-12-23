@@ -31,6 +31,7 @@ follow.
 | [16](#16-check-that-consdb-carries-the-value-added-trim-on-every-exposure) | Check that ConsDB carries the value-added Trim on every exposure | not started |
 | [17](#17-open-a-ts_wep-pull-request-for-the-per-sensor-wcs-offsets-in-the-zernikes-metadata) | Open a ts_wep pull request for the per-sensor WCS offsets in the `zernikes` metadata | in process, branch being written |
 | [18](#18-report-that-donutblitzcornerresults-loses-its-table-metadata-on-butler-read) | Report that `donutBlitzCornerResults` loses its table metadata on Butler read | not started |
+| [19](#19-measure-what-the-rapid-analysis-blitz-tags-change-in-the-danish-14-sparse-zernikes) | Measure what the rapid-analysis blitz tags change in the Danish 1.4 sparse Zernikes | not started |
 
 Recently closed and moved out: the Danish 1.3 blitz Full Array Mode (FAM) processing, the
 July bounce test and its note for Guillem, the `thermal_focus` study, the `visit_telemetry`
@@ -2051,5 +2052,40 @@ empty `meta`, although the metadata is in the parquet file.
   there.
 - Before reporting, make a minimal reproducer: put a small `astropy.table.Table` with `meta`
   as ArrowAstropy into a test repo and get it back.
+
+</details>
+
+## 19. Measure what the rapid-analysis blitz tags change in the Danish 1.4 sparse Zernikes
+
+**Status:** not started · **Blocked on:** the 20261126-20261221 run on the RSO-1224 tags
+
+Reprocess one or two nights of Danish 1.4 sparse unpaired blitz with the tags rapid analysis
+is moving to, and compare the Zernikes and the WCS offsets with the same nights on the
+RSO-1224 tags.
+
+**Goals:** Decide whether later nights can be processed on the newer tags without breaking
+the continuity of the `visit_dof` series, or whether the whole range must be rerun.
+
+<details>
+
+### Tags
+
+| | RSO-1224 (in use) | rapid analysis (from Merlin, 2026-12-22) |
+|---|---|---|
+| stack | w_2026_48 | w_2026_50 |
+| ts_wep | `866b49cd` (+ WCS commit `a381e7df`) | v18.2.1 |
+| donut_viz | `9793073c` | v5.0.0 |
+| danish | `31efff2` | (ask) |
+| tarts | — | v4.3 |
+| ts_ofc | — | `5245ded9c985c7707232f53f130a8cb6a402f7e1` |
+| ts_config_mttcs | — | `ad3ef1b625f0ab5f276193987e4251db95161227` |
+| ts_aos_ai | — | v0.3.0 |
+
+### Scope
+
+- Port the WCS-metadata change to ts_wep v18.2.1 first (shared with item 17).
+- The pipeline yaml may need changes for donut_viz v5.0.0.
+- Compare with `aos_processing/d14_sparse_unpaired/scripts/compare_runs.py` and
+  `wcs_meta_check.py`; 20261110 is a good night (two runs on the RSO-1224 tags exist).
 
 </details>
