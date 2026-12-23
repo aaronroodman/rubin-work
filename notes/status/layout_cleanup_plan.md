@@ -32,8 +32,8 @@ behind the `<topic>/output` symlinks; what is listed here is newer.
    `Snakefile` builds a night, and `run_snake.sh` runs it after `guider_moments`. The 9
    nights 20260512–20260712 (43056 rows) were copied, byte-identical, from
    `guider_vs_ccd_moments`'s output, which ends the ensemble notebook's cross-study read.
-   Left: a 20-visit rebuild of 20260706 against the copy (Butler read, asked first); the
-   study's old copies (Aaron deletes).
+   A 20-visit rebuild of 20260706 from the Butler matches the copy exactly (160 rows, every
+   column). Left: the study's old copies (Aaron deletes).
 4. **Loose code into studies** (Aaron to choose each home):
    - `smatrix/code/build_full_modes.py`, `smatrix/code/zemax_build/` (8 files) to
      `smatrix/full_modes`;
