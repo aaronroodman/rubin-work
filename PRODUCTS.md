@@ -72,6 +72,7 @@ Size is the total of the current build's files, or of the latest build when none
 | fitted_smatrix | `sparse_no22` | 20261114 | 20261114 | 2026-11-14 | 1 | 1.4 |
 | fitted_smatrix | `sparse_with22` | 20261114 | 20261114 | 2026-11-14 | 1 | 1.4 |
 | giant_donuts | `v402s_fitc` | 20261118 | 20261118 | 2026-11-18 | 1 | 2,994.8 |
+| guider_adjacent_moments | `v1` |  | nights/20260712 | 2026-12-22 | 9 | 1.0 |
 | guider_moments | `v4` |  | nights/20260712 | 2026-10-24 | 9 | 127.4 |
 | guider_streaks | `v1` |  | nights/20260326 | 2026-12-14 | 159 | 34.2 |
 | lut_astrometry | `v24-cells-extrap140` | 20261217 | 20261217 | 2026-12-17 | 1 | 0.1 |

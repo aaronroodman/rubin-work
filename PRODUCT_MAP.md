@@ -73,6 +73,7 @@ flowchart LR
     visit_pairs_lut -->|1| lut_astrometry
     wfs_corner_compare -->|4| cwfs_covariance
     wfs_corner_compare -->|2| smatrix_ladders
+    guider_adjacent_moments
     guider_streaks
     rubintv_metadata
 ```
@@ -145,6 +146,7 @@ flowchart LR
 | fitted_smatrix | `sparse_no22` | 20261114 | yes |  |
 | fitted_smatrix | `sparse_with22` | 20261114 | yes |  |
 | giant_donuts | `v402s_fitc` | 20261118 | yes | value_added: v1@20261118 |
+| guider_adjacent_moments | `v1` | nights/20260712 | no |  |
 | guider_moments | `v4` | nights/20260712 | no |  |
 | guider_streaks | `v1` | nights/20260326 | no |  |
 | lut_astrometry | `v24-cells-extrap140` | 20261217 | yes | ts_config_mttcs: v0.24.2 (LUT), v0.24.4 (MTAOS); visit_pairs_lut: v23post-cells-extrap140@20261217 |
@@ -444,11 +446,19 @@ Declared by studies (`uses:`): [aos/bounce](aos/bounce/study.md) sparse_with22@2
 |---|---|---|---|
 | [aos/mirror_edge_rolloff](aos/mirror_edge_rolloff/study.md) | study | 4: `aos/mirror_edge_rolloff/code/compare_profiles.py`, `aos/mirror_edge_rolloff/code/fit_rolloff.py`, `aos/mirror_edge_rolloff/code/model_profiles.py`, `aos/mirror_edge_rolloff/code/sample_gallery.py` |  |
 
+### guider_adjacent_moments
+
+Declared by studies (`uses:`): [guider/guider_ellipticity_ensemble](guider/guider_ellipticity_ensemble/study.md) v1@current; [guider/guider_vs_ccd_moments](guider/guider_vs_ccd_moments/study.md) v1@current.
+
+| reader | kind | files (scanned) | literal variants |
+|---|---|---|---|
+| [guider/guider_ellipticity_ensemble](guider/guider_ellipticity_ensemble/study.md) | study | 1: `guider/guider_ellipticity_ensemble/notebooks/guider_moments_ensemble.ipynb` |  |
+
 ### guider_moments
 
 Built into (manifest): `atmo_sim`.
 
-Declared by studies (`uses:`): [guider/guider_atmo_sim](guider/guider_atmo_sim/study.md) v4@nights/20260706; [guider/guider_ellipticity_ensemble](guider/guider_ellipticity_ensemble/study.md) v4@current.
+Declared by studies (`uses:`): [guider/guider_atmo_sim](guider/guider_atmo_sim/study.md) v4@nights/20260706; [guider/guider_ellipticity_ensemble](guider/guider_ellipticity_ensemble/study.md) v4@current; [guider/guider_vs_ccd_moments](guider/guider_vs_ccd_moments/study.md) v4@current.
 
 | reader | kind | files (scanned) | literal variants |
 |---|---|---|---|
@@ -734,7 +744,8 @@ A study listed here reads at least one product. **undeclared** marks a product i
 | [astrometry/lut_v24_pointing](astrometry/lut_v24_pointing/study.md) | active | lut_astrometry | lut_astrometry, pointing_model_delta, value_added | pointing_model_delta, value_added |
 | [astrometry/pointing_residuals](astrometry/pointing_residuals/study.md) | active | lut_astrometry, rubintv_metadata, value_added | lut_astrometry, value_added |  |
 | [guider/guider_atmo_sim](guider/guider_atmo_sim/study.md) | parked | atmo_sim, atmo_sim_moments, guider_moments | atmo_sim, atmo_sim_moments, guider_moments |  |
-| [guider/guider_ellipticity_ensemble](guider/guider_ellipticity_ensemble/study.md) | active | guider_moments | guider_moments |  |
+| [guider/guider_ellipticity_ensemble](guider/guider_ellipticity_ensemble/study.md) | active | guider_adjacent_moments, guider_moments | guider_adjacent_moments, guider_moments |  |
+| [guider/guider_vs_ccd_moments](guider/guider_vs_ccd_moments/study.md) | active | guider_adjacent_moments, guider_moments |  |  |
 | [guider/streak_oscillation](guider/streak_oscillation/study.md) | active |  | guider_streaks, value_added | guider_streaks, value_added |
 | [nightlyiq/iq_environment](nightlyiq/iq_environment/study.md) | active | cwfs_science, value_added | cwfs_science, guider_moments, value_added | guider_moments |
 | [nightlyiq/iq_stochastic](nightlyiq/iq_stochastic/study.md) | active | value_added | value_added |  |
