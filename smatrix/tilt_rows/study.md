@@ -3,9 +3,9 @@ study: tilt_rows
 topic: smatrix
 status: answered
 question: What are the Z2 and Z3 (image position) rows of the fitted sensitivity matrices per DOF, as G-tilt, Z-tilt and ts_wep donut centre, for in-focus stars and intra- and extra-focal donuts, and how does a ts_wep donut recentering offset map to ΔZ2, ΔZ3 in OCS?
-answer: Noll 2, 3 rows are now in fitted_smatrix *_astro@20261222 as the Danish fitted image shift. At ± the allowed range they differ from G-tilt by at most 133 µm of image (2.7 arcsec, M2 tilt at 0.12 deg; 0.8-0.9% of the shift) for hexapods and 0.7 µm (0.014 arcsec) for bending modes; dense21 follows Z-tilt to about 2 µm. A ts_wep donut position is x_det + Danish fit shift (+CCS x, +CCS y, 50 µm per arcsec).
+answer: Noll 2, 3 rows are now in fitted_smatrix *_astro@20261222b as the Danish fitted image shift. At ± the allowed range they differ from G-tilt by at most 133 µm of image (2.7 arcsec, M2 tilt at 0.12 deg; 0.8-0.9% of the shift) for hexapods and 0.7 µm (0.014 arcsec) for bending modes; dense21 follows Z-tilt to about 2 µm. A ts_wep donut position is x_det + Danish fit shift (+CCS x, +CCS y, 50 µm per arcsec).
 uses:
-  fitted_smatrix: dense21@20261114, dense21_astro@20261222, sparse_no22@20261114, sparse_no22_astro@20261222, sparse_with22@20261114, sparse_with22_astro@20261222
+  fitted_smatrix: dense21@20261114, dense21_astro@20261222b, sparse_no22@20261114, sparse_no22_astro@20261222b, sparse_with22@20261114, sparse_with22_astro@20261222b
   lut_astrometry: v24-cells-extrap140@20261217
 started: 2026-12-22
 ---
@@ -18,7 +18,7 @@ What are the Z2 and Z3 (image position) rows of the fitted sensitivity matrices 
 
 ## Current answer
 
-Noll 2, 3 rows are now in fitted_smatrix *_astro@20261222 as the Danish fitted image shift. At ± the allowed range they differ from G-tilt by at most 133 µm of image (2.7 arcsec, M2 tilt at 0.12 deg; 0.8-0.9% of the shift) for hexapods and 0.7 µm (0.014 arcsec) for bending modes; dense21 follows Z-tilt to about 2 µm. A ts_wep donut position is x_det + Danish fit shift (+CCS x, +CCS y, 50 µm per arcsec).
+Noll 2, 3 rows are now in fitted_smatrix *_astro@20261222b as the Danish fitted image shift. At ± the allowed range they differ from G-tilt by at most 133 µm of image (2.7 arcsec, M2 tilt at 0.12 deg; 0.8-0.9% of the shift) for hexapods and 0.7 µm (0.014 arcsec) for bending modes; dense21 follows Z-tilt to about 2 µm. A ts_wep donut position is x_det + Danish fit shift (+CCS x, +CCS y, 50 µm per arcsec).
 
 - Star G-tilt equals −(lut_astrometry sensitivity) to 0.1% at the field centre (M2 dx 1.128 µm/µm, Cam dx 1.002 µm/µm, M2 rx −1.34e5 µm/deg).
 - Donut and star G-tilt agree to 0.0002 (hexapods), 0.004 (M1M3), 0.02 (M2) rms of the row (dimensionless), side-averaged FAM.
