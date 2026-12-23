@@ -132,10 +132,14 @@ bending-mode differences are under 0.7 µm of image (0.014 arcsec) at full range
    commanded Trim with coefficient 0.96-1.04 and the recovered dev with ≤ 0.04 (B, C, per
    visit and in pairs). Camera dev f ≈ 0; slow M2 dev partly physical. LUT coefficient
    0.26-0.59. Quiet-pair σ 0.5-0.95 arcsec nMAD.
-2. Extend epoch C to 20261217: **blocked**. No Danish 1.4 sparse processing after
-   20261114 (RSO-1224 ends there; the w_2026_49 collection is the RSO-1262 test of 4
-   nights). Needs a reprocessing of 20261115-20261217, then cwfs_science and visit_dof
-   rebuilds, then rerun `pointing_table.py` and `pointing_vs_state.py`. Ask Aaron.
+2. Extend epoch C to 20261217: our own BPS processing in `aos_processing/d14_sparse_unpaired`
+   (RSO-1224 setup: w_2026_48, ts_wep 866b49cd, donut_viz 9793073c, danish 31efff2, clones
+   on the data disk). Validation night 20261110 reproduces RSO-1224 (zk_deviation_OCS
+   |Δ| median 1.1e-6 µm, 99.1 % < 0.01 µm; `2381e08`). Next: submit 20261126-20261221
+   (7,632 acq + science exposures, 20 nights; ask Aaron), then cwfs_science and visit_dof
+   builds that add the new collection, then rerun `pointing_table.py` and
+   `pointing_vs_state.py`. Diverged fits (|zk| of hundreds of µm, flagged `used`) exist
+   in RSO-1224 too; cwfs_science should cut them.
 3. value_added `colloffset`: 20260415-20261222 in snapshot 20261223 (current); the
    20250415-20260414 pass is in `v1/live` (411 nights ok in all); the next
    `update_nightly` snapshot carries it.
