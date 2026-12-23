@@ -1,6 +1,6 @@
 # Handoff: Z2/Z3 (image-position) rows and the astrometric state study
 
-> **Status:** current · **Last updated:** 2026-12-22 (Danish-shift test done) · **Kind:** working state (handoff)
+> **Status:** current · **Last updated:** 2026-12-22 (full-FAM Danish-shift job running) · **Kind:** working state (handoff)
 
 Plan approved by Aaron 2026-12-22. Studies: `smatrix/tilt_rows` (steps 1-2),
 `aos/astro_state` (step 3). Rows are G-tilt (ray centroid) by default; Z-tilt and the
@@ -20,12 +20,25 @@ new variants will be `*_astro` with pupil rows j = 2, 3 filled.
 
 ## Running
 
-- Nothing. Trace 50576850 and Danish-shift job 50585683 both finished in every task.
-  Trace output `tilt_rows/20261222_trace`, analysis `tilt_rows/20261222_rows`
-  (`77593b6`). Danish-shift output `sparse_fit/20261222_refit_shift` (`refit_shift.py`,
-  `5dd9953`), analysis `sparse_fit/20261222_shift_analysis` (`analyze_shift.py`,
-  `62fab5a`).
-- Aaron chose Z-tilt for rows j = 2, 3 (2026-12-22), before the Danish-shift result.
+- Slurm 50598472, `refit_shift_fam` (`run_refit_shift_fam.sbatch`, `1f98578`): 100
+  tasks = 50 DOF × 2 chunks, every FAM point both sides, k = −2..2, no template, 3 h
+  limit (about 80 min a task). Output `sparse_fit/20261222_refit_shift_fam/
+  shift_dof_NN_cMM.npz`; logs `smatrix/sparse_fit/output/logs/refit_shift_fam_*`.
+- Earlier finished: trace 50576850 (`tilt_rows/20261222_trace`, analysis
+  `tilt_rows/20261222_rows`, `77593b6`); Danish-shift subset 50585683
+  (`sparse_fit/20261222_refit_shift`, analysis `sparse_fit/20261222_shift_analysis`).
+
+## Decisions
+
+- Aaron first chose Z-tilt for rows j = 2, 3, then (after the subset test) the
+  Danish-shift rows: per fit set, the field fit of the fitted Danish image position
+  (chief + 50 µm per arcsec × shift) slope, like rows j ≥ 4. G-tilt rows (tilt_rows
+  `20261222_rows`) stay for predicting science-image astrometry; Z-tilt as reference.
+- Danish-shift vs G-tilt for mirror modes is judged at ± the allowed range (ts_ofc
+  formula, `normalization_weights.compute_range_weights`), not at the scan step. At full
+  range the bending-mode difference is at most 0.68 µm of image (0.014 arcsec), median
+  over FAM points; hexapods about 0.8% of the shift (22-33 µm at full decenter stroke,
+  143-164 µm at full M2 tilt stroke 0.12 deg; linear extrapolation beyond ±2 steps).
 
 ## Results so far
 
@@ -95,12 +108,16 @@ new variants will be `*_astro` with pupil rows j = 2, 3 filled.
 
 ## Next concrete actions
 
-1. Aaron to decide, given the Danish-shift result, whether the `*_astro` rows j = 2, 3 are
-   Z-tilt (his choice before the test) or the fitted Danish-shift response per fit set
-   (like rows j ≥ 4, which are fitted responses). The latter needs a full-FAM refit-shift
-   batch (ask first).
-2. Build `fitted_smatrix *_astro` variants; then `aos/astro_state` 3a-3c.
-3. Later (todo 14): sub-pixel astrometric effects on the joint DOF recovery.
+1. When 50598472 finishes: `cd smatrix/sparse_fit/code && python merge_shift.py --run
+   20261222_refit_shift_fam` (`04321bf`; tested on the subset run, hexapod dense21 −
+   Z-tilt 0.07-0.09 µm of image per step, as `analyze_shift`). Check ndrop and the
+   missing count.
+2. Add variants `dense21_astro`, `sparse_no22_astro`, `sparse_with22_astro` to
+   `fitted_smatrix/variants.yaml` with `shift_responses:` the merged file; the builder
+   fills rows j = 2, 3 (`65020d9`). Build, then compare against the G-tilt rows at ± the
+   allowed range.
+3. `/wrap` tilt_rows and sparse_fit; then `aos/astro_state` 3a-3c.
+4. Later (todo 14): sub-pixel astrometric effects on the joint DOF recovery.
 
 ## Tried and rejected
 
@@ -116,5 +133,8 @@ new variants will be `*_astro` with pupil rows j = 2, 3 filled.
   near zero; reported in µm instead.
 - Template match by FFT peak on a 2.5 µm ray histogram: about 2 rays per pixel, jumpy.
   Replaced by a seeing-blurred binary template maximized to sub-pixel.
+- `refit_shift.py` before `f350ab7` took `images[0]` (k = −1) as nominal for the lost
+  check, warm start and roll baseline; nominal is now k = 0. Subset results unaffected.
+- A 200-task array: Slurm MaxArraySize is 100 (indices ≤ 99); 2 chunks per DOF instead.
 - Local stack runs in this session's shell: mixed w_2026_47 EUPS and w_2026_51 python,
   `lsst.afw` fails to import; use `source ~/u/LSST/setup.sh` in a subshell.
