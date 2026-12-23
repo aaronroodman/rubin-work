@@ -1,6 +1,6 @@
 # Handoff: Z2/Z3 (image-position) rows and the astrometric state study
 
-> **Status:** current · **Last updated:** 2026-12-22 (full-FAM Danish-shift job running) · **Kind:** working state (handoff)
+> **Status:** current · **Last updated:** 2026-12-22 (*_astro variants built) · **Kind:** working state (handoff)
 
 Plan approved by Aaron 2026-12-22. Studies: `smatrix/tilt_rows` (steps 1-2),
 `aos/astro_state` (step 3). Rows are G-tilt (ray centroid) by default; Z-tilt and the
@@ -20,13 +20,30 @@ new variants will be `*_astro` with pupil rows j = 2, 3 filled.
 
 ## Running
 
-- Slurm 50598472, `refit_shift_fam` (`run_refit_shift_fam.sbatch`, `1f98578`): 100
-  tasks = 50 DOF × 2 chunks, every FAM point both sides, k = −2..2, no template, 3 h
-  limit (about 80 min a task). Output `sparse_fit/20261222_refit_shift_fam/
-  shift_dof_NN_cMM.npz`; logs `smatrix/sparse_fit/output/logs/refit_shift_fam_*`.
-- Earlier finished: trace 50576850 (`tilt_rows/20261222_trace`, analysis
-  `tilt_rows/20261222_rows`, `77593b6`); Danish-shift subset 50585683
-  (`sparse_fit/20261222_refit_shift`, analysis `sparse_fit/20261222_shift_analysis`).
+- Nothing. Full-FAM Danish-shift job 50598472 finished in all 100 tasks (42-53 min a task).
+  Merged into `sparse_fit/20261222_shift_responses` (`merge_shift.py`, `04321bf`): no
+  (configuration, DOF) missing; lost points in at most 8 of 38500 scans per fit set, all
+  on the outer FAM ring r05, DOF 24-25 (M1M3 B15, B16).
+- `fitted_smatrix` `dense21_astro`, `sparse_no22_astro`, `sparse_with22_astro` @20261222,
+  current (`65020d9`, `1609c6e`). Rows j >= 4 equal the @20261114 builds exactly.
+- Comparison `tilt_rows/20261222_astro_compare` (`compare_astro.py`): rows against
+  G-tilt at ± the allowed range, 385 FAM points.
+
+## Result: Danish-shift rows at ± the allowed range
+
+Median over FAM points of |difference|, µm of image (50 µm = 1 arcsec):
+
+| DOF | G-tilt shift | dense21 − G | sparse_no22 − G | Z-tilt − G | sparse_no22 − dense21 |
+|---|---|---|---|---|---|
+| M2 dx, dy (6700 µm) | 7560 | 65 | 27 | 64 | 38 |
+| M2 rx, ry (0.12 deg) | 16082 | 133 | 117 | 135 | 16 |
+| Cam dx, dy (7600 µm) | 7618 | 21 | 26 | 21 | 6 |
+| Cam rx, ry (0.24 deg) | 4232 | 11 | 13 | 12 | 2 |
+| bending, worst | 2.5 | 0.19 | 0.57 | 0.69 | 0.58 |
+
+dense21 rows follow Z-tilt to about 2 µm; both differ from G-tilt by 0.8-0.9% of the
+shift for M2 decenter and tilt. sparse_with22 equals sparse_no22 within 0.4 µm. All
+bending-mode differences are under 0.7 µm of image (0.014 arcsec) at full range.
 
 ## Decisions
 
@@ -108,16 +125,10 @@ new variants will be `*_astro` with pupil rows j = 2, 3 filled.
 
 ## Next concrete actions
 
-1. When 50598472 finishes: `cd smatrix/sparse_fit/code && python merge_shift.py --run
-   20261222_refit_shift_fam` (`04321bf`; tested on the subset run, hexapod dense21 −
-   Z-tilt 0.07-0.09 µm of image per step, as `analyze_shift`). Check ndrop and the
-   missing count.
-2. Add variants `dense21_astro`, `sparse_no22_astro`, `sparse_with22_astro` to
-   `fitted_smatrix/variants.yaml` with `shift_responses:` the merged file; the builder
-   fills rows j = 2, 3 (`65020d9`). Build, then compare against the G-tilt rows at ± the
-   allowed range.
-3. `/wrap` tilt_rows and sparse_fit; then `aos/astro_state` 3a-3c.
-4. Later (todo 14): sub-pixel astrometric effects on the joint DOF recovery.
+1. `/wrap` tilt_rows and sparse_fit (Log entries, answers).
+2. `aos/astro_state` 3a: observability of the joint optical-state + astrometric fit with
+   the `*_astro` rows (SVD of the stacked Noll 2, 3 and j >= 4 rows).
+3. Later (todo 14): sub-pixel astrometric effects on the joint DOF recovery.
 
 ## Tried and rejected
 
