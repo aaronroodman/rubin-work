@@ -1,6 +1,6 @@
 # Plan: per-sensor WCS refit offsets in the `zernikes` metadata
 
-> **Status:** proposed, awaiting Aaron's approval · **Last updated:** 2026-12-23 · **Kind:** plan
+> **Status:** approved 2026-12-23, branch being written · **Last updated:** 2026-12-23 · **Kind:** plan
 
 Goal: record, for each corner wavefront sensor (CWFS) of each visit, how far the blitz WCS
 refit moved the sensor from the raw (TCS boresight) WCS. Uses: the image-position term
@@ -68,16 +68,10 @@ RubinTV pointing offsets.
    - `aos/astro_state` 3c uses them; step 3a says the useful signal is the field-mean
      (boresight-like) term, which the 8 sensors give without a plate solve.
 
-## Choices for Aaron
+## Aaron's decisions (2026-12-23)
 
-1. Metadata in `zernikes` only, or also columns in `aggregateAOSVisitTableAvg`? Columns
-   there are easier to query in bulk, but that table is written by
-   `FormatBlitzUnpairedTask`, which would need the values as columns of
-   `donutBlitzCornerResults` (its metadata does not survive the Butler read).
-2. Older nights (RSO-1224, 20250412-20261114) have no WCS offsets. Options: none; or a
-   WCS-only pass, which needs a new config switch to skip the Danish fits (the costly
-   part); or a full rerun.
-3. Upstream: port the change to ts_wep develop (v18.2.1, the rapid-analysis tag) and open
-   a pull request to lsst-ts/ts_wep; an outward-facing step, for later.
-4. Report the `donutBlitzCornerResults` metadata readback bug (daf_butler, ArrowAstropy)
-   to DM, or keep it as a todo.
+1. `zernikes` metadata only. Columns in `aggregateAOSVisitTableAvg` would change its schema.
+2. Older nights stay without offsets. Decide on a rerun after the RubinTV comparison.
+3. The ts_wep pull request is a todo (`notes/todos/todo-ideas.md` item 17).
+4. The metadata readback bug report is a todo (item 18).
+5. The one-night validation run is pre-approved.

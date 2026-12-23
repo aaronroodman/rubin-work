@@ -1,6 +1,6 @@
 # Rubin AOS — TODO / Ideas
 
-> **Status:** current · **Last updated:** 2026-12-22 · **Kind:** working state (queue)
+> **Status:** current · **Last updated:** 2026-12-23 · **Kind:** working state (queue)
 
 Open ideas and todo items for future Claude Code sessions to work on in
 `~/notebooks/rubin-work` (mostly `aos/`). New and in-process items only — items that are
@@ -29,6 +29,8 @@ follow.
 | [12](#12-rebuild-the-value-added-turbulence-and-camera-groups-with-the-corrected-efd-time-anchor) | Rebuild the value-added turbulence and camera groups with the corrected EFD time anchor | not started |
 | [13](#13-add-a-field-term-for-the-ellipticity-edge-ring-to-psf_field) | Add a field term for the ellipticity edge ring to `psf_field` | not started |
 | [16](#16-check-that-consdb-carries-the-value-added-trim-on-every-exposure) | Check that ConsDB carries the value-added Trim on every exposure | not started |
+| [17](#17-open-a-ts_wep-pull-request-for-the-per-sensor-wcs-offsets-in-the-zernikes-metadata) | Open a ts_wep pull request for the per-sensor WCS offsets in the `zernikes` metadata | in process, branch being written |
+| [18](#18-report-that-donutblitzcornerresults-loses-its-table-metadata-on-butler-read) | Report that `donutBlitzCornerResults` loses its table metadata on Butler read | not started |
 
 Recently closed and moved out: the Danish 1.3 blitz Full Array Mode (FAM) processing, the
 July bounce test and its note for Guillem, the `thermal_focus` study, the `visit_telemetry`
@@ -1999,5 +2001,55 @@ rerun; leaving them shows what the notebooks do as written.
 `eopipe_sequencer_comparions-part1`; a different tag or collection name, or gone.
 
 **A:** _unanswered_
+
+</details>
+
+## 17. Open a ts_wep pull request for the per-sensor WCS offsets in the `zernikes` metadata
+
+**Status:** in process, branch being written · **Blocked on:** validation on our own Danish 1.4 sparse BPS run
+
+Propose to lsst-ts/ts_wep that the blitz cutout step record, for each corner wavefront
+sensor, the offset between the raw WCS and the WCS refit to the reference catalog, and that
+the `zernikes` table carry it in its per-side metadata.
+
+**Goals:** Make the per-sensor pointing offset a standard blitz output, so the optical-state
+fit can use it and it can be compared with the RubinTV star-based pointing offsets.
+
+<details>
+
+### Scope
+
+- Our branch `d14_sparse_unpaired_wcs` is cut from ts_wep 866b49cd, the commit Chris
+  Suberlak ran RSO-1224 with, which is no longer on GitHub. Port it to `develop` (v18.2.1 or
+  later) before opening the PR.
+- Metadata only: `zernikes` `meta["intra"]["wcs"]` and `meta["extra"]["wcs"]`. No column in
+  `aggregateAOSVisitTableAvg`, which would change its schema.
+- Plan and field definitions: `aos_processing/d14_sparse_unpaired/plan_wcs_meta.md`.
+- Wait until the comparison with RubinTV shows the offsets are useful.
+
+</details>
+
+## 18. Report that `donutBlitzCornerResults` loses its table metadata on Butler read
+
+**Status:** not started · **Blocked on:** nothing
+
+Report to DM (daf_butler) that an ArrowAstropy dataset written with table metadata, such as
+`donutBlitzCornerResults` from the Danish blitz pipeline, comes back from `butler.get` with
+empty `meta`, although the metadata is in the parquet file.
+
+**Goals:** Get the metadata readback fixed, so the per-detector blitz diagnostics in
+`donutBlitzCornerResults` can be read through the Butler.
+
+<details>
+
+### What was seen (2026-12-23)
+
+- The parquet file holds the metadata in the `table_meta_yaml` schema key; reading the file
+  with `arrow_to_astropy` restores it.
+- `butler.get` returns `meta == {}` under w_2026_48 and w_2026_51.
+- `zernikes` (AstropyQTable) keeps its metadata, which is why the WCS offsets of item 17 go
+  there.
+- Before reporting, make a minimal reproducer: put a small `astropy.table.Table` with `meta`
+  as ArrowAstropy into a test repo and get it back.
 
 </details>
