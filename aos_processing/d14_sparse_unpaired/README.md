@@ -1,6 +1,6 @@
 # d14_sparse_unpaired
 
-> **Status:** validation passed; new nights next · **Last updated:** 2026-12-23 · **Kind:** campaign
+> **Status:** validation and WCS-branch validation passed; new nights next · **Last updated:** 2026-12-23 · **Kind:** campaign
 
 CWFS blitz processing with Danish 1.4, unpaired, the sparse 15-term Zernike set (Noll
 4-11, 14, 15, 20, 21, 22, 27, 28), the v4_speed pylon mask and spider shadows: the
@@ -17,6 +17,7 @@ which `cwfs_science d14-sparse_rso1224` reads.
 | ts_wep | `866b49cd` (v17.13.0-192), branch `blitz`, deleted from GitHub |
 | donut_viz | `9793073c` (v4.13.0-10), branch `tickets/RSO-1059` at the time |
 | danish | `31efff2` (v1.4.0-1), branch `v4_mask_model`; built in place |
+| ts_wep, WCS branch | `a381e7df`, branch `d14_sparse_unpaired_wcs` from `866b49cd`, in `ts_wep_wcs`: adds per-sensor WCS offsets to the `zernikes` metadata ([plan_wcs_meta.md](plan_wcs_meta.md)); set `D14_TS_WEP=ts_wep_wcs` |
 
 None of the three commits is on GitHub any more. Clones are in
 `/sdf/group/rubin/u/roodman/LSST/aos_processing/d14_sparse_unpaired/{ts_wep,donut_viz,danish}`,
@@ -60,6 +61,38 @@ $S/run_in_env.sh bps report --id <run id>
 Each run is listed in `../dashboard/report_list.txt` for the progress page.
 
 ## Log
+
+### 2026-12-23: WCS branch, validation night 20261110
+
+- ts_wep `a381e7df` (branch `d14_sparse_unpaired_wcs`) writes, per sensor,
+  `meta["intra"]["wcs"]` and `meta["extra"]["wcs"]` in `zernikes`: the raw-minus-refit
+  WCS offset at the sensor centre (pixels, CCS field angle, sky), rotation, scale, match
+  count and status. Blitz unit tests pass (111).
+- Run 2837428.0, output
+  `u/roodman/LSSTCam/runs/aos/cwfs/d14_sparse_unpaired/validation_wcs_20261110/20261223T182242Z`;
+  1,164 of 1,164 jobs succeeded in 1 h 12 min. `packages` records ts_wep
+  `ts_wep_wcs@a381e7df`.
+- Against the first validation run (`runs/validation_wcs_20261110/compare_validation.txt`):
+  `zernikes` and `aggregateAOSVisitTableAvg` bit-identical (712,360 and 682,080 values);
+  in `donutBlitzCornerResults` only the timing columns differ.
+- WCS metadata (`scripts/wcs_meta_check.py`, output `runs/validation_wcs_20261110/`
+  `wcs_meta_check.{txt,pdf}`, `wcs_meta.parquet`): on all 4,640 sides with donuts. Status:
+  4,314 ok, 252 failed, 74 rejected (scatter ≥ 1 arcsec). Matched stars per ok sensor:
+  median 30.
+- Mean sky offset of ≥ 6 ok sensors against RubinTV, both raw minus refit, n = 543 visits:
+  - east: CWFS = 0.42 ± 0.03 arcsec + (1.042 ± 0.001) × RubinTV (Huber); Pearson r =
+    0.9993, Spearman rho = 0.9975; nMAD of CWFS − RubinTV 0.45 arcsec;
+  - north: CWFS = 0.19 ± 0.01 arcsec + (1.026 ± 0.001) × RubinTV; r = 0.9995, rho =
+    0.9994; nMAD 0.40 arcsec.
+  The slopes above 1 (4.2 % east, 2.6 % north) are not understood yet.
+- Per sensor, CCS field-angle offset less the visit's sensor mean: constant terms of 3 to
+  6 arcsec on the extra-focal (SW0) sensors and 0 to 2.3 arcsec on the intra-focal (SW1),
+  nMAD 0.8 to 1.05 arcsec per sensor per visit. These are the CWFS position
+  systematics.
+- Per-sensor rotation (5–95 %: −436 to +318 arcsec) and scale (−1,696 to +640 ppm) are
+  dominated by noise from the few stars per sensor; the offsets are the useful part.
+- Left in `/repo/main`: the one-visit local test collection
+  `u/roodman/LSSTCam/runs/aos/cwfs/d14_sparse_unpaired/wcs_localtest`, to remove.
 
 ### 2026-12-23: validation night 20261110
 

@@ -44,7 +44,7 @@ OFFSET_KEYS = ("wcs_dx_pix", "wcs_dy_pix", "wcs_dthx_ccs_arcsec", "wcs_dthy_ccs_
 def read_meta(butler, collection, day_obs):
     rows = []
     refs = butler.query_datasets("zernikes", collections=collection,
-                                 where=f"day_obs = {day_obs}", find_first=True, limit=None)
+                                 where=f"instrument = 'LSSTCam' and day_obs = {day_obs}", find_first=True, limit=None)
     for ref in refs:
         meta = butler.get(ref).meta
         for side in ("intra", "extra"):
