@@ -78,8 +78,8 @@ cd ~/notebooks/rubin-work/aos
 
 ## Notebooks
 
-The five analyses above are scripts, all five Snakemake rules. One notebook sits alongside
-them in `notebooks/correlations/`.
+The five analyses above are scripts, all five Snakemake rules. One notebook used to sit
+alongside them; it is now in `value_added/compare_trim_consdb/notebooks/`.
 
 ### `consdb_vs_efd_aos_dof_20260513.ipynb`
 

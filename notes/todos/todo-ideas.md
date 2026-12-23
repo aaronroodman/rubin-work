@@ -1,6 +1,6 @@
 # Rubin AOS — TODO / Ideas
 
-> **Status:** current · **Last updated:** 2026-12-19 · **Kind:** working state (queue)
+> **Status:** current · **Last updated:** 2026-12-22 · **Kind:** working state (queue)
 
 Open ideas and todo items for future Claude Code sessions to work on in
 `~/notebooks/rubin-work` (mostly `aos/`). New and in-process items only — items that are
@@ -28,6 +28,7 @@ follow.
 | [11](#11-measure-the-focal-plane-pixel-scale-against-focus-as-an-optical-handle) | Measure the focal-plane pixel scale against focus, as an optical handle | not started |
 | [12](#12-rebuild-the-value-added-turbulence-and-camera-groups-with-the-corrected-efd-time-anchor) | Rebuild the value-added turbulence and camera groups with the corrected EFD time anchor | not started |
 | [13](#13-add-a-field-term-for-the-ellipticity-edge-ring-to-psf_field) | Add a field term for the ellipticity edge ring to `psf_field` | not started |
+| [16](#16-check-that-consdb-carries-the-value-added-trim-on-every-exposure) | Check that ConsDB carries the value-added Trim on every exposure | not started |
 
 Recently closed and moved out: the Danish 1.3 blitz Full Array Mode (FAM) processing, the
 July bounce test and its note for Guillem, the `thermal_focus` study, the `visit_telemetry`
@@ -1861,6 +1862,70 @@ survives `obs_lsst` updates.
 **Q2. Are the guider offsets fixed per CCD?** A fixed offset is one number pair per CCD;
 `guider_wcs_platescale` saw the offsets vary night to night, which a fixed default cannot
 follow.
+
+**A:** _unanswered_
+
+</details>
+
+## 16. Check that ConsDB carries the value-added Trim on every exposure
+
+**Status:** not started · **Blocked on:** nothing
+
+Compare the active optics system (AOS) degree-of-freedom (DOF) Trim in the value-added
+database against the Trim in the Consolidated Database (ConsDB) transformed Engineering
+Facility Database (EFD) tables, all 50 DOF, for every exposure the value-added database
+holds, using the live ConsDB.
+
+**Goals:** Determine whether ConsDB now carries the Trim correctly and completely, so the
+value-added database can drop its own Trim in favor of ConsDB.
+
+<details>
+
+### Existing machinery to build on
+
+| what | where |
+|---|---|
+| value-added against ConsDB comparison, census mode | `value_added/compare_trim_consdb/code/compare.py`, `fetch_inputs.py` |
+| the 20260711 check of the ConsDB fix (dev against prod) | `value_added/compare_trim_consdb/notebooks/trim_lut_fix_check_v1.ipynb` |
+| the first EFD against ConsDB check, 20260513 | `value_added/compare_trim_consdb/notebooks/consdb_vs_efd_aos_dof_20260513.ipynb` |
+| the value-added Trim | `trim` table, read through `rubinwork.products.value_added` |
+| the ConsDB Trim | `efd_lsstcam.exposure_efd_unpivoted`, property `mt_logevent_aggregated_dof` |
+
+### What the earlier checks found
+
+- On `day_obs` 20260711 (2026-11-04), ConsDB rebuilt with the off-by-one fix matched the
+  value-added Trim on 994 of 994 exposures, all 50 DOF; ConsDB prod matched 749 of 994,
+  with M2 dz off by a median 22.7 µm where they differ.
+- On 2026-10-19, ConsDB had no Trim row on 38,845 exposures that have a Trim event in its
+  window, mostly in 2025.
+- The value-added Trim is the value as of `obs_start`, which is the Trim the hexapods
+  apply (confirmed with Tiago, 2026-10-20).
+
+### Scope
+
+- Rerun the comparison against ConsDB prod over every night in the value-added database.
+- Report per night the exposures that agree on all 50 DOF and the exposures ConsDB lacks.
+
+### Open questions
+
+Answer by replacing the `_unanswered_` on the `**A:**` line. An answered question stays
+here as the record of the decision.
+
+**Q1. Does the check cover the hexapod look-up table (LUT) too?** The 20260711 check
+compared both; covering the LUT would let the value-added database drop that table as well,
+at the cost of a second comparison.
+
+**A:** _unanswered_
+
+**Q2. What agreement allows dropping the value-added Trim?** Exact agreement on every
+exposure is the clean test; nights ConsDB never backfilled would then keep the value-added
+copy, or need a ConsDB backfill first.
+
+**A:** _unanswered_
+
+**Q3. Once dropped, where do readers get the Trim?** The value-added build could fetch it
+from ConsDB and keep the table, so readers do not change, or readers could query ConsDB
+directly.
 
 **A:** _unanswered_
 

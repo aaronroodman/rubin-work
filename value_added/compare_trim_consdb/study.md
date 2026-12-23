@@ -218,3 +218,15 @@ Summary page: `figures/fix_check_20260711_summary.png`.
 Next: once the fix is in ConsDB prod, rerun this check on more nights against the live
 ConsDB.
 
+### 2026-12-22 — the 2026-09 EFD-against-ConsDB notebook joins this study
+
+`notebooks/consdb_vs_efd_aos_dof_20260513.ipynb` moved here from `value_added/notebooks/`.
+Written 2026-09-09 on `day_obs` 20260513, it is the first round of this question: the
+Engineering Facility Database (EFD) is the source of record for the Trim and the hexapod
+look-up table (LUT), and ConsDB had the Trim for 24.1% of 510 science visits, correct where
+present. It was meant to import only released LSST code, for colleagues outside this
+project; since `ec2ac6b` (2026-10-19) it imports `rubinwork.common.telemetry_clients` for
+the ConsDB client.
+
+Next: todo item 16, check that ConsDB prod now carries the value-added Trim on every
+exposure, so the value-added copy can be dropped.
