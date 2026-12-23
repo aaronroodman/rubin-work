@@ -16,21 +16,12 @@ no altitude-azimuth term can take up.
 """
 import numpy as np
 import pandas as pd
-import statsmodels.api as sm
 
 from rubinwork.common import study_run
 from rubinwork.common.utils import nmad
+from rubinwork import tpoint
 from rubinwork.products.value_added import reader as va
-
-EPOCHS = {"A1": (20260217, 20260418, "2026-02-17 model, no MTAOS collimation offset"),
-          "A2": (20260420, 20260520, "as A1, after the 2026-04-19 S-matrix normalization "
-                                     "change: the Trim's pointing uncorrected"),
-          "B": (20260601, 20260714, "MTAOS collimation offset on, June-July"),
-          "C": (20261026, 20261217, "MTAOS collimation offset on, after the shutdown")}
-MODEL = {"IA": -4.6218, "IE": -171.1259, "CA": 41.2552, "NPAE": 0.0, "AN": 2.4016,
-         "AW": 31.1278, "TF": -46.1338}
-TERMS = ["IA", "CA", "NPAE", "AN", "AW", "IE", "TF"]
-MAX_OFFSET = 300.0
+from rubinwork.tpoint import EPOCHS, MODEL, TERMS, fit
 
 
 def load(first, last):
@@ -38,38 +29,7 @@ def load(first, last):
     v = v[v.pointing_del_arcsec.notna()]
     v = va.join_consdb(v, groups=("meta",))
     v = v[v.altitude_deg.notna() & v.azimuth_deg_consdb.notna() & v.rotator_angle_deg.notna()]
-    return v[np.hypot(v.pointing_dxel_arcsec, v.pointing_del_arcsec) < MAX_OFFSET]
-
-
-def design(v, rotator=False):
-    E = np.deg2rad(v.altitude_deg.to_numpy(float))
-    A = np.deg2rad(v.azimuth_deg_consdb.to_numpy(float))
-    n = len(v)
-    z = np.zeros(n)
-    xel = np.column_stack([np.cos(E), np.ones(n), np.sin(E), np.sin(A) * np.sin(E),
-                           np.cos(A) * np.sin(E), z, z])
-    el = np.column_stack([z, z, z, np.cos(A), -np.sin(A), -np.ones(n), np.cos(E)])
-    X = np.vstack([xel, el])
-    names = list(TERMS)
-    if rotator:
-        R = np.deg2rad(v.rotator_angle_deg.to_numpy(float))
-        shapes = {"cosR": np.cos(R), "sinR": np.sin(R), "cos2R": np.cos(2 * R),
-                  "sin2R": np.sin(2 * R)}
-        for ax in ("xel", "el"):
-            for k, s in shapes.items():
-                col = np.concatenate([s, z]) if ax == "xel" else np.concatenate([z, s])
-                X = np.column_stack([X, col])
-                names.append(f"{ax}_{k}")
-    y = np.concatenate([v.pointing_dxel_arcsec.to_numpy(), v.pointing_del_arcsec.to_numpy()])
-    return X, y, names
-
-
-def fit(v, rotator=False):
-    X, y, names = design(v, rotator)
-    r = sm.RLM(y, X, M=sm.robust.norms.HuberT()).fit()
-    res = y - X @ r.params
-    n = len(v)
-    return dict(zip(names, r.params)), dict(zip(names, r.bse)), res[:n], res[n:]
+    return v[np.hypot(v.pointing_dxel_arcsec, v.pointing_del_arcsec) < tpoint.MAX_OFFSET]
 
 
 def main():

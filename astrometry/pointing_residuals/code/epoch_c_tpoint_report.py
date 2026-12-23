@@ -22,7 +22,7 @@ from pointing_heatmaps import AZ_EDGES, EL_EDGES, ROT_EDGES, binned, heat  # noq
 from rotator_terms_fit import CHOSEN, SETS, fit  # noqa: E402
 from rubinwork.common import study_run  # noqa: E402
 from rubinwork.common.utils import nmad  # noqa: E402
-from tpoint_fit import EPOCHS, MODEL, TERMS  # noqa: E402
+from rubinwork.tpoint import EPOCHS, MODEL, TERMS  # noqa: E402
 
 W, H = 11, 8.5
 RTERMS = SETS[CHOSEN]

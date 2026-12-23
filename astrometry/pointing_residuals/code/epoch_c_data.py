@@ -29,7 +29,7 @@ from scipy.interpolate import RegularGridInterpolator
 from rubinwork.products import catalog, lut_astrometry
 from rubinwork.products.lut_astrometry.builders.build import MTAOS_COLLIMATION_DOF, _git_yaml
 from rubinwork.products.value_added import reader as va
-from tpoint_fit import EPOCHS, MAX_OFFSET, MODEL
+from rubinwork.tpoint import EPOCHS, MAX_OFFSET, MODEL
 
 LUT = ("v24-cells-extrap140", "20261217")
 MTAOS_CONFIG = ("v0.24.4", "MTAOS/v14/_init.yaml")

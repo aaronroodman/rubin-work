@@ -1,7 +1,7 @@
 """Pointing-model errors by epoch: maps, TPOINT fits, residuals, signed rotation, epoch C
 before/after, trends over A1, B and C. One PDF.
 
-Epochs as in ``tpoint_fit.EPOCHS``. Reads the value-added ``pointing`` group, ConsDB
+Epochs as in ``rubinwork.tpoint.EPOCHS``. Reads the value-added ``pointing`` group, ConsDB
 pointing, and this study's ``signed_rotation`` run (signed ΔRot from the Butler).
 
     python astrometry/pointing_residuals/code/epoch_report.py
@@ -20,7 +20,8 @@ from rubinwork.common import study_run  # noqa: E402
 from rubinwork.common.utils import nmad  # noqa: E402
 from rubinwork.products import catalog  # noqa: E402
 from rubinwork.products.value_added import reader as va  # noqa: E402
-from tpoint_fit import EPOCHS, MODEL, TERMS, fit, load  # noqa: E402
+from rubinwork.tpoint import EPOCHS, MODEL, TERMS, fit  # noqa: E402
+from tpoint_fit import load  # noqa: E402
 from epoch_c_and_trends import c_histograms, c_summary_pages, trend_pages  # noqa: E402
 import statsmodels.api as sm  # noqa: E402
 from rubinwork.products.lut_astrometry.builders.build import (  # noqa: E402

@@ -16,17 +16,16 @@ for a term of coefficient c and basis function f.
 
     python astrometry/pointing_residuals/code/rotator_terms_fit.py
 """
-import re
-
 import numpy as np
 import pandas as pd
-import statsmodels.api as sm
 from scipy.interpolate import RegularGridInterpolator
 
 from rubinwork.common import study_run
 from rubinwork.common.utils import nmad
 from rubinwork.products import lut_astrometry
-from tpoint_fit import MODEL, TERMS, design, load
+from rubinwork import tpoint
+from rubinwork.tpoint import MODEL, TERMS
+from tpoint_fit import load
 
 EPOCH_C = (20261026, 20261217)
 LUT = ("v24-cells-extrap140", "20261217")
@@ -44,42 +43,8 @@ SETS = {
 CHOSEN = "polynomial R, as 2025-12-10"
 
 
-def variables(v):
-    """TCSpk input coordinates [rad]; R carries TCSpk's half-angle scaling."""
-    E = np.deg2rad(v.altitude_deg.to_numpy(float))
-    return {"E": E, "Z": np.pi / 2 - E,
-            "R": v.rotator_angle_deg.to_numpy(float) * (np.pi / 2) / 180.0}
-
-
-def generic(name, var):
-    """Residual-space basis columns (xel, el) of one P or H term with coefficient 1."""
-    if name[0] == "P":
-        m = re.fullmatch(r"P([SEZ])([EZR])(\d?)(?:([EZR])(\d?))?", name)
-        r, c1, i1, c2, i2 = m.groups()
-        f = var[c1] ** int(i1 or 1)
-        if c2:
-            f = f * var[c2] ** int(i2 or 1)
-    else:
-        m = re.fullmatch(r"H([SEZ])([SC])([EZR])(\d?)(?:([SC])([EZR])(\d?))?", name)
-        r, f1, c1, i1, f2, c2, i2 = m.groups()
-        fn = {"S": np.sin, "C": np.cos}
-        f = fn[f1](int(i1 or 1) * var[c1])
-        if c2:
-            f = f * fn[f2](int(i2 or 1) * var[c2])
-    z = np.zeros_like(f)
-    return {"S": (f, z), "E": (z, -f), "Z": (z, f)}[r]
-
-
 def fit(v, extra):
-    X, y, names = design(v)
-    var = variables(v)
-    for t in extra:
-        X = np.column_stack([X, np.concatenate(generic(t, var))])
-    names = names + extra
-    r = sm.RLM(y, X, M=sm.robust.norms.HuberT()).fit()
-    res = y - X @ r.params
-    n = len(v)
-    return dict(zip(names, r.params)), dict(zip(names, r.bse)), res[:n], res[n:]
+    return tpoint.fit(v, extra=extra)
 
 
 def v24_change(v):

@@ -252,7 +252,7 @@ def trend_pages(pdf, data):
 
 
 def _night_fit(s):
-    from tpoint_fit import design
+    from rubinwork.tpoint import design
     X, y, names = design(s)
     keep = [names.index(t) for t in NIGHT_TERMS]
     r = sm.RLM(y, X[:, keep], M=sm.robust.norms.HuberT()).fit()
@@ -261,7 +261,7 @@ def _night_fit(s):
 
 def _shade(ax):
     import matplotlib.dates as mdates
-    from tpoint_fit import EPOCHS
+    from rubinwork.tpoint import EPOCHS
     ax.xaxis.set_major_locator(mdates.MonthLocator(interval=2))
     ax.xaxis.set_major_formatter(mdates.DateFormatter("%Y-%m"))
     for ep in TREND_EPOCHS:
