@@ -15,7 +15,11 @@
 # danish is built in place (python setup.py build_ext --inplace) and set up with EUPS,
 # which puts the checkout on PYTHONPATH; nothing is pip-installed into ~/.local.
 #
-# Usage: source setup_d14_sparse_unpaired.sh
+# D14_TS_WEP picks the ts_wep checkout under $PKG: `ts_wep` (default, the RSO-1224 commit)
+# or `ts_wep_wcs` (branch d14_sparse_unpaired_wcs, which adds the per-sensor WCS offsets to
+# the zernikes metadata; plan_wcs_meta.md).
+#
+# Usage: [D14_TS_WEP=ts_wep_wcs] source setup_d14_sparse_unpaired.sh
 
 PKG=/sdf/group/rubin/u/roodman/LSST/aos_processing/d14_sparse_unpaired
 
@@ -25,7 +29,7 @@ source /sdf/group/rubin/sw/tag/w_2026_48/loadLSST.bash
 setup -t w_2026_48 lsst_distrib
 setup -t w_2026_48 lsst_sitcom
 
-setup -kr "$PKG/ts_wep"
+setup -kr "$PKG/${D14_TS_WEP:-ts_wep}"
 setup -kr "$PKG/donut_viz"
 setup -kr "$PKG/danish"
 
