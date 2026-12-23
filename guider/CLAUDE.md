@@ -20,8 +20,8 @@ The handoff gives laptop paths (`~/Astrophysics/Claude/...`). On S3DF the repo i
 
 ## Most of the code being changed is in summit_utils, not here
 
-The guider *pipeline* runs from `guider/Snakefile`, with its scripts in `nightly_qa/code/`
-and `guider_vs_ccd_moments/code/`, but much of the active work edits the
+The guider *pipeline* runs from `guider/Snakefile`, with its scripts in `nightly_qa/code/`,
+but much of the active work edits the
 **`summit_utils`** package — a local clone on branch **`u/aaronroodman/guider-fixes`**
 (pushes to `origin/u/aaronroodman/guider-fixes`). `plotting.py`, `reading.py`,
 `detection.py`, and `metrics.py` changes all live there.
@@ -52,7 +52,8 @@ It used to be: `guider/code/` reached `moments_hsm` in `optatmo/code` through
 `sys.path.insert(__file__/../../optatmo/code)`. Phase 3a moved it to
 **`rubinwork.hsm_moments`**, so all three importers —
 `rubinwork/products/guider_moments/builders/run_guider_moments.py`,
-`extract_adjacent_psf_moments.py` and `rubinwork/products/psf_star_moments/builders/build.py`
+`rubinwork/products/guider_adjacent_moments/builders/build_night.py` and
+`rubinwork/products/psf_star_moments/builders/build.py`
 — now do `from rubinwork.hsm_moments import measure_hsm_moments`.
 
 A change to `rubinwork/hsm_moments.py` still silently changes guider moments, and that
@@ -76,23 +77,26 @@ follow-up.
 
 Also: the guider moments are Aaron's own `guiderMoments` pipeline, **not** summit_utils
 moments — summit_utils supplies only the raw stamps and the star tracker. The science-CCD
-side is **not** ConsDB; it comes from `extract_adjacent_psf_moments.py` reading
+side is **not** ConsDB; it is the `guider_adjacent_moments` product, measured on
 `preliminary_visit_image` stamps.
 
-## Running the pipeline: product first, then the studies
+## Running the pipeline: products first, then the study
 
-Phase 3a split the pipeline in two. The three guider moment tables are the
-**`guider_moments` product**, built from the **repository root**:
+Two **products** are built per night, from the **repository root**: the three guider
+moment tables (`guider_moments`) and the adjacent-CCD PSF star moments
+(`guider_adjacent_moments`):
 
 ```bash
 cd ~/notebooks/rubin-work
 snakemake -s rubinwork/products/guider_moments/Snakefile --config night=20260706
 snakemake -s rubinwork/products/guider_moments/Snakefile -n --config night=20260706 limit=3
+snakemake -s rubinwork/products/guider_adjacent_moments/Snakefile --config night=20260706
 ```
 
-What remains in `guider/Snakefile` are the **study** rules that read it: `psfmoments`,
-`movie`/`movies`, `rtvplot`/`rtvplots` and `plots`. `run_snake.sh` still does a whole
-night end to end — it runs the product build for each night first, then the study rules:
+What remains in `guider/Snakefile` are the `nightly_qa` **study** rules that read
+`guider_moments`: `movie`/`movies`, `rtvplot`/`rtvplots` and `plots`. `run_snake.sh` still
+does a whole night end to end — it runs both product builds for each night first, then
+the study rules:
 
 ```bash
 ./run_snake.sh --day-obs 20260706                    # local, detached via nohup
@@ -100,9 +104,9 @@ night end to end — it runs the product build for each night first, then the st
 ```
 
 `--day-obs` expands to per-night **study output files**, not to rule names:
-`guider_vs_ccd_moments/output/night_<D>/guider_psfmoments_<D>.parquet` and
-`nightly_qa/output/night_<D>/guider_{plots,movies,rtvplots}_<D>.{pdf,txt}`. Ask for a target by its file path. The product's own per-night tables are
-**not** targets here any more; they come from the product Snakefile.
+`nightly_qa/output/night_<D>/guider_{plots,movies,rtvplots}_<D>.{pdf,txt}`. Ask for a
+target by its file path. The products' per-night tables are **not** targets here; they
+come from the product Snakefiles.
 
 The study rules resolve the product **catalog first** — the `v6/nights/<D>/` partition,
 then `v4/nights/<D>/` — and fall back to the old tree `output/night_<D>/` only if neither

@@ -6,6 +6,7 @@ question: "What do the guide-star moments show across many exposures: how are st
 answer: "Dynamic ellipticity is strongly correlated between the two guider sensors of one corner raft and nearly uncorrelated across corners, so turbulence decorrelates on raft scales; it is not tracking error or wind shake."
 uses:  # every night of each variant (incremental, no single build); v6 when built
   guider_moments: v4
+  guider_adjacent_moments: v1
 started: 2026-07-16
 ---
 

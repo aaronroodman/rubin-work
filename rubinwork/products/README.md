@@ -1,6 +1,6 @@
 # Product catalog
 
-> **Status:** current · **Last updated:** 2026-11-21 · **Kind:** reference (catalog)
+> **Status:** current · **Last updated:** 2026-12-22 · **Kind:** reference (catalog)
 
 What each product is, what builds it and how to read it. The detail is in each product's
 package docstring (`rubinwork/products/<name>/__init__.py`). Generated companions:
@@ -59,6 +59,7 @@ flowchart LR
     butler --> cwfs_science
     guider[(Butler: guider stamps)] --> guider_moments
     guider_moments --> atmo_sim
+    butler --> guider_adjacent_moments
     atmo_sim --> atmo_sim_moments
 ```
 
@@ -94,6 +95,7 @@ the M1M3 gradients it attaches to `visits.parquet`.
 | `fam_state` | Optical state of every FAM triplet by maximum a posteriori (MAP) recovery against one MIW: 50 DoF and v-modes with posterior sigma, residual DZ, and the posterior covariance (DoF and v-mode) and resolution matrix | `python -m rubinwork.products.fam_state.builders.build_fam_state` | one per MIW and prior: `d14s-map_c05` | `fam_state.load(variant)`, `fam_state.posterior(variant)` |
 | `value_added` | DuckDB database of per-visit EFD telemetry, recovered optical state and FAM DZ projections (`visit_telemetry`, `optical_state`, `fam_dz`, `m1m3_thermal_r2`) | builders in `value_added/builders/` write `v1/live`; a snapshot is copied to `v1/snapshots/<date>` and set current | `v1` | `rubinwork.products.value_added.reader` (`load`, `visits`, `fam_dz`, `optical_state`) |
 | `guider_moments` | Per-night guider-sensor second and third moments, star tables and metrics | `guider_moments/Snakefile`, one night at a time | schema versions: `v6` (built), `v4` (copied, 20260512–20260712); nights are partitions, no `current` | `guider_moments.load_night(night)`, `guider_moments.nights()` |
+| `guider_adjacent_moments` | Per-night galsim-HSM second and third moments of PSF stars on the science CCD beside each guide sensor, median and RMS per (visit, guider): the science side of the guider-versus-CCD comparison | `guider_adjacent_moments/Snakefile`, one night at a time (`guider/run_snake.sh` runs it) | schema version `v1`; 20260512–20260712 copied from the old study output; nights are partitions, no `current` | `guider_adjacent_moments.reader.load(night)`, `reader.nights()` |
 | `atmo_sim` | Simulated atmospheric-PSF pixels for real visits: 8 guide-sensor `guider_raw` files (also ingested into the Butler chain `u/roodman/atmo_sim/v1`) and one star per science CCD | `python -m rubinwork.products.atmo_sim.simulate`, then `.write_manifest`, one visit at a time | `v1`; visits are partitions, no `current` | `atmo_sim.load_truth(day_obs, seq_num)`, `atmo_sim.science_stars(...)`, `atmo_sim.collection()` |
 | `atmo_sim_moments` | The `guider_moments` tables measured on `atmo_sim` visits, and a per-CCD PSF table in the ConsDB `ccdvisit1_quicklook` columns | `python -m rubinwork.products.atmo_sim_moments.build`, one visit at a time | `v1`; visits are partitions | `atmo_sim_moments.load_table(table, day_obs, seq_num)` |
 | `giant_donuts` | Giant-donut sides (M2 and camera z Trim ±4 mm): exposures with their hexapod Trim, sides, stamps, the fit-a center and fit c nominal Zernikes, and the danish masks used | `builders/import_study_runs.py` registers the `aos/giant_donut_pupil` runs listed in `variants.yaml`; the pipeline moves into a builder later | `v402s_fitc` | `giant_donuts.load(variant)`, `giant_donuts.stamp(key, variant)`, `giant_donuts.mask_params(...)` |

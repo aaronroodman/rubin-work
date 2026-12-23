@@ -7,10 +7,11 @@
 #
 #   snakemake -s ../rubinwork/products/guider_moments/Snakefile --config night=20260706
 #
-# What remains here reads that product and renders:
+# The adjacent-CCD PSF star moments are the `guider_adjacent_moments` product, built by
+# its own Snakefile (run_snake.sh runs both products before this one).
 #
-#   psfmoments   adjacent-CCD PSF star moments (the science side of the guider-vs-CCD
-#                comparison; independent of the guider data)
+# What remains here reads the guider_moments product and renders:
+#
 #   movie(s)     RubinTV-style movies for every Nth visit
 #   rtvplot(s)   RubinTV-style review plots for every Nth visit
 #   plots        the per-day QA/summary PDF, from the product's moments table
@@ -19,8 +20,7 @@
 #   snakemake nightly_qa/output/night_20260709/guider_plots_20260709.pdf
 #   ./run_snake.sh --day-obs 20260709[,20260710,...] [--mode batch] [--limit N]
 #
-# Per-day study outputs (<study>/output/night_<dayObs>/):
-#   guider_psfmoments_<dayObs>.parquet  adjacent-CCD PSF star moments
+# Per-day study outputs (nightly_qa/output/night_<dayObs>/):
 #   guider_plots_<dayObs>.pdf           per-day QA/summary PDF
 #   movies/<seqNum>_{full,star}.mp4     RubinTV-style movies, every Nth visit
 #   guider_movies_<dayObs>.txt          movie manifest (movie_stride in config)
@@ -29,10 +29,6 @@
 #
 # The product's own outputs (the three per-night tables and the per-exposure files) are
 # NOT written here; they are read through the resolver below, catalog first.
-#
-# The adjacent-CCD PSF moments are the science half of the guider_vs_ccd_moments study,
-# so `psfmoments` writes into that study's output (PSF_ROOT). The QA PDF, movies and
-# rtvplots belong to the nightly_qa study (QA_ROOT).
 # ----------------------------------------------------------------------
 import os
 import yaml
@@ -51,13 +47,8 @@ BUTLER = CFG["butler"]
 TRACKER = CFG["tracker"]
 NIGHTS = [int(d) for d in CFG.get("nights", [])]
 COLLECTIONS = " ".join(BUTLER["collections"])
-IMAGE_TYPES = " ".join(CFG.get("image_types", ["science"]))
-SCIENCE_REPO = CFG.get("science_repo", "/repo/main")
-LIMIT = int(config.get("limit", 0))   # CLI: --config limit=N (smoke test)
 
 CODE = "nightly_qa/code"
-PSF_CODE = "guider_vs_ccd_moments/code"
-PSF_ROOT = "guider_vs_ccd_moments/output"   # study output@, night_<dayObs>/ beneath
 QA_ROOT = "nightly_qa/output"               # study output@, night_<dayObs>/ beneath
 
 
@@ -150,25 +141,8 @@ wildcard_constraints:
 rule all:
     input:
         [f"{QA_ROOT}/night_{d}/guider_plots_{d}.pdf" for d in NIGHTS]
-        + [f"{PSF_ROOT}/night_{d}/guider_psfmoments_{d}.parquet" for d in NIGHTS]
         + [f"{QA_ROOT}/night_{d}/guider_movies_{d}.txt" for d in NIGHTS]
         + [f"{QA_ROOT}/night_{d}/guider_rtvplots_{d}.txt" for d in NIGHTS],
-
-
-# ---- adjacent-CCD PSF star moments (science side; independent of guider) ----
-rule psfmoments:
-    output:
-        PSF_ROOT + "/night_{dayObs}/guider_psfmoments_{dayObs}.parquet",
-    resources:
-        mem_mb=6000,
-    log:
-        "logs/night_{dayObs}.psfmoments.log",
-    shell:
-        f"""
-        python {PSF_CODE}/extract_adjacent_psf_moments.py --day-obs {{wildcards.dayObs}} \
-            --out {PSF_ROOT}/night_{{wildcards.dayObs}} --repo {SCIENCE_REPO} \
-            --image-types {IMAGE_TYPES} --limit {LIMIT} > {{log}} 2>&1
-        """
 
 
 # ---- RubinTV-style movies for a strided subset of visits ----

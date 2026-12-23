@@ -9,7 +9,7 @@
 # Moved out of guider/ in phase 3a of notes/status/organization_plan.md, where the three
 # rules were `discover_night`, `moments` and `combine`.  They are removed there, so a
 # per-night moments target no longer plans in guider/; the study rules that remain there
-# (psfmoments, movie(s), rtvplot(s), plots) read this product's output.
+# (movie(s), rtvplot(s), plots) read this product's output.
 #
 #   snakemake -s rubinwork/products/guider_moments/Snakefile -n --config night=20260706
 #   snakemake -s rubinwork/products/guider_moments/Snakefile --config night=20260706 limit=3

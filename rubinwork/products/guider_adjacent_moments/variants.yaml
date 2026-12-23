@@ -1,0 +1,37 @@
+# ---------------------------------------------------------------------------
+# guider_adjacent_moments variants: per-night PSF star moments on the science CCD next to
+# each guide sensor.
+#
+# An INCREMENTAL product, like guider_moments: the variant is a schema version and nights
+# are partitions beneath it,
+#
+#     products/guider_adjacent_moments/<variant>/nights/<YYYYMMDD>/
+#
+# A change to the columns, the star selection, the stamp or the estimator starts a new
+# variant; appended nights do not.
+#
+# Inputs are Butler single_visit_star and preliminary_visit_image (external), so each
+# night's manifest records the RUN collection it read under config.
+# ---------------------------------------------------------------------------
+variants:
+  v1:
+    description: >-
+      For each science visit and each of the 8 guide sensors, the median and RMS over the
+      brightest clean stars of the adjacent science CCD of the galsim-HSM moments: second
+      order Q1, Q2, T (arcsec**2) and e1, e2 (dimensionless), third order coma1, coma2,
+      tref1, tref2 (arcsec**3). The estimator is rubinwork.hsm_moments, the one
+      guider_moments applies to the guide-star coadd. Science-CCD pixel (DVCS) frame;
+      rot_deg is the physical camera rotator angle (deg). One row per (visit, guider).
+    repo: /repo/main
+    image_types: [science]
+    star_dataset: single_visit_star
+    image_dataset: preliminary_visit_image
+    snr_min: 80.0             # dimensionless, psfFlux / psfFluxErr
+    max_per_ccd: 45           # count, brightest stars measured per CCD
+    stamp_half_px: 16         # pix; stamps are 33 x 33
+    pixscale_arcsec: 0.2      # arcsec / pix
+    third_order: true
+    # The science CCD adjacent to each guider, and the RUN collection holding each night's
+    # processed stars; both files sit beside the builder.
+    adjacent_ccds: builders/guider_adjacent_ccds.yaml
+    collections: builders/guider_science_collections.yaml

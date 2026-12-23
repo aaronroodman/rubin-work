@@ -21,12 +21,15 @@ Before running, sync both `rubin-work` and the `summit_utils` clone on branch
 ```
 
 `--day-obs` takes one day_obs or a comma list. It discovers all science guider
-exposures and builds the study outputs for that night. The moment tables themselves are
-the `guider_moments` product, built per night by
+exposures and builds the study outputs for that night. First it builds two products per
+night: the moment tables, `guider_moments`, by
 `snakemake -s ../rubinwork/products/guider_moments/Snakefile --config night=<dayObs>`
-into `products/guider_moments/v6/nights/<dayObs>/`. This Snakefile reads them through the
-catalog (v6, then the v4 nights copied from the old tree). The per-night targets are files:
-`guider_vs_ccd_moments/output/night_<dayObs>/guider_psfmoments_<dayObs>.parquet`, and
+into `products/guider_moments/v6/nights/<dayObs>/`, and the adjacent-CCD PSF star moments,
+`guider_adjacent_moments`, by
+`snakemake -s ../rubinwork/products/guider_adjacent_moments/Snakefile --config night=<dayObs>`
+into `products/guider_adjacent_moments/v1/nights/<dayObs>/`. This Snakefile reads the
+moment tables through the catalog (v6, then the v4 nights copied from the old tree). The
+per-night targets are files:
 `nightly_qa/output/night_<dayObs>/guider_plots_<dayObs>.pdf` and
 `nightly_qa/output/night_<dayObs>/guider_{movies,rtvplots}_<dayObs>.txt`. `--mode batch`
 runs only from an S3DF node (`slacrd`).

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Adjacent-CCD PSF star moments for the guider comparison (RUN ON USDF).
+"""Build one night of ``guider_adjacent_moments`` (run on the USDF: Butler).
 
 For each science visit of a night, and each guider's adjacent science CCD
-(from guider_adjacent_ccds.yaml), select clean PSF stars from the processed
-collection (guider_science_collections.yaml) and measure, from the
-preliminary_visit_image star stamps via optatmo's galsim-HSM estimator, the
-median AND RMS over that CCD's stars of:
+(``guider_adjacent_ccds.yaml``), select clean PSF stars from the night's processed
+collection (``guider_science_collections.yaml``) and measure, from
+``preliminary_visit_image`` star stamps with `rubinwork.hsm_moments`, the median AND RMS
+over that CCD's stars of:
   - 2nd moments: Q1/Q2/T (arcsec**2, directly comparable to the guider HSM
     hsm_Q1/hsm_Q2/hsm_T) and the normalized e1/e2; and
   - 3rd moments: coma (M21/M12) and trefoil (M30/M03), arcsec**3.
@@ -14,33 +14,33 @@ The SAME HSM estimator is applied to the guider coadd (guiderMoments hsm_*),
 so the guider-vs-CCD comparison is matched-algorithm (no unweighted-vs-weighted
 confound). n_stars = snr-passing single_visit_star count; n_hsm = stars actually
 HSM-measured. Each stat has a companion ``*_rms`` column; ``pixscale_ccd``
-records the 0.2 arcsec/pixel scale used. Writes guider_psfmoments_<dayObs>.parquet,
+records the arcsec/pixel scale used. Writes guider_psfmoments_<dayObs>.parquet,
 one row per (expId, guider, adjacent_ccd), for joining to the guider moments on
-(expId, detector).
+(expId, detector). The selection and stamp settings come from the variant in
+``variants.yaml``.
 
 NOTE: moments are HSM-weighted, in the science-CCD pixel (DVCS) frame; ``rot_deg``
 is recorded so the comparison notebook can rotate both sides to a common (OCS)
 frame. T and magnitudes are frame-invariant; Q1/Q2/coma/trefoil components need
 that rotation.
 
-    python extract_adjacent_psf_moments.py --day-obs 20260709 --out <dir> \
-        [--repo /repo/main] [--max-per-ccd 45] [--snr-min 80] [--no-third]
+The catalog partition gets a manifest at the end; any other ``--night-root`` is a
+scratch build and gets none::
+
+    python -m rubinwork.products.guider_adjacent_moments.builders.build_night \
+        --night 20260709 [--limit 20] [--night-root DIR] [--overwrite]
 """
 from __future__ import annotations
 
 import argparse
-import os
+import pathlib
 import sys
 
 import numpy as np
 import pandas as pd
 import yaml
 
-_HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, _HERE)
-
-HALF = 16
-SCIENCE_PIXSCALE = 0.2   # arcsec/pixel; HSM image scale -> moments in arcsec**n
+from .. import reader, write_manifest
 
 
 def medRms(a):
@@ -50,22 +50,18 @@ def medRms(a):
 
 
 def parseArgs(argv=None):
-    p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--day-obs", type=int, required=True)
-    p.add_argument("--out", required=True, help="Output dir (writes guider_psfmoments_<dayObs>.parquet).")
-    p.add_argument("--repo", default="/repo/main")
-    p.add_argument("--adjacent-yaml", default=os.path.join(_HERE, "guider_adjacent_ccds.yaml"))
-    p.add_argument("--collections-yaml", default=os.path.join(_HERE, "guider_science_collections.yaml"))
-    p.add_argument("--collection", default=None, help="Override the collection for this night.")
-    p.add_argument("--max-per-ccd", type=int, default=45)
-    p.add_argument("--snr-min", type=float, default=80.0)
-    p.add_argument("--image-types", nargs="+", default=["science"],
-                   help="Keep only visits with these exposure observation_types "
-                        "(default: science; excludes acq/eng where science CCDs aren't processed).")
+    p = argparse.ArgumentParser(description=__doc__,
+                                formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--night", type=int, required=True, help="day_obs YYYYMMDD")
+    p.add_argument("--variant", default=reader.PRODUCT_VARIANT)
+    p.add_argument("--night-root", default=None, help="output directory (default: catalog)")
+    p.add_argument("--collection", default=None,
+                   help="read this collection instead of the night's entry in the "
+                        "collections file; recorded in the manifest")
     p.add_argument("--limit", type=int, default=0,
-                   help="Process only the first N science visits (0=all); for quick tests.")
-    p.add_argument("--no-third", action="store_true",
-                   help="Skip 3rd-order columns (2nd moments still measured from stamps).")
+                   help="first N science visits only (0 = all); for quick tests")
+    p.add_argument("--overwrite", action="store_true",
+                   help="rebuild a night that already has a complete manifest")
     return p.parse_args(argv)
 
 
@@ -104,19 +100,39 @@ def visitRotDeg(butler, collection, visit, ccds):
 
 def main(argv=None):
     args = parseArgs(argv)
-    adj = yaml.safe_load(open(args.adjacent_yaml))
+    cfg = reader.variant_config(args.variant)
+    half = int(cfg["stamp_half_px"])
+    pixscale = float(cfg["pixscale_arcsec"])   # HSM image scale -> moments in arcsec**n
+    third = bool(cfg["third_order"])
+    root = (pathlib.Path(args.night_root) if args.night_root
+            else reader.night_dir(args.night, args.variant))
+    catalog_build = write_manifest.is_catalog_build(root, args.variant)
+    manifest_file = root / "manifest.json"
+    if catalog_build and manifest_file.exists():
+        if not args.overwrite:
+            print(f"{root} already has a manifest; use --overwrite to rebuild",
+                  file=sys.stderr)
+            return 0
+        manifest_file.unlink()
+    root.mkdir(parents=True, exist_ok=True)
+    out = root / reader.night_file(args.night)
+    options = {k: v for k, v in (("limit", args.limit),
+                                 ("collection_override", bool(args.collection))) if v}
+
+    adj = yaml.safe_load(open(reader.config_path("adjacent_ccds", args.variant)))
     guiderToCcd = {g: int(v["adjacent_ccd"]) for g, v in adj.items()}
 
     collection = args.collection
     if collection is None:
-        coll_map = yaml.safe_load(open(args.collections_yaml))
-        entry = coll_map.get(args.day_obs) or coll_map.get(str(args.day_obs))
+        coll_map = yaml.safe_load(open(reader.config_path("collections", args.variant)))
+        entry = coll_map.get(args.night) or coll_map.get(str(args.night))
         if not entry or not entry.get("n_visits"):
-            print(f"{args.day_obs}: no processed science collection; writing empty.", file=sys.stderr)
-            os.makedirs(args.out, exist_ok=True)
-            pd.DataFrame(columns=["expId", "guider", "adjacent_ccd"]).to_parquet(
-                os.path.join(args.out, f"guider_psfmoments_{args.day_obs}.parquet"), index=False)
-            return
+            print(f"{args.night}: no processed science collection; writing empty.", file=sys.stderr)
+            pd.DataFrame(columns=["expId", "guider", "adjacent_ccd"]).to_parquet(out, index=False)
+            if catalog_build:
+                write_manifest.write(args.night, root, args.variant, collection=None,
+                                     build_options=options or None)
+            return 0
         # prefer a concrete run for reproducibility
         runs = entry.get("runs") or [entry["collection"]]
         collection = runs[0]
@@ -128,36 +144,36 @@ def main(argv=None):
     import lsst.geom as geom
     from rubinwork.hsm_moments import measure_hsm_moments
 
-    butler = Butler(args.repo)
+    butler = Butler(cfg["repo"])
     cam = LsstCam.getCamera()
     ccds = sorted(set(guiderToCcd.values()))
 
     visits = sorted({r.dataId["visit"] for r in butler.registry.queryDatasets(
-        "single_visit_star", collections=collection,
-        where="instrument='LSSTCam' AND visit.day_obs = d", bind={"d": args.day_obs},
+        cfg["star_dataset"], collections=collection,
+        where="instrument='LSSTCam' AND visit.day_obs = d", bind={"d": args.night},
         findFirst=True)})
 
     # Restrict to the wanted observation_types (default science). Acq/eng visits
     # can have single_visit_star on only a stray CCD (no science-CCD photometry),
     # so they would contribute all-zero rows -- drop them (matches the guider side).
-    wanted = {t.lower() for t in args.image_types}
+    wanted = {t.lower() for t in cfg["image_types"]}
     sci = {r.id for r in butler.registry.queryDimensionRecords(
         "exposure", where="instrument='LSSTCam' AND exposure.day_obs = d",
-        bind={"d": args.day_obs})
+        bind={"d": args.night})
         if (r.observation_type or "").lower() in wanted}
     nRaw = len(visits)
     visits = [v for v in visits if v in sci]
-    print(f"{args.day_obs}: {len(visits)}/{nRaw} visits are {sorted(wanted)} "
+    print(f"{args.night}: {len(visits)}/{nRaw} visits are {sorted(wanted)} "
           f"(dropped {nRaw - len(visits)} acq/eng).")
     if args.limit > 0:
         visits = visits[:args.limit]
-        print(f"{args.day_obs}: limited to first {len(visits)} science visits (--limit).")
-    print(f"{args.day_obs}: {len(visits)} visits in {collection}")
+        print(f"{args.night}: limited to first {len(visits)} science visits (--limit).")
+    print(f"{args.night}: {len(visits)} visits in {collection}")
 
     rows = []
     for visit in visits:
         try:
-            st = butler.get("single_visit_star", collections=collection,
+            st = butler.get(cfg["star_dataset"], collections=collection,
                             instrument="LSSTCam", visit=visit).to_pandas()
         except Exception:
             continue
@@ -167,38 +183,38 @@ def main(argv=None):
 
         for guider, ccd in guiderToCcd.items():
             sub = ps[ps.detector == ccd]
-            sub = sub[(sub.psfFlux / sub.psfFluxErr) > args.snr_min]
-            row = {"expId": int(visit), "dayObs": args.day_obs, "guider": guider,
+            sub = sub[(sub.psfFlux / sub.psfFluxErr) > float(cfg["snr_min"])]
+            row = {"expId": int(visit), "dayObs": args.night, "guider": guider,
                    "adjacent_ccd": ccd, "rot_deg": rot_deg, "n_stars": int(len(sub)),
-                   "pixscale_ccd": SCIENCE_PIXSCALE}
+                   "pixscale_ccd": pixscale}
             if len(sub):
                 # Measure 2nd AND 3rd moments with the SAME galsim-HSM estimator
                 # used on the guider coadd -- matched algorithm, no weighting
                 # confound. Q1/Q2/T in arcsec**2, coma/trefoil in arcsec**3
-                # (scale=SCIENCE_PIXSCALE). Median + RMS over the CCD's stars.
+                # (scale=pixscale). Median + RMS over the CCD's stars.
                 try:
-                    exp = butler.get("preliminary_visit_image", collections=collection,
+                    exp = butler.get(cfg["image_dataset"], collections=collection,
                                      instrument="LSSTCam", visit=visit, detector=ccd)
                     img = exp.image.array
                     ny, nx = img.shape
                     acc = {k: [] for k in ("Q1", "Q2", "T", "e1", "e2",
                                            "coma1", "coma2", "tref1", "tref2")}
-                    for _, r in sub.sort_values("psfFlux", ascending=False).head(args.max_per_ccd).iterrows():
+                    for _, r in sub.sort_values("psfFlux", ascending=False).head(int(cfg["max_per_ccd"])).iterrows():
                         xi, yi = int(round(r.x)), int(round(r.y))
-                        if xi < HALF or yi < HALF or xi >= nx - HALF or yi >= ny - HALF:
+                        if xi < half or yi < half or xi >= nx - half or yi >= ny - half:
                             continue
                         stamp = np.ascontiguousarray(
-                            img[yi - HALF:yi + HALF + 1, xi - HALF:xi + HALF + 1].astype(float))
+                            img[yi - half:yi + half + 1, xi - half:xi + half + 1].astype(float))
                         mom, _ = measure_hsm_moments(
-                            galsim.Image(stamp, scale=SCIENCE_PIXSCALE),
-                            third_order=not args.no_third, fourth_order=False, radial=False)
+                            galsim.Image(stamp, scale=pixscale),
+                            third_order=third, fourth_order=False, radial=False)
                         if mom is None:
                             continue
                         # moments_hsm PIFF naming: e0=M11=T, e1=M20=Q1, e2=M02=Q2
                         acc["Q1"].append(mom["e1"]); acc["Q2"].append(mom["e2"])
                         acc["T"].append(mom["e0"])
                         acc["e1"].append(mom["e1n"]); acc["e2"].append(mom["e2n"])
-                        if not args.no_third:
+                        if third:
                             acc["coma1"].append(mom["M21"]); acc["coma2"].append(mom["M12"])
                             acc["tref1"].append(mom["M30"]); acc["tref2"].append(mom["M03"])
                     row["n_hsm"] = len(acc["T"])
@@ -212,11 +228,14 @@ def main(argv=None):
             rows.append(row)
 
     df = pd.DataFrame(rows)
-    os.makedirs(args.out, exist_ok=True)
-    out = os.path.join(args.out, f"guider_psfmoments_{args.day_obs}.parquet")
     df.to_parquet(out, index=False)
-    print(f"{args.day_obs}: wrote {len(df)} rows ({df.expId.nunique()} visits) -> {out}")
+    print(f"{args.night}: wrote {len(df)} rows ({df.expId.nunique()} visits) -> {out}")
+    if catalog_build:
+        write_manifest.write(args.night, root, args.variant, collection=collection,
+                             build_options=options or None)
+        print(f"manifest written: {manifest_file}")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

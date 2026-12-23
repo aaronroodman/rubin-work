@@ -45,8 +45,8 @@ and supplies the raw stamps, the star tracker and the metrics. It is not part of
 repository and is not changed by a build; each night's manifest records the commit used.
 
 The adjacent-CCD science side (``guider_psfmoments_<night>.parquet``, from
-``preliminary_visit_image`` stamps) is **not** part of this product: it is the science half
-of the guider-vs-CCD comparison study and stays in ``guider/``.
+``preliminary_visit_image`` stamps) is **not** part of this product: it is
+`rubinwork.products.guider_adjacent_moments`.
 """
 
 from .reader import (  # noqa: F401

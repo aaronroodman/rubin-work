@@ -1,6 +1,6 @@
 # Layout cleanup: what is left of the old topic layout
 
-> **Status:** steps 1–3 done 2026-12-22; step 3b next · **Last updated:** 2026-12-22 · **Kind:** plan
+> **Status:** steps 1–3 and 3b done 2026-12-22; step 4 next · **Last updated:** 2026-12-22 · **Kind:** plan
 
 Phase 5 (`organization_plan.md` section 8) moved every study into `<topic>/<study>/`, but
 the old layout (`<topic>/code/`, `<topic>/notebooks/`, `<topic>/output/`) survives for
@@ -20,18 +20,20 @@ behind the `<topic>/output` symlinks; what is listed here is newer.
    `aos/code` on `sys.path`. `test_m1m3.py` is dropped (Aaron, 2026-12-22), deleted by
    hand.
 3. **Guider pipeline.** Done 2026-12-22. `guider/code/` split three ways: the QA runners
-   and the one-off checks to `guider/nightly_qa/code/`; `extract_adjacent_psf_moments.py`
-   and its two helper scripts and yaml files to `guider/guider_vs_ccd_moments/code/`;
-   `guider_utils.py` to `guider/roi_quality/code/`, its only importer. The Snakefile has
-   `CODE` (QA) and `PSF_CODE` (`psfmoments`); it, `run_snake.sh` and `snake_config.yaml`
-   stay at the guider root. Checked: the dry run over the 9 nights with output plans the
-   same 209 jobs for the same reasons, and the 20260706 QA PDF is the same (4 pages).
-   Left: `guider/code/.gitkeep` and `__pycache__/` (Aaron deletes). Next: the
-   adjacent-CCD moments become their own product (step 3b).
-3b. **Adjacent-CCD moments product** (Aaron, 2026-12-22). Separate from
-   `psf_star_moments`, not a variant of it. It ends the cross-study read in
-   `guider/guider_ellipticity_ensemble/notebooks/guider_moments_ensemble.ipynb`, which
-   globs `guider_vs_ccd_moments/output/night_*/guider_psfmoments_*.parquet`.
+   and the one-off checks to `guider/nightly_qa/code/`; `guider_utils.py` to
+   `guider/roi_quality/code/`, its only importer; the adjacent-CCD PSF moments to a new
+   product (3b). The Snakefile, `run_snake.sh` and `snake_config.yaml` stay at the guider
+   root. Checked: the dry run over the 9 nights with output plans the same 209 jobs for the
+   same reasons, and the 20260706 QA PDF is the same (4 pages). Left:
+   `guider/code/.gitkeep` and `__pycache__/` (Aaron deletes).
+3b. **`guider_adjacent_moments` product.** Done 2026-12-22 (Aaron: its own product, not a
+   `psf_star_moments` variant). `extract_adjacent_psf_moments.py` became
+   `builders/build_night.py`, with its settings in `variants.yaml` (`v1`); a one-rule
+   `Snakefile` builds a night, and `run_snake.sh` runs it after `guider_moments`. The 9
+   nights 20260512–20260712 (43056 rows) were copied, byte-identical, from
+   `guider_vs_ccd_moments`'s output, which ends the ensemble notebook's cross-study read.
+   Left: a 20-visit rebuild of 20260706 against the copy (Butler read, asked first); the
+   study's old copies (Aaron deletes).
 4. **Loose code into studies** (Aaron to choose each home):
    - `smatrix/code/build_full_modes.py`, `smatrix/code/zemax_build/` (8 files) to
      `smatrix/full_modes`;
@@ -78,12 +80,16 @@ behind the `<topic>/output` symlinks; what is listed here is newer.
   `rubinwork.aos_fwhm`; four callers outside `rubinwork` use it.
 - Dated notes, handoffs, status docs and study Log entries keep the old paths; they record
   what was true then.
-- `guider/code/` is not one study: its QA runners, the adjacent-CCD moments and
-  `guider_utils.py` went to three studies. The two one-off checks
+- `guider/code/` is not one study: its QA runners went to `nightly_qa`, `guider_utils.py`
+  to `roi_quality`, and the adjacent-CCD moments became a product. The two one-off checks
   (`check_rotator_field.py`, `test_galsim_centroid_convention.py`) went to `nightly_qa`
   (Aaron).
 
 ## Tried and rejected
+
+- Building `guider_adjacent_moments` from `run_snake.sh` by calling the builder directly:
+  a `run_snake.sh ... -n` dry run would then run the Butler build. A one-rule Snakefile
+  keeps `-n` a dry run and skips a built night.
 
 - A clean-worktree check with `PYTHONPATH=<worktree>` alone drops the stack's own
   `PYTHONPATH` (EUPS sets it), so `lsst.ts.intrinsic` and `lsst.obs` vanish. Prepend:

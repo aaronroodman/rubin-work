@@ -1,0 +1,44 @@
+# ----------------------------------------------------------------------
+# guider_adjacent_moments product build (Snakemake).  One night per invocation.
+#
+#   snakemake -s rubinwork/products/guider_adjacent_moments/Snakefile -n --config night=20260706
+#   snakemake -s rubinwork/products/guider_adjacent_moments/Snakefile --config night=20260706 limit=20
+#
+# Run from the REPOSITORY ROOT; guider/run_snake.sh runs it after the guider_moments
+# build.  One job, so Snakemake adds only the dry run and the skip of a built night.
+#
+#   <products>/guider_adjacent_moments/v1/nights/<night>/
+#       guider_psfmoments_<night>.parquet
+#       manifest.json       written last, by the builder
+#
+# `limit` is a param, so changing it reruns the night.  For a scratch build, run the
+# builder directly with --night-root.
+# ----------------------------------------------------------------------
+from rubinwork.products.guider_adjacent_moments import reader
+
+VARIANT = str(config.get("variant", reader.PRODUCT_VARIANT))
+NIGHT = str(config.get("night", "")).strip()
+if not NIGHT:
+    raise ValueError("this Snakefile builds one night: pass --config night=YYYYMMDD")
+LIMIT = int(config.get("limit", 0))
+NIGHT_DIR = reader.night_dir(NIGHT, VARIANT)
+LOG = f"guider/logs/night_{NIGHT}.adjacent_moments.log"
+
+
+rule all:
+    input: str(NIGHT_DIR / "manifest.json")
+
+
+rule build:
+    output:
+        table=str(NIGHT_DIR / reader.night_file(NIGHT)),
+        manifest=str(NIGHT_DIR / "manifest.json"),
+    params:
+        limit=LIMIT,
+    resources:
+        mem_mb=6000,
+    log: LOG
+    shell:
+        "python -m rubinwork.products.guider_adjacent_moments.builders.build_night "
+        f"--night {NIGHT} --variant {VARIANT} "
+        "--limit {params.limit} --overwrite > {log} 2>&1"

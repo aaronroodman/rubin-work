@@ -4,13 +4,15 @@ topic: guider
 status: active
 question: "Do guide-star second moments, measured with the same galsim-HSM estimator, match the PSF second moments on the adjacent science CCD?"
 answer: ''
-uses: {}  # guider_moments v4 nights (incremental, no single build to pin); guider_psfmoments in this study's output/night_<d>/
+uses:  # every night of each variant (incremental, no single build)
+  guider_moments: v4
+  guider_adjacent_moments: v1
 started: 2026-08-20
 ---
 
 # `guider_vs_ccd_moments`: guide-star moments against the adjacent science CCD
 
-> **Definition:** [`guider_vs_ccd_moments.md`](guider_vs_ccd_moments.md) · **Notebook:** section "Guider vs adjacent-CCD PSF" of `../guider_ellipticity_ensemble/notebooks/guider_moments_ensemble.ipynb` · **Code:** `code/extract_adjacent_psf_moments.py` (Snakefile rule `psfmoments`)
+> **Definition:** [`guider_vs_ccd_moments.md`](guider_vs_ccd_moments.md) · **Notebook:** section "Guider vs adjacent-CCD PSF" of `../guider_ellipticity_ensemble/notebooks/guider_moments_ensemble.ipynb` · **Data:** the `guider_moments` and `guider_adjacent_moments` products
 
 ## Question
 
@@ -21,6 +23,14 @@ Do guide-star second moments, measured with the same galsim-HSM estimator, match
 No headline number yet. With matched HSM on both sides, the trace T compares 1:1; Q1 and Q2 need each side rotated to OCS first, and that panel does not exist yet. Definitions in [`guider_vs_ccd_moments.md`](guider_vs_ccd_moments.md).
 
 ## Log
+
+### 2026-12-22 — the adjacent-CCD moments are a product
+
+The science side left this study for the `guider_adjacent_moments` product (variant `v1`,
+one partition per night), built by `guider/run_snake.sh` after `guider_moments`. Its 9
+nights, 20260512 to 20260712 (43056 rows from 5382 visits), were copied from this study's
+output, byte-identical, not rebuilt. The ensemble notebook now reads them through the
+product's reader: 22730 (visit, guider) rows match the guider moments.
 
 ### 2026-10-11 — backfilled from docs and history
 

@@ -33,7 +33,7 @@ SHIMMED_BUILDERS = ("run_guider_moments", "combine_moments", "list_guider_exposu
 
 HSM_IMPORTERS = (
     "rubinwork/products/guider_moments/builders/run_guider_moments.py",
-    "guider/guider_vs_ccd_moments/code/extract_adjacent_psf_moments.py",
+    "rubinwork/products/guider_adjacent_moments/builders/build_night.py",
     "rubinwork/products/psf_star_moments/builders/build.py",
 )
 """Every code file that uses the shared galsim-HSM estimator."""
@@ -381,8 +381,7 @@ def test_guider_snakefile_no_longer_has_the_product_rules():
     lines = (REPO_ROOT / "guider" / "Snakefile").read_text().splitlines()
     declared = {ln.split()[1].rstrip(":") for ln in lines
                 if ln.startswith(("rule ", "checkpoint "))}
-    assert declared == {"all", "psfmoments", "movie", "movies", "rtvplot", "rtvplots",
-                        "plots"}
+    assert declared == {"all", "movie", "movies", "rtvplot", "rtvplots", "plots"}
 
 
 def test_guider_snakefile_resolves_the_catalog_before_the_old_tree():
