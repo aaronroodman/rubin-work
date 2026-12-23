@@ -32,3 +32,5 @@ notebooks both write `read_noise_comparisons.png` to the same place.
 ### 2026-12-22 — started
 
 Moved from `~/notebooks/Commissioning/CameraOptimization/` on 2026-12-22. `from myutils import *` is replaced by imports from `rubinwork.camera_eo`; files the notebooks cache or write now sit under `output/notebook_files/` (an `OUT` prefix), laid out as in the old directory. The import cells run; the analysis cells were not rerun.
+
+Butler check 2026-12-22: the `u/lsstccs/eo*` collections these notebooks read are now in `/repo/main` (none left in `/repo/embargo` or `/repo/embargo_new`). The E6522–E7714 bias runs, the clustering/BT546 3 s runs and the RF1/RF2 EMI runs exist there; the EMI runs carry only read-noise collections. Some `weekly` tags in part 2's run table (E1880 as w_2025_02, E2016 as w_2025_12) do not match the tags found (w_2024_35). The run `20250415_276..320` / w_2025_15 used by part 1 was not found in any of the three repos.
