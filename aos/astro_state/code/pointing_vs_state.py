@@ -57,6 +57,7 @@ from rubinwork.common.utils import nmad  # noqa: E402
 
 AXES = ("xel", "el")
 SOURCES = ("trim", "lut", "dev")
+SPLIT = ("trimm2", "trimcam", "devm2", "devcam")
 RESID_RMS_MAX_UM = 0.5          # recovery residual cut, µm of wavefront
 N_BOOT = 100
 EL_BINS = np.arange(20, 90, 10.0)
@@ -202,7 +203,7 @@ def pairs(v, max_min=5.0, max_slew_deg=5.0):
                                       axis=1)[i]})
     for ax in AXES:
         d[f"dr_{ax}"] = np.diff(v[f"rtp_{ax}"].to_numpy())[i]
-        for s in SOURCES:
+        for s in SOURCES + SPLIT:
             d[f"dq_{s}_{ax}"] = np.diff(v[f"q_{s}_{ax}"].to_numpy())[i]
     return d
 
@@ -274,8 +275,7 @@ def main(argv=None):
                           ("no rot, IV", dict(sources=SOURCES, rotator=False, iv=True)),
                           ("rot", dict(sources=("trim", "dev"), rotator=True)),
                           ("rot, IV", dict(sources=("trim", "dev"), rotator=True, iv=True)),
-                          ("rot, split", dict(sources=("trimm2", "trimcam", "devm2", "devcam"),
-                                              rotator=True))):
+                          ("rot, split", dict(sources=SPLIT, rotator=True))):
             ee = e[np.isfinite(e.q_dev_xel_hat)] if kw.get("iv") else e
             res[label] = fit_model(ee, boot=not a.no_boot, **kw)
             c, er = res[label]["coef"], res[label]["err"]
@@ -298,11 +298,13 @@ def main(argv=None):
                              f"{pr[cls]['nmad_xel']:.2f} (cross-el), {pr[cls]['nmad_el']:.2f}"
                              " (el) arcsec")
                 continue
-            pr[cls] = pair_fit(dd, SOURCES)
-            if "n" in pr[cls]:
-                lines.append(f"   pairs [{cls:11s}] n {pr[cls]['n']:5d}: " + ", ".join(
-                    f"{s}_{ax} {pr[cls][f'{s}_{ax}'][0]:+.3f}±{pr[cls][f'{s}_{ax}'][1]:.3f}"
-                    for ax in AXES for s in SOURCES))
+            for srcs, tag in ((SOURCES, ""), (("lut",) + SPLIT, ", split")):
+                fr = pair_fit(dd, srcs)
+                pr[cls + tag] = fr
+                if "n" in fr:
+                    lines.append(f"   pairs [{cls + tag:18s}] n {fr['n']:5d}: " + ", ".join(
+                        f"{s}_{ax} {fr[f'{s}_{ax}'][0]:+.3f}±{fr[f'{s}_{ax}'][1]:.3f}"
+                        for ax in AXES for s in srcs))
         pair_res[ep] = (pr, d)
         lines.append("")
     print("\n".join(lines))
