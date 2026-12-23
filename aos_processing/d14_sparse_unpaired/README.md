@@ -1,6 +1,6 @@
 # d14_sparse_unpaired
 
-> **Status:** validation and WCS-branch validation passed; new nights next · **Last updated:** 2026-12-23 · **Kind:** campaign
+> **Status:** 20261126-20261219 processed with the WCS branch; 20261220-21 wait for raws · **Last updated:** 2026-12-23 · **Kind:** campaign
 
 CWFS blitz processing with Danish 1.4, unpaired, the sparse 15-term Zernike set (Noll
 4-11, 14, 15, 20, 21, 22, 27, 28), the v4_speed pylon mask and spider shadows: the
@@ -61,6 +61,28 @@ $S/run_in_env.sh bps report --id <run id>
 Each run is listed in `../dashboard/report_list.txt` for the progress page.
 
 ## Log
+
+### 2026-12-23: 20261126-20261221 with the WCS branch
+
+- Three chunks (`bps/bps_wcs_*.yaml`; the 57 in-focus FAM legs of 20261205-06 excluded via
+  `make_bps.py --exclude`), runs 2838595.0, 2838597.0, 2838593.0, outputs
+  `u/roodman/LSSTCam/runs/aos/cwfs/d14_sparse_unpaired/wcs_{20261126_20261130,20261201_20261214,20261215_20261221}`.
+  13,322 of 13,322 jobs succeeded in 1 h 57 min on up to 40 torino glideins.
+- **20261220 and 20261221 are mostly missing**: when the graphs were built, `/repo/main`
+  held WAVEFRONT raws (R00_SW0) for 3 of 522 visits on 20261220 and 136 on 20261221, so
+  almost no quanta. Rerun once the raws are ingested. 20261209-12 have no acq or science
+  exposures.
+- WCS check (`scripts/wcs_meta_check.py`, output `runs/wcs_20261126_20261221/wcs_check/`):
+  26,102 `zernikes`, 18 nights; 47,641 of 51,392 sensors ok, 2,749 failed, 1,002 rejected.
+- Mean sky offset of ≥ 6 ok sensors against RubinTV, n = 5,853 visits:
+  - east: CWFS = 0.07 ± 0.01 arcsec + (1.0229 ± 0.0004) × RubinTV (Huber); Pearson r =
+    0.9991, Spearman rho = 0.9990; nMAD of CWFS − RubinTV 0.56 arcsec;
+  - north: CWFS = −0.09 ± 0.01 arcsec + (1.0285 ± 0.0004) × RubinTV; r = 0.9994, rho =
+    0.9992; nMAD 0.83 arcsec.
+  Per-night slopes range 0.979-1.045 (east) and 1.013-1.042 (north), more than their
+  errors (0.001-0.005); the cause of the 2-3 % excess is open.
+- Per-sensor CCS offsets less the visit mean reproduce 20261110 to ≤ 1 arcsec: 4-6
+  arcsec on SW0, 0.3-1.6 arcsec on SW1; nMAD 1.1-1.6 arcsec per sensor per visit.
 
 ### 2026-12-23: WCS branch, validation night 20261110
 
