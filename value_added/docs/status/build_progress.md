@@ -369,6 +369,20 @@ batch shards (Slurm 50217498 to 50217515, `logs/batch_telemetry_20261219_084219_
   and refetches it on the redo nights.
 - The 19 shard files (385 MB) are still in `output/shards/`.
 
+## `colloffset`, added 2026-12-23
+
+MTAOS collimation offset in force at `obs_start` and the timing of collOffset commands,
+hexapod Trim changes and hexapod moves (schema: `colloffset`; code `7babcdc`). For the
+`aos/astro_state` pointing study.
+
+**Backfilled 2026-12-23** into `v1/live`, `--groups colloffset`, locally (the EFD does not
+resolve from batch nodes): 20260415 to 20261222, 121 nights `ok`, 84,625 exposures (log
+`value_added/logs/colloffset_backfill_20260415_20261222.log`). Snapshot
+`snapshots/20261223` (md5 `6b0f4098f46983e655f194c73701efc5`, 7,887,663,104 B) is
+`current`. Second pass 20250415 to 20260414 into `v1/live` (log
+`colloffset_backfill_20250415_20260414.log`); the next `update_nightly` snapshot carries
+it. `update_nightly` builds the group on new nights (it is in `GROUP_ORDER`).
+
 ## Mirror LUT zero-fill on a dropped actuator
 
 The forty mirror look-up-table (LUT) degrees of freedom `lut_dof10` to `lut_dof49` have no
