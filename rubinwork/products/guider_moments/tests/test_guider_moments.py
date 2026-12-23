@@ -33,7 +33,7 @@ SHIMMED_BUILDERS = ("run_guider_moments", "combine_moments", "list_guider_exposu
 
 HSM_IMPORTERS = (
     "rubinwork/products/guider_moments/builders/run_guider_moments.py",
-    "guider/code/extract_adjacent_psf_moments.py",
+    "guider/guider_vs_ccd_moments/code/extract_adjacent_psf_moments.py",
     "rubinwork/products/psf_star_moments/builders/build.py",
 )
 """Every code file that uses the shared galsim-HSM estimator."""

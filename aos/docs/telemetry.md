@@ -432,7 +432,7 @@ trusted quantitatively.
 `summit_utils` provides `getEfdData`, which builds the query window for you (from a
 `dayObs`, an explicit begin/end, a timespan, a TMA event, or a Butler exposure record)
 with `prePadding` / `postPadding`. In this repo it is used in **one** file,
-`guider/code/guider_utils.py`. Six files call the raw `select_time_series` and build their
+`guider/roi_quality/code/guider_utils.py`. Six files call the raw `select_time_series` and build their
 own window; `expRecordToTimespan` is used nowhere.
 
 The result is four unreconciled padding conventions for the same job:

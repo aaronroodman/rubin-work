@@ -20,7 +20,8 @@ The handoff gives laptop paths (`~/Astrophysics/Claude/...`). On S3DF the repo i
 
 ## Most of the code being changed is in summit_utils, not here
 
-The guider *pipeline* is in `guider/code/`, but much of the active work edits the
+The guider *pipeline* runs from `guider/Snakefile`, with its scripts in `nightly_qa/code/`
+and `guider_vs_ccd_moments/code/`, but much of the active work edits the
 **`summit_utils`** package — a local clone on branch **`u/aaronroodman/guider-fixes`**
 (pushes to `origin/u/aaronroodman/guider-fixes`). `plotting.py`, `reading.py`,
 `detection.py`, and `metrics.py` changes all live there.

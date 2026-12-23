@@ -33,7 +33,7 @@ fixed choice, not a measured break.
 - `summit_utils` `guiders/plotting.py`: `stripPlot(smoothFwhmSec=1.6)` overlays a
   per-detector Gaussian-smoothed slow curve on the centroid-motion strip plots
   (`dalt`, `daz`, `dx`, `dy`).
-- `guider/code/guiderMoments.py`, schema v6: `summarizeExposure(cenSmoothSec=1.6)` adds
+- `rubinwork/products/guider_moments/guiderMoments.py`, schema v6: `summarizeExposure(cenSmoothSec=1.6)` adds
   per-detector `cen_var_slow` and `cen_var_fast` (arcsec², noise-subtracted using the
   per-stamp centroid errors `xerr`, `yerr`) and `cen_smooth_sec` (s), computed from the
   (`dalt`, `daz`) series by `centroidVarianceSplit`. Nights processed before v6 have

@@ -23,8 +23,8 @@ The notebook merges guider moments (`df`, columns `hsm_*`) with adjacent-CCD mom
 
 | side | columns | source | frame |
 |---|---|---|---|
-| guider | `hsm_T`, `hsm_Q1`, `hsm_Q2` | `guider/code/guiderMoments.py` (`decomposeDetector` builds the guide-star coadd and applies HSM to it); `run_guider_moments.py` passes `hsmFunc=measure_hsm_moments`. `summit_utils` supplies only the raw stamps and the star tracker, not the moments. | guider detector pixels, `view='dvcs'`, unrotated |
-| science CCD | `T_ccd`, `Q1_ccd`, `Q2_ccd`, `*_ccd_rms` | `guider/code/extract_adjacent_psf_moments.py` (Snakefile rule `psfmoments`, butler repo `/repo/main`). Stars from `single_visit_star` (signal-to-noise selected, clean stars); stamps cut from `preliminary_visit_image` on the guider's adjacent CCD (`code/guider_adjacent_ccds.yaml`, collections in `code/guider_science_collections.yaml`). HSM per star, then median and RMS over the CCD's stars. Not from the Consolidated Database (ConsDB). | science-CCD pixels (DVCS), unrotated |
+| guider | `hsm_T`, `hsm_Q1`, `hsm_Q2` | `rubinwork/products/guider_moments/guiderMoments.py` (`decomposeDetector` builds the guide-star coadd and applies HSM to it); `run_guider_moments.py` passes `hsmFunc=measure_hsm_moments`. `summit_utils` supplies only the raw stamps and the star tracker, not the moments. | guider detector pixels, `view='dvcs'`, unrotated |
+| science CCD | `T_ccd`, `Q1_ccd`, `Q2_ccd`, `*_ccd_rms` | `code/extract_adjacent_psf_moments.py` (Snakefile rule `psfmoments`, butler repo `/repo/main`). Stars from `single_visit_star` (signal-to-noise selected, clean stars); stamps cut from `preliminary_visit_image` on the guider's adjacent CCD (`code/guider_adjacent_ccds.yaml`, collections in `code/guider_science_collections.yaml`). HSM per star, then median and RMS over the CCD's stars. Not from the Consolidated Database (ConsDB). | science-CCD pixels (DVCS), unrotated |
 
 ## Frames
 

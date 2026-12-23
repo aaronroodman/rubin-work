@@ -1,6 +1,6 @@
 # Layout cleanup: what is left of the old topic layout
 
-> **Status:** steps 1 and 2 done 2026-12-22; paused before step 3 (Aaron) · **Last updated:** 2026-12-22 · **Kind:** plan
+> **Status:** steps 1–3 done 2026-12-22; step 3b next · **Last updated:** 2026-12-22 · **Kind:** plan
 
 Phase 5 (`organization_plan.md` section 8) moved every study into `<topic>/<study>/`, but
 the old layout (`<topic>/code/`, `<topic>/notebooks/`, `<topic>/output/`) survives for
@@ -19,13 +19,19 @@ behind the `<topic>/output` symlinks; what is listed here is newer.
    `rubinwork/tests/`; 20 study scripts, two libraries and two tests no longer put
    `aos/code` on `sys.path`. `test_m1m3.py` is dropped (Aaron, 2026-12-22), deleted by
    hand.
-3. **Guider pipeline.** `guider/code/` (14 files) runs from `guider/Snakefile` and belongs
-   to the `guider/nightly_qa` study: move it to `guider/nightly_qa/code/` and set the
-   Snakefile's `CODE`. The Snakefile, `run_snake.sh` and `snake_config.yaml` stay at the
-   guider root, so the batch commands in `CLAUDE.md` are unchanged. `guider_utils.py` is
-   also used by the `roi_quality` notebook. `extract_adjacent_psf_moments.py` is named in
-   the `guider_moments` tests. Check: a Snakemake dry run, then one night (Butler read,
-   ask first).
+3. **Guider pipeline.** Done 2026-12-22. `guider/code/` split three ways: the QA runners
+   and the one-off checks to `guider/nightly_qa/code/`; `extract_adjacent_psf_moments.py`
+   and its two helper scripts and yaml files to `guider/guider_vs_ccd_moments/code/`;
+   `guider_utils.py` to `guider/roi_quality/code/`, its only importer. The Snakefile has
+   `CODE` (QA) and `PSF_CODE` (`psfmoments`); it, `run_snake.sh` and `snake_config.yaml`
+   stay at the guider root. Checked: the dry run over the 9 nights with output plans the
+   same 209 jobs for the same reasons, and the 20260706 QA PDF is the same (4 pages).
+   Left: `guider/code/.gitkeep` and `__pycache__/` (Aaron deletes). Next: the
+   adjacent-CCD moments become their own product (step 3b).
+3b. **Adjacent-CCD moments product** (Aaron, 2026-12-22). Separate from
+   `psf_star_moments`, not a variant of it. It ends the cross-study read in
+   `guider/guider_ellipticity_ensemble/notebooks/guider_moments_ensemble.ipynb`, which
+   globs `guider_vs_ccd_moments/output/night_*/guider_psfmoments_*.parquet`.
 4. **Loose code into studies** (Aaron to choose each home):
    - `smatrix/code/build_full_modes.py`, `smatrix/code/zemax_build/` (8 files) to
      `smatrix/full_modes`;
@@ -72,6 +78,10 @@ behind the `<topic>/output` symlinks; what is listed here is newer.
   `rubinwork.aos_fwhm`; four callers outside `rubinwork` use it.
 - Dated notes, handoffs, status docs and study Log entries keep the old paths; they record
   what was true then.
+- `guider/code/` is not one study: its QA runners, the adjacent-CCD moments and
+  `guider_utils.py` went to three studies. The two one-off checks
+  (`check_rotator_field.py`, `test_galsim_centroid_convention.py`) went to `nightly_qa`
+  (Aaron).
 
 ## Tried and rejected
 

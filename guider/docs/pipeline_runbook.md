@@ -1,10 +1,10 @@
 # Guider pipeline runbook
 
-> **Status:** current · **Last updated:** 2026-10-24 · **Kind:** reference (runbook)
+> **Status:** current · **Last updated:** 2026-12-22 · **Kind:** reference (runbook)
 
 Commands for the guider moments pipeline (Snakemake: `guider/Snakefile`,
 `guider/snake_config.yaml`, launcher `guider/run_snake.sh`) and the per-visit review
-scripts in `guider/code/`. Run from `guider/`. The repo is `~/notebooks/rubin-work` on
+scripts in `guider/nightly_qa/code/`. Run from `guider/`. The repo is `~/notebooks/rubin-work` on
 the Rubin Science Platform (RSP) and S3DF, `~/Astrophysics/Claude/rubin-work` on the
 laptop. The pipeline needs the LSST stack (RSP or S3DF); on the laptop use
 `/opt/local/bin/python3`.
@@ -45,8 +45,8 @@ snakemake -j 4 --resources mem_mb=14000 --keep-going \
 Or run the per-visit scripts directly, bypassing Snakemake:
 
 ```bash
-python code/run_guider_rubintv_plots.py --day-obs 20260706 --seq-num 787 --outdir nightly_qa/output/review_787
-python code/run_guider_movie.py --day-obs 20260706 --seq-num 787 --outdir nightly_qa/output/review_787 --which both --format mp4
+python nightly_qa/code/run_guider_rubintv_plots.py --day-obs 20260706 --seq-num 787 --outdir nightly_qa/output/review_787
+python nightly_qa/code/run_guider_movie.py --day-obs 20260706 --seq-num 787 --outdir nightly_qa/output/review_787 --which both --format mp4
 ```
 
 The first writes `787_rtvplots.pdf` (6 strip plots and both mosaics); the second writes

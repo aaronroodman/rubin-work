@@ -17,10 +17,6 @@ wiring the visitInfo source into extract_adjacent_psf_moments.visitRotDeg().
         --seq-min 730 --seq-max 790 --detector 94
 """
 import argparse
-import os
-import sys
-
-_HERE = os.path.dirname(os.path.abspath(__file__))
 
 
 def wrap180(x):
@@ -50,7 +46,6 @@ def main():
     butler = Butler(args.repo)
 
     # ---- ConsDB: physical_rotator_angle for the night (canonical) -----------
-    sys.path.insert(0, os.path.join(_HERE, "..", ".."))          # repo root
     from rubinwork.common.telemetry_clients import make_consdb_client
     cdb = make_consdb_client(args.consdb_url)
     q = f"""

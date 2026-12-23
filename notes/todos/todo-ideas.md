@@ -1016,12 +1016,12 @@ as defaulted in `run_guider_moments.py`. The nights to process are discovered by
 
 | piece | path |
 | --- | --- |
-| the moment decomposition | [guider/code/guiderMoments.py](../../guider/code/guiderMoments.py) |
-| the per-exposure driver | [guider/code/run_guider_moments.py](../../guider/code/run_guider_moments.py) |
-| per-night combination | [guider/code/combine_moments.py](../../guider/code/combine_moments.py) |
-| exposure discovery | [guider/code/list_guider_exposures.py](../../guider/code/list_guider_exposures.py) |
-| the pipeline, rules `moments` and `combine` | [guider/Snakefile](../../guider/Snakefile), [guider/run_snake.sh](../../guider/run_snake.sh) |
-| the weighting study | [guider/docs/moment_weighting_analysis.md](../../guider/docs/moment_weighting_analysis.md) |
+| the moment decomposition | [rubinwork/products/guider_moments/guiderMoments.py](../../rubinwork/products/guider_moments/guiderMoments.py) |
+| the per-exposure driver | [rubinwork/products/guider_moments/builders/run_guider_moments.py](../../rubinwork/products/guider_moments/builders/run_guider_moments.py) |
+| per-night combination | [rubinwork/products/guider_moments/builders/combine_moments.py](../../rubinwork/products/guider_moments/builders/combine_moments.py) |
+| exposure discovery | [rubinwork/products/guider_moments/builders/list_guider_exposures.py](../../rubinwork/products/guider_moments/builders/list_guider_exposures.py) |
+| the pipeline, rules `moments` and `combine` | [rubinwork/products/guider_moments/Snakefile](../../rubinwork/products/guider_moments/Snakefile), [guider/run_snake.sh](../../guider/run_snake.sh) |
+| the weighting study | [guider/guider_ellipticity_ensemble/moment_weighting_analysis.md](../../guider/guider_ellipticity_ensemble/moment_weighting_analysis.md) |
 | the session handoff | [guider/docs/status/handoff_guider_session_2026-09.md](../../guider/docs/status/handoff_guider_session_2026-09.md) |
 | the database, registry pattern and readers | [value_added/code/efd_db.py](../../value_added/code/efd_db.py) |
 

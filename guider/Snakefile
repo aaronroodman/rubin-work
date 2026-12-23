@@ -55,7 +55,8 @@ IMAGE_TYPES = " ".join(CFG.get("image_types", ["science"]))
 SCIENCE_REPO = CFG.get("science_repo", "/repo/main")
 LIMIT = int(config.get("limit", 0))   # CLI: --config limit=N (smoke test)
 
-CODE = "code"
+CODE = "nightly_qa/code"
+PSF_CODE = "guider_vs_ccd_moments/code"
 PSF_ROOT = "guider_vs_ccd_moments/output"   # study output@, night_<dayObs>/ beneath
 QA_ROOT = "nightly_qa/output"               # study output@, night_<dayObs>/ beneath
 
@@ -164,7 +165,7 @@ rule psfmoments:
         "logs/night_{dayObs}.psfmoments.log",
     shell:
         f"""
-        python {CODE}/extract_adjacent_psf_moments.py --day-obs {{wildcards.dayObs}} \
+        python {PSF_CODE}/extract_adjacent_psf_moments.py --day-obs {{wildcards.dayObs}} \
             --out {PSF_ROOT}/night_{{wildcards.dayObs}} --repo {SCIENCE_REPO} \
             --image-types {IMAGE_TYPES} --limit {LIMIT} > {{log}} 2>&1
         """

@@ -10,7 +10,7 @@ started: 2026-08-20
 
 # `guider_vs_ccd_moments`: guide-star moments against the adjacent science CCD
 
-> **Definition:** [`guider_vs_ccd_moments.md`](guider_vs_ccd_moments.md) · **Notebook:** section "Guider vs adjacent-CCD PSF" of `../guider_ellipticity_ensemble/notebooks/guider_moments_ensemble.ipynb` · **Code:** `guider/code/extract_adjacent_psf_moments.py` (Snakefile rule `psfmoments`)
+> **Definition:** [`guider_vs_ccd_moments.md`](guider_vs_ccd_moments.md) · **Notebook:** section "Guider vs adjacent-CCD PSF" of `../guider_ellipticity_ensemble/notebooks/guider_moments_ensemble.ipynb` · **Code:** `code/extract_adjacent_psf_moments.py` (Snakefile rule `psfmoments`)
 
 ## Question
 

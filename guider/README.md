@@ -33,7 +33,7 @@ Generated from each `<study>/study.md`; edit those, not this table.
 
 ## Data dependencies
 
-- **guider_roi_quality**: Requires guider star catalog access and `lsst.obs.lsst` camera geometry (run on RSP). Uses `guider/code/guider_utils.py` for data loading utilities.
+- **guider_roi_quality**: Requires guider star catalog access and `lsst.obs.lsst` camera geometry (run on RSP). Uses `roi_quality/code/guider_utils.py` for data loading utilities.
 
 ## Docs
 
