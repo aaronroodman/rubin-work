@@ -64,6 +64,15 @@ def build(variant, build_name=None):
     resp = np.load(src)
     S = fam_smatrix(resp, cfg["fit_set"], kmax=cfg["kmax"])
     noll = resp[f"{cfg['fit_set']}__noll"]
+    if "shift_responses" in cfg:
+        # Noll 2, 3 rows from the Danish fitted image shift of the same fit set.
+        ssrc = Path(cfg["shift_responses"])
+        shift_md5 = hashlib.md5(ssrc.read_bytes()).hexdigest()
+        shift = np.load(ssrc)
+        if np.any(S[:, [2, 3]]):
+            raise RuntimeError("fit set already fills Noll 2, 3")
+        S += fam_smatrix(shift, cfg["fit_set"], kmax=cfg["kmax"])
+        noll = np.r_[shift[f"{cfg['fit_set']}__noll"], noll]
 
     ofc_src = Path(aos_state.resolve_ofc_config_dir(cfg["ofc_version"])).resolve()
     shutil.copytree(ofc_src, out / "ofc")
@@ -92,6 +101,7 @@ def build(variant, build_name=None):
     files = [f"{stem}.npy", f"{stem}.fits", "noll.txt",
              f"ofc/sensitivity_matrix/{reader.SENS_YAML}"]
     config = {**cfg, "variant": variant, "responses_md5": md5,
+              **({"shift_responses_md5": shift_md5} if "shift_responses" in cfg else {}),
               "ofc_source": str(ofc_src), "noll": noll.tolist()}
     manifest.write(out, product=reader.PRODUCT, variant=variant, build=build_name,
                    config=config, files=files)
