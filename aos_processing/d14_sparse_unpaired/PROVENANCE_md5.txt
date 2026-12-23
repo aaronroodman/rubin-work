@@ -1,0 +1,10 @@
+bf2b53b2f48c2b33a617b0d8197f5a98  lsstCamCwfsUSDF_SparseUnpairedBlitz_RSO1223.yaml
+d14eb5c0d32f50e71d74d8b9bddeda56  RSO-1224_LSSTCam_CWFS_science_nonfam_acq/bps_blitz_20260712_20261114.yaml
+c970b8478d46821f9c442a42d83930d9  aos-reprocessing/scripts/gen_rso1222_1224_bps.py
+e1d2044e3eed5cc433040d02587574f3  aos-reprocessing/scripts/split_bps_yaml.py
+3815574b2386d74e4ee223bae21f7217  aos-reprocessing/scripts/check_dimension_records.py
+da97556749e341920cbb6d39aa14991e  aos-reprocessing/scripts/gen_fam_infocus_legs.py
+d605346db5ad20895d81c6aaa3b89f34  aos-reprocessing/scripts/watchdog_bps_multi.sh
+b961cdb109aa31002f4571fecafc007f  aos-reprocessing/scripts/service_rso1224_cpu.sh
+6055affd99e706621fd457bbcdbba980  aos-reprocessing/SKILL.md
+22fe560bd1248aa86e145174c7badd7e  aos-reprocessing/HANDOFF.md

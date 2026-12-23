@@ -1,0 +1,45 @@
+# RSO-1223 / RSO-1224: corner-wavefront blitz, unpaired, with the same sparse
+# Zernike set, v4_speed pylon mask and spider shadows as RSO-1222, so the three
+# runs are directly comparable. Shared by both tickets -- they differ only in
+# which exposures they select, not in how they are fit.
+#
+# !! CHANGE FROM RSO-1071 !!  The pipeline this imports carries NO
+# wavefrontFit.nollIndices override, so RSO-1071 ran the task default from
+# estimateZernikesBase.py (max noll 26 -> zk_deviation_* width 27). Setting the
+# sparse 15-term set here makes these runs match RSO-1222 term-for-term but
+# means they are NOT a like-for-like reprocessing of RSO-1071. Delete the
+# nollIndices line below to get RSO-1071 parity instead.
+description: >
+  USDF reprocessing pipeline for LSSTCam corner wavefront sensors using the
+  blitz corner task in unpaired mode, fitting the same sparse Zernike set as
+  RSO-1222 (including Z22), with the v4_speed pylon mask and spider shadows
+  modelled.
+instrument: lsst.obs.lsst.LsstCam
+# Absolute path, not $DONUT_VIZ_DIR: the blitz pipelines live only in the
+# donut_viz_blitz checkout, and several setup scripts point DONUT_VIZ_DIR at a
+# different one that ships no blitz pipelines. RSO-1186 did the same.
+imports:
+  - location: /sdf/group/rubin/shared/scichris/aos_packages/donut_viz_tickets_RSO-1059/pipelines/production/lsstcam_usdf/lsstCamCwfsUSDF_UnpairedBlitz.yaml
+tasks:
+  donutBlitzCornerTask:
+    class: lsst.ts.wep.blitz.donutBlitzCorner.DonutBlitzCornerTask
+    config:
+      # Same 15 terms as RSO-1222. Z22 is m=0 so the +/-m doublet validator
+      # exempts it (wavefrontFitting.py:639). Held at the reference wavefront,
+      # and so NaN: 12, 13, 16, 17, 18, 19, 23, 24, 25, 26.
+      #
+      # This widens zk_deviation_* to 29 columns, where RSO-1071 produced 27.
+      # Readers must key on meta["noll_indices"], never a hardcoded width.
+      wavefrontFit.nollIndices: [4, 5, 6, 7, 8, 9, 10, 11, 14, 15, 20, 21, 22, 27, 28]
+
+      # Josh's v4 mask, danish branch v4_mask_model (commit 31efff2). Default
+      # is RubinObsc_v3.14_r_rtpp0_azp45_pp0d0.yaml (wavefrontFitting.py:511).
+      wavefrontFit.maskModel: "RubinObsc_v4_speed_cadaper_r_rtpp0_azp45_pp0d0_pylon.yaml"
+
+      # Default False (wavefrontFitting.py:507-509).
+      wavefrontFit.modelSpiderShadows: True
+
+      # opticsModel left at its LSST_{band} default per Josh
+      # (donutBlitzCorner.py:380-381) -- pupilSize 8.3600 -> radius 4.1800,
+      # which matches blitz's hardcoded zk_r_outer exactly, so there is no
+      # domain conversion to get wrong.

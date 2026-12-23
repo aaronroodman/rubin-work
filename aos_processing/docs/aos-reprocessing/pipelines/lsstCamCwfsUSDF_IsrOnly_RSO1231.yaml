@@ -1,0 +1,45 @@
+# RSO-1231: regenerate post_isr_image for the CWFS visits RSO-936 processed.
+#
+# RSO-936's post_isr_image datasets were pruned for storage; its isr_log and
+# isr_metadata survive (343,096 each), which is how we know ISR ran over
+# 42,883 visits x 8 WAVEFRONT detectors. The AIDonut tickets need the pixels
+# back.
+#
+# This imports _ingredients/aosBaseIsr.yaml directly rather than going through
+# lsstCamCwfsUSDF_RefitWcsDanish.yaml, because that is the *only* place the isr
+# task is defined in RSO-936's import chain:
+#
+#   RSO-936 pipeline
+#     -> production/lsstcam_usdf/lsstCamCwfsUSDF_RefitWcsDanish.yaml
+#       -> production/lsstCamRapidAnalysisPipeline_RefitWcsDanish.yaml
+#         -> _ingredients/wepRefitWcsCwfsPipeline.yaml
+#           -> _ingredients/aosBaseIsr.yaml      <-- isr: IsrTaskLSST
+#
+# Importing the leaf gives the identical ISR configuration with none of the
+# donut-detection / Zernike tasks, so we build only what is needed.
+#
+# CAVEAT on reproducibility: RSO-936 ran against dv_4_9_0 / wep_17_10_0, while
+# $DONUT_VIZ_DIR here is the donut_viz_blitz checkout. ISR itself comes from
+# lsst.ip.isr (the stack), not from donut_viz or ts_wep, so the task code is
+# the stack's -- but if aosBaseIsr.yaml has changed since dv_4_9_0, the config
+# could differ. Diff it against dv_4_9_0 before claiming bit-identity with
+# RSO-936. Calibs resolve through `LSSTCam/defaults`, which is a moving target:
+# any recertification since RSO-936 ran will change the result.
+description: >
+  RSO-1231: ISR only, regenerating post_isr_image for the LSSTCam corner
+  wavefront sensors over the RSO-936 day ranges, for the AIDonut tickets.
+instrument: lsst.obs.lsst.LsstCam
+imports:
+  - location: /sdf/group/rubin/shared/scichris/aos_packages/donut_viz_tickets_RSO-1059/pipelines/_ingredients/aosBaseIsr.yaml
+
+subsets:
+  isr-only:
+    subset:
+      - isr
+    description: |
+      Just the ISR task, emitting post_isr_image per (exposure, detector).
+      No donut detection, no cutouts, no Zernikes.
+
+steps:
+  - label: isr-only
+    dimensions: [exposure, detector]

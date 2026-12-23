@@ -1,0 +1,39 @@
+# RSO-1263: DENSE variant -- fit every Zernike 4..28 instead of the sparse
+# 15-term subset. Companion to RSO-1262 (sparse), run over the same exposures
+# so the two differ in exactly one thing: which terms are free.
+#
+# Dense = contiguous 4..28 (25 terms), deliberately NOT 4.._ZK_JMAX (63 terms):
+#   * max(noll) stays 28, so zk_deviation_* keeps width 29 -- identical to the
+#     sparse runs and to RSO-1222/1252, so the two can be differenced directly
+#     without reindexing. 4..66 would widen it to 67.
+#   * 63 free parameters per donut would be far slower and poorly constrained.
+# Verified against WavefrontFittingConfig.validate: 4..28 contains both halves
+# of every +/-m doublet, so it passes the rotation-pair check.
+#
+# The ten terms this adds over the sparse set -- previously held at the
+# reference wavefront and returned NaN -- are:
+#     12, 13, 16, 17, 18, 19, 23, 24, 25, 26
+#
+# Everything else is identical to lsstCamCwfsUSDF_SparseUnpairedBlitz_RSO1223.yaml:
+# v4_speed pylon mask, spider shadows on, opticsModel at its LSST_{band}
+# default, unpaired mode.
+description: >
+  RSO-1263: LSSTCam corner wavefront sensors, blitz corner task in unpaired
+  mode, fitting the DENSE Zernike set 4..28, with the v4_speed pylon mask and
+  spider shadows modelled.
+instrument: lsst.obs.lsst.LsstCam
+# Absolute path, not $DONUT_VIZ_DIR: the blitz pipelines live only in the
+# donut_viz_blitz checkout, and some setup scripts point DONUT_VIZ_DIR at a
+# different one that ships none.
+imports:
+  - location: /sdf/group/rubin/shared/scichris/aos_packages/donut_viz_tickets_RSO-1059/pipelines/production/lsstcam_usdf/lsstCamCwfsUSDF_UnpairedBlitz.yaml
+tasks:
+  donutBlitzCornerTask:
+    class: lsst.ts.wep.blitz.donutBlitzCorner.DonutBlitzCornerTask
+    config:
+      wavefrontFit.nollIndices: [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28]
+      wavefrontFit.maskModel: "RubinObsc_v4_speed_cadaper_r_rtpp0_azp45_pp0d0_pylon.yaml"
+      wavefrontFit.modelSpiderShadows: True
+      # opticsModel left at its LSST_{band} default -- pupilSize 8.3600 ->
+      # radius 4.1800, matching blitz's hardcoded zk_r_outer exactly, so there
+      # is no domain conversion to get wrong.
