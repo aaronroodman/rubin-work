@@ -39,6 +39,7 @@ writes ``pointing_vs_state.npz`` and ``pointing_vs_state.pdf`` into run
 ``<date>_pointing_vs_state``.
 """
 import argparse
+import pathlib
 
 import matplotlib
 import numpy as np
@@ -76,6 +77,13 @@ def prepare(path):
     for s in SOURCES:
         q = q_columns(v, s)
         v[f"q_{s}_xel"], v[f"q_{s}_el"] = q[:, 0], q[:, 1]
+    # M2 (DOF 0-4) and camera (5-9) parts, from the P saved with the table.
+    P = np.load(pathlib.Path(path).parent / "P_astro.npy")
+    for s in ("trim", "dev"):
+        X = v[[f"{s}_dof{k}" for k in range(10)]].to_numpy(float)
+        for part, sl in (("m2", slice(0, 5)), ("cam", slice(5, 10))):
+            cc = X[:, sl] @ P[:, sl].T
+            v[f"q_{s}{part}_xel"], v[f"q_{s}{part}_el"] = cc[:, 0], -cc[:, 1]
     v["has_dev"] = v.dev_dof0.notna() & (v.resid_rms_um < RESID_RMS_MAX_UM)
     return v.sort_values("obs_start_mjd").reset_index(drop=True)
 
@@ -103,7 +111,7 @@ def stacked(v, sources, rotator, iv=False):
     for s in sources:
         for ax in AXES:
             col = v[f"q_{s}_{ax}"].to_numpy(float)
-            if iv and s == "dev":
+            if iv and s == "dev":  # noqa: SIM102
                 col = v[f"q_dev_{ax}_hat"].to_numpy(float)
             X = np.column_stack([X, np.concatenate([col, z] if ax == "xel" else [z, col])])
             names.append(f"{s}_{ax}")
@@ -135,7 +143,7 @@ def fit_model(v, sources, rotator, iv=False, boot=True, seed=1):
     """Coefficients of `sources` per axis, night-block bootstrap errors, residual nMAD."""
     X, y, names = stacked(v, sources, rotator, iv)
     p, res = huber(X, y)
-    keep = [i for i, nm in enumerate(names) if nm.split("_")[0] in SOURCES]
+    keep = [i for i, nm in enumerate(names) if nm.rsplit("_", 1)[0] in sources]
     out = {names[i]: p[i] for i in keep}
     err = {k: np.nan for k in out}
     if boot:
@@ -265,7 +273,9 @@ def main(argv=None):
         for label, kw in (("no rot", dict(sources=SOURCES, rotator=False)),
                           ("no rot, IV", dict(sources=SOURCES, rotator=False, iv=True)),
                           ("rot", dict(sources=("trim", "dev"), rotator=True)),
-                          ("rot, IV", dict(sources=("trim", "dev"), rotator=True, iv=True))):
+                          ("rot, IV", dict(sources=("trim", "dev"), rotator=True, iv=True)),
+                          ("rot, split", dict(sources=("trimm2", "trimcam", "devm2", "devcam"),
+                                              rotator=True))):
             ee = e[np.isfinite(e.q_dev_xel_hat)] if kw.get("iv") else e
             res[label] = fit_model(ee, boot=not a.no_boot, **kw)
             c, er = res[label]["coef"], res[label]["err"]
