@@ -77,8 +77,9 @@ def zephyr_names(keys, url, token, timeout=15.0):
             except (requests.RequestException, ValueError) as e:
                 failed[key] = repr(e)
                 continue
-            if name:
-                names[key] = name
+            if name and name.strip():
+                # Zephyr keeps trailing spaces some names were typed with.
+                names[key] = name.strip()
             else:
                 failed[key] = f"HTTP {response.status_code}" if not response.ok else "no name"
     return names, failed
@@ -122,7 +123,8 @@ def build(variant, build_name=None, seed=None, overwrite=False, offline=False):
         current = None
     if current is not None:
         previous.update(reader.parse((current / reader.NAMES_FILE).read_text()))
-        inputs[reader.PRODUCT] = f"{variant}@{current.name}"
+        if current.resolve() != out.resolve():
+            inputs[reader.PRODUCT] = f"{variant}@{current.name}"
 
     if offline:
         programs, keys, names, failed = [], [], {}, {}

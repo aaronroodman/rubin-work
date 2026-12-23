@@ -14,7 +14,7 @@ Size is the total of the current build's files, or of the latest build when none
 | atmo_sim_moments | `v2` |  | visits/2026070600688 | 2026-11-20 | 6 | 0.5 |
 | batoid_intrinsic | `v4_speed` | 20261121b | 20261122 | 2026-11-22 | 4 | 10.8 |
 | batoid_intrinsic | `v4_speed_cwfs8` | 20261123 | 20261123 | 2026-11-23 | 1 | 1.2 |
-| block_names | `v1` | 20261223 | 20261223 | 2026-12-23 | 1 | 0.0 |
+| block_names | `v1` | 20261223b | 20261223b | 2026-12-23 | 2 | 0.0 |
 | bounce_aba | `d13-A_50_50_i_rbr_5rot-rbr_50_50` | 20261121 | 20261121 | 2026-11-21 | 1 | 0.1 |
 | bounce_aba | `d13-batoid-22_12` | 20261121 | 20261121 | 2026-11-21 | 1 | 0.1 |
 | bounce_aba | `d14s-A_50_50_i_rbr_fsm_with22-rbr_50_50` | 20261206 | 20261206 | 2026-12-06 | 1 | 0.1 |

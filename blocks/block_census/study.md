@@ -4,7 +4,8 @@ topic: blocks
 status: active
 question: Which observing blocks ran, and how many exposures by type, band and exposure time?
 answer: ''
-uses: {}
+uses:
+  block_names: v1@20261223b
 started: 2026-12-23
 ---
 
@@ -51,3 +52,17 @@ and T770.
 
 `locate_test_blocks_v1.ipynb` now reads the names from the product, shows them beside the
 visit count of each program, and writes `visits_table.csv.gz` into its study run.
+
+### 2026-12-23 — names filled in; `locate_test_blocks` rerun
+
+With a renewed Zephyr token, build `20261223b` (now current) resolved all 125 test cases
+behind the 174 BLOCK `science_program` values (125 of 125 resolved, 0 failed) and added the
+4 missing names, 193 in all. Names are stripped of the trailing spaces Zephyr keeps.
+
+`locate_test_blocks_v1.ipynb` reran on day_obs 20250415-20260731 (run
+`20261223_locate_test_blocks`), with the FAM chunk check dropped (it read the gone
+`aos/output` tree). Its `visits_table.csv.gz` has 144,702 visits against 147,330 in the
+2026-10-28 export; the 144,702 common visits agree in all 21 columns. ConsDB `visit1` has
+changed since then: it no longer holds the calibration frames (66,374 filtered then, 18
+now) or the `cbp` (2,248), `indome` (59) and `test` (1) images, and 320 other visits are
+gone (110 science, 196 acq, 7 cwfs, 7 engtest).

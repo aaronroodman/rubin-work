@@ -70,9 +70,9 @@ behind the `<topic>/output` symlinks; what is listed here is newer.
    - **Done 2026-12-23:** `blocks/ImageCount.ipynb`, `locate_test_blocks.ipynb` and
      `code/find_long_exposures.py` into a new study, `blocks/block_census`.
      `test_block_names.txt` became the `block_names` product (Aaron consults it): its
-     builder does the Zephyr Scale lookups, and build `20261223` is the old file, made
-     offline because the Zephyr token is revoked. Left: Aaron's answer on the notebook's
-     FAM chunk-check cell (it reads the gone `aos/output` tree), then a rerun; the
+     builder does the Zephyr Scale lookups. Build `20261223` is the old file; `20261223b`,
+     current, adds the 4 names it lacked. The notebook's FAM chunk check, which read the
+     gone `aos/output` tree, is dropped (Aaron). Left: the
      `blocks/querying_efd_consdb.ipynb` copy and `blocks/stack_probe.sh` (Aaron deletes,
      or the probe goes to `rubinwork/common/scripts/`); the old `blocks/output/` files
      (step 6).
