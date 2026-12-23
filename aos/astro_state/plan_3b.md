@@ -1,6 +1,6 @@
 # Step 3b plan: the recovered optical state against measured pointing
 
-> **Status:** proposed, awaiting Aaron's approval · **Last updated:** 2026-12-22 · **Kind:** plan
+> **Status:** approved 2026-12-23; tests 1-3 run (study Log 2026-12-23) · **Last updated:** 2026-12-23 · **Kind:** plan
 
 Step 3a (study Log) showed the boresight pointing constrains the two M2-against-camera
 decenter/tilt combinations the CWFS wavefront hardly sees. Step 3b asks whether the
