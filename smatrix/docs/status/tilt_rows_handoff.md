@@ -1,6 +1,6 @@
 # Handoff: Z2/Z3 (image-position) rows and the astrometric state study
 
-> **Status:** current · **Last updated:** 2026-12-22 (step 3a done) · **Kind:** working state (handoff)
+> **Status:** current · **Last updated:** 2026-12-23 (step 3b running) · **Kind:** working state (handoff)
 
 Plan approved by Aaron 2026-12-22. Studies: `smatrix/tilt_rows` (steps 1-2),
 `aos/astro_state` (step 3). Rows are G-tilt (ray centroid) by default; Z-tilt and the
@@ -128,15 +128,24 @@ bending-mode differences are under 0.7 µm of image (0.014 arcsec) at full range
 
 ## Next concrete actions
 
-1. Both studies wrapped (`14a60c8`, `7023a86`). Step 3a done (`aos/astro_state` Log,
-   `090316a`): boresight pointing at 2.5 arcsec per visit cuts the 22-DOF decenter and
-   tilt errors to 0.14-0.24 of wavefront-only; corner positions with a free affine add
-   nothing.
-2. Step 3b: plan proposed in `aos/astro_state/plan_3b.md` (H1 physical dev vs H2
-   wavefront-equivalent dev; maps, per-visit joint fit, visit pairs); awaiting Aaron's
-   approval and his four decisions there. Old *_astro@20261222 builds: Aaron OK'd
-   deletion; rm is blocked in auto mode, so he runs it.
-3. Later (todo 14): sub-pixel astrometric effects on the joint DOF recovery.
+1. Step 3b, approved 2026-12-23 with Aaron's four decisions (plan `aos/astro_state/plan_3b.md`):
+   - visit_dof to 20261217: **blocked**. No Danish 1.4 sparse processing exists after
+     20261114 (RSO-1224 ends there; the w_2026_49 collection is the RSO-1262 test, 4
+     nights). Needs a reprocessing of 20261115-20261217; ask Aaron (Chris Suberlak or our
+     own BPS run).
+   - TPOINT code moved to `rubinwork.tpoint` (`0426a2e`; pointing_residuals fits
+     unchanged, 0.0 arcsec).
+   - New value_added group `colloffset` (`7babcdc`, `0c3cdb1`); backfill of `v1/live`
+     20260415-20261222 running (log `value_added/logs/colloffset_backfill_*.log`), then cut
+     a snapshot (`update_nightly.make_snapshot`), then backfill 20250415-20260414.
+   - Code `aos/astro_state/code/pointing_table.py` (reads value_added colloffset) and
+     `pointing_vs_state.py` (`bd38bf6`, `14682d6`, `d7d7898`). After the snapshot: rebuild
+     the table, run with the bootstrap, write the Log entry, update plan_3b status.
+2. Provisional 3b result (EFD-based table, no bootstrap): pointing follows the commanded
+   Trim with coefficient 0.96-1.04 and the recovered dev with 0.00-0.04 (B, C; per visit
+   with rotator terms and in pairs). Camera dev f ≈ 0; M2 dev −0.24 to −0.33 per visit,
+   ≈ 0 in pairs. LUT coefficient 0.25-0.6. Quiet-pair σ 0.5-0.95 arcsec nMAD.
+3. Then 3c, and todo 14.
 
 ## Tried and rejected
 
@@ -161,6 +170,11 @@ bending-mode differences are under 0.7 µm of image (0.014 arcsec) at full range
 - The robust cwfs_covariance matrix inverted as is: not positive definite, so the Fisher
   matrix was indefinite. Eigenvalue floor or diagonal instead.
 - Corner donut positions as an astrometric constraint with a free affine: no gain.
+- The DOF event time as the hexapod move time: MTAOS logs the DOF about 20 s before it
+  moves the hexapods and sends the collOffset; 20 % of exposures have a DOF event inside
+  them but only 1 in 1,541 a hexapod move.
+- Single-prediction (El, Rot) maps as the H1/H2 test: Trim and dev are anti-correlated by
+  the closed loop, so each map mixes both; the joint fit and the pairs decide.
 - A 200-task array: Slurm MaxArraySize is 100 (indices ≤ 99); 2 chunks per DOF instead.
 - Local stack runs in this session's shell: mixed w_2026_47 EUPS and w_2026_51 python,
   `lsst.afw` fails to import; use `source ~/u/LSST/setup.sh` in a subshell.
