@@ -1,9 +1,10 @@
 """Intra - extra CWFS blur per science visit: time series, thermal correlations, forward
 selection, and correlations with mean blur, pointing and the symmetric Zernikes.
 
-Per visit, each corner raft whose two halves both have at least `MIN_DONUTS` quality-cut
-donuts gives ``blur_median(SW1) - blur_median(SW0)``; the visit value is the median over
-those rafts, kept if at least `MIN_RAFTS` contribute.
+The per-visit blur is the ``cwfs_visit_blur`` product: each corner raft whose two halves
+both have at least `MIN_DONUTS` quality-cut donuts gives ``blur_median(SW1) -
+blur_median(SW0)``, and the visit value is the median over those rafts. A visit is kept
+here if at least `MIN_RAFTS` contribute.
 
 Run from this study's directory, after ``code/fetch_thermal.py`` and
 ``code/fetch_wind.py``::
@@ -25,14 +26,14 @@ from scipy import stats
 from rubinwork.common import study_run
 from rubinwork.common.utils import nmad, setup_plotting
 from rubinwork.forward_selection import huber_fit, select_predictors
-from rubinwork.products import cwfs_science
+from rubinwork.products.cwfs_visit_blur import reader as cwfs_visit_blur
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from fetch_thermal import CACHE  # noqa: E402
 from fetch_wind import CACHE as WIND_CACHE  # noqa: E402
 
 VARIANT = "d13-blitz_rso1071"
-MIN_DONUTS = 3
+MIN_DONUTS = int(cwfs_visit_blur.variant_config(VARIANT)["min_donuts"])
 MIN_RAFTS = 2
 MIN_NIGHT_VISITS = 20
 N_SELECT = 3
@@ -109,24 +110,12 @@ TARGET_LABEL = "intra - extra blur (arcsec)"
 
 def per_visit():
     """One row per visit: the blur difference and mean, pointing, and the Zernike means."""
-    ccd = cwfs_science.load_table("ccd_visits", VARIANT)
-    ccd = ccd[ccd["n_quality"] >= MIN_DONUTS].copy()
-    for j in (4, 11, 22):
-        ccd[f"dev_z{j}"] = ccd[f"zk_OCS_median_z{j}"] - ccd[f"zk_intrinsic_OCS_median_z{j}"]
-    p = ccd.pivot_table(index=["visit", "raft"], columns="wfs_offset",
-                        values="blur_median").dropna()
-    raft = pd.DataFrame({"diff": p[-1] - p[0], "mean": 0.5 * (p[-1] + p[0])}).reset_index()
-    g = raft.groupby("visit")
-    v = pd.DataFrame({TARGET: g["diff"].median(), "blur_mean": g["mean"].median(),
-                      "n_rafts": g.size()})
+    v = cwfs_visit_blur.load(VARIANT)
     v = v[v["n_rafts"] >= MIN_RAFTS]
-    # The Zernike means use the same rafts as the blur difference.
-    keep = ccd.merge(raft[["visit", "raft"]], on=["visit", "raft"])
-    zk = keep.groupby("visit")[["dev_z4", "dev_z11", "dev_z22"]].mean()
-    zk.columns = ["z4_mean", "z11_mean", "z22_mean"]
-    info = (ccd.groupby("visit")[["day_obs", "seq_num", "band", "mjd", "alt", "az",
-                                  "science_program", "observation_reason"]].first())
-    v = v.join(zk).join(info).reset_index().sort_values("visit").reset_index(drop=True)
+    v = v[["visit", TARGET, "blur_mean", "n_rafts", "z4_mean", "z11_mean", "z22_mean",
+           "day_obs", "seq_num", "band", "mjd", "alt", "az", "science_program",
+           "observation_reason"]]
+    v = v.sort_values("visit").reset_index(drop=True)
     v["ordinal"] = np.arange(len(v))
     v["time"] = pd.to_datetime(v["mjd"] - 40587, unit="D")
     return v

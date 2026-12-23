@@ -53,6 +53,15 @@ behind the `<topic>/output` symlinks; what is listed here is newer.
      CPU-hours: batch. The `zemax_build` flags that gave 153 + 69 modes (`--nkeep`,
      `--swap`) are not recorded; the README's `--nkeep 20` gives 20. `compute_smatrix`'s
      own command line still defaults to writing `rubinwork/output`.
+   - **Done 2026-12-22:** `consdb_vs_efd_aos_dof_20260513.ipynb` into
+     `value_added/compare_trim_consdb` (todo 16 checks whether ConsDB can replace the
+     value-added Trim).
+   - **Done 2026-12-22, `cwfs_visit_blur` product** (Aaron: a product, so later
+     correlations of the intra - extra blur start from it): per-visit blur derived from
+     `cwfs_science@20261026`; `aos/cwfs_blur_intra_extra`'s `per_visit()` reads it (44 study
+     outputs identical before and after), and `cwfs_visit_blur_v1.ipynb` moved into that
+     study. Left: deleting `cwfs_science/builders/export_visit_blur.py` and the old
+     `wfs/output/cwfs_blur/` export (Aaron).
    - `blocks/ImageCount.ipynb`, `blocks/locate_test_blocks.ipynb`,
      `blocks/querying_efd_consdb.ipynb`, `blocks/code/find_long_exposures.py`;
    - `guider/guider_centroid_check.ipynb`, `guider/guider_star_detection_demo.ipynb`;

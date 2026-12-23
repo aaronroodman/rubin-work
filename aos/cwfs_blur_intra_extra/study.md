@@ -6,6 +6,7 @@ question: Does the intra - extra donut blur difference in the corner wavefront s
 answer: 'Thermal telemetry drives the intra - extra blur difference: a 3-quantity Huber fit led by camera body - M1M3 air cuts the held-out nMAD from 0.196 to 0.0875 arcsec, and boosted trees reach 0.0759 arcsec. The 2026-04-06 cover drop of 0.126 arcsec is explained by the telemetry.'
 uses:
   cwfs_science: d13-blitz_rso1071@20261026
+  cwfs_visit_blur: d13-blitz_rso1071@20261222
   value_added: v1@snapshots/20261025b
 started: 2026-10-26
 ---
@@ -147,3 +148,22 @@ plus a table of medians before and after the 2026-04-06 cover. Commits `63fc545`
   - camera body − M1M3 air −1.481 ± 0.066 → −1.062 ± 0.072 deg C. The camera body
     cooled by 1.74 deg C while the M1M3 air cooled by 2.09 deg C.
 - Not done: a direct comparison of the science-visit blur difference with the FAM one.
+
+### 2026-12-22 — the per-visit blur is now the `cwfs_visit_blur` product
+
+The per-visit intra - extra blur that `blur_thermal.per_visit()` computed from
+`cwfs_science` `ccd_visits` is now the `cwfs_visit_blur` product, variant
+`d13-blitz_rso1071`, build `20261222`. It is derived from `cwfs_science@20261026`, so the
+blur can be correlated with new telemetry without repeating the reduction. It also holds
+the per-side medians `blur_intra` and `blur_extra`, which the exporter
+`export_visit_blur.py` wrote for sharing outside rubin-work. `per_visit()` now reads the
+product and keeps visits with at least `MIN_RAFTS` (2) rafts: 84301 visits.
+
+Regression: the five scripts (`blur_thermal`, `blur_hand3`, `blur_history`, `blur_gbt`,
+`key_figures`), run before and after, give the same 44 output files, value for value. The
+held-out nMAD of the intra - extra blur stays 0.0875 arcsec for the 3-quantity Huber fit
+and 0.0759 arcsec for the boosted trees on all features (n = 76963 visits).
+
+`notebooks/cwfs_visit_blur_v1.ipynb` (2026-12-03) moved here from `wfs/notebooks/` and reads
+the product: median blur intra-focal 1.12 arcsec, extra-focal 0.81 arcsec, over 91524 visits
+with both sides.
