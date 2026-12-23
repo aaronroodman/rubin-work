@@ -1818,3 +1818,50 @@ recovered DOF; Aaron expects little to no impact.
 None yet.
 
 </details>
+
+## 15. Build a default LSSTCam camera whose WCS matches the on-sky plate scale, with fixed guider-CCD offsets
+
+**Status:** started, parked · **Blocked on:** nothing
+
+Edit the stock LSSTCam camera geometry so the default (boresight) WCS uses the typical
+measured plate scale and radial field-angle transform, and carries fixed offsets for the
+eight guider CCDs, so guider and science-CCD positions start closer to the truth before
+any fit.
+
+**Goals:** Determine a camera geometry whose initial WCS cuts the corner residual of the
+default WCS, and validate it on nights other than the ones it was fit on.
+
+<details>
+
+### Existing machinery to build on
+
+| what | where |
+|---|---|
+| base camera geometry (stock `obs_lsst`, w_2026_47) | `wcs/default_camera_wcs/code/lsstCam.yaml` |
+| rebuild a camera from the yaml with new plate scale, radial transform, per-detector offsets and rotation | `wcs/default_camera_wcs/notebooks/testCamDistortion_forARoodmanCLage.ipynb` |
+| measured per-CCD offsets and radial plate-scale term; `mk_new_camera` | `wcs/guider_wcs_platescale` (`code/wcs_geom.py`, `code/radial_platescale.py`) |
+
+### Scope
+
+- Write the corrected plate scale, radial coefficients and guider-CCD offsets into the camera
+  geometry.
+- Compare the new default WCS against the measured WCS on held-out nights.
+
+### Open questions
+
+Answer by replacing the `_unanswered_` on the `**A:**` line. An answered question stays
+here as the record of the decision.
+
+**Q1. Where does the corrected camera live?** An edited copy of the yaml is simple to load
+anywhere; code that builds it from the stock yaml keeps the corrections explicit and
+survives `obs_lsst` updates.
+
+**A:** _unanswered_
+
+**Q2. Are the guider offsets fixed per CCD?** A fixed offset is one number pair per CCD;
+`guider_wcs_platescale` saw the offsets vary night to night, which a fixed default cannot
+follow.
+
+**A:** _unanswered_
+
+</details>
