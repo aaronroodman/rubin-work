@@ -74,9 +74,13 @@ def build(variant, build_name=None):
         S += fam_smatrix(shift, cfg["fit_set"], kmax=cfg["kmax"])
         noll = np.r_[shift[f"{cfg['fit_set']}__noll"], noll]
 
+    # The OFC yaml leaves Noll 2, 3 at zero: StateEstimator builds Vh from all 29 pupil
+    # rows, and the image-position rows would replace the v-mode basis.
+    S_ofc = S.copy()
+    S_ofc[:, :4] = 0.0
     ofc_src = Path(aos_state.resolve_ofc_config_dir(cfg["ofc_version"])).resolve()
     shutil.copytree(ofc_src, out / "ofc")
-    write_ofc_yaml(out / "ofc" / "sensitivity_matrix" / reader.SENS_YAML, S, variant)
+    write_ofc_yaml(out / "ofc" / "sensitivity_matrix" / reader.SENS_YAML, S_ofc, variant)
 
     stem = reader.stem(variant)
     np.save(out / f"{stem}.npy", S)
@@ -94,7 +98,7 @@ def build(variant, build_name=None):
 
     # Reload through OFCData: the yaml must round-trip exactly.
     se = aos_state.make_state_estimator(config_dir=str(out / "ofc"), dof_set="all_50")
-    diff = float(np.max(np.abs(se.ofc_data.sensitivity_matrix - S)))
+    diff = float(np.max(np.abs(se.ofc_data.sensitivity_matrix - S_ofc)))
     if diff != 0.0:
         raise RuntimeError(f"OFCData reload differs by {diff} µm per DOF unit")
 

@@ -69,11 +69,11 @@ Size is the total of the current build's files, or of the latest build when none
 | fam_tables | `danish_1_3_test` | 20261025b | 20261025b | 2026-10-25 | 3 | 13,299.9 |
 | fam_tables | `danish_1_3_v1000` | 20261025b | 20261025b | 2026-10-25 | 3 | 13,300.2 |
 | fitted_smatrix | `dense21` | 20261114 | 20261114 | 2026-11-14 | 1 | 1.6 |
-| fitted_smatrix | `dense21_astro` | 20261222 | 20261222 | 2026-12-22 | 1 | 1.6 |
+| fitted_smatrix | `dense21_astro` | 20261222b | 20261222b | 2026-12-22 | 2 | 1.6 |
 | fitted_smatrix | `sparse_no22` | 20261114 | 20261114 | 2026-11-14 | 1 | 1.4 |
-| fitted_smatrix | `sparse_no22_astro` | 20261222 | 20261222 | 2026-12-22 | 1 | 1.4 |
+| fitted_smatrix | `sparse_no22_astro` | 20261222b | 20261222b | 2026-12-22 | 2 | 1.4 |
 | fitted_smatrix | `sparse_with22` | 20261114 | 20261114 | 2026-11-14 | 1 | 1.4 |
-| fitted_smatrix | `sparse_with22_astro` | 20261222 | 20261222 | 2026-12-22 | 1 | 1.4 |
+| fitted_smatrix | `sparse_with22_astro` | 20261222b | 20261222b | 2026-12-22 | 2 | 1.4 |
 | giant_donuts | `v402s_fitc` | 20261118 | 20261118 | 2026-11-18 | 1 | 2,994.8 |
 | guider_adjacent_moments | `v1` |  | nights/20260712 | 2026-12-22 | 9 | 1.0 |
 | guider_moments | `v4` |  | nights/20260712 | 2026-10-24 | 9 | 127.4 |

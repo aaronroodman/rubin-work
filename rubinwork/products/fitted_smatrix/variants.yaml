@@ -10,6 +10,8 @@
 #               refit_images.py, merge_refit.py); the manifest records its md5.
 #   shift_responses  optional: the shift_responses.npz (sparse_fit merge_shift.py)
 #               whose fit-set slopes fill pupil rows Noll 2, 3; md5 in the manifest
+#               (npy and fits only: the ofc yaml keeps them zero, so the v-mode
+#               basis equals the variant without _astro)
 #   kmax        highest field Noll index fitted over the FAM grid
 #   ofc_version the ts_config_mttcs OFC config the build copies, with only the
 #               sensitivity matrix replaced
