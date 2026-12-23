@@ -2,3 +2,4 @@
 # Each work directory holds bps_blitz_<chunk>.yaml and nohup_blitz_<chunk>.out per chunk.
 d14_sparse_unpaired/runs/validation_20261110|nohup_blitz|d14 sparse unpaired validation 20261110 (RSO-1224 setup)
 d14_sparse_unpaired/runs/validation_wcs_20261110|nohup_blitz|d14 sparse unpaired validation 20261110, WCS branch (ts_wep a381e7df)
+d14_sparse_unpaired/runs/wcs_20261126_20261221|nohup_blitz|d14 sparse unpaired 20261126-20261221, WCS branch (ts_wep a381e7df)
