@@ -128,6 +128,8 @@ IDENTITY = [
 
 N_DOF = 50
 N_HEX_LUT = 10
+# collOffset persists until the next command; look this far back for the one in force.
+COLLOFF_LOOKBACK_DAYS = 2.0
 
 #: Camera-body temperature fields, mirroring
 #: ``common/visit_telemetry.py:CAM_FIELDS`` so both products carry the
@@ -427,13 +429,34 @@ GROUPS = {
          'arcsec, elevation, up positive (encoder-derived minus plate-solved)',
          'derived_from_rubintv_metadata'),
     ],
+    # MTPtg.command_collOffset is a command, not an event: the value in force is the last
+    # one sent. Trim timing is from MTAOS.logevent_degreeOfFreedom, hexapod DOF 0-9 only.
+    'colloffset': [
+        ('colloff_ca_arcsec', 'DOUBLE', 'arcsec (collimation offset ca in force at obs_start)',
+         'efd_MTPtg_command_collOffset'),
+        ('colloff_ce_arcsec', 'DOUBLE', 'arcsec (collimation offset ce in force at obs_start)',
+         'efd_MTPtg_command_collOffset'),
+        ('colloff_age_s', 'DOUBLE', 's (obs_start minus the last collOffset command)',
+         'efd_MTPtg_command_collOffset'),
+        ('colloff_n_cmd', 'INTEGER', 'dimensionless (collOffset commands in the exposure)',
+         'efd_MTPtg_command_collOffset'),
+        ('trim_hex_age_s', 'DOUBLE',
+         's (obs_start minus the last change of the hexapod Trim, DOF 0-9)',
+         'efd_MTAOS_degreeOfFreedom'),
+        ('trim_hex_n_change', 'INTEGER',
+         'dimensionless (changes of the hexapod Trim, DOF 0-9, in the exposure)',
+         'efd_MTAOS_degreeOfFreedom'),
+        ('hex_n_move', 'INTEGER',
+         'dimensionless (hexapod moves, both hexapods, in the exposure)',
+         'efd_MTHexapod_uncompensatedPosition'),
+    ],
 }
 
 #: Groups whose columns live in ``visit_telemetry``, in build order. ``hexhist``
 #: depends on ``lut``/``trim`` already being present, so it is last.
 GROUP_ORDER = ('trim', 'lut', 'camera', 'turbulence', 'gradients', 'tweak',
                'wind_derived', 'hexhist', 'twilight', 'sonic', 'psf_shape', 'louvers',
-               'm1m3_support', 'dlut', 'pointing', 'psf_field')
+               'm1m3_support', 'dlut', 'pointing', 'psf_field', 'colloffset')
 
 
 def group_columns(group):

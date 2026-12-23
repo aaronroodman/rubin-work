@@ -1081,6 +1081,108 @@ def fetch_pointing(spine, ctx):
     return out
 
 
+def colloffset_window_stats(t_cmd, t_chg, t0, t1):
+    """Per exposure: index of the last collOffset command at or before `t0`, its age, the
+    commands in [`t0`, `t1`), and the same for the hexapod Trim changes.
+
+    Times are MJD [days, UTC], `t_cmd` and `t_chg` sorted. Ages are seconds, NaN where
+    nothing precedes `t0`.
+    """
+    i = np.searchsorted(t_cmd, t0, side='right') - 1
+    age = np.where(i >= 0, (t0 - t_cmd[np.clip(i, 0, None)]) * 86400.0, np.nan) \
+        if len(t_cmd) else np.full(len(t0), np.nan)
+    n_cmd = (np.searchsorted(t_cmd, t1, side='left') - np.searchsorted(t_cmd, t0, side='left'))
+    j = np.searchsorted(t_chg, t0, side='right') - 1
+    age_chg = np.where(j >= 0, (t0 - t_chg[np.clip(j, 0, None)]) * 86400.0, np.nan) \
+        if len(t_chg) else np.full(len(t0), np.nan)
+    n_chg = (np.searchsorted(t_chg, t1, side='left') - np.searchsorted(t_chg, t0, side='left'))
+    return i, age, n_cmd, age_chg, n_chg
+
+
+def fetch_colloffset(spine, ctx):
+    """MTAOS collimation offset and hexapod Trim timing per visit.
+
+    ``colloff_ca_arcsec``, ``colloff_ce_arcsec``: the last ``MTPtg.command_collOffset``
+    at or before ``obs_start``, within `efd_db.COLLOFF_LOOKBACK_DAYS` (NaN if none; MTAOS
+    sent none before 2026-05-21). ``colloff_age_s``: seconds since that command.
+    ``colloff_n_cmd``: commands during the exposure. ``trim_hex_age_s`` and
+    ``trim_hex_n_change``: the same for changes of the hexapod Trim (aggregated DOF 0-9)
+    in ``MTAOS.logevent_degreeOfFreedom``; an event that repeats the previous values is
+    not a change. ``hex_n_move``: ``MTHexapod.logevent_uncompensatedPosition`` events
+    (either hexapod) during the exposure.
+
+    MTAOS logs a new DOF about 20 s before it sends the collOffset and moves the hexapods
+    (20261110: medians 20.4 s and 21.1 s over 213 changes), so a Trim change logged during
+    an exposure is applied after it; ``colloff_n_cmd`` and ``hex_n_move`` flag a move
+    during the exposure.
+
+    Notes
+    -----
+    ``obs_start`` and ``obs_end`` are TAI and converted to UTC before the comparison; the
+    EFD is read with ``convert_influx_index=False`` (index UTC).
+    """
+    import asyncio
+    from astropy.time import Time
+
+    out = spine[['visit_id', 'day_obs', 'seq_num', 'obs_start']].copy()
+    t0 = spine['mjd'].to_numpy(float).copy()
+    t1 = spine['mjd_end'].to_numpy(float).copy()
+    for t in (t0, t1):
+        f = np.isfinite(t)
+        t[f] = Time(t[f], format='mjd', scale='tai').utc.mjd
+    lo = np.nanmin(t0) - efd_db.COLLOFF_LOOKBACK_DAYS
+    hi = np.nanmax(t1) + 60.0 / 86400.0
+    dof_cols = [f'aggregatedDoF{k}' for k in range(10)]
+
+    async def _go():
+        client = make_efd_client()
+        try:
+            co = await client.select_time_series(
+                'lsst.sal.MTPtg.command_collOffset', ['ca', 'ce'],
+                Time(lo, format='mjd', scale='utc'), Time(hi, format='mjd', scale='utc'),
+                convert_influx_index=False)
+            dof = await client.select_time_series(
+                'lsst.sal.MTAOS.logevent_degreeOfFreedom', dof_cols,
+                Time(lo, format='mjd', scale='utc'), Time(hi, format='mjd', scale='utc'),
+                convert_influx_index=False)
+            hx = await client.select_time_series(
+                'lsst.sal.MTHexapod.logevent_uncompensatedPosition', ['x'],
+                Time(np.nanmin(t0), format='mjd', scale='utc'),
+                Time(hi, format='mjd', scale='utc'), convert_influx_index=False)
+        finally:
+            await _close_efd_sessions(client)
+        return co, dof, hx
+
+    co, dof, hx = asyncio.run(_go())
+    if len(co):
+        co = co.sort_index()
+        t_cmd = Time(co.index).utc.mjd
+        ca, ce = co['ca'].to_numpy(float), co['ce'].to_numpy(float)
+    else:
+        t_cmd, ca, ce = np.empty(0), np.empty(0), np.empty(0)
+    if len(dof):
+        dof = dof.sort_index()
+        x = dof[dof_cols].to_numpy(float)
+        changed = np.r_[True, np.any(np.abs(np.diff(x, axis=0)) > 0, axis=1)]
+        t_chg = Time(dof.index[changed]).utc.mjd
+    else:
+        t_chg = np.empty(0)
+    i, age, n_cmd, age_chg, n_chg = colloffset_window_stats(t_cmd, t_chg, t0, t1)
+    ok = i >= 0
+    out['colloff_ca_arcsec'] = np.nan
+    out['colloff_ce_arcsec'] = np.nan
+    out.loc[ok, 'colloff_ca_arcsec'] = ca[i[ok]]
+    out.loc[ok, 'colloff_ce_arcsec'] = ce[i[ok]]
+    out['colloff_age_s'] = age
+    out['colloff_n_cmd'] = n_cmd
+    out['trim_hex_age_s'] = age_chg
+    out['trim_hex_n_change'] = n_chg
+    t_hx = np.sort(Time(hx.index).utc.mjd) if len(hx) else np.empty(0)
+    out['hex_n_move'] = (np.searchsorted(t_hx, t1, side='left')
+                         - np.searchsorted(t_hx, t0, side='left'))
+    return out
+
+
 #: Group name -> (callable, needs_efd). Order matters: `derive_tweak_group` and
 #: `derive_hexhist` consume what `fetch_trim` / `fetch_lut` leave on the context.
 FETCHERS = {
@@ -1100,6 +1202,7 @@ FETCHERS = {
     'dlut': (fetch_dlut, True),
     'pointing': (fetch_pointing, False),
     'psf_field': (fetch_psf_field, False),
+    'colloffset': (fetch_colloffset, True),
 }
 
 
