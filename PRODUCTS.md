@@ -49,6 +49,7 @@ Size is the total of the current build's files, or of the latest build when none
 | cwfs_tables | `d13-blitz_unpaired` | 20261028b | 20261028b | 2026-10-28 | 2 | 43.2 |
 | cwfs_tables | `d14s-fam_infocus` | 20261202 | 20261202 | 2026-12-02 | 1 | 58.3 |
 | cwfs_tables | `d14s-fam_infocus_rotstab` | 20261209 | 20261209 | 2026-12-09 | 1 | 1.3 |
+| cwfs_visit_blur | `d13-blitz_rso1071` | 20261222 | 20261222 | 2026-12-22 | 1 | 9.7 |
 | dlut_maps | `old-22_12` | 20261217 | 20261217 | 2026-12-16 | 1 | 0.1 |
 | dlut_maps | `old-cam5_5` | 20261217 | 20261217 | 2026-12-16 | 1 | 0.0 |
 | dlut_maps | `v23post-22_12` | 20261217 | 20261217 | 2026-12-16 | 1 | 0.1 |
@@ -69,11 +70,11 @@ Size is the total of the current build's files, or of the latest build when none
 | fam_tables | `danish_1_3_test` | 20261025b | 20261025b | 2026-10-25 | 3 | 13,299.9 |
 | fam_tables | `danish_1_3_v1000` | 20261025b | 20261025b | 2026-10-25 | 3 | 13,300.2 |
 | fitted_smatrix | `dense21` | 20261114 | 20261114 | 2026-11-14 | 1 | 1.6 |
-| fitted_smatrix | `dense21_astro` | 20261222b | 20261222b | 2026-12-22 | 2 | 1.6 |
+| fitted_smatrix | `dense21_astro` | 20261222b | 20261222b | 2026-12-22 | 1 | 1.6 |
 | fitted_smatrix | `sparse_no22` | 20261114 | 20261114 | 2026-11-14 | 1 | 1.4 |
-| fitted_smatrix | `sparse_no22_astro` | 20261222b | 20261222b | 2026-12-22 | 2 | 1.4 |
+| fitted_smatrix | `sparse_no22_astro` | 20261222b | 20261222b | 2026-12-22 | 1 | 1.4 |
 | fitted_smatrix | `sparse_with22` | 20261114 | 20261114 | 2026-11-14 | 1 | 1.4 |
-| fitted_smatrix | `sparse_with22_astro` | 20261222b | 20261222b | 2026-12-22 | 2 | 1.4 |
+| fitted_smatrix | `sparse_with22_astro` | 20261222b | 20261222b | 2026-12-22 | 1 | 1.4 |
 | giant_donuts | `v402s_fitc` | 20261118 | 20261118 | 2026-11-18 | 1 | 2,994.8 |
 | guider_adjacent_moments | `v1` |  | nights/20260712 | 2026-12-22 | 9 | 1.0 |
 | guider_moments | `v4` |  | nights/20260712 | 2026-10-24 | 9 | 127.4 |
