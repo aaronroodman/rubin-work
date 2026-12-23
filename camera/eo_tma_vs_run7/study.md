@@ -30,3 +30,6 @@ Notebooks only: eo_pipe results for LSSTCam on the TMA merged with the Run 7 EO 
 Moved from `~/notebooks/Commissioning/CameraOptimization/` on 2026-12-22. `from myutils import *` is replaced by imports from `rubinwork.camera_eo`; files the notebooks cache or write now sit under `output/notebook_files/` (an `OUT` prefix), laid out as in the old directory. The import cells run; the analysis cells were not rerun.
 
 Butler check 2026-12-22: E1880 (65 chained collections) and E3380 (32) are in `/repo/main`, not in the `/repo/embargo` / `/repo/embargo_new` the notebook names, so a rerun needs `repo='/repo/main'`. The run `20250415_276..320` / w_2025_15 was not found in any of the three repos. `lsstcam_badampstudy_part1` reads only `LSSTCam/raw/all`, which exists.
+
+Rerun check against today's Butler: todo item 16 in `notes/todos/todo-ideas.md`.
+`/repo/embargo_new` changed to `/repo/main` in the notebooks, where the eo_pipe collections now are.

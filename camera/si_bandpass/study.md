@@ -25,3 +25,5 @@ A short calculation of the silicon band gap against temperature from a published
 ### 2026-12-22 — started
 
 Moved from `~/notebooks/Commissioning/CCD_Sibandpass.ipynb` on 2026-12-22, unchanged.
+
+Rerun check against today's Butler: todo item 16 in `notes/todos/todo-ideas.md`.

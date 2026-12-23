@@ -1930,3 +1930,74 @@ directly.
 **A:** _unanswered_
 
 </details>
+
+## 16. Rerun the migrated LSSTCam camera notebooks and check they reproduce their saved outputs
+
+**Status:** harness ready, not run · **Blocked on:** batch time (Aaron's OK for the array job)
+
+Rerun the 52 notebooks moved into rubin-work `camera/` on 2026-12-22 — the Run 7 EO studies
+and the commissioning camera studies — against today's Butler, and compare every cell's
+text output and plots with the outputs saved in the notebooks from 2024-25.
+
+**Goals:** Determine which notebooks still run and reproduce their results, so their studies
+can be marked done and the original data copies in `~/notebooks/Camera/Run7/` and
+`Camera/RunInfo/` deleted.
+
+<details>
+
+### Known collections
+
+| data | repo | state found 2026-12-22 |
+|---|---|---|
+| `u/lsstccs/eo*` eo_pipe outputs (Run 7 E-runs, sequencer and EMI runs) | `/repo/main` | present; none left in `/repo/embargo` or `/repo/embargo_new` |
+| Run 6 eo_pipe (13391, 13412, 13557, 13591) | `/repo/ir2` | present |
+| `LSSTCam/raw/all`, `LSSTCam/runs/nightlyValidation` | `/repo/embargo` | present |
+| `u/erykoff/LSSTCam/calib/DM-50295/first-i-flat/flatGen-i.20250417a` | `/repo/main` | present |
+| eo_pipe run `20250415_276..320`, w_2025_15 | — | not found in `/repo/embargo`, `/repo/embargo_new` or `/repo/main` |
+
+Spot-checked: E1880 (93 collections) and E2233 (102). The other Run 7 E-runs follow the same
+naming and were not each checked.
+
+### Existing machinery to build on
+
+| what | where |
+|---|---|
+| rerun harness: copies a notebook's working directory to scratch without the files it writes, executes it with nbclient (w_2026_47 kernel), saves `executed.ipynb` | `scratch/nb_rerun/rerun_nb.py` |
+| per-cell comparison: new errors, text with numbers to 1e-4 relative, plot RMS pixel difference | `scratch/nb_rerun/compare_nb.py` |
+| list of the 52 notebooks | `scratch/nb_rerun/manifest.tsv` |
+| Slurm array script, one task per notebook | `scratch/nb_rerun/run_array.sh` |
+| EO helpers the notebooks import | `rubinwork/camera_eo.py` |
+
+Pilot on 2026-12-22: `si_bandpass` and `FocalPlaneCoord-example` reproduce exactly;
+`runinfo_E1880` runs in 222 s, but a Butler query now returns a different first exposure and
+raw headers now carry `OBS_INFO` keys, so 6 of 27 cells differ.
+
+### Scope
+
+- Submit the array job (one task per manifest row; 8 CPUs, 96 GB, 12 h each, 20 at a time):
+  `sbatch --partition=roma --account=rubin:developers@roma --qos=normal --cpus-per-task=8 --mem=96G --time=12:00:00 --array=0-51%20 ~/notebooks/rubin-work/scratch/nb_rerun/run_array.sh`
+- Collect the `compare.json` files into one report: per notebook, finished or not, new
+  errors, differing text and plots.
+- Fix the notebooks that fail for path or tag reasons and rerun those.
+- Mark each study done or record what no longer reproduces; then delete the data copies left
+  in `~/notebooks/Camera/Run7/` and `Camera/RunInfo/`.
+
+### Open questions
+
+Answer by replacing the `_unanswered_` on the `**A:**` line. An answered question stays
+here as the record of the decision.
+
+**Q1. Fix the stale `weekly` tags before the rerun?** `eopipe-sequencer_comparisons-part2`
+lists E1880 as w_2025_02 and E2016 as w_2025_12 where w_2024_35 is found;
+`run7_badamp_comparisons_part1` uses w_2023_50 for 13557, where w_2023_49 holds more
+collections, and 13591 exists under w_2023_41 and w_2024_21. Fixing first gives a cleaner
+rerun; leaving them shows what the notebooks do as written.
+
+**A:** _unanswered_
+
+**Q2. Where did eo_pipe run `20250415_276..320` (w_2025_15) go?** Used by `eo_pipe-part1` and
+`eopipe_sequencer_comparions-part1`; a different tag or collection name, or gone.
+
+**A:** _unanswered_
+
+</details>

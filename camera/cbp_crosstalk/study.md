@@ -52,3 +52,5 @@ path. `cbp_crosstalk.ipynb` now imports `LsstCameraTransforms` from `lsst.obs.ls
 local copy it used differed only in docstrings. Its import and CSV-read cells run; the
 rest was not rerun.
 
+
+Rerun check against today's Butler: todo item 16 in `notes/todos/todo-ideas.md`.

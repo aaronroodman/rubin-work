@@ -36,3 +36,5 @@ pictures from `~/notebooks/Commissioning/WCS/`. `FocalPlaneCoord-testcode` now i
 `LsstCameraTransforms` from `lsst.obs.lsst` instead of a local copy that differed only in
 docstrings, and the notebooks save figures to `../figures/`. All three ran end to end on
 w_2026_47.
+
+Rerun check against today's Butler: todo item 16 in `notes/todos/todo-ideas.md`.

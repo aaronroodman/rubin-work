@@ -4,8 +4,10 @@ Moved from Aaron's ``~/notebooks/Camera/myutils.py`` (July 2025 version): the su
 camera commissioning studies use to read ``eo_pipe`` outputs (`getAllEO`,
 `eopipe_DictToDfz`, `merge_dataframes`), compare two runs amplifier by amplifier
 (`compare_tworuns`), select and read raws (`build_where`, `get_raw`) and plot
-(`plotCCD`, `add_colorbar`), with the raft and slot lists they rely on. Function bodies are
-unchanged from that file.
+(`plotCCD`, `add_colorbar`), read run information (`get_run_info`, `get_dsrefs`,
+`get_eodf`), with the raft and slot lists they rely on. Function bodies are unchanged from
+that file, except that `getAllEO` and `get_eodf` default to ``repo='/repo/main'``: the
+``u/lsstccs`` eo_pipe collections moved there from ``/repo/embargo_new``.
 
 Module attributes
 -----------------
@@ -34,7 +36,7 @@ __all__ = ["camera", "det_names", "det_nums", "segments", "corner_bayslots",
            "compare_tworuns", "build_where", "get_raw", "plotCCD", "add_colorbar",
            "bayslot_segments", "get_slots", "get_cslots", "get_cslots_raft_TS8",
            "get_crtms", "get_rtms", "get_allrtmtype", "get_slots_per_bay",
-           "get_rtmids"]
+           "get_rtmids", "get_dsrefs", "get_refs_info", "get_run_info", "get_eodf"]
 
 camera = LsstCam.getCamera()
 det_names = {i: det.getName() for i, det in enumerate(camera)}
@@ -328,7 +330,7 @@ def merge_dataframes(dfs, suffixes, keys):
     return merged_df
 
 
-def getAllEO(acq_run,repo = '/repo/embargo_new',operator = 'lsstccs',weekly = 'w_2024_35',special = ''):
+def getAllEO(acq_run,repo = '/repo/main',operator = 'lsstccs',weekly = 'w_2024_35',special = ''):
 
     # We use the collection naming scheme to find all of the chained collections for an eo_pipe analysis of 
     # the specified run.  For our dataset queries, we'll use these collections.
@@ -485,3 +487,84 @@ def plotCCD(imarr,pixrange=None,interpolation='None',title='Title',filename=None
         f.savefig(filename)
 
     return f,ax
+
+
+def get_dsrefs(run,butler,detector=1):
+    
+    # get references to data
+    #where = "exposure.science_program='%s'" % (run)
+    
+    where = "exposure.science_program=myrun"    
+    dsrefs = list(set(butler.registry.queryDatasets('raw', where=where,  bind={"myrun": run}, detector=detector).expanded()))
+    return dsrefs
+
+
+def get_refs_info(dsrefs):
+        
+    varsa = ['physical_filter','id','obs_id','exposure_time','dark_time','observation_type','observation_reason','day_obs','seq_num']
+    varsb = ['mjd_begin','mjd_end']
+    dfdict = {}
+    
+    for var in varsa:
+        dfdict[var] = []
+        
+    for var in varsb:
+        dfdict[var] = []
+    
+    # loop over references, get info
+    for aref in dsrefs:
+        
+        ddict = aref.dataId.records['detector']
+        dfdict['detector'] = ddict.id
+        
+        edict = aref.dataId.records['exposure'].toDict()
+        for var in varsa:
+            dfdict[var].append(edict[var])
+
+        tbegin = edict['timespan'].begin
+        tend = edict['timespan'].end
+        dfdict['mjd_begin'].append(tbegin.mjd)
+        dfdict['mjd_end'].append(tend.mjd)
+        
+    # make a Data Frame
+    df = pd.DataFrame(dfdict)
+    
+    # sort by detector and then by time
+    dfsort = df.sort_values(by=['detector','mjd_begin'])
+    return dfsort
+
+
+def get_run_info(run,butler,detector=1):
+    
+    # get references to data
+    #where = "exposure.science_program='%s'" % (run)
+    
+    where = "exposure.science_program=myrun"    
+    dsrefs = list(set(butler.registry.queryDatasets('raw', where=where,  bind={"myrun": run}, detector=detector).expanded()))
+        
+    df = get_refs_info(dsrefs)
+    
+    return df
+
+
+def get_eodf(acq_run,repo='/repo/main',weekly='w_2024_35',operator='lsstccs',verbose=False):
+
+    # We use the collection naming scheme to find all of the chained collections for an eo_pipe analysis of 
+    # the specified run.  For our dataset queries, we'll use these collections.
+    butler = daf_butler.Butler(repo)
+    collections = butler.registry.queryCollections(f"u/{operator}/eo_*_{acq_run}_{weekly}",
+                                               collectionTypes=daf_butler.CollectionType.CHAINED)
+    if verbose:
+        for item in collections:
+            print(item)
+    
+    amp_data = eo_pipe.get_amp_data(repo, collections)
+    if verbose:
+        for quantity in amp_data.keys():
+            print(quantity)
+    
+    df_data = eopipe_DictToDfz(amp_data)
+    if verbose:
+        print(df_data.columns)
+
+    return df_data

@@ -39,3 +39,5 @@ Study created from `~/notebooks/Commissioning/CameraImages/defect-gallery_part1.
 replaced by the four names it used (`camera`, `det_names`, `det_nums`, `add_colorbar`), and
 `savefig` writes to `../figures/`. The import cells run; the ISR and plotting cells were
 not rerun.
+
+Rerun check against today's Butler: todo item 16 in `notes/todos/todo-ideas.md`.

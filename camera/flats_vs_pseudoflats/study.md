@@ -32,3 +32,5 @@ uses only its Xfp and Yfp maps. The i-band flat mosaic it writes is
 Moved from `~/notebooks/Commissioning/FlatFields/` on 2026-12-22. `from myutils import *` is replaced by imports from `rubinwork.camera_eo`; files the notebooks cache or write now sit under `output/notebook_files/` (an `OUT` prefix), laid out as in the old directory. The import cells run; the analysis cells were not rerun.
 
 Butler check 2026-12-22: `LSSTCam/raw/all`, `LSSTCam/runs/nightlyValidation` and `u/erykoff/LSSTCam/calib/DM-50295/first-i-flat/flatGen-i.20250417a` all exist, so the notebook can run as written.
+
+Rerun check against today's Butler: todo item 16 in `notes/todos/todo-ideas.md`.
