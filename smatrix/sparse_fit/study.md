@@ -3,7 +3,7 @@ study: sparse_fit
 topic: smatrix
 status: answered
 question: "If the donut fit fits only the primary aberrations and fixes secondary and tertiary at the design intrinsic, is the optical state still constrained, and how does the fixed content leak into the primaries?"
-answer: 'Piece 1: primary-only observability loses nothing for 22 DOF / 12 v-modes (min 0.99, dimensionless). Piece 2: the sparse Smatrix must come from Danish-fitted ray-traced responses (in-focus rows miss by 0.07 rigid body to 1.0-1.8 for B11-B20, relative); a side-averaged field model at kmax 30 predicts held-out FAM and CWFS responses to 0.016-0.035 relative (prod), and matches v13 rigid-body columns to cosine 0.971-1.000 after the dy/Ry sign fix. The matrices are the fitted_smatrix product; piece 3 continues in aos/miw_smatrix_consistency.'
+answer: 'Piece 1: primary-only observability loses nothing for 22 DOF / 12 v-modes (min 0.99, dimensionless). Piece 2: the sparse Smatrix must come from Danish-fitted ray-traced responses (in-focus rows miss by 0.07 rigid body to 1.0-1.8 for B11-B20, relative); a side-averaged field model at kmax 30 predicts held-out FAM and CWFS responses to 0.016-0.035 relative (prod), and matches v13 rigid-body columns to cosine 0.971-1.000 after the dy/Ry sign fix. The matrices are the fitted_smatrix product; piece 3 continues in aos/miw_smatrix_consistency. Piece 4: Noll 2, 3 rows from the Danish fitted shift fill fitted_smatrix *_astro@20261222; at ± the allowed range they differ from G-tilt by under 1% of the shift (hexapods) and 0.7 µm of image (bending).'
 uses: {}  # reads no products; it is the source of fitted_smatrix
 started: 2026-09-01
 ---
@@ -35,9 +35,35 @@ Piece 2, the sparse sensitivity (2026-11-11). Built by brute force, not from a l
 
 The three matrices are the `fitted_smatrix` product (`dense21`, `sparse_no22`, `sparse_with22`, build 20261114). Piece 3, the MIW on these matrices, continues in [`aos/miw_smatrix_consistency`](../../aos/miw_smatrix_consistency/study.md).
 
+Piece 4, Noll 2, 3 rows from the Danish fitted shift (2026-12-22). The saved scan donuts refit at k = −2..2 at every FAM point, keeping Danish's fitted image shift (`refit_shift.py`, `merge_shift.py`, `output/20261222_shift_responses`); Danish position = chief ray + 50 µm per arcsec × shift. They fill pupil rows j = 2, 3 of `fitted_smatrix` `*_astro`@20261222. Per scan step, dense21 follows Z-tilt to 0.07-0.09 µm of image for hexapods, prod to 0.05-0.95 µm; bending modes carrying coma or high order differ by 2-17 µm per step, but at ± the allowed range by at most 0.7 µm (0.014 arcsec). The comparison with G-tilt is in [`smatrix/tilt_rows`](../tilt_rows/study.md).
+
 Open here: when the donuts are regenerated (new batoid model, Danish obscuration), shrink the steps for M1M3 B15/B16 and M2 B19, and scan rigid-body DOFs over operating offsets.
 
 ## Log
+
+### 2026-12-22 — piece 4: Danish-shift Noll 2, 3 rows
+
+Danish fitted image shift of the saved scan donuts, for Noll 2, 3 rows (plan of
+2026-12-22, with `smatrix/tilt_rows`).
+
+- Subset test (Slurm 50585683, 228 configurations, k = ±1; runs `20261222_refit_shift`,
+  `20261222_shift_analysis`; `5dd9953`, `62fab5a`): Danish position = chief + 50 µm per
+  arcsec × fitted shift. Rolling a stamp +1 binned pixel gives +0.400 arcsec in dx (column)
+  and dy (row). Hexapods: dense21 follows Z-tilt to 0.07-0.09 µm of image per step, prod to
+  0.05-0.95 µm. Bending modes with coma or high-order terms: 2-4 µm per step (M1M3
+  B6/B7/B15/B16/B20, M2 B6/B7), 11-17 µm (M2 B19/B20).
+- At ± the ts_ofc allowed range the bending-mode Danish-shift − G-tilt difference is at most
+  0.7 µm of image (0.014 arcsec), median over FAM points; Aaron chose the Danish-shift rows.
+- Full FAM (Slurm 50598472, 100 tasks, 42-53 min each; `f350ab7`, `1f98578`): every FAM
+  point, k = −2..2, run `20261222_refit_shift_fam`. Merged by `merge_shift.py` (`04321bf`)
+  into `20261222_shift_responses`: nothing missing; lost points in at most 8 of 38500
+  scans per fit set, all on ring r05 for M1M3 B15, B16.
+- `fitted_smatrix` builder takes `shift_responses` for rows j = 2, 3 (`65020d9`); variants
+  `dense21_astro`, `sparse_no22_astro`, `sparse_with22_astro` @20261222 (`1609c6e`).
+- Fixed: `refit_shift.py` took k = −1 as nominal for the lost check and warm start before
+  `f350ab7`. Slurm MaxArraySize is 100.
+- The scan's 152 corner points are in DVCS (x, y swapped); `scan_points` reproduces them
+  (`0ffecdc`).
 
 ### 2026-11-20 — CWFS points moved to CCS; leakage-route scripts removed
 
