@@ -6,6 +6,9 @@ For ``donutBlitzCornerResults`` (per visit), ``zernikes`` (per visit and detecto
 data ID, then compares every numeric column row by row. Reports, per dataset type, the
 data IDs in only one run, rows that differ in count, the fraction of values bit-identical
 (NaN matching NaN), and the largest absolute difference per column, in the column's units.
+Row order is not guaranteed, so the per-row numbers are only a first look. The decisive
+check is `zk_summary`: the aggregate table matched by detector, percentiles of
+|Δ zk_deviation_OCS| [µm of wavefront] over all visits and detectors, and the worst visits.
 
 Usage (in the d14_sparse_unpaired environment)::
 
@@ -60,6 +63,30 @@ def compare_type(b, dt, ref, new, where):
     return out
 
 
+def zk_summary(b, ref, new, where, column="zk_deviation_OCS"):
+    """Percentiles of |new − ref| of `column` in aggregateAOSVisitTableAvg, matched by
+    visit and detector, µm of wavefront; and the five worst visits."""
+    rr = {r.dataId["visit"]: r for r in b.registry.queryDatasets(
+        "aggregateAOSVisitTableAvg", collections=ref, where=where, findFirst=True)}
+    nn = {r.dataId["visit"]: r for r in b.registry.queryDatasets(
+        "aggregateAOSVisitTableAvg", collections=new, where=where, findFirst=True)}
+    diffs, worst = [], []
+    for v in sorted(set(rr) & set(nn)):
+        a, c = b.get(rr[v]), b.get(nn[v])
+        a.sort("detector")
+        c.sort("detector")
+        if list(a["detector"]) != list(c["detector"]):
+            continue
+        d = np.abs(np.asarray(a[column], float) - np.asarray(c[column], float))
+        diffs.append(d.ravel())
+        if np.isfinite(d).any():
+            worst.append((float(np.nanmax(d)), v))
+    d = np.concatenate(diffs)
+    d = d[np.isfinite(d)]
+    pct = {q: float(np.percentile(d, q)) for q in (50, 90, 99, 99.9)}
+    return pct, float((d < 0.01).mean()), d.size, sorted(worst, reverse=True)[:5]
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--day-obs", type=int, required=True)
@@ -69,6 +96,11 @@ def main(argv=None):
     a = ap.parse_args(argv)
     b = Butler(a.repo)
     where = f"instrument='LSSTCam' and day_obs={a.day_obs}"
+    pct, frac, n, worst = zk_summary(b, a.ref, a.new, where)
+    print(f"zk_deviation_OCS |new − ref| (µm of wavefront), {n} values: " + ", ".join(
+        f"{q} pct {v:.2e}" for q, v in pct.items())
+        + f"; fraction < 0.01 µm {frac:.4f} (dimensionless)")
+    print("    worst visits (max |Δ| µm, visit):", [(round(m, 3), v) for m, v in worst])
     for dt in DATASETS:
         o = compare_type(b, dt, a.ref, a.new, where)
         frac = o["identical"] / o["values"] if o["values"] else float("nan")

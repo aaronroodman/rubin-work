@@ -1,6 +1,6 @@
 # d14_sparse_unpaired
 
-> **Status:** validation night running · **Last updated:** 2026-12-23 · **Kind:** campaign
+> **Status:** validation passed; new nights next · **Last updated:** 2026-12-23 · **Kind:** campaign
 
 CWFS blitz processing with Danish 1.4, unpaired, the sparse 15-term Zernike set (Noll
 4-11, 14, 15, 20, 21, 22, 27, 28), the v4_speed pylon mask and spider shadows: the
@@ -68,6 +68,23 @@ Each run is listed in `../dashboard/report_list.txt` for the progress page.
 - Submitted as run 2836263.0, output
   `u/roodman/LSSTCam/runs/aos/cwfs/d14_sparse_unpaired/validation_20261110/20261223T154326Z`;
   1,164 jobs.
+- All 1,164 jobs succeeded, 0 failed, in about 1 h 15 min on 6 torino glideins of 16
+  cores (12 quanta at a time).
+- **Comparison with RSO-1224** (`compare_runs.py`, output
+  `runs/validation_20261110/compare_rso1224.txt`): same 581 visits and 2,324 `zernikes`
+  datasets. `zk_deviation_OCS` matched by visit and detector, |new − ref| over 69,600
+  values: median 1.1e-6 µm, 90th percentile 1.4e-5 µm, 99th percentile 8.4e-3 µm; 99.1 %
+  below 0.01 µm of wavefront. Not bit-identical: the fits vary at floating-point level
+  from node to node.
+- The tail is five detectors where the fit diverged in **both** runs, to hundreds of µm
+  (visit 2026111000088 R04_SW1: 889 µm in RSO-1224, 360 µm here), flagged `used` in both.
+  The two divergent results differ; neither is a reproduction error. `cwfs_science`
+  should cut such values.
+- Row-by-row comparison of the per-donut tables mismatches where the row order differs;
+  48 visits look like different donut sets by (detector, x, y) rounded to 0.1 pixel, but
+  their Zernikes agree as well (median 1.7e-6 µm), so it is centroid noise, not different
+  donuts.
+- Verdict: our BPS processing reproduces RSO-1224.
 - Fixes on the way: the first submit failed in the quantum-graph build because the clean
   shell dropped `PGUSER` (no registry password); the node service failed because the
   clean shell had no `SCRATCH` and no `/opt/slurm/slurm-curr/bin` on `PATH`. All three are
