@@ -62,6 +62,7 @@ flowchart LR
     guider_moments --> atmo_sim
     butler --> guider_adjacent_moments
     atmo_sim --> atmo_sim_moments
+    zephyr[(ConsDB and Zephyr Scale)] --> block_names
 ```
 
 `miw` reads `cwfs_tables` only to write its corner sidecar
@@ -106,6 +107,7 @@ the M1M3 gradients it attaches to `visits.parquet`.
 | `sim_donut_fits` | Danish fits of the `sim_donuts` stamps, one donut at a time as ts_wep fits an unpaired donut: Zernike deviation (OPD minus batoid intrinsic), FWHM, shift, chi²/dof and residual metrics, with data and model stamps | `builders/build.py` (`rubinwork.donut_sim.fit`), in batch with `run_build.sbatch` | one per fit set, binning, spider and tolerance: `v4_speed_sparse`, `v4_speed_dense`, `v4_speed_sparse_prod`, `v4_speed_sparse_bin1` | `sim_donut_fits.load(variant)`, `sim_donut_fits.stamp(variant, sim_variant, band, config, side, point_id)` |
 | `sim_donut_visits` | Simulated CWFS visits: per visit one donut on each of 8 points per corner half-chip inside 1.725 deg, ray-traced once through a `batoid_intrinsic` model, then an elliptical von Kármán kernel, sub-pixel offset, star flux, sky, Poisson and read noise; noisy stamp and its expectation | `builders/build.py` (`rubinwork.donut_sim.raytrace`, `observe`), in batch with `run_build.sbatch` | one per seeing, flux, sky and point set: `v4_speed_cwfs8_vk` | `sim_donut_visits.load(variant)`, `sim_donut_visits.stamp(variant, ccd, visit, point_id)` |
 | `sim_donut_visit_fits` | Danish fits of the `sim_donut_visits` stamps (noisy, or their noise-free expectation), one donut at a time as ts_wep fits an unpaired donut: Zernike deviation (OPD minus batoid intrinsic) and the intrinsic, FWHM, shift, chi²/dof, with data and model stamps | `builders/build.py` (`rubinwork.donut_sim.fit`), in batch with `run_build.sbatch` | one per input, plane, fit set, binning, spider and tolerance: `v4_speed_cwfs8_vk_dense_prod`, `v4_speed_cwfs8_vk_dense_prod_nonoise` | `sim_donut_visit_fits.load(variant)`, `sim_donut_visit_fits.stamp(variant, ccd, visit, point_id)` |
+| `block_names` | The Zephyr Scale test-case name of every BLOCK `science_program` in ConsDB `visit1`, one `<program>: <name>` line each (`test_block_names.txt`); a build keeps every name of the build before it | `python -m rubinwork.products.block_names.builders.build` | `v1` | `block_names.reader.load()` |
 
 ## Where to start
 

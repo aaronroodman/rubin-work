@@ -67,8 +67,15 @@ behind the `<topic>/output` symlinks; what is listed here is newer.
      `value_added/compare_trim_consdb` (the phase 5 triage call). Left: the identical
      `blocks/` copy (Aaron deletes), and `value_added/README.md`'s two links to the
      validation notebook, which wait for the other session's uncommitted README edits.
-   - `blocks/ImageCount.ipynb`, `blocks/locate_test_blocks.ipynb`,
-     `blocks/querying_efd_consdb.ipynb`, `blocks/code/find_long_exposures.py`;
+   - **Done 2026-12-23:** `blocks/ImageCount.ipynb`, `locate_test_blocks.ipynb` and
+     `code/find_long_exposures.py` into a new study, `blocks/block_census`.
+     `test_block_names.txt` became the `block_names` product (Aaron consults it): its
+     builder does the Zephyr Scale lookups, and build `20261223` is the old file, made
+     offline because the Zephyr token is revoked. Left: Aaron's answer on the notebook's
+     FAM chunk-check cell (it reads the gone `aos/output` tree), then a rerun; the
+     `blocks/querying_efd_consdb.ipynb` copy and `blocks/stack_probe.sh` (Aaron deletes,
+     or the probe goes to `rubinwork/common/scripts/`); the old `blocks/output/` files
+     (step 6).
    - `guider/guider_centroid_check.ipynb`, `guider/guider_star_detection_demo.ipynb`;
    - `wfs/notebooks/wfs_donut_selection_stages.ipynb`;
    - `optics/code/batoid_single_ray.py` and its PDF.

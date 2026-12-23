@@ -74,6 +74,7 @@ flowchart LR
     visit_pairs_lut -->|1| lut_astrometry
     wfs_corner_compare -->|4| cwfs_covariance
     wfs_corner_compare -->|2| smatrix_ladders
+    block_names
     guider_adjacent_moments
     guider_streaks
     rubintv_metadata
@@ -89,6 +90,7 @@ flowchart LR
 | atmo_sim_moments | `v2` | visits/2026070600688 | no | atmo_sim: v2@visits/2026070600688 |
 | batoid_intrinsic | `v4_speed` | 20261121b | yes |  |
 | batoid_intrinsic | `v4_speed_cwfs8` | 20261123 | yes |  |
+| block_names | `v1` | 20261223 | yes |  |
 | bounce_aba | `d13-A_50_50_i_rbr_5rot-rbr_50_50` | 20261121 | yes | miw: d13-A_50_50_i_rbr_5rot@20261028b |
 | bounce_aba | `d13-batoid-22_12` | 20261121 | yes | fam_tables: danish_1_3@20261028b |
 | bounce_aba | `d14s-A_50_50_i_rbr_fsm_with22-rbr_50_50` | 20261206 | yes | fitted_smatrix: sparse_with22@20261114; miw: d14s-A_50_50_i_rbr_fsm_with22@20261203 |
@@ -268,6 +270,12 @@ Declared by studies (`uses:`): [aos/giant_donut_pupil](aos/giant_donut_pupil/stu
 | `sim_donut_visit_fits` | product | 1: `rubinwork/products/sim_donut_visit_fits/builders/build.py` |  |
 | `sim_donut_visits` | product | 1: `rubinwork/products/sim_donut_visits/builders/build.py` |  |
 | `sim_donuts` | product | 1: `rubinwork/products/sim_donuts/builders/build.py` |  |
+
+### block_names
+
+| reader | kind | files (scanned) | literal variants |
+|---|---|---|---|
+| [blocks/block_census](blocks/block_census/study.md) | study | 1: `blocks/block_census/notebooks/locate_test_blocks_v1.ipynb` |  |
 
 ### bounce_aba
 
@@ -672,6 +680,7 @@ Declared by studies (`uses:`): [airflow/airflow_correlations](airflow/airflow_co
 | `ogk_covariance` | product | 1: `rubinwork/products/ogk_covariance/builders/build_ogk_covariance.py` |  |
 | `smatrix_ladders` | product | 1: `rubinwork/products/smatrix_ladders/builders/build_smatrix_ladders.py` |  |
 | `visit_dof` | product | 1: `rubinwork/products/visit_dof/builders/build.py` | `v1` |
+| `aos_processing` | topic code, no study | 1: `aos_processing/d14_sparse_unpaired/scripts/wcs_meta_check.py` |  |
 | `scratch` | topic code, no study | 4: `scratch/m1m3_cell/join_blocks.py`, `scratch/m1m3_cell/moment_history_visits.py`, `scratch/m1m3_cell/olr_vs_state.py`, `scratch/m1m3_cell/x_pervisit_test.py` |  |
 
 ### visit_dof
@@ -763,6 +772,7 @@ A study listed here reads at least one product. **undeclared** marks a product i
 | [astrometry/lut_v24_astrometry](astrometry/lut_v24_astrometry/study.md) | active | lut_astrometry, visit_pairs_lut | lut_astrometry |  |
 | [astrometry/lut_v24_pointing](astrometry/lut_v24_pointing/study.md) | active | lut_astrometry | lut_astrometry, pointing_model_delta, value_added | pointing_model_delta, value_added |
 | [astrometry/pointing_residuals](astrometry/pointing_residuals/study.md) | active | lut_astrometry, rubintv_metadata, value_added | lut_astrometry, value_added |  |
+| [blocks/block_census](blocks/block_census/study.md) | active |  | block_names | block_names |
 | [guider/guider_atmo_sim](guider/guider_atmo_sim/study.md) | parked | atmo_sim, atmo_sim_moments, guider_moments | atmo_sim, atmo_sim_moments, guider_moments |  |
 | [guider/guider_ellipticity_ensemble](guider/guider_ellipticity_ensemble/study.md) | active | guider_adjacent_moments, guider_moments | guider_adjacent_moments, guider_moments |  |
 | [guider/guider_vs_ccd_moments](guider/guider_vs_ccd_moments/study.md) | active | guider_adjacent_moments, guider_moments |  |  |

@@ -36,3 +36,18 @@ Three ConsDB and Butler query tools moved here from the top of `blocks/`:
   repo root on `sys.path`. Checked on day_obs 20260401-20260415 at 120 s: the same 23
   visits of BLOCK-T637 on 20260409, and the same CSV byte for byte (run
   `20261223_long_exposures`).
+
+### 2026-12-23 — BLOCK names become the `block_names` product
+
+Aaron consults `test_block_names.txt` often, so it is now a product with a fixed path,
+`products/block_names/v1/current/test_block_names.txt`. Its builder
+(`rubinwork/products/block_names/builders/build.py`) does the Zephyr Scale lookups that
+`locate_test_blocks` did, for every BLOCK `science_program` in ConsDB `visit1` over all
+dates, and keeps every name of the build before it. Build `20261223` is the old
+`blocks/output/test_block_names.txt` (189 names), made with `--offline` because the Zephyr
+token in `~/.lsst/zephyr_token` is revoked (HTTP 401). ConsDB has 174 BLOCK
+`science_program` values; four of their programs have no name yet: BLOCK-T447, T450, T767
+and T770.
+
+`locate_test_blocks_v1.ipynb` now reads the names from the product, shows them beside the
+visit count of each program, and writes `visits_table.csv.gz` into its study run.

@@ -1,0 +1,17 @@
+# ---------------------------------------------------------------------------
+# block_names variants: BLOCK test-case names from Zephyr Scale, for every BLOCK
+# science_program in ConsDB visit1.
+#
+#     products/block_names/<variant>/<YYYYMMDD>/test_block_names.txt
+# ---------------------------------------------------------------------------
+variants:
+  v1:
+    description: >-
+      The Zephyr Scale name of every BLOCK science_program in ConsDB cdb_lsstcam.visit1,
+      all dates. Each build starts from the current build's names and lays the names
+      resolved this time over them.
+    instrument: lsstcam
+    zephyr_url: https://api.zephyrscale.smartbear.com/v2/testcases/
+    # A Zephyr Scale API token, renewed yearly at
+    # https://rubinobs.atlassian.net/plugins/servlet/ac/com.kanoah.test-manager/api-access-tokens?project.key=BLOCK&project.id=10064
+    token_file: ~/.lsst/zephyr_token
