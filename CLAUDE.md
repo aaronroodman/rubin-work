@@ -22,6 +22,9 @@ AOS / wavefront:
   WFS wavefront for a night of AOS operations
 - `optatmo/` — standalone Optics+Atmosphere PSF moment tools; a differentiable
   rebuild of the old PIFF `optatmo3` ideas
+- `aos_processing/` — BPS processing campaigns for the CWFS/FAM Danish blitz pipelines
+  (Butler collections, not products); package clones and run directories on the data disk
+  under `/sdf/group/rubin/u/roodman/LSST/aos_processing/`. Batch submissions need Aaron's OK
 - `thermal_focus/` — prediction of the uniform-defocus error from thermal telemetry, so
   focus can be set open-loop; includes a standalone numpy-only online calculator
   (`thermal_focus/thermal_focus.md`)
