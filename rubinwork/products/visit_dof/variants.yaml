@@ -25,3 +25,29 @@ variants:
       modes, the Trim on the 22 DOF projected into them.
     scheme: {dof_set: camera_hexapod_5, n_modes: 5}
     dofs: [5, 6, 7, 8, 9]
+
+  # The same two schemes over the extended corner sample, d14-sparse_rso1224 plus the
+  # d14_sparse_unpaired reprocessing of 20261126-20261219.
+  d14sx-22_12:
+    description: >-
+      As d14s-22_12, over the d14-sparse_ext20261219 sample, 20250415-20261219.
+    cwfs_variant: d14-sparse_ext20261219
+    day_obs: [20250415, 20261219]
+    epochs:
+      old: [20250415, 20251208]
+      v23pre: [20251209, 20260418]
+      v23post: [20260420, 20261219]
+    scheme: {dof_set: standard_22, n_modes: 12}
+    dofs: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+
+  d14sx-cam5_5:
+    description: >-
+      As d14s-cam5_5, over the d14-sparse_ext20261219 sample, 20250415-20261219.
+    cwfs_variant: d14-sparse_ext20261219
+    day_obs: [20250415, 20261219]
+    epochs:
+      old: [20250415, 20251208]
+      v23pre: [20251209, 20260418]
+      v23post: [20260420, 20261219]
+    scheme: {dof_set: camera_hexapod_5, n_modes: 5}
+    dofs: [5, 6, 7, 8, 9]

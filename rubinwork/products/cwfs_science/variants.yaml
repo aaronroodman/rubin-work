@@ -41,3 +41,22 @@ variants:
     dataset_type: donutBlitzCornerResults
     zernikes_dataset_type: zernikes
     noll: [4, 5, 6, 7, 8, 9, 10, 11, 14, 15, 20, 21, 22, 27, 28]
+
+  # d14-sparse_rso1224 extended with our own BPS run of the same configuration
+  # (aos_processing/d14_sparse_unpaired, ts_wep 866b49cd + a381e7df, which adds only the
+  # per-sensor WCS offsets to the zernikes metadata), 20261126-20261219.  Build 20261223
+  # copies the per-night tables of d14-sparse_rso1224@20261202 (same builder code) and
+  # builds the new nights.
+  d14-sparse_ext20261219:
+    description: >-
+      Danish 1.4 blitz unpaired corner wavefront, as d14-sparse_rso1224, extended to
+      20261219 with the d14_sparse_unpaired reprocessing of 20261126-20261219.  SW1 is
+      intra-focal and SW0 extra-focal.
+    collections:
+      - LSSTCam/runs/aos/cwfs/danish_1_4_0_31efff2/wep_blitz_866b49cd/dv_blitz_9793073c/bin_x2/unpaired/sparse/donutBlitz/all
+      - u/roodman/LSSTCam/runs/aos/cwfs/d14_sparse_unpaired/wcs_20261126_20261130
+      - u/roodman/LSSTCam/runs/aos/cwfs/d14_sparse_unpaired/wcs_20261201_20261214
+      - u/roodman/LSSTCam/runs/aos/cwfs/d14_sparse_unpaired/wcs_20261215_20261221
+    dataset_type: donutBlitzCornerResults
+    zernikes_dataset_type: zernikes
+    noll: [4, 5, 6, 7, 8, 9, 10, 11, 14, 15, 20, 21, 22, 27, 28]
