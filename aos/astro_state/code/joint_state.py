@@ -7,7 +7,7 @@ Plan: ``aos/astro_state/plan_3c.md``. Per science visit:
   sensitivity (`aos_state.corner_recovery_basis` of ``fitted_smatrix
   sparse_with22@20261114``), each row weighted 1/σ_z;
 - **pointing**: d = r + Q(collOffset) − Q(Trim) against the TPOINT model in force (no
-  refit), r = encoder-derived − plate-solved (RubinTV central CCD, value_added), Q(x) =
+  refit) less one constant per axis per epoch (the model's zero point), r = encoder-derived − plate-solved (RubinTV central CCD, value_added), Q(x) =
   (ca, −ce)(x) from the ``*_astro`` Noll 2, 3 rows at the field centre. A physical
   deviation state x predicts d = −Q(x). Weight 1/σ_B per axis.
 
@@ -155,13 +155,22 @@ def main(argv=None):
     r = np.column_stack([v.pointing_dxel_arcsec, v.pointing_del_arcsec]).astype(float)
     d = r + co - trim @ P_q.T
     has_p = v.has_pointing.to_numpy(bool)
+    # The model in force has an epoch zero point (IA/IE-like) that no optical state should
+    # take; subtract one constant per axis per epoch (Aaron, 2026-12-24). It cancels in pairs.
+    zero = {}
+    for ep in EPOCHS:
+        m = has_p & (v.epoch == ep).to_numpy()
+        zero[ep] = np.median(d[m], axis=0)
+        d[(v.epoch == ep).to_numpy()] -= zero[ep]
     d[~has_p] = 0.0
 
     L = [f"Step 3c joint fit. {len(v)} science visits in B and C with a corner wavefront "
          f"(resid_rms_um < {RESID_RMS_MAX_UM}), {int(has_p.sum())} with a usable plate solve.",
          f"σ_z = {sigma_z:.4f} µm of wavefront per row (rms of the {COV_VARIANT} d2 OCS "
          f"diagonal); σ_B = {', '.join(str(x) for x in SIGMA_B)} arcsec per axis.",
-         f"d = r + Q(collOffset) − Q(Trim) against the TPOINT model in force: median "
+         "epoch zero point subtracted from d (cross-el, el): " + "; ".join(
+             f"{ep} {z[0]:+.2f}, {z[1]:+.2f} arcsec" for ep, z in zero.items()) + ".",
+         f"d = r + Q(collOffset) − Q(Trim) − zero point, against the TPOINT model in force: median "
          f"{np.median(d[has_p, 0]):+.2f}, {np.median(d[has_p, 1]):+.2f} arcsec, nMAD "
          f"{nmad(d[has_p, 0]):.2f}, {nmad(d[has_p, 1]):.2f} arcsec (cross-el, el)."]
 
