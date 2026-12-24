@@ -1,6 +1,6 @@
 # Step 3c plan: the optical state from the wavefront and the pointing together
 
-> **Status:** decisions 1, 3, 5 made (2026-12-24); 2 and 4 open · **Last updated:** 2026-12-24 · **Kind:** plan
+> **Status:** decisions made 2026-12-24; datum corrected, 22/14 proposed; equations in plan_3c_equations.md · **Last updated:** 2026-12-24 · **Kind:** plan
 
 Steps 3a and 3b are in the study Log. This plan is the joint fit: each visit's optical
 state recovered from the corner wavefront sensors (CWFS) and the telescope pointing
@@ -30,15 +30,15 @@ stops that: a hexapod move it reports must also show in the pointing.
 2. **Pointing:** the RubinTV central-CCD offset r (raw minus plate-solved, cross-elevation
    and elevation, arcsec), from `value_added` `pointing`, taken against the TPOINT model in
    force (the 2026-02-17 fit), **not refit** (decision 2). Corrected to a hexapod-only
-   residual in two steps:
+   residual:
    - add back the applied collimation offset (`colloffset` group), which MTPtg added to
      the pointing;
-   - subtract the boresight shift of the commanded Trim, P(Trim). Step 3b found the
-     pointing follows it with coefficient 0.96-1.04, dimensionless.
+   - subtract one zero point per epoch.
 
-   What is left, d, is the boresight shift of the hexapod state relative to the state the
-   TPOINT model was fit with, plus mount noise and any TPOINT error. If the recovered dev
-   were physical, d = −P(dev).
+   What is left, d, is the pointing of the total hexapod state x = LUT + Trim + u, the same
+   state the wavefront measures, plus mount noise and the smooth TPOINT error. The first
+   pass also subtracted the Trim's pointing, which was wrong; see
+   [plan_3c_equations.md](plan_3c_equations.md).
 3. **Noise:** σ_B per axis per visit. Against the model in force the residual is 5.4
    (cross-elevation) and 7.0 (elevation) arcsec nMAD (step 3b), against 1.8-2.1 arcsec
    after a refit; the difference is smooth TPOINT error that the states will absorb (see
@@ -124,7 +124,9 @@ it becomes a `visit_dof` variant (for example `d14sx-22_12_astro`).
 
 ## Decisions (Aaron, 2026-12-24)
 
-1. **Mode basis:** both 22 DOF / 12 modes and 22 DOF / 12 modes plus v20 and v21.
+1. **Mode basis:** both 22 DOF / 12 modes and 22 DOF / 12 modes plus v20 and v21. The
+   analysis in `plan_3c_equations.md` shows the pointing-without-wavefront pair is v13, v14,
+   not v20, v21; proposed: replace "+2" by 22/14.
 2. **TPOINT:** not refit before the state fit; LUT and pointing model are adjusted
    together at the end (see "The pointing model"). Pending Aaron's confirmation.
 3. **Per visit first:** the per-visit DOF here; visit pairs in the next step, for the
