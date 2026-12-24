@@ -6,10 +6,11 @@ question: Do measured image-position terms (ΔZ2, ΔZ3) added to the Zernike dev
 answer: ''
 uses:
   cwfs_covariance: d14s-T614@20261206
-  fitted_smatrix: sparse_with22_astro@20261222b
+  cwfs_science: d14-sparse_ext20261219@20261223
+  fitted_smatrix: sparse_with22@20261114, sparse_with22_astro@20261222b
   rubintv_metadata: lsstcam@live
   value_added: v1@snapshots/20261223
-  visit_dof: d14s-22_12@20261217
+  visit_dof: d14s-22_12@20261217, d14sx-22_12@20261223
 started: 2026-12-22
 ---
 
@@ -24,6 +25,33 @@ Do measured image-position terms (ΔZ2, ΔZ3) added to the Zernike deviations co
 None yet.
 
 ## Log
+
+### 2026-12-24 — step 3c first pass: joint fit takes the pointing zero point
+
+Step 3c, first pass (`plan_3c.md`; `joint_state.py`, run `20261224_joint_state`).
+28,068 science visits in B (20260601-20260714) and C (20261026-20261219) with a corner
+wavefront, 27,478 with a usable RubinTV plate solve. Wavefront rows weighted 1/σ_z,
+σ_z = 0.050 µm (rms of the d14s-T614 d2 OCS diagonal); pointing datum
+d = r + Q(collOffset) − Q(Trim) against the TPOINT model in force, σ_B = 2 and 5 arcsec.
+The wavefront-only limit reproduces `visit_dof d14sx-22_12` to 7e-12 (µm, deg).
+
+- **d carries the pointing model's zero point.** Median −9.3, −7.5 arcsec (cross-el, el)
+  in B and −14.7, −15.4 arcsec in C; night medians scatter 3.8, 5.1 arcsec nMAD; within a
+  night 4.1, 4.0 arcsec nMAD.
+- **22/12:** the 12 modes cannot follow a −12 arcsec offset at a small wavefront cost, so
+  the 5σ_B cut drops the pointing rows on 24,085 of 27,478 visits (σ_B = 2) and 16,304
+  (σ_B = 5). Not usable as is.
+- **22/12 + v20, v21:** the two added modes move the corner wavefront by only 0.005 µm rms
+  while fitting the pointing to 0.18, 0.25 arcsec nMAD (σ_B = 2); no visit is cut. They
+  take all of d, zero point included: joint − wavefront-only is 490-500 µm nMAD in M2 dx,
+  360 in M2 dy, 700 in Cam dx and 530 in Cam dy. Visit to visit (pairs under 5 min) M2 dx
+  scatters 180 µm against 36 µm wavefront-only; Cam dx 73 µm against 192.
+- So in the +2 basis the per-visit state in those two modes is the pointing datum mapped
+  into DOF, at about 40-60 µm of decenter per arcsec; it carries every TPOINT and mount
+  error.
+
+Next: decide how the datum's zero point is handled (per-epoch constant, per night, or
+none) before the pair-based LUT step.
 
 ### 2026-12-23 — step 3b: pointing follows the Trim, not the recovered state
 
