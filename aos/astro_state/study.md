@@ -26,6 +26,35 @@ None yet.
 
 ## Log
 
+### 2026-12-24 — step 3c: cut on d
+
+Rerun of `joint_state.py` (run `20261224_joint_state`, replaced): the outlier cut is now on
+d itself, |d − epoch median| > 5 nMAD per axis (25.2, 25.0 arcsec; 87 visits cut), and
+the cut on the joint residual is gone (Aaron). Pointing rows on 27,391 visits in every
+scheme. d is 5.02, 4.98 arcsec nMAD (cross-el, el).
+
+| scheme, σ_B [arcsec] | pointing residual d + Q(dev), nMAD [arcsec] | wavefront rms, median [µm] | joint − wf-only, nMAD: M2 dx, Cam dx [µm] | pairs < 5 min, nMAD of change: M2 dx, Cam dx [µm] |
+|---|---|---|---|---|
+| wavefront only | 12.91, 11.52 | 0.0777 | — | 36, 192 |
+| 22/12, 2 | 6.73, 6.00 | 0.0878 | 53, 293 | 21, 112 |
+| 22/12, 5 | 11.26, 10.04 | 0.0784 | 14, 79 | 32, 170 |
+| 22/12 + 2, 2 | 0.18, 0.25 | 0.0778 | 457, 650 | 180, 73 |
+| 22/12 + 2, 5 | 1.12, 1.53 | 0.0777 | 470, 668 | 181, 85 |
+
+- **22/12, σ_B = 2:** the pointing moves mostly the camera decenter (dx 293 µm, dy 262 µm
+  nMAD), at a wavefront cost: rms 0.0777 → 0.0878 µm, χ² per row (σ_z = 0.050 µm) 2.4 →
+  3.1. Visit-to-visit scatter drops in both hexapods (Cam dx 192 → 112 µm, M2 dx 36 → 21
+  µm), so the pointing removes noise from the state rather than adding it. The corner
+  wavefront it gives up is 0.030 µm rms static (median over visits) and 0.027 µm rms
+  varying (nMAD over visits).
+- **22/12 + v20, v21:** as before. The two modes take the pointing at no wavefront cost,
+  and the states move by 400-670 µm in the four decenters; M2 dx pair scatter rises to
+  180 µm.
+- The two schemes disagree on how big the hexapod correction is. The Trim steps (test 3)
+  give a commanded truth to decide.
+
+Next: test 3 (Trim ladders and the giant-donut steps), then visit pairs for the LUT.
+
 ### 2026-12-24 — step 3c: epoch zero point removed
 
 Rerun of `joint_state.py` (run `20261224_joint_state`, replaced) with one constant per
