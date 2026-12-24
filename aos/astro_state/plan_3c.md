@@ -1,6 +1,6 @@
 # Step 3c plan: the optical state from the wavefront and the pointing together
 
-> **Status:** draft for Aaron's review · **Last updated:** 2026-12-23 · **Kind:** plan
+> **Status:** decisions 1, 3, 5 made (2026-12-24); 2 and 4 open · **Last updated:** 2026-12-24 · **Kind:** plan
 
 Steps 3a and 3b are in the study Log. This plan is the joint fit: each visit's optical
 state recovered from the corner wavefront sensors (CWFS) and the telescope pointing
@@ -28,21 +28,46 @@ stops that: a hexapod move it reports must also show in the pointing.
    coordinate system), as the current `visit_dof` recovery uses. Weights from
    `cwfs_covariance` d14s-T614 (d2, OCS), its negative eigenvalues raised as in step 3a.
 2. **Pointing:** the RubinTV central-CCD offset r (raw minus plate-solved, cross-elevation
-   and elevation, arcsec), from `value_added` `pointing`. Corrected to a hexapod-only
-   residual in three steps:
+   and elevation, arcsec), from `value_added` `pointing`, taken against the TPOINT model in
+   force (the 2026-02-17 fit), **not refit** (decision 2). Corrected to a hexapod-only
+   residual in two steps:
    - add back the applied collimation offset (`colloffset` group), which MTPtg added to
      the pointing;
-   - subtract the TPOINT model, refit per epoch on the corrected r (`rubinwork.tpoint`,
-     with the rotator terms). TPOINT absorbs the smooth (elevation, rotator) part of the
-     gravity sag, so what is left is the visit-to-visit part;
    - subtract the boresight shift of the commanded Trim, P(Trim). Step 3b found the
      pointing follows it with coefficient 0.96-1.04, dimensionless.
 
-   What is left, d, is the boresight shift of the hexapod state relative to the commanded
-   one, plus mount noise. If the recovered dev were physical, d = −P(dev).
-3. **Noise:** σ_B = 2 arcsec per axis per visit, the per-visit scatter after TPOINT and
-   the model in step 3b (1.8-2.1 arcsec). Visit pairs reach 0.5-0.95 arcsec but need
-   the pair formulation (decision 3).
+   What is left, d, is the boresight shift of the hexapod state relative to the state the
+   TPOINT model was fit with, plus mount noise and any TPOINT error. If the recovered dev
+   were physical, d = −P(dev).
+3. **Noise:** σ_B per axis per visit. Against the model in force the residual is 5.4
+   (cross-elevation) and 7.0 (elevation) arcsec nMAD (step 3b), against 1.8-2.1 arcsec
+   after a refit; the difference is smooth TPOINT error that the states will absorb (see
+   "The pointing model" below). Start with σ_B = 2 arcsec and compare with 5 arcsec.
+
+## The pointing model
+
+The two DOF combinations the pointing constrains are the ones that move the boresight. A
+smooth (elevation, rotator) function of them is indistinguishable from TPOINT terms such
+as tube flexure (TF) or the rotator terms. So the states and the pointing model are not
+separable: any TPOINT refit before the state fit makes the states matched to that model.
+
+The order is therefore:
+
+1. **Per-visit states against the model in force** (this step). They carry the smooth
+   TPOINT error as a smooth error in the two combinations.
+2. **Revised LUT from visit pairs** (next step). A pair's difference cancels anything
+   constant over minutes: the mount zero point and slow drifts. What is left of the TPOINT
+   error is its change between the pair's two elevations and rotator angles.
+3. **LUT and pointing model adjusted together, once, at the end.** The free parameters are
+   the TPOINT terms and the LUT's dependence on (elevation, rotator) in the two
+   combinations, fitted to the pointing and the corner wavefront together. The split
+   between them is set by the wavefront, which sees the LUT but not the mount, plus any
+   prior we choose (for example that tube flexure stays near its 2026-02-17 value, or the
+   hexapod sag from the laser tracker).
+
+"Jointly with the states", the option I had listed, meant one global fit with each visit's
+DOF and one epoch's TPOINT coefficients as unknowns together. It is step 3 done per
+visit, which is bigger and adds nothing to step 3 done on the LUT, so it is dropped.
 
 P is the pointing response of each degree of freedom (DOF), from the `*_astro` Noll 2
 and 3 rows of `fitted_smatrix sparse_with22_astro` at the field centre; it matches the
@@ -92,24 +117,42 @@ it becomes a `visit_dof` variant (for example `d14sx-22_12_astro`).
 
 ## What it feeds
 
-- The LUT rebuild (step 4): the gravity and thermal hexapod LUT from the joint state, not
-  the wavefront-only state, so the M2-camera degeneracy no longer leaks into it.
-- The pointing model (step 5): with the joint state, P(state) can go into the pointing
-  model as an explicit term instead of being absorbed by TPOINT.
+- The LUT rebuild (step 4): from visit pairs of the joint states, not the wavefront-only
+  states, so the M2-camera degeneracy no longer leaks into it.
+- The final step (5): the LUT and the TPOINT model adjusted together, as in "The pointing
+  model".
 
-## Decisions for Aaron
+## Decisions (Aaron, 2026-12-24)
 
-1. **Mode basis.** Keep 22 DOF / 12 modes and let the pointing rows constrain those, or
-   add the two v-modes the pointing sees best (v20, v21; step 3a) to make 14. The second
-   recovers more but changes the basis the closed loop uses.
-2. **TPOINT handling.** Refit TPOINT once per epoch before the per-visit fit (simple,
-   proposed), or fit the TPOINT terms and the states together (exact but much bigger).
-3. **Per visit or pairs.** Per visit with σ_B = 2 arcsec (proposed first), or visit
-   pairs, which cancel the slow mount and TPOINT error and reach 0.5-0.95 arcsec but
-   only constrain changes of state.
-4. **Where the forbidden signal goes.** Leave it as wavefront residual (proposed first),
-   or give it somewhere to go (more bending modes, or a static per-corner bias fitted
-   over many visits).
-5. **Robustness.** The pointing rows enter as plain weighted least squares inside
-   `StateEstimator`; outliers (bad plate solves) cut beforehand at 5σ_B, or a Huber
-   reweighting of the two rows. Which robust method?
+1. **Mode basis:** both 22 DOF / 12 modes and 22 DOF / 12 modes plus v20 and v21.
+2. **TPOINT:** not refit before the state fit; LUT and pointing model are adjusted
+   together at the end (see "The pointing model"). Pending Aaron's confirmation.
+3. **Per visit first:** the per-visit DOF here; visit pairs in the next step, for the
+   revised LUT.
+4. **The wavefront signal the hexapods may no longer take:** see "What the pointing takes
+   away" below; open.
+5. **Outliers:** pointing rows more than 5σ_B from the joint prediction are cut, then the
+   visit is refit.
+
+## What the pointing takes away
+
+With the pointing rows in, the fit can no longer explain part of the corner wavefront with
+M2-against-camera decenter and tilt. That part is a corner Zernike pattern with a definite
+shape (the response of the two combinations). It can be one of:
+
+- **a static error in the reference wavefront** the corner Zernikes are measured against.
+  The corner recovery subtracts the DM-55048 Batoid intrinsic (v1.0), not the measured
+  intrinsic (MIW), so a static mismatch of the real intrinsic at the corners lands here.
+  The MIW, built from FAM with wavefront-only states, may itself hold part of this
+  pattern;
+- **a real optical change outside the DOF set**, which varies with elevation, rotator or
+  temperature;
+- **a CWFS measurement bias**, such as the unexplained intra/extra Z11 split.
+
+The test is the wavefront residual along that pattern, visit by visit, from the joint fit:
+
+- constant over visits: a static reference error. The fix is a measured corner intrinsic,
+  and the MIW rebuilt with the astrometry in, using the in-focus leg of each FAM triplet,
+  which has a RubinTV plate solve;
+- varying with (elevation, rotator): real optics outside the DOF set;
+- varying with band or sensor side: a CWFS bias.
