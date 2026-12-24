@@ -17,7 +17,16 @@ Do the corner-sensor WCS offsets agree with the RubinTV central-CCD pointing off
 
 ## Current answer
 
-None yet.
+- The CWFS sensor-mean WCS offset equals the RubinTV central-CCD pointing offset to a
+  slope of 1.0007-1.0010 (dimensionless) and 0.11-0.12 arcsec nMAD per axis, once a
+  0.71 arcsec offset fixed in the camera frame is removed (CCS field angle x −0.67,
+  y +0.24 arcsec; 36 µm). That offset, turning with the camera on the sky, is what made
+  the apparent 2-3 % slope.
+- Extra-focal sensors sit −5.3 to −6.3 arcsec radially and intra-focal +1.2 to +1.7 arcsec
+  from the visit mean. The difference, −7.08 arcsec, is the non-telecentric beam (Batoid:
+  −7.24 arcsec for ±1.5 mm, inward tilt). A common −2.1 arcsec inward term is unexplained.
+- Plate scale changes 0.1-0.35 % from centre to the CWFS radius, and the camera model
+  follows Batoid to 0.1 %.
 
 ## Log
 
