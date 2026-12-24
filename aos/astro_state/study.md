@@ -26,6 +26,33 @@ None yet.
 
 ## Log
 
+### 2026-12-24 — step 3c: epoch zero point removed
+
+Rerun of `joint_state.py` (run `20261224_joint_state`, replaced) with one constant per
+axis per epoch subtracted from d (Aaron): B −9.26, −7.54 arcsec, C −14.66, −15.41 arcsec
+(cross-el, el). d is then 5.0, 5.0 arcsec nMAD.
+
+- The wavefront-only state predicts pointing Q(dev) of 13.9, 10.3 arcsec nMAD that d does
+  not show (H1 residual d + Q(dev) 13.0, 11.6 arcsec), as in step 3b.
+- **22/12:** within the 12 modes the pointing-sensitive directions are also seen by the
+  wavefront, so pointing and wavefront disagree by about that 14 arcsec. The joint fit
+  can only partly reconcile them (wavefront rms 0.0730 → 0.0772 µm on the kept visits,
+  σ_B = 2), and the 5σ_B cut then drops the pointing rows on 15,530 of 27,478 visits
+  (σ_B = 2) or 5,995 (σ_B = 5). The cut removes disagreement, not bad plate solves.
+  Joint − wavefront-only: Cam dx 231 µm, Cam dy 153 µm, M2 dx 42 µm nMAD (σ_B = 2).
+- **22/12 + v20, v21:** the zero point made little difference. The two added modes cancel
+  the 12-mode state's pointing and fit d at a wavefront cost of 0.0001 µm rms: joint −
+  wavefront-only 458 µm (M2 dx), 397 (M2 dy), 652 (Cam dx), 575 (Cam dy) nMAD; pointing
+  residual 0.18, 0.25 arcsec (σ_B = 2), 1.12, 1.53 (σ_B = 5). Pairs under 5 min: M2 dx
+  180 µm against 36 wavefront-only, Cam dx 73 against 192.
+- So with the two modes the joint state is the 12-mode state with its pointing removed,
+  plus d mapped into the M2-camera decenter-tilt combination. This is what step 3b's
+  "dev is not physical" implies, now per visit.
+
+Next:
+- For 22/12, cut on d itself (bad plate solves) rather than on the joint residual.
+- Visit pairs of the joint states for the revised LUT.
+
 ### 2026-12-24 — step 3c first pass: joint fit takes the pointing zero point
 
 Step 3c, first pass (`plan_3c.md`; `joint_state.py`, run `20261224_joint_state`).
