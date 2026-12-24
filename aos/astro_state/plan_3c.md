@@ -86,8 +86,9 @@ it becomes a `visit_dof` variant (for example `d14sx-22_12_astro`).
 4. **Stability.** Over visits less than 5 min apart the joint state should scatter less
    than the wavefront-only one in the two combinations.
 5. **Consistency with the CWFS offsets.** On 20261110 and 20261126-20261219 the CWFS
-   sensor-mean offset gives the same d to within 0.6-0.8 arcsec nMAD (study
-   `wfs/cwfs_wcs_offsets`), so it can stand in for RubinTV later.
+   sensor-mean offset, less a fixed 0.71 arcsec camera-frame offset, equals RubinTV to
+   0.11-0.12 arcsec nMAD with slope 1.000-1.001 (study `wfs/cwfs_wcs_offsets`). It can
+   stand in for RubinTV later, and the joint fit can be rerun with it as a check.
 
 ## What it feeds
 
