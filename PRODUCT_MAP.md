@@ -17,11 +17,12 @@ flowchart LR
     batoid_intrinsic -->|6| sim_donut_visit_fits
     batoid_intrinsic -->|3| sim_donut_visits
     batoid_intrinsic -->|3| sim_donuts
+    block_names -->|1| block_names
     cwfs_covariance -->|4| ogk_covariance
     cwfs_covariance -->|2| smatrix_ladders
     cwfs_science -->|1| cwfs_visit_blur
     cwfs_science -->|3| optatmo_fits
-    cwfs_science -->|2| visit_dof
+    cwfs_science -->|4| visit_dof
     cwfs_science -->|11| visit_pairs_lut
     cwfs_tables -->|5| bounce_aba
     cwfs_tables -->|4| optatmo_fits
@@ -44,7 +45,7 @@ flowchart LR
     fitted_smatrix -->|11| bounce_aba
     fitted_smatrix -->|1| fam_state
     fitted_smatrix -->|8| miw
-    fitted_smatrix -->|2| visit_dof
+    fitted_smatrix -->|4| visit_dof
     fitted_smatrix -->|11| visit_pairs_lut
     guider_moments -->|2| atmo_sim
     lut_astrometry -->|3| pointing_model_delta
@@ -68,13 +69,12 @@ flowchart LR
     value_added -->|4| ogk_covariance
     value_added -->|2| pointing_model_delta
     value_added -->|2| smatrix_ladders
-    value_added -->|2| visit_dof
+    value_added -->|4| visit_dof
     value_added -->|11| visit_pairs_lut
     visit_dof -->|6| dlut_maps
     visit_pairs_lut -->|1| lut_astrometry
     wfs_corner_compare -->|4| cwfs_covariance
     wfs_corner_compare -->|2| smatrix_ladders
-    block_names
     guider_adjacent_moments
     guider_streaks
     rubintv_metadata
@@ -90,7 +90,7 @@ flowchart LR
 | atmo_sim_moments | `v2` | visits/2026070600688 | no | atmo_sim: v2@visits/2026070600688 |
 | batoid_intrinsic | `v4_speed` | 20261121b | yes |  |
 | batoid_intrinsic | `v4_speed_cwfs8` | 20261123 | yes |  |
-| block_names | `v1` | 20261223 | yes |  |
+| block_names | `v1` | 20261223b | yes | block_names: v1@20261223 |
 | bounce_aba | `d13-A_50_50_i_rbr_5rot-rbr_50_50` | 20261121 | yes | miw: d13-A_50_50_i_rbr_5rot@20261028b |
 | bounce_aba | `d13-batoid-22_12` | 20261121 | yes | fam_tables: danish_1_3@20261028b |
 | bounce_aba | `d14s-A_50_50_i_rbr_fsm_with22-rbr_50_50` | 20261206 | yes | fitted_smatrix: sparse_with22@20261114; miw: d14s-A_50_50_i_rbr_fsm_with22@20261203 |
@@ -117,6 +117,7 @@ flowchart LR
 | cwfs_covariance | `d13ai-T614` | 20261215 | yes | fam_tables: danish_1_3@20261028b; value_added: v1; wfs_corner_compare: d13-ai_donut_t614@20261215 |
 | cwfs_covariance | `d14s-T614` | 20261206 | yes | fam_tables: d14-sparse@20261202; value_added: v1; wfs_corner_compare: d14s-fam_infocus@20261202 |
 | cwfs_science | `d13-blitz_rso1071` | 20261026 | yes |  |
+| cwfs_science | `d14-sparse_ext20261219` | 20261223 | yes |  |
 | cwfs_science | `d14-sparse_rso1224` | 20261202 | yes |  |
 | cwfs_tables | `d12-ai_donut` | 20261013 | yes | fam_tables: danish_1_2@20261013 |
 | cwfs_tables | `d12-paired_3mm` | 20261013 | yes | fam_tables: danish_1_2@20261013 |
@@ -214,6 +215,8 @@ flowchart LR
 | value_added | `v1` | snapshots/20261223 | yes |  |
 | visit_dof | `d14s-22_12` | 20261217 | yes | cwfs_science: d14-sparse_rso1224@20261202; fitted_smatrix: sparse_with22@20261114; value_added: v1@20261214 |
 | visit_dof | `d14s-cam5_5` | 20261217 | yes | cwfs_science: d14-sparse_rso1224@20261202; fitted_smatrix: sparse_with22@20261114; value_added: v1@20261214 |
+| visit_dof | `d14sx-22_12` | 20261223 | yes | cwfs_science: d14-sparse_ext20261219@20261223; fitted_smatrix: sparse_with22@20261114; value_added: v1@20261223 |
+| visit_dof | `d14sx-cam5_5` | 20261223 | yes | cwfs_science: d14-sparse_ext20261219@20261223; fitted_smatrix: sparse_with22@20261114; value_added: v1@20261223 |
 | visit_pairs_lut | `v23post-22_12` | 20261216 | yes | cwfs_science: d14-sparse_rso1224@20261202; fitted_smatrix: sparse_with22@20261114; value_added: v1@20261214 |
 | visit_pairs_lut | `v23post-2step` | 20261216 | yes | cwfs_science: d14-sparse_rso1224@20261202; fitted_smatrix: sparse_with22@20261114; value_added: v1@20261214 |
 | visit_pairs_lut | `v23post-cells` | 20261216 | yes | cwfs_science: d14-sparse_rso1224@20261202; fitted_smatrix: sparse_with22@20261114; value_added: v1@20261214 |
@@ -272,6 +275,10 @@ Declared by studies (`uses:`): [aos/giant_donut_pupil](aos/giant_donut_pupil/stu
 | `sim_donuts` | product | 1: `rubinwork/products/sim_donuts/builders/build.py` |  |
 
 ### block_names
+
+Built into (manifest): `block_names`.
+
+Declared by studies (`uses:`): [blocks/block_census](blocks/block_census/study.md) v1@20261223b.
 
 | reader | kind | files (scanned) | literal variants |
 |---|---|---|---|
@@ -642,7 +649,7 @@ Declared by studies (`uses:`): [smatrix/ladder_slopes](smatrix/ladder_slopes/stu
 
 Built into (manifest): `cwfs_covariance`, `fam_covariance`, `fam_state`, `giant_donuts`, `ogk_covariance`, `pointing_model_delta`, `smatrix_ladders`, `visit_dof`, `visit_pairs_lut`.
 
-Declared by studies (`uses:`): [airflow/airflow_correlations](airflow/airflow_correlations/study.md) v1@snapshots/20261105; [aos/astro_state](aos/astro_state/study.md) v1@snapshots/20261223; [aos/cwfs_blur_intra_extra](aos/cwfs_blur_intra_extra/study.md) v1@snapshots/20261025b; [aos/cwfs_lut](aos/cwfs_lut/study.md) v1@current; [aos/elevation_pairs](aos/elevation_pairs/study.md) v1@snapshots/20261118; [aos/elevation_pairs](aos/elevation_pairs/study.md) v1@snapshots/20261204; [aos/elevation_pairs](aos/elevation_pairs/study.md) v1@snapshots/20261206; [aos/hexapod_lut_check](aos/hexapod_lut_check/study.md) v1@snapshots/20261214; [aos/intra_extra](aos/intra_extra/study.md) v1@current; [aos/m1m3_forces](aos/m1m3_forces/study.md) v1@snapshots/20261204; [aos/m1m3_forces](aos/m1m3_forces/study.md) v1@snapshots/20261214; [aos/rotator_pairs](aos/rotator_pairs/study.md) v1@snapshots/20261209b; [aos/slew_iq](aos/slew_iq/study.md) v1@snapshots/20261214; [aos/slew_iq](aos/slew_iq/study.md) v1@snapshots/20261217b; [astrometry/pointing_residuals](astrometry/pointing_residuals/study.md) v1@snapshots/20261217; [nightlyiq/iq_environment](nightlyiq/iq_environment/study.md) v1@snapshots/20261105; [nightlyiq/iq_stochastic](nightlyiq/iq_stochastic/study.md) v1@snapshots/20261105; [nightlyiq/psf_field_check](nightlyiq/psf_field_check/study.md) v1@live; [nightlyiq/psf_field_drivers](nightlyiq/psf_field_drivers/study.md) v1@live; [thermal_focus/thermal_focus](thermal_focus/thermal_focus/study.md) v1@current; [thermal_focus/trim_calculator](thermal_focus/trim_calculator/study.md) v1@current; [value_added/compare_trim_consdb](value_added/compare_trim_consdb/study.md) v1@snapshots/20261104b; [value_added/db_validation](value_added/db_validation/study.md) v1@snapshots/20261223; [value_added/psf_shape_frame](value_added/psf_shape_frame/study.md) v1@snapshots/20261025b.
+Declared by studies (`uses:`): [airflow/airflow_correlations](airflow/airflow_correlations/study.md) v1@snapshots/20261105; [aos/astro_state](aos/astro_state/study.md) v1@snapshots/20261223; [aos/cwfs_blur_intra_extra](aos/cwfs_blur_intra_extra/study.md) v1@snapshots/20261025b; [aos/cwfs_lut](aos/cwfs_lut/study.md) v1@current; [aos/elevation_pairs](aos/elevation_pairs/study.md) v1@snapshots/20261118; [aos/elevation_pairs](aos/elevation_pairs/study.md) v1@snapshots/20261204; [aos/elevation_pairs](aos/elevation_pairs/study.md) v1@snapshots/20261206; [aos/hexapod_lut_check](aos/hexapod_lut_check/study.md) v1@snapshots/20261214; [aos/intra_extra](aos/intra_extra/study.md) v1@current; [aos/m1m3_forces](aos/m1m3_forces/study.md) v1@snapshots/20261204; [aos/m1m3_forces](aos/m1m3_forces/study.md) v1@snapshots/20261214; [aos/rotator_pairs](aos/rotator_pairs/study.md) v1@snapshots/20261209b; [aos/slew_iq](aos/slew_iq/study.md) v1@snapshots/20261214; [aos/slew_iq](aos/slew_iq/study.md) v1@snapshots/20261217b; [astrometry/pointing_residuals](astrometry/pointing_residuals/study.md) v1@snapshots/20261217; [nightlyiq/iq_environment](nightlyiq/iq_environment/study.md) v1@snapshots/20261105; [nightlyiq/iq_stochastic](nightlyiq/iq_stochastic/study.md) v1@snapshots/20261105; [nightlyiq/psf_field_check](nightlyiq/psf_field_check/study.md) v1@live; [nightlyiq/psf_field_drivers](nightlyiq/psf_field_drivers/study.md) v1@live; [thermal_focus/thermal_focus](thermal_focus/thermal_focus/study.md) v1@current; [thermal_focus/trim_calculator](thermal_focus/trim_calculator/study.md) v1@current; [value_added/compare_trim_consdb](value_added/compare_trim_consdb/study.md) v1@snapshots/20261104b; [value_added/db_validation](value_added/db_validation/study.md) v1@snapshots/20261223; [value_added/psf_shape_frame](value_added/psf_shape_frame/study.md) v1@snapshots/20261025b; [wfs/cwfs_wcs_offsets](wfs/cwfs_wcs_offsets/study.md) v1@snapshots/20261223.
 
 | reader | kind | files (scanned) | literal variants |
 |---|---|---|---|
@@ -672,6 +679,7 @@ Declared by studies (`uses:`): [airflow/airflow_correlations](airflow/airflow_co
 | [thermal_focus/trim_calculator](thermal_focus/trim_calculator/study.md) | study | 1: `thermal_focus/trim_calculator/code/check_against_fit.py` |  |
 | [value_added/compare_trim_consdb](value_added/compare_trim_consdb/study.md) | study | 2: `value_added/compare_trim_consdb/code/fetch_inputs.py`, `value_added/compare_trim_consdb/notebooks/trim_lut_fix_check_v1.ipynb` | `v1` |
 | [value_added/db_validation](value_added/db_validation/study.md) | study | 1: `value_added/db_validation/notebooks/value_added_db_validation.ipynb` |  |
+| [wfs/cwfs_wcs_offsets](wfs/cwfs_wcs_offsets/study.md) | study | 1: `wfs/cwfs_wcs_offsets/code/wcs_offsets.py` |  |
 | `cwfs_covariance` | product | 1: `rubinwork/products/cwfs_covariance/builders/build_cwfs_covariance.py` |  |
 | `fam_covariance` | product | 1: `rubinwork/products/fam_covariance/builders/build_fam_covariance.py` |  |
 | `fam_state` | product | 1: `rubinwork/products/fam_state/builders/build_fam_state.py` |  |
@@ -772,7 +780,7 @@ A study listed here reads at least one product. **undeclared** marks a product i
 | [astrometry/lut_v24_astrometry](astrometry/lut_v24_astrometry/study.md) | active | lut_astrometry, visit_pairs_lut | lut_astrometry |  |
 | [astrometry/lut_v24_pointing](astrometry/lut_v24_pointing/study.md) | active | lut_astrometry | lut_astrometry, pointing_model_delta, value_added | pointing_model_delta, value_added |
 | [astrometry/pointing_residuals](astrometry/pointing_residuals/study.md) | active | lut_astrometry, rubintv_metadata, value_added | lut_astrometry, value_added |  |
-| [blocks/block_census](blocks/block_census/study.md) | active |  | block_names | block_names |
+| [blocks/block_census](blocks/block_census/study.md) | active | block_names | block_names |  |
 | [guider/guider_atmo_sim](guider/guider_atmo_sim/study.md) | parked | atmo_sim, atmo_sim_moments, guider_moments | atmo_sim, atmo_sim_moments, guider_moments |  |
 | [guider/guider_ellipticity_ensemble](guider/guider_ellipticity_ensemble/study.md) | active | guider_adjacent_moments, guider_moments | guider_adjacent_moments, guider_moments |  |
 | [guider/guider_vs_ccd_moments](guider/guider_vs_ccd_moments/study.md) | active | guider_adjacent_moments, guider_moments |  |  |
@@ -795,3 +803,4 @@ A study listed here reads at least one product. **undeclared** marks a product i
 | [value_added/compare_trim_consdb](value_added/compare_trim_consdb/study.md) | active | value_added | value_added |  |
 | [value_added/db_validation](value_added/db_validation/study.md) | answered | value_added | value_added |  |
 | [value_added/psf_shape_frame](value_added/psf_shape_frame/study.md) | active | value_added |  |  |
+| [wfs/cwfs_wcs_offsets](wfs/cwfs_wcs_offsets/study.md) | answered | value_added | value_added |  |

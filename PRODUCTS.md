@@ -41,6 +41,7 @@ Size is the total of the current build's files, or of the latest build when none
 | cwfs_covariance | `d13ai-T614` | 20261215 | 20261215 | 2026-12-15 | 1 | 3.4 |
 | cwfs_covariance | `d14s-T614` | 20261206 | 20261206 | 2026-12-06 | 1 | 3.0 |
 | cwfs_science | `d13-blitz_rso1071` | 20261026 | 20261026 | 2026-10-26 | 1 | 1,285.0 |
+| cwfs_science | `d14-sparse_ext20261219` | 20261223 | 20261223 | 2026-12-23 | 1 | 1,791.0 |
 | cwfs_science | `d14-sparse_rso1224` | 20261202 | 20261202 | 2026-12-02 | 1 | 1,698.9 |
 | cwfs_tables | `d12-ai_donut` | 20261013 | 20261013 | 2026-10-13 | 1 | 17.9 |
 | cwfs_tables | `d12-paired_3mm` | 20261013 | 20261013 | 2026-10-13 | 1 | 1.0 |
@@ -138,6 +139,8 @@ Size is the total of the current build's files, or of the latest build when none
 | value_added | `v1` | snapshots/20261223 | snapshots/20261223 | 2026-12-23 | 18 | 7,887.7 |
 | visit_dof | `d14s-22_12` | 20261217 | 20261217 | 2026-12-16 | 1 | 42.3 |
 | visit_dof | `d14s-cam5_5` | 20261217 | 20261217 | 2026-12-16 | 1 | 24.6 |
+| visit_dof | `d14sx-22_12` | 20261223 | 20261223 | 2026-12-23 | 1 | 44.8 |
+| visit_dof | `d14sx-cam5_5` | 20261223 | 20261223 | 2026-12-23 | 1 | 26.1 |
 | visit_pairs_lut | `v23post-22_12` | 20261216 | 20261216 | 2026-12-15 | 2 | 30.9 |
 | visit_pairs_lut | `v23post-2step` | 20261216 | 20261216 | 2026-12-16 | 1 | 27.8 |
 | visit_pairs_lut | `v23post-cells` | 20261216 | 20261216 | 2026-12-16 | 1 | 32.5 |
