@@ -32,6 +32,7 @@ follow.
 | [17](#17-open-a-ts_wep-pull-request-for-the-per-sensor-wcs-offsets-in-the-zernikes-metadata) | Open a ts_wep pull request for the per-sensor WCS offsets in the `zernikes` metadata | in process, branch being written |
 | [18](#18-report-that-donutblitzcornerresults-loses-its-table-metadata-on-butler-read) | Report that `donutBlitzCornerResults` loses its table metadata on Butler read | not started |
 | [19](#19-measure-what-the-rapid-analysis-blitz-tags-change-in-the-danish-14-sparse-zernikes) | Measure what the rapid-analysis blitz tags change in the Danish 1.4 sparse Zernikes | not started |
+| [20](#20-make-the-svd-and-optical-state-notation-the-same-across-the-aos-notes) | Make the SVD and optical-state notation the same across the AOS notes | not started |
 
 Recently closed and moved out: the Danish 1.3 blitz Full Array Mode (FAM) processing, the
 July bounce test and its note for Guillem, the `thermal_focus` study, the `visit_telemetry`
@@ -2087,5 +2088,38 @@ the continuity of the `visit_dof` series, or whether the whole range must be rer
 - The pipeline yaml may need changes for donut_viz v5.0.0.
 - Compare with `aos_processing/d14_sparse_unpaired/scripts/compare_runs.py` and
   `wcs_meta_check.py`; 20261110 is a good night (two runs on the RSO-1224 tags exist).
+
+</details>
+
+## 20. Make the SVD and optical-state notation the same across the AOS notes
+
+**Status:** not started · **Blocked on:** Aaron's review of `aos/astro_state/plan_3c_equations.md`
+
+Bring the notes and docs that write the sensitivity-matrix SVD, the v-modes and the
+optical-state retrieval to one notation: the one of `notes/aos-measured-intrinsics/note.md`
+as extended in `aos/astro_state/plan_3c_equations.md`.
+
+**Goals:** One set of symbols and index conventions for the SVD, v-modes and retrieval, so
+the notes can be read together.
+
+<details>
+
+### Notation
+
+- Indices: $i$ for DOF; $w_{kj}$ double Zernike ($k$ field, $j$ pupil); $Z_{kj}$ corner
+  wavefront ($k = 0 \ldots 3$ corners).
+- $S_{(kj),i} = \partial Z_{kj}/\partial \mathrm{DOF}_i$, $\hat S = S W$,
+  $\hat S = \bold U \bold\Sigma \bold V^\top$, v-modes the columns of $\bold V$ (ts_ofc
+  `Vh` = $\bold V^\top$).
+- $\mathrm{DOF}^{\rm Trim}_i$, $\mathrm{DOF}^{\rm LUT}_i$, $\mathrm{DOF}^{u}_i$;
+  $Z_{kj} = Z^{\rm OPD}_{kj} - Z^{\rm MIW}_{kj}$.
+
+### Docs that write these formulas (2026-12-24 grep)
+
+- `aos/docs/miw_coadd_equations.md`
+- `smatrix/docs/vmode_normalization.md`, `smatrix/docs/smatrix_ofc_sign.md`
+- `aos/docs/status/corner_recovery_route_comparison.md`
+- `notes/20261122-aos-bounce-aba/note.md`, `notes/aos-bounce-test-summary/note.md`
+- `notes/ts-ofc-rso-1007/note.md`
 
 </details>
