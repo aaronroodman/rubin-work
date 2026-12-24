@@ -13,7 +13,8 @@ Plan: ``aos/astro_state/plan_3c.md``. Per science visit:
 
 Unknowns: the 12 recovery-basis mode amplitudes (scheme ``22_12``), plus for ``22_12+2``
 the amplitudes of v-modes 20 and 21 of the 22-mode estimator basis. Pointing rows more than
-5 σ_B from the joint prediction are dropped and the visit refit on the wavefront alone.
+5 nMAD (about 25 arcsec) from the epoch median of d are dropped; those visits use the
+wavefront alone.
 Without pointing rows the fit is exactly `aos_state.recover_optical_state`.
 
 Run from the repository root::
@@ -52,7 +53,7 @@ EPOCHS = {"B": (20260601, 20260714), "C": (20261026, 20261219)}
 RESID_RMS_MAX_UM = 0.5        # wavefront-only recovery residual cut, µm of wavefront
 EXTRA_VMODES = (20, 21)       # 1-based, 22-mode estimator basis (step 3a)
 SIGMA_B = (2.0, 5.0)          # arcsec per axis per visit
-CUT_SIGMA = 5.0
+CUT_NMAD = 5.0               # cut on d: |d − epoch median| > 5 nMAD, per axis (≈ 25 arcsec)
 DOF_NAMES = ["M2 dz", "M2 dx", "M2 dy", "M2 rx", "M2 ry",
              "Cam dz", "Cam dx", "Cam dy", "Cam rx", "Cam ry"]
 DOF_UNITS = ["µm", "µm", "µm", "deg", "deg", "µm", "µm", "µm", "deg", "deg"]
@@ -117,14 +118,8 @@ def solve(z, d, use_p, G_w, G_p, sigma_z, sigma_b):
     return c
 
 
-def fit_scheme(z, d, has_p, G_w, G_p, sigma_z, sigma_b):
-    use = has_p.copy()
-    c = solve(z, d, use, G_w, G_p, sigma_z, sigma_b)
-    res = d - c @ G_p.T
-    bad = use & (np.abs(res) > CUT_SIGMA * sigma_b).any(axis=1)
-    use &= ~bad
-    c = solve(z, d, use, G_w, G_p, sigma_z, sigma_b)
-    return c, use, int(bad.sum())
+def fit_scheme(z, d, use, G_w, G_p, sigma_z, sigma_b):
+    return solve(z, d, use, G_w, G_p, sigma_z, sigma_b), use, 0
 
 
 # --------------------------------------------------------------------------- main
@@ -162,6 +157,11 @@ def main(argv=None):
         m = has_p & (v.epoch == ep).to_numpy()
         zero[ep] = np.median(d[m], axis=0)
         d[(v.epoch == ep).to_numpy()] -= zero[ep]
+    # Outliers in d itself (bad plate solves), not in the joint residual (Aaron, 2026-12-24).
+    lim = CUT_NMAD * np.array([nmad(d[has_p, 0]), nmad(d[has_p, 1])])
+    d_bad = has_p & (np.abs(d) > lim).any(axis=1)
+    n_d_bad = int(d_bad.sum())
+    has_p &= ~d_bad
     d[~has_p] = 0.0
 
     L = [f"Step 3c joint fit. {len(v)} science visits in B and C with a corner wavefront "
@@ -172,7 +172,9 @@ def main(argv=None):
              f"{ep} {z[0]:+.2f}, {z[1]:+.2f} arcsec" for ep, z in zero.items()) + ".",
          f"d = r + Q(collOffset) − Q(Trim) − zero point, against the TPOINT model in force: median "
          f"{np.median(d[has_p, 0]):+.2f}, {np.median(d[has_p, 1]):+.2f} arcsec, nMAD "
-         f"{nmad(d[has_p, 0]):.2f}, {nmad(d[has_p, 1]):.2f} arcsec (cross-el, el)."]
+         f"{nmad(d[has_p, 0]):.2f}, {nmad(d[has_p, 1]):.2f} arcsec (cross-el, el), after "
+         f"cutting {n_d_bad} visits with |d| > {CUT_NMAD:g} nMAD ({lim[0]:.1f}, {lim[1]:.1f} "
+         "arcsec)."]
 
     # Wavefront-only reproduces visit_dof.
     c0 = solve(z, d, np.zeros(len(z), bool), G_w["22_12"], G_p["22_12"], sigma_z, 1.0)
@@ -215,8 +217,8 @@ def main(argv=None):
                                 dz_static=float(np.sqrt(np.mean(np.median(dz[use], 0) ** 2))),
                                 dz_var=float(np.sqrt(np.mean(np.array(
                                     [nmad(dz[use, i]) for i in range(dz.shape[1])]) ** 2))))
-            L.append(f"\n{tag}: pointing rows used on {use.sum()} visits ({n_cut} cut at "
-                     f"{CUT_SIGMA:g} σ_B). Joint pointing residual d + Q(dev) nMAD "
+            L.append(f"\n{tag}: pointing rows used on {use.sum()} visits. "
+                     f"Joint pointing residual d + Q(dev) nMAD "
                      f"{summary[tag]['res'][0]:.2f}, {summary[tag]['res'][1]:.2f} arcsec. "
                      f"Wavefront residual rms, median over those visits: "
                      f"{summary[tag]['rms'][0]:.4f} → {summary[tag]['rms'][1]:.4f} µm.")
