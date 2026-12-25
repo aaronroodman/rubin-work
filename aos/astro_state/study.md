@@ -13,7 +13,7 @@ uses:
   smatrix_ladders: d14s@20261206
   value_added: v1@snapshots/20261223
   visit_dof: d14s-22_12@20261217, d14sx-22_12@20261223
-  visit_pairs_lut: v23post-cells-22_14pt-az@20261225, v23post-cells-22_14pt@20261225, v23post-cells-extrap140@20261217
+  visit_pairs_lut: v23post-cells-10_10pt-az@20261225, v23post-cells-22_14pt-az@20261225, v23post-cells-22_14pt@20261225, v23post-cells-extrap140@20261217
 started: 2026-12-22
 ---
 
@@ -28,6 +28,26 @@ Do measured image-position terms (ΔZ2, ΔZ3) added to the Zernike deviations co
 None yet.
 
 ## Log
+
+### 2026-12-25 — step 3d: 10/10 + pointing and the M2 dz / Cam dz trade
+
+Aaron: the anticorrelated M2 dz and Cam dz is probably the state trying to fix spherical, likely a bias; would 10/10 + pointing lessen it? New variant `visit_pairs_lut v23post-cells-10_10pt-az@20261225` (current): as `v23post-cells-22_14pt-az`, but every pair recovered in the 10 hexapod DOF / 10 modes with pointing. The 22-DOF Trim is projected through that recovery: `JointRecovery` takes `A_src`, `Q_src`. Checks: a 500 µm Cam dx Trim comes back as 500 µm; 0.1 µm of M1M3 bending mode 1 leaks 23 µm into M2 dx. Commit `365204c6`; run `20261225_lut_10_10_az` (`lut_10_10_az.pdf`).
+
+- **No, it does not lessen.** Even rotator term from RotAng 0 to ±70 deg, Huber fits of the pair changes:
+
+  | variant | pairs | M2 dz [µm] | Cam dz [µm] | sum [µm] |
+  |---|---|---|---|---|
+  | v24 | rotator (Camera 5/5) | 0 | −0.4 ± 0.4 | −0.4 ± 0.4 |
+  | v24 | elevation (22/12) | −223 ± 5 | +211 ± 5 | −11.9 ± 1.0 |
+  | 22/14 + pointing, azimuth removed | rotator | −179 ± 3 | +173 ± 2 | −5.6 ± 0.5 |
+  | 22/14 + pointing, azimuth removed | elevation | −213 ± 5 | +197 ± 5 | −14.7 ± 1.0 |
+  | 10/10 + pointing, azimuth removed | rotator | −194 ± 3 | +185 ± 3 | −9.4 ± 0.5 |
+  | 10/10 + pointing, azimuth removed | elevation | −227 ± 6 | +206 ± 5 | −19.4 ± 1.1 |
+
+  The trade is already in v24's 22/12 elevation pairs at the same size. v24 kept it out of the rotator pairs only by holding M2 fixed there. It does not need the mirror modes.
+- **The camera fix carries over.** Cam dx mismatch at El 70 deg 31 µm, Cam dy 20 µm.
+- **M2 on deck slide 36:** the same rotator split as 22/14 with azimuth removed.
+- `rubinwork.common.utils.repo_root()` fails since `07b97592` (another session moved `common/` into `rubinwork/common`; `repo_root` still looks for `common/`). `lut_22_14.py` now finds the deck from `__file__`.
 
 ### 2026-12-25 — step 3d: azimuth pointing terms and the camera ΔLUT fit
 
