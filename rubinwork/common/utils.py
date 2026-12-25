@@ -41,7 +41,7 @@ def repo_root(start=None):
     Returns
     -------
     root : `pathlib.Path`
-        The repo root (the directory containing both ``CLAUDE.md`` and ``common/``).
+        The repo root (the directory containing both ``pyproject.toml`` and ``rubinwork/``).
 
     Raises
     ------
@@ -67,15 +67,16 @@ def repo_root(start=None):
     if base.is_file():
         base = base.parent
     for parent in [base] + list(base.parents):
-        # Require both markers: CLAUDE.md alone also matches topic dirs (aos/, guider/).
-        if (parent / 'CLAUDE.md').exists() and (parent / 'common').is_dir():
+        # Only the repo root has both: topic dirs carry their own CLAUDE.md, so that is
+        # no marker, and a top-level common/ no longer exists (moved into rubinwork/).
+        if (parent / 'pyproject.toml').is_file() and (parent / 'rubinwork').is_dir():
             root = parent
             if str(root) not in sys.path:
                 sys.path.insert(0, str(root))
             return root
     raise FileNotFoundError(
         f"Could not find the rubin-work repo root above {base} "
-        "(looking for a directory with both CLAUDE.md and common/)")
+        "(looking for a directory with both pyproject.toml and rubinwork/)")
 
 
 def nmad(x, min_n=3):
