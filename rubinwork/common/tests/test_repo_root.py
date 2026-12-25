@@ -5,6 +5,7 @@ rubinwork/common (07b97592) every repo_root() call failed. These tests pin the
 marker to files that exist only at the root.
 """
 import pathlib
+import sys
 
 import pytest
 
@@ -40,3 +41,10 @@ def test_found_from_cwd(monkeypatch):
 def test_outside_the_repo_raises(tmp_path):
     with pytest.raises(FileNotFoundError):
         repo_root(tmp_path)
+
+
+def test_leaves_sys_path_alone(monkeypatch):
+    monkeypatch.setattr(sys, 'path', [p for p in sys.path if p != str(ROOT)])
+    before = list(sys.path)
+    repo_root(ROOT / 'aos')
+    assert sys.path == before

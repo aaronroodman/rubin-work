@@ -50,17 +50,9 @@ def repo_root(start=None):
 
     Notes
     -----
-    Scripts do not need this function: they cannot import it until the repo root is
-    already on ``sys.path``, which is the chicken-and-egg this used to have. A script
-    should use the two-line idiom instead (see the root CLAUDE.md, "Imports"):
-
-        import sys, pathlib
-        sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2]))
-
-    This function is for **notebooks**, and for code that already has `common` importable
-    and wants the root path as a value (e.g. to build an output path).
+    Use it for the root as a value, e.g. to find a config file. It does not touch
+    ``sys.path``: ``rubinwork`` is an installed package and imports need no path work.
     """
-    import sys
     from pathlib import Path
 
     base = Path.cwd() if start is None else Path(start).resolve()
@@ -70,10 +62,7 @@ def repo_root(start=None):
         # Only the repo root has both: topic dirs carry their own CLAUDE.md, so that is
         # no marker, and a top-level common/ no longer exists (moved into rubinwork/).
         if (parent / 'pyproject.toml').is_file() and (parent / 'rubinwork').is_dir():
-            root = parent
-            if str(root) not in sys.path:
-                sys.path.insert(0, str(root))
-            return root
+            return parent
     raise FileNotFoundError(
         f"Could not find the rubin-work repo root above {base} "
         "(looking for a directory with both pyproject.toml and rubinwork/)")
