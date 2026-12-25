@@ -1,0 +1,17 @@
+# rubin-work package lockfile -- RECONSTRUCTED pre-pull state (before 2026-09-29 git pull).
+# Rebuilt from each repo's git reflog; only packages that moved in that pull are listed
+# at their old commit. Everything else was unchanged -- see packages.lock.txt.
+# generated: 2026-09-29T20:03:25Z
+# packages:  /sdf/data/rubin/user/roodman/LSST/packages
+#
+# name branch commit describe last_commit_date dirty_files
+donut_viz develop e7efd1d6dd38eb9ff0aeec7ab29051e65d95352e v4.5.0-1-ge7efd1d 2026-06-23 0
+ts_aos_analysis develop fde09247840cac144fc5b4b27104c204f2a6e0c1 fde0924 2026-07-07 0
+ts_config_mttcs develop 996537b809233324280fc33dbca111e9a954e885 v0.22.5-alpha.1-31-g996537b 2026-06-03 0
+ts_m1m3_utils develop 956f732302b23f920bbf50058dc03d1db5f9ee6d v0.6.2 2026-05-05 0
+ts_observatory_control develop 3c982b10b0631640ca993754debd4195b76e733f v0.48.0-50-g3c982b1 2026-05-11 0
+ts_ofc develop 5245ded9c985c7707232f53f130a8cb6a402f7e1 v4.8.1-1-g5245ded 2026-03-18 0
+ts_salobj develop 85f65275faa3b6cedd3de04f9fba03eb503463ca v8.2.9-1-g85f6527 2026-03-20 0
+ts_utils develop 1c3d8377eb981dea94ebaa58085d30a1d4665462 v1.2.2.alpha.1-32-g1c3d837 2025-10-31 0
+ts_wep develop 4a062ced60ff5bca5435b0efe5e4ee377d710af5 v17.1.0-12-g4a062ced 2026-05-11 0
+ts_xml develop 6ed6843162595a22ffa3e659fcf5ae87b183bd92 v27.1.0-1-g6ed68431 2026-05-07 0

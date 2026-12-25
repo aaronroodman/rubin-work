@@ -62,7 +62,7 @@ Support:
   the `CLAUDE.md` files are complete; do not read the archive unless Aaron asks
 - `scratch/` — work-in-progress, not yet organized
 
-Note: `alerts/` and the top-level `output/` currently have no git-tracked content
+Note: `alerts/` currently has no git-tracked content
 (local/gitignored output only).
 
 ### Topic independence and shared code
@@ -72,7 +72,7 @@ git history. A session working in one topic should stay in it: do not refactor, 
 or "fix" files in a sibling topic as a side effect of a task, and do not assume a
 convention found in one topic applies in another.
 
-Launch Claude from the **repo root**, not a subdirectory, so `common/` and git context
+Launch Claude from the **repo root**, not a subdirectory, so `rubinwork/` and git context
 stay visible. Per-topic scoping comes from nested `CLAUDE.md` files, which load when
 files in that subtree are touched:
 
@@ -387,7 +387,7 @@ Rules:
 - Commit messages should be descriptive: "Added M1M3 force analysis notebook" not "update"
 - Notebook outputs are committed to git (no stripping) so plots and commentary are preserved
 - Do NOT commit large data files (FITS, Parquet, HDF5)
-- When creating new notebooks, always start from `common/notebook_template.ipynb`
+- When creating new notebooks, always start from `rubinwork/common/notebook_template.ipynb`
 
 ### RSP environment
 - Code should work on the Rubin Science Platform (both Summit and USDF)

@@ -5,8 +5,8 @@
 Ten packages moved in the 2026-09-29 pull. The M1M3 gradient question has its own note
 (`value_added/docs/status/m1m3_gradient_code_change_20260929.md`). This is the triage of
 everything else, ordered by how likely it is to change a number you have already
-published. Old→new commits are in `common/output/packages.lock.prepull-20260929.txt`
-vs `common/output/packages.lock.txt`.
+published. Old→new commits are in `rubinwork/common/package_locks/packages.lock.prepull-20260929.txt`
+vs `rubinwork/common/package_locks/packages.lock.txt`.
 
 ## Needs attention
 

@@ -51,7 +51,7 @@ and every product build read, which `/wrap` copies into `uses:`. Copy the one or
 PNGs the Log cites into `figures/`; `/wrap` does that.
 
 ## Template
-New notebooks start from `common/notebook_template.ipynb`:
+New notebooks start from `rubinwork/common/notebook_template.ipynb`:
 - header markdown cell with title, author, date created, last modified, status,
   keywords, description, output, and references;
 - change log section;

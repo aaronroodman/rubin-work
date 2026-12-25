@@ -39,7 +39,7 @@ Generated from each `<study>/study.md`; edit those, not this table.
 - Science FWHM is derived from `psf_sigma_median` as
   `psf_sigma_median * 2*sqrt(2*ln2) * 0.2` (arcsec); ConsDB has no direct
   `psf_fwhm_median` column.
-- Notebooks follow the repo template (`common/notebook_template.ipynb`).
+- Notebooks follow the repo template (`rubinwork/common/notebook_template.ipynb`).
 - Outputs go in `output/` (gitignored).
 
 ## Data dependencies

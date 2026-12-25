@@ -53,7 +53,7 @@ Support:
 | directory | content |
 |---|---|
 | [`value_added/`](value_added/README.md) | A curated DuckDB database of per-exposure engineering telemetry, derived quantities and recovered optical state, plus the builders that maintain it. Other topics read it rather than refetching |
-| [`common/`](common/README.md) | Shared utility code used across topics, imported by inserting the repository root on `sys.path` |
+| [`rubinwork/`](rubinwork/common/README.md) | The installable package: shared utilities (`common/`, which also holds the notebook template and package lockfiles), the libraries shared between studies, and `products/` |
 | [`notes/`](notes/README.md) | Working notes for Slack posts and Summit-Operations tech notes; each note is a self-contained dated directory drafted in plain Markdown |
 | `scratch/` | Work in progress, not yet organized |
 
@@ -112,7 +112,7 @@ in script mode, so imports bootstrap by inserting the repository root on `sys.pa
 RSP-only and fails silently in a batch job.
 
 Notebooks use descriptive snake_case names and follow the template in
-`common/notebook_template.ipynb`: a header cell with title, author, dates, status,
+`rubinwork/common/notebook_template.ipynb`: a header cell with title, author, dates, status,
 keywords and description; a change log; a table of contents; a parameters section
 collecting every configurable value at the top; and a helper-functions section.
 
@@ -161,4 +161,3 @@ what distinguishes "not run" from "not applicable". In `aos/` the two axes are t
 Notebook outputs are committed to git without stripping, so plots and commentary are
 preserved across machines. Large data files — FITS, Parquet, HDF5 — are excluded.
 
-`./list_notebooks.sh` inventories the `.ipynb` files in an RSP home directory, for triage.

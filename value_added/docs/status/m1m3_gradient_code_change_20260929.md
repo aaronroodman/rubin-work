@@ -6,7 +6,7 @@
 A `git pull` on 2026-09-29 moved it to **v0.6.2-7-g57b153b** (`57b153b`, 2026-08-21),
 which refactored the gradient plane fit out of `thermocouples.py` into a new
 `thermal_gradients.py`. The old commit is recoverable from the reflog and recorded in
-`common/output/packages.lock.prepull-20260929.txt`.
+`rubinwork/common/package_locks/packages.lock.prepull-20260929.txt`.
 
 **The table is a single code vintage.** `fetch_log` shows all 366 nights of the
 `gradients` group fetched between **2026-09-14 and 2026-09-22** (56 + 18 + 136 nights,

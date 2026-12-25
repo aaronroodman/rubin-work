@@ -26,19 +26,19 @@ uncommitted files.
 cd ~/notebooks/rubin-work
 
 # Record the current state of every cloned package.
-python rubinwork/common/scripts/package_versions.py snapshot -o common/output/packages.lock.txt
+python rubinwork/common/scripts/package_versions.py snapshot -o rubinwork/common/package_locks/packages.lock.txt
 
 # What has moved since a snapshot, and what landed in between?
-python rubinwork/common/scripts/package_versions.py diff common/output/packages.lock.txt --log
+python rubinwork/common/scripts/package_versions.py diff rubinwork/common/package_locks/packages.lock.txt --log
 
 # Put the working trees back to what a lockfile names (dry run without --apply).
-python rubinwork/common/scripts/package_versions.py checkout common/output/packages.lock.txt
+python rubinwork/common/scripts/package_versions.py checkout rubinwork/common/package_locks/packages.lock.txt
 ```
 
 `diff` exits non-zero when anything moved, so a build script can gate on it.
 Set `LSST_PACKAGES_DIR` to point at a different clone tree (e.g. on the summit RSP).
 
-Two lockfiles are checked in under `common/output/`:
+Two lockfiles are checked in under `rubinwork/common/package_locks/`:
 
 - `packages.lock.txt` — current state, written 2026-09-29 after the pull.
 - `packages.lock.prepull-20260929.txt` — reconstructed from the repos' reflogs, the

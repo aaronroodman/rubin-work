@@ -24,6 +24,7 @@ A shim package remains at the old `common/` path, so existing
 | `psf_moments_consdb.py` | Point Spread Function (PSF) moments read from ConsDB |
 | `psf_render.py` | PSF rendering helpers |
 | `notebook_template.ipynb` | the starting point for a new notebook |
+| `package_locks/` | lockfiles of the non-DM-stack package versions in use, from `scripts/package_versions.py` (`docs/package_versions.md`) |
 | `scripts/` | repository maintenance shell utilities — output archiving and relinking, package updates, undefined-name checks |
 
 

@@ -1,0 +1,33 @@
+# rubin-work package lockfile -- versions of the non-DM-stack packages in use.
+# Written by common/scripts/package_versions.py; see its docstring.
+# generated: 2026-09-29T20:02:39Z
+# host:      sdfiana034
+# packages:  /sdf/data/rubin/user/roodman/LSST/packages
+#
+# name branch commit describe last_commit_date dirty_files
+StarSharp main 915e2a0a54357be90e504aaf808edfeb1566ffc1 915e2a0 2026-08-07 0
+ZEMAX_FEMAP main 8fbf6ee995099f56855ec7dd77c6df080eeec2e4 8fbf6ee 2021-05-29 0
+batoid_rubin releases/0.7 3e75142dbab41bf10e98706d142fe0b5418b0127 v0.7.0 2026-03-12 0
+cp_pipe_processing main bfafcf46777d4658d682f1c930e5e144ba421f31 bfafcf4-dirty 2022-09-06 11  # DIRTY: 11 file(s)
+donut_viz develop 4909cc3ec04e85802fba7ca0e0a0850d6060b25d v4.11.0-1-g4909cc3 2026-09-18 0
+eo_pipe main 24a91bcf9a428de53a70e433ed95208691b36754 w_2024_35-8-g24a91bc 2024-09-11 0
+eotest master 3a00287d144bf408493e27b0f477a024ab0b2f81 1.4.2-3-g3a00287 2022-11-30 0
+imSim main a96345c247475af6bdcedfb85bca09c446c1ce97 v2.0.0-110-ga96345c 2025-01-17 0
+obs_lsst tickets/DM-48933 d8e2a8ddeecf4493b5ce2cb612bc622b28daca36 v29.0.0.rc3-3-gd8e2a8dd 2025-03-03 0
+psf-weather-station master 67949500aaace95e6ae06ac84116dcbddc558dfa 6794950 2024-10-29 1  # DIRTY: 1 file(s)
+skyCatalogs main cb36edf3c5244b6f3c7c98feaca9273b0edd6874 v1.7.0rc4-106-gcb36edf 2025-03-12 0
+summit_extras main d4aec45bb6598eb8a48e9b7e8a342d871d516754 w.2026.39 2026-05-04 0
+summit_utils u/aaronroodman/guider-fixes e57e0f48713b532029b2fb1c4828904a2c79e766 w.2026.34-21-ge57e0f4 2026-09-01 0
+summit_utils_saved tickets/DM-50649 f0d7a41db5d7146f8635b2f44f83106bf7818dad w.2025.20-56-gf0d7a41-dirty 2025-06-21 12  # DIRTY: 12 file(s)
+throughputs main b2f35a1997075a37830d755abd4d715d0a3cc469 v1.9.1 2025-08-28 0
+ts_aos_analysis develop b2a9d0211b6b30bcac04f6425b07fcbab981e678 b2a9d02 2026-08-21 0
+ts_config_mttcs develop ae5cca1539df11bb46ca1189156b809015f750a8 v0.22.5-alpha.1-39-gae5cca1 2026-08-26 0
+ts_idl develop ad14dd1ad9742266ead3702b5ccd788915d03de9 v4.0.0.rc.2-93-gad14dd1 2024-08-14 0
+ts_intrinsic_wavefront tickets/RSO-809 db057dcb071fdc1492cf4421dd5169860da81f24 v2.1-8-gdb057dc 2026-09-22 0
+ts_m1m3_utils develop 57b153b15e253b306cf6ffef6b54754d1c5190da v0.6.2-7-g57b153b 2026-08-21 0
+ts_observatory_control develop dd45c20b67491078160a2102901ebcfaa4480819 v0.52.3-alpha.1-25-gdd45c20 2026-09-28 1  # DIRTY: 1 file(s)
+ts_ofc develop 68f147a989e0f6d1abf28522b2eeae2fbcb23214 v4.8.1-8-g68f147a 2026-09-02 0
+ts_salobj develop 0ae6d989afbf8281aedb5fa782755ecf6a5e3717 v8.2.12-5-g0ae6d98 2026-09-10 0
+ts_utils develop d5bdae175f848507668530be73d042f237ea5556 v1.3.0-alpha.2-5-gd5bdae1 2026-09-02 0
+ts_wep develop 1ea1ae1dfd4eaed5213383a3197aef4ae980e474 v17.14.1-1-g1ea1ae1d 2026-09-28 0
+ts_xml develop 853318b5ca33cfa23150c20a3400156e6a946ae4 v28.0.1-15-g853318b5 2026-09-15 0

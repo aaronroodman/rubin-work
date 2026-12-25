@@ -6,8 +6,8 @@ name. A name referenced from two or more code units is a candidate product.
 
 Stdlib only. Run from anywhere:
 
-    python common/scripts/inventory_data_files.py
-    python common/scripts/inventory_data_files.py --roots /some/dir --csv out.csv
+    python rubinwork/common/scripts/inventory_data_files.py
+    python rubinwork/common/scripts/inventory_data_files.py --roots /some/dir --csv out.csv
 
 Default roots are the repository's ``*/output`` directories (symlinks followed)
 and ``/sdf/group/rubin/u/roodman/LSST/notebooks/rubin-work`` when it exists.
@@ -89,7 +89,7 @@ def index_code_references():
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('--roots', nargs='*', type=pathlib.Path)
-    ap.add_argument('--csv', type=pathlib.Path, default=pathlib.Path('data_inventory.csv'))
+    ap.add_argument('--csv', type=pathlib.Path, default=REPO / 'notes' / 'status' / 'data_inventory.csv')
     args = ap.parse_args()
 
     roots = args.roots or sorted(p for p in REPO.glob('*/output') if p.exists())
