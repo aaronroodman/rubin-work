@@ -26,11 +26,12 @@ convention (ZCS, flips, degree, y-sign). Mode-count-aware via `--bend-dir`.
 | output | what | regenerate |
 |---|---|---|
 | `smatrix_dz_31_29_50_r_ofc_zcs.{npy,fits}` | nominal 50 DOF, reproduces OFC v13 | `python compute_smatrix.py --band r` |
-| `smatrix_dz_31_29_232_r_bend_zemax.{npy,fits}` | full ZEMAX basis, 153 M1M3 + 69 M2 | `python compute_smatrix.py --band r --bend-dir bend_zemax --jobs 8` |
-| `smatrix_dz_31_29_238_r_bend_full.{npy,fits}` | full IM basis, 156 M1M3 + 72 M2 | `python compute_smatrix.py --band r --bend-dir bend_full --jobs 8` |
+| `full_smatrix` `bend_zemax`: `smatrix_dz_31_29_232_r.{npy,fits}` | full ZEMAX basis, 153 M1M3 + 69 M2 | `python -m rubinwork.products.full_smatrix.builders.build --variant bend_zemax` (sensitivity stage in batch) |
+| `full_smatrix` `bend_full`: `smatrix_dz_31_29_238_r.{npy,fits}` | full IM basis, 156 M1M3 + 72 M2 | `python -m rubinwork.products.full_smatrix.builders.build --variant bend_full` (sensitivity stage in batch) |
 
-Full-mode bend dirs are built by `build_full_modes.py` (IM→`bend_full`) and the
-ZEMAX `match_forces→decompose_sag→format_for_batoid` pipeline (→`bend_zemax`).
+Full-mode bend dirs are the `bend/` of each `full_smatrix` build: the IM decomposition
+(`builders/modes_im.py`, `bend_full`) and the ZEMAX
+`match_forces→decompose_sag→format_for_batoid` pipeline (`builders/zemax/`, `bend_zemax`).
 `full_sensitivity_matrix.png` — single large-format DZ-vs-DOF view (232 DOF):
 `python plot_full_sensitivity.py`.
 

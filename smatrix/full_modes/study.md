@@ -10,7 +10,7 @@ started: 2026-07-31
 
 # `full_modes`: the full M1M3 and M2 bending-mode sets
 
-> **Code:** `code/` (analysis and plots; the builder `smatrix/code/build_full_modes.py` and `compute_smatrix.py` stay in the topic) · **Write-up:** [`../README.md`](../README.md), Full bending-mode set; [`../docs/plots.md`](../docs/plots.md) sections 3, 4, 6, 7 · **Output:** `smatrix/output/` (topic data)
+> **Code:** `code/` (analysis and plots; the mode sets and full sensitivity matrices are the `full_smatrix` product) · **Write-up:** [`../README.md`](../README.md), Full bending-mode set; [`../docs/plots.md`](../docs/plots.md) sections 3, 4, 6, 7 · **Output:** `smatrix/output/` (topic data)
 
 ## Question
 

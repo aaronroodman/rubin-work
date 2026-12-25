@@ -1,0 +1,48 @@
+# ---------------------------------------------------------------------------
+# full_smatrix variants: every actuator-space bending mode of M1M3 and M2, in the
+# batoid_rubin `bend` directory format, and the double-Zernike (DZ) sensitivity matrix
+# of the 10 rigid-body DOF plus all those modes.
+#
+#     products/full_smatrix/<variant>/<YYYYMMDD>/bend/                   modes + bend.yaml
+#     products/full_smatrix/<variant>/<YYYYMMDD>/smatrix_dz_31_29_<ndof>_<band>.npy
+#
+# A mode is a Zernike part (Noll <= jmax) plus a residual on an ngrid x ngrid grid.
+# Every mode is normalized to 1 um RMS surface deviation.
+# ---------------------------------------------------------------------------
+variants:
+
+  bend_full:
+    description: >-
+      Influence-matrix (IM) basis: all 156 M1M3 and 72 M2 modes of the fea_legacy FEA
+      grids (Zenodo 8384326), annular Zernikes plus grid. 238 DOF with the 10 rigid-body
+      DOF. Its M1M3 modes equal the batoid/OFC modes (corr +1.000, dimensionless); M2
+      matches up to rotations within degenerate pairs.
+    modes: im
+    n_m1m3: 156
+    n_m2: 72
+    jmax: 28
+    ngrid: 204
+    band: r
+
+  bend_zemax:
+    description: >-
+      ZEMAX/OFC basis: Josh Meyers' match_forces -> decompose_sag -> format_for_batoid
+      pipeline on the ZEMAX_FEMAP FEA, 153 M1M3 and 69 M2 modes (the last 3 of each
+      mirror are null). Its first 30 modes per mirror reproduce the Zenodo bend/ set
+      (8384775), which the OFC sensitivity uses, to 4.3e-6 of the largest value. 232 DOF.
+    modes: zemax
+    # github.com/bxin/ZEMAX_FEMAP; $ZEMAX_FEMAP_DIR overrides.
+    zemax_femap: /sdf/group/rubin/u/roodman/LSST/packages/ZEMAX_FEMAP
+    # Noll order of the piston/tip/tilt fit match_forces subtracts; 0 is none. These and
+    # the annular, per-mirror decomposition reproduce the Zenodo bend/ set; --M1ptt 6,
+    # --circular, --zk_simultaneous or a mode swap does not.
+    M1ptt: 0
+    M3ptt: 0
+    M2ptt: 6
+    jmax: 28
+    ngrid: 204
+    nkeep_m1m3: 153
+    nkeep_m2: 69
+    swap_m1m3: "[]"
+    swap_m2: "[]"
+    band: r

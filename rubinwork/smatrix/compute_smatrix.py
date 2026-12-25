@@ -14,7 +14,7 @@ default.  Here we instead use the convention used elsewhere in our AOS
 work (ts_intrinsic_wavefront): OCS, flip_m2=False, flip_m1m3=False.  Comparing
 the two therefore exposes exactly which DOF columns differ by convention.
 
-Output (in ``../output/``):
+Output (in ``--output-dir``; the full-mode matrices are the ``full_smatrix`` product):
     smatrix_dz_31_29_50_<band>_<config>.npy   # (31 field, 29 pupil, 50 dof)
     smatrix_dz_31_29_50_<band>_<config>.fits
 
@@ -31,7 +31,7 @@ Matrix value units: um of wavefront per (um or degree) of DOF.
 saying arcsec -- its angle columns are ~3600x the per-arcsec values.)
 
 Run at USDF (where batoid_rubin_data lives):
-    python compute_smatrix.py --band r
+    python -m rubinwork.smatrix.compute_smatrix --band r --output-dir <dir>
 Override the data location with --data-dir or $BATOID_RUBIN_DATA_DIR.
 """
 import argparse
@@ -195,6 +195,23 @@ def compute(band, data_dir, bend_dir="bend", jobs=1):
     return sens, (n_m1m3, n_m2)
 
 
+def write_fits(path, sens, n_m1m3, n_m2, band):
+    """Write a sensitivity matrix from `compute` as FITS, with its conventions in the header."""
+    ndof = sens.shape[2]
+    hdr = fits.Header()
+    hdr["CONTENT"] = "DZ sensitivity (field_k, pupil_j, dof)"
+    hdr["DIM"] = f"({KMAX+1},{JMAX+1},{ndof})"
+    hdr["NM1M3"] = n_m1m3
+    hdr["NM2"] = n_m2
+    hdr["BAND"] = band
+    hdr["COORDSYS"] = "ZCS"
+    hdr["FLIPM1M3"] = True
+    hdr["FLIPM2"] = True
+    hdr["YSIGN"] = "dy,Ry flipped to match OFC"
+    hdr["UNITS"] = "um_zk_per_um_or_degree_dof"
+    fits.PrimaryHDU(sens, header=hdr).writeto(path, overwrite=True)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -204,7 +221,7 @@ def main():
                    help="batoid_rubin_data dir containing fea_legacy/ and bend/")
     p.add_argument("--bend-dir", default="bend",
                    help="bend-format dir under data-dir (e.g. bend, bend_full)")
-    p.add_argument("--output-dir", default=str(Path(__file__).resolve().parent.parent / "output"))
+    p.add_argument("--output-dir", required=True)
     p.add_argument("--jobs", type=int, default=1, help="parallel processes over DOF")
     p.add_argument("--tag", default=None, help="override output config tag")
     args = p.parse_args()
@@ -223,18 +240,7 @@ def main():
     outdir.mkdir(parents=True, exist_ok=True)
     stem = f"smatrix_dz_{KMAX+1}_{JMAX+1}_{ndof}_{args.band}_{tag}"
     np.save(outdir / f"{stem}.npy", sens)
-    hdr = fits.Header()
-    hdr["CONTENT"] = "DZ sensitivity (field_k, pupil_j, dof)"
-    hdr["DIM"] = f"({KMAX+1},{JMAX+1},{ndof})"
-    hdr["NM1M3"] = n_m1m3
-    hdr["NM2"] = n_m2
-    hdr["BAND"] = args.band
-    hdr["COORDSYS"] = "ZCS"
-    hdr["FLIPM1M3"] = True
-    hdr["FLIPM2"] = True
-    hdr["YSIGN"] = "dy,Ry flipped to match OFC"
-    hdr["UNITS"] = "um_zk_per_um_or_degree_dof"
-    fits.PrimaryHDU(sens, header=hdr).writeto(outdir / f"{stem}.fits", overwrite=True)
+    write_fits(outdir / f"{stem}.fits", sens, n_m1m3, n_m2, args.band)
     print("wrote", outdir / f"{stem}.npy")
 
 

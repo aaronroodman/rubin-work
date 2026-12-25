@@ -39,20 +39,23 @@ behind the `<topic>/output` symlinks; what is listed here is newer.
    goes to a library in `rubinwork/`; writes data other work reads goes to a product
    builder in `rubinwork/products/<name>/builders/`; used by one study and writing only
    into it goes to that study's `code/`.
-   - **`full_smatrix` product** (decided 2026-12-22): `smatrix/code/build_full_modes.py`
-     and `smatrix/code/zemax_build/` (6 scripts + README) become its builders. Variants
-     `bend_full` (156 M1M3 + 72 M2 modes, 238 DOF) and `bend_zemax` (153 + 69, 232 DOF);
-     a build holds the mode directory (`bend.yaml` + FITS, the `LSSTBuilder(bend_dir=)`
-     format) and the S-matrix per band (r), computed with
-     `rubinwork.smatrix.compute_smatrix.compute`. Readers to switch to the catalog: the
-     `smatrix/full_modes` and `smatrix/normalization` scripts (they read the old
-     `smatrix/output` tree and `$BATOID_RUBIN_DATA_DIR/bend_zemax`), and
-     `aos/miw_origin` `thermal_sensitivity.py` and `camera_gravity.py`. Facts: only
-     `bend_full/` exists on S3DF; `bend_zemax/` and both full S-matrices do not. One DOF
-     takes 64 to 160 s on sdfiana028, so one variant's 239 ray-trace tasks are 4 to 10
-     CPU-hours: batch. The `zemax_build` flags that gave 153 + 69 modes (`--nkeep`,
-     `--swap`) are not recorded; the README's `--nkeep 20` gives 20. `compute_smatrix`'s
-     own command line still defaults to writing `rubinwork/output`.
+   - **`full_smatrix` product** (decided 2026-12-22; builders done 2026-12-25).
+     `rubinwork/products/full_smatrix/`: `builders/modes_im.py` (was
+     `smatrix/code/build_full_modes.py`), `builders/zemax/` (was `zemax_build/`) driven by
+     `builders/modes_zemax.py`, and `builders/build.py` (`--stage modes`, interactive,
+     about 1 min; `--stage smatrix`, batch, `run_build.sbatch`). Variants `bend_full` (156 +
+     72 modes, 238 DOF) and `bend_zemax` (153 + 69, 232 DOF); a build holds `bend/` and
+     `smatrix_dz_31_29_<ndof>_r.{npy,fits}`, DOF in raw mode order
+     (`reader.ofc_dof_columns` gives the OFC's 50). Checked: the IM builder equals the old
+     script bit for bit; the `bend_zemax` flags that reproduce the Zenodo `bend/` modes
+     (first 30 per mirror to 4.3e-6 of the largest value) are `--M1ptt 0 --M3ptt 0`,
+     `--M2ptt 6`, annular per-mirror decomposition, no swap, `--nkeep 153`/`69` (the last 3
+     modes per mirror are NaN, the null modes); needs `pip install --user asdf-astropy`.
+     `compute_smatrix --output-dir` is now required. Next: the modes stage of both
+     variants into build `20261225`, then two batch jobs (ask); then switch the readers
+     (`smatrix/full_modes`, `smatrix/normalization`, `aos/miw_origin`
+     `thermal_sensitivity.py`, `camera_gravity.py`) to the catalog. `smatrix/README.md`
+     still names `build_full_modes.py`; it waits for another session's uncommitted edits.
    - **Done 2026-12-22:** `consdb_vs_efd_aos_dof_20260513.ipynb` into
      `value_added/compare_trim_consdb` (todo 16 checks whether ConsDB can replace the
      value-added Trim).
