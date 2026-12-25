@@ -1,21 +1,18 @@
 """Step 3c: per-visit optical state from the corner wavefront and the pointing together.
 
-Plan: ``aos/astro_state/plan_3c.md``. Per science visit:
+Equations and notation: ``aos/astro_state/plan_3c_equations.md`` (eqn 6). Per science visit:
 
-- **wavefront**: the 4 corner deviations (``cwfs_science d14-sparse_ext20261219``, OCS, 15
-  Noll terms), as ``visit_dof d14sx-22_12`` recovers them: the truncated SVD of the corner
-  sensitivity (`aos_state.corner_recovery_basis` of ``fitted_smatrix
-  sparse_with22@20261114``), each row weighted 1/σ_z;
-- **pointing**: d = r + Q(collOffset) − Q(Trim) against the TPOINT model in force (no
-  refit) less one constant per axis per epoch (the model's zero point), r = encoder-derived − plate-solved (RubinTV central CCD, value_added), Q(x) =
-  (ca, −ce)(x) from the ``*_astro`` Noll 2, 3 rows at the field centre. A physical
-  deviation state x predicts d = −Q(x). Weight 1/σ_B per axis.
+- **wavefront**: the 60 corner deviations Z_kj (``cwfs_science d14-sparse_ext20261219``, OCS,
+  15 Noll terms), weighted by the ``ogk_covariance d14s-T614`` cwfs d2 OCS matrix (or
+  unweighted, as ``visit_dof``);
+- **pointing**: Δp = Δp^RTV + Δp^coll − Δp^epoch (cross-el, el) [arcsec], weight 1/σ_B. A state
+  x' predicts Δp = P x'; ``visit_dof`` reports dev = −x', so Δp = −P dev.
 
-Unknowns: the 12 recovery-basis mode amplitudes (scheme ``22_12``), plus for ``22_12+2``
-the amplitudes of v-modes 20 and 21 of the 22-mode estimator basis. Pointing rows more than
-5 nMAD (about 25 arcsec) from the epoch median of d are dropped; those visits use the
-wavefront alone.
-Without pointing rows the fit is exactly `aos_state.recover_optical_state`.
+Schemes keep n modes of the corner recovery basis of ``fitted_smatrix sparse_with22@20261114``
+(22 DOF): 22/12 (today's) and 22/14 (adds modes 13, 14, the M2-against-camera decenter pair;
+``aos/joint_recovery_sim``). Visits with |Δp − epoch median| > 5 nMAD on either axis keep the
+wavefront rows only. With no pointing and no weights the fit is `aos_state.
+recover_optical_state`, checked against ``visit_dof d14sx-22_12``.
 
 Run from the repository root::
 
@@ -39,7 +36,7 @@ from rubinwork import aos_state  # noqa: E402
 from rubinwork import visit_pairs as VP  # noqa: E402
 from rubinwork.common import study_run  # noqa: E402
 from rubinwork.common.utils import nmad  # noqa: E402
-from rubinwork.products import cwfs_covariance, cwfs_science, visit_dof  # noqa: E402
+from rubinwork.products import cwfs_science, ogk_covariance, visit_dof  # noqa: E402
 from rubinwork.products.fitted_smatrix import reader as fsm_reader  # noqa: E402
 from rubinwork.products.value_added import reader as va  # noqa: E402
 from rubinwork.tpoint import MAX_OFFSET  # noqa: E402
@@ -47,13 +44,19 @@ from rubinwork.tpoint import MAX_OFFSET  # noqa: E402
 FSM = ("sparse_with22", "20261114")
 CWFS_VARIANT = "d14-sparse_ext20261219"
 VISIT_DOF = "d14sx-22_12"
-COV_VARIANT = "d14s-T614"
+COV = ("d14s-T614", "cwfs", "d2", "OCS")
 ZK_NOLL = [4, 5, 6, 7, 8, 9, 10, 11, 14, 15, 20, 21, 22, 27, 28]
 EPOCHS = {"B": (20260601, 20260714), "C": (20261026, 20261219)}
 RESID_RMS_MAX_UM = 0.5        # wavefront-only recovery residual cut, µm of wavefront
-EXTRA_VMODES = (20, 21)       # 1-based, 22-mode estimator basis (step 3a)
-SIGMA_B = (2.0, 5.0)          # arcsec per axis per visit
-CUT_NMAD = 5.0               # cut on d: |d − epoch median| > 5 nMAD, per axis (≈ 25 arcsec)
+SIGMA_Z = 0.050               # µm per corner row, the unweighted scheme
+SIGMA_B = 0.1                 # arcsec per axis: the plate-solve error
+CUT_NMAD = 5.0                # cut on Δp: |Δp − epoch median| > 5 nMAD per axis
+# (label, n modes, pointing rows, covariance weights)
+SCHEMES = [("22/12 wf, unweighted", 12, False, False),
+           ("22/12 wf", 12, False, True),
+           ("22/12 wf+pt", 12, True, True),
+           ("22/14 wf+pt", 14, True, True)]
+BASE = "22/12 wf, unweighted"
 DOF_NAMES = ["M2 dz", "M2 dx", "M2 dy", "M2 rx", "M2 ry",
              "Cam dz", "Cam dx", "Cam dy", "Cam rx", "Cam ry"]
 DOF_UNITS = ["µm", "µm", "µm", "deg", "deg", "µm", "µm", "µm", "deg", "deg"]
@@ -82,44 +85,38 @@ def pointing_visits():
 
 
 # --------------------------------------------------------------------------- model
-def design(se, se22, P):
-    """Wavefront design G_w (rows, K), DOF map D (n_dof, K), pointing design G_p (2, K)."""
-    basis = aos_state.corner_recovery_basis(se)
-    U, s, V, idx, w = (basis["U"], basis["s"], basis["V"], basis["dof_indices"],
-                       basis["norm_vector"])
-    k = 12
-    A_n = U @ np.diag(s) @ V.T                       # µm of wavefront per normalized DOF
-    G_w = {"22_12": U[:, :k] * s[:k]}
-    D = {"22_12": w[:, None] * V[:, :k]}
-    # v-modes of the 22-mode estimator basis, as DOF vectors over the same DOF.
-    T = np.asarray(se22.normalization_matrix) @ se22.Vh.T
-    assert list(se22.ofc_data.dof_idx) == list(idx)
-    ext = T[:, [m - 1 for m in EXTRA_VMODES]]
-    G_w["22_12+2"] = np.column_stack([G_w["22_12"], A_n @ (ext / w[:, None])])
-    D["22_12+2"] = np.column_stack([D["22_12"], ext])
-    hex_rows = [list(idx).index(j) for j in range(10)]
-    Q = np.vstack([P[0], -P[1]])                     # (ca, −ce) per hexapod DOF unit
-    G_p = {sc: -Q @ D[sc][hex_rows] for sc in D}
-    return G_w, D, G_p, idx, hex_rows
+def setup():
+    """Corner sensitivity A (60, 22) in the stored (dev) sign, pointing Q (2, 22) per DOF
+    unit in the true sign, weights w, corner basis V, and the corner covariance."""
+    se = fsm_reader.state_estimator(*FSM, dof_set="standard_22", n_modes=12)
+    b = aos_state.corner_recovery_basis(se)
+    w, V = b["norm_vector"].astype(float), b["V"]
+    A = (b["U"] @ np.diag(b["s"]) @ V.T) / w[None, :]
+    ca_ce = astro_matrix()
+    Q = np.zeros((2, 22))
+    Q[:, :10] = np.vstack([ca_ce[0], -ca_ce[1]])
+    labels, C = ogk_covariance.matrix(*COV)
+    want = [(r, j) for r in VP.RAFTS for j in ZK_NOLL]
+    o = [labels.index(q) for q in want]
+    return A, Q, w, V, C[np.ix_(o, o)]
 
 
-def solve(z, d, use_p, G_w, G_p, sigma_z, sigma_b):
-    """Joint weighted least squares per visit; rows without pointing use the wavefront only."""
-    Hw = G_w.T @ G_w / sigma_z**2
-    Hp = G_p.T @ G_p / sigma_b**2
-    bw = z @ G_w / sigma_z**2
-    bp = d @ G_p / sigma_b**2
-    c = np.empty((len(z), G_w.shape[1]))
-    for flag in (True, False):
-        m = use_p == flag
-        if m.any():
-            H = Hw + Hp if flag else Hw
-            c[m] = np.linalg.solve(H, (bw[m] + (bp[m] if flag else 0.0)).T).T
-    return c
+def estimator(A, Q, w, V, C, n, pointing, weighted):
+    """Linear maps from Z (wavefront only) and from [Z; Δp] (with pointing) to dev.
 
-
-def fit_scheme(z, d, use, G_w, G_p, sigma_z, sigma_b):
-    return solve(z, d, use, G_w, G_p, sigma_z, sigma_b), use, 0
+    dev = −x'. Rows: Wz Z = Wz A dev, and Δp/σ_B = −Q dev/σ_B.
+    """
+    Wz = np.linalg.cholesky(np.linalg.inv(C)).T if weighted else np.eye(len(A)) / SIGMA_Z
+    B = w[:, None] * V[:, :n]
+    Gw = Wz @ A @ B
+    M_wf = B @ np.linalg.solve(Gw.T @ Gw, Gw.T @ Wz)
+    if not pointing:
+        return M_wf, None
+    Gp = -Q @ B / SIGMA_B
+    G = np.vstack([Gw, Gp])
+    H = np.linalg.solve(G.T @ G, G.T)
+    M_pt = B @ np.hstack([H[:, :len(A)] @ Wz, H[:, len(A):] / SIGMA_B])
+    return M_wf, M_pt
 
 
 # --------------------------------------------------------------------------- main
@@ -127,153 +124,174 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.parse_args(argv)
     run = study_run("aos/astro_state", "joint_state")
-
-    se = fsm_reader.state_estimator(*FSM, dof_set="standard_22", n_modes=12)
-    se22 = fsm_reader.state_estimator(*FSM, dof_set="standard_22", n_modes=22)
-    P = astro_matrix()
-    G_w, D, G_p, idx, hex_rows = design(se, se22, P)
-    _, C = cwfs_covariance.matrix(COV_VARIANT, "d2", "OCS")
-    sigma_z = float(np.sqrt(np.mean(np.diag(C))))
+    A, Q, w, V, C = setup()
+    Lc = np.linalg.cholesky(np.linalg.inv(C))
 
     vd = visit_dof.load_table("visits", VISIT_DOF)
-    pv = pointing_visits()
-    v = pv.merge(vd[["visit_id", "resid_rms_um"] + [f"dev_dof{k}" for k in range(10)]],
-                 on="visit_id", how="inner")
+    v = pointing_visits().merge(
+        vd[["visit_id", "resid_rms_um"] + [f"dev_dof{k}" for k in range(10)]],
+        on="visit_id", how="inner")
     v = v[v.resid_rms_um < RESID_RMS_MAX_UM]
-    ccd = cwfs_science.load_table("ccd_visits", CWFS_VARIANT)
-    zdf = VP.corner_deviation(ccd, v.visit_id.to_numpy(), zk_noll=ZK_NOLL)
+    zdf = VP.corner_deviation(cwfs_science.load_table("ccd_visits", CWFS_VARIANT),
+                              v.visit_id.to_numpy(), zk_noll=ZK_NOLL)
     v = v.set_index("visit_id").loc[zdf.index].reset_index()
     z = zdf.to_numpy(float)
-    P_q = np.vstack([P[0], -P[1]])
-    trim = v[[f"dof{k}" for k in range(10)]].to_numpy(float)
-    co = np.column_stack([v.colloff_ca_arcsec, -v.colloff_ce_arcsec]).astype(float)
-    r = np.column_stack([v.pointing_dxel_arcsec, v.pointing_del_arcsec]).astype(float)
-    d = r + co - trim @ P_q.T
+
+    # Δp = Δp^RTV + Δp^coll − Δp^epoch, (cross-el, el) [arcsec]; Δp^coll = (CA, −CE).
+    dp = np.column_stack([v.pointing_dxel_arcsec + v.colloff_ca_arcsec,
+                          v.pointing_del_arcsec - v.colloff_ce_arcsec]).astype(float)
     has_p = v.has_pointing.to_numpy(bool)
-    # The model in force has an epoch zero point (IA/IE-like) that no optical state should
-    # take; subtract one constant per axis per epoch (Aaron, 2026-12-24). It cancels in pairs.
     zero = {}
     for ep in EPOCHS:
-        m = has_p & (v.epoch == ep).to_numpy()
-        zero[ep] = np.median(d[m], axis=0)
-        d[(v.epoch == ep).to_numpy()] -= zero[ep]
-    # Outliers in d itself (bad plate solves), not in the joint residual (Aaron, 2026-12-24).
-    lim = CUT_NMAD * np.array([nmad(d[has_p, 0]), nmad(d[has_p, 1])])
-    d_bad = has_p & (np.abs(d) > lim).any(axis=1)
-    n_d_bad = int(d_bad.sum())
-    has_p &= ~d_bad
-    d[~has_p] = 0.0
+        m = (v.epoch == ep).to_numpy()
+        zero[ep] = np.median(dp[m & has_p], axis=0)
+        dp[m] -= zero[ep]
+    lim = CUT_NMAD * np.array([nmad(dp[has_p, 0]), nmad(dp[has_p, 1])])
+    bad = has_p & (np.abs(dp) > lim).any(axis=1)
+    has_p &= ~bad
+    dp[~has_p] = 0.0
 
-    L = [f"Step 3c joint fit. {len(v)} science visits in B and C with a corner wavefront "
-         f"(resid_rms_um < {RESID_RMS_MAX_UM}), {int(has_p.sum())} with a usable plate solve.",
-         f"σ_z = {sigma_z:.4f} µm of wavefront per row (rms of the {COV_VARIANT} d2 OCS "
-         f"diagonal); σ_B = {', '.join(str(x) for x in SIGMA_B)} arcsec per axis.",
-         "epoch zero point subtracted from d (cross-el, el): " + "; ".join(
-             f"{ep} {z[0]:+.2f}, {z[1]:+.2f} arcsec" for ep, z in zero.items()) + ".",
-         f"d = r + Q(collOffset) − Q(Trim) − zero point, against the TPOINT model in force: median "
-         f"{np.median(d[has_p, 0]):+.2f}, {np.median(d[has_p, 1]):+.2f} arcsec, nMAD "
-         f"{nmad(d[has_p, 0]):.2f}, {nmad(d[has_p, 1]):.2f} arcsec (cross-el, el), after "
-         f"cutting {n_d_bad} visits with |d| > {CUT_NMAD:g} nMAD ({lim[0]:.1f}, {lim[1]:.1f} "
-         "arcsec)."]
-
-    # Wavefront-only reproduces visit_dof.
-    c0 = solve(z, d, np.zeros(len(z), bool), G_w["22_12"], G_p["22_12"], sigma_z, 1.0)
-    dof0 = c0 @ D["22_12"].T
-    vd_dev = v[[f"dev_dof{k}" for k in range(10)]].to_numpy(float)
-    L.append(f"wavefront-only against visit_dof {VISIT_DOF} dev: max |difference| "
-             f"{np.nanmax(np.abs(dof0[:, hex_rows] - vd_dev)):.2e} (µm, deg)")
-    q0 = dof0[:, hex_rows] @ P_q.T
-    L.append(f"wavefront-only: H1 pointing residual d + Q(dev) nMAD "
-             f"{nmad((d + q0)[has_p, 0]):.2f}, {nmad((d + q0)[has_p, 1]):.2f} arcsec; "
-             f"Q(dev) nMAD {nmad(q0[has_p, 0]):.2f}, {nmad(q0[has_p, 1]):.2f} arcsec")
-    rms0 = np.sqrt(np.mean((z - c0 @ G_w["22_12"].T) ** 2, axis=1))
+    L = [f"Step 3c joint fit, 22/12 against 22/14. {len(v)} science visits in B and C with a "
+         f"corner wavefront (resid_rms_um < {RESID_RMS_MAX_UM}); {int(has_p.sum())} with a "
+         f"usable plate solve ({int(bad.sum())} cut at |Δp| > {CUT_NMAD:g} nMAD, {lim[0]:.1f}, "
+         f"{lim[1]:.1f} arcsec).",
+         f"Wavefront weights ogk_covariance {' '.join(COV)} (unweighted scheme: 1/{SIGMA_Z} µm); "
+         f"σ_B = {SIGMA_B} arcsec.",
+         "Δp = Δp^RTV + Δp^coll − Δp^epoch; epoch zero points (cross-el, el): " + "; ".join(
+             f"{ep} {z_[0]:+.2f}, {z_[1]:+.2f} arcsec" for ep, z_ in zero.items())
+         + f". Δp nMAD {nmad(dp[has_p, 0]):.2f}, {nmad(dp[has_p, 1]):.2f} arcsec."]
 
     out = v[["visit_id", "day_obs", "epoch", "obs_start_mjd", "altitude_deg",
              "rotator_angle_deg", "band"]].copy()
-    out["d_xel"], out["d_el"], out["has_pointing"] = d[:, 0], d[:, 1], has_p
-    out["wf_rms_um_wfonly"] = rms0
-    for j, k in enumerate(range(10)):
-        out[f"dev_dof{k}_wfonly"] = dof0[:, hex_rows[j]]
+    out["dp_xel"], out["dp_el"], out["has_pointing"] = dp[:, 0], dp[:, 1], has_p
+    devs, stats = {}, {}
+    for label, n, pt, wt in SCHEMES:
+        M_wf, M_pt = estimator(A, Q, w, V, C, n, pt, wt)
+        dev = z @ M_wf.T
+        if pt:
+            dev[has_p] = np.hstack([z[has_p], dp[has_p]]) @ M_pt.T
+        devs[label] = dev
+        rz = z - dev @ A.T
+        chi2 = np.sum((rz @ Lc) ** 2, axis=1)
+        rp = dp + dev @ Q.T                                # Δp − P x', with x' = −dev
+        tag = label.replace("/", "_").replace(" ", "_").replace(",", "").replace("+", "_")
+        for k in range(10):
+            out[f"dev_dof{k}_{tag}"] = dev[:, k]
+        out[f"wf_rms_um_{tag}"] = np.sqrt(np.mean(rz ** 2, axis=1))
+        out[f"wf_chi2_{tag}"] = chi2
+        out[f"rp_xel_{tag}"], out[f"rp_el_{tag}"] = rp[:, 0], rp[:, 1]
+        stats[label] = dict(tag=tag, n=n, rp=(nmad(rp[has_p, 0]), nmad(rp[has_p, 1])),
+                            rms=np.median(out[f"wf_rms_um_{tag}"][has_p]),
+                            chi2=np.median(chi2[has_p]) / (60 - n))
+    base = devs[BASE]
+    vd_dev = v[[f"dev_dof{k}" for k in range(10)]].to_numpy(float)
+    L.append(f"{BASE} against visit_dof {VISIT_DOF} dev: max |difference| "
+             f"{np.nanmax(np.abs(base[:, :10] - vd_dev)):.1e} (µm, deg).")
+    L.append("\nPer scheme, over visits with a plate solve: pointing residual Δp − P x̂' nMAD "
+             "(cross-el, el) [arcsec]; corner wavefront residual rms, median [µm]; wavefront "
+             "χ²/(60 − n) with the OGK covariance, median (dimensionless):")
+    for label, s in stats.items():
+        L.append(f"  {label:22s} pointing {s['rp'][0]:6.2f}, {s['rp'][1]:6.2f}; wavefront rms "
+                 f"{s['rms']:.4f} µm; χ²/dof {s['chi2']:.2f}")
+    L.append("\nState x' = −dev, median and nMAD over visits with a plate solve (µm, deg):")
+    for label in stats:
+        d = -devs[label][has_p]
+        L.append(f"  {label:22s} " + "; ".join(
+            f"{n} {np.median(d[:, k]):+.3g}±{nmad(d[:, k]):.3g}" for k, n in enumerate(DOF_NAMES)))
+    L.append(f"\nJoint − {BASE}, nMAD over visits with a plate solve (µm, deg):")
+    for label in stats:
+        if label == BASE:
+            continue
+        dd = (devs[label] - base)[has_p]
+        L.append(f"  {label:22s} " + "; ".join(
+            f"{n} {nmad(dd[:, k]):.3g}" for k, n in enumerate(DOF_NAMES)))
 
-    summary = {}
-    for sc in G_w:
-        for sb in SIGMA_B:
-            tag = f"{sc}_sB{sb:g}"
-            c, use, n_cut = fit_scheme(z, d, has_p, G_w[sc], G_p[sc], sigma_z, sb)
-            dof = c @ D[sc].T
-            hexd = dof[:, hex_rows]
-            q = hexd @ P_q.T
-            rms = np.sqrt(np.mean((z - c @ G_w[sc].T) ** 2, axis=1))
-            dz = (c @ G_w[sc].T) - (c0 @ G_w["22_12"].T)  # wavefront the joint fit moves
-            for k in range(10):
-                out[f"dev_dof{k}_{tag}"] = hexd[:, k]
-            out[f"wf_rms_um_{tag}"], out[f"used_p_{tag}"] = rms, use
-            res = (d + q)[use]
-            delta = hexd - dof0[:, hex_rows]
-            summary[tag] = dict(n_use=int(use.sum()), n_cut=n_cut,
-                                res=(nmad(res[:, 0]), nmad(res[:, 1])),
-                                rms=(np.median(rms0[use]), np.median(rms[use])),
-                                delta=[nmad(delta[use, k]) for k in range(10)],
-                                dz_static=float(np.sqrt(np.mean(np.median(dz[use], 0) ** 2))),
-                                dz_var=float(np.sqrt(np.mean(np.array(
-                                    [nmad(dz[use, i]) for i in range(dz.shape[1])]) ** 2))))
-            L.append(f"\n{tag}: pointing rows used on {use.sum()} visits. "
-                     f"Joint pointing residual d + Q(dev) nMAD "
-                     f"{summary[tag]['res'][0]:.2f}, {summary[tag]['res'][1]:.2f} arcsec. "
-                     f"Wavefront residual rms, median over those visits: "
-                     f"{summary[tag]['rms'][0]:.4f} → {summary[tag]['rms'][1]:.4f} µm.")
-            L.append("  joint − wavefront-only, nMAD over visits: " + "; ".join(
-                f"{n} {x:.3g} {u}" for n, x, u in zip(DOF_NAMES, summary[tag]["delta"],
-                                                      DOF_UNITS)))
-            L.append(f"  corner wavefront the joint fit moves: rms over rows of the median over "
-                     f"visits {summary[tag]['dz_static']:.4f} µm; of the nMAD over visits "
-                     f"{summary[tag]['dz_var']:.4f} µm")
-
-    # Stability: consecutive visits on a night, under 5 min apart.
     o = out.sort_values("obs_start_mjd").reset_index(drop=True)
     dt = np.diff(o.obs_start_mjd.to_numpy()) * 1440.0
     same = (np.diff(o.day_obs.to_numpy()) == 0) & (dt < 5.0)
-    L.append(f"\nstability, {same.sum()} consecutive pairs under 5 min: nMAD of the visit-to-"
-             "visit change per hexapod DOF")
-    for tag in ["wfonly"] + [f"{sc}_sB{sb:g}" for sc in G_w for sb in SIGMA_B]:
-        vals = [nmad(np.diff(o[f"dev_dof{k}_{tag}"].to_numpy())[same]) for k in range(10)]
-        L.append(f"  {tag:14s} " + " ".join(f"{n}={x:.3g}" for n, x in zip(DOF_NAMES, vals)))
+    L.append(f"\nConsecutive visits under 5 min apart ({same.sum()} pairs): nMAD of the change "
+             "per hexapod DOF (µm, deg); the simulation's per-visit 1σ times √2 for 22/14 wf+pt "
+             "is M2 dx 167, Cam dx 53 µm:")
+    for label, s in stats.items():
+        vals = [nmad(np.diff(o[f"dev_dof{k}_{s['tag']}"].to_numpy())[same]) for k in range(10)]
+        L.append(f"  {label:22s} " + " ".join(f"{n}={x:.3g}" for n, x in zip(DOF_NAMES, vals)))
 
     text = "\n".join(L)
     print(text)
     (run.path / "summary.txt").write_text(text + "\n")
     out.to_parquet(run.path / "joint_visits.parquet", index=False)
-    make_pdf(run.path / "joint_state.pdf", text, out, list(summary))
+    make_pdf(run.path / "joint_state.pdf", text, out, stats)
 
 
-def make_pdf(path, text, out, tags):
+def make_pdf(path, text, out, stats):
+    u = out[out.has_pointing]
+    tb, tj = stats[BASE]["tag"], stats["22/14 wf+pt"]["tag"]
     with PdfPages(path) as pdf:
         fig = plt.figure(figsize=(11, 8.5))
-        fig.text(0.03, 0.97, text, va="top", family="monospace", fontsize=5.0, wrap=True)
+        fig.text(0.02, 0.98, text, va="top", family="monospace", fontsize=4.6)
         pdf.savefig(fig)
         plt.close(fig)
-        u = out[out.has_pointing]
-        for tag in [t for t in tags if t.endswith("sB2")]:
-            fig, axs = plt.subplots(2, 5, figsize=(14, 6.5))
-            for k, ax in enumerate(axs.ravel()):
-                x, y = u[f"dev_dof{k}_wfonly"], u[f"dev_dof{k}_{tag}"]
-                lo, hi = np.nanpercentile(np.r_[x, y], [0.5, 99.5])
-                ax.hexbin(x, y, gridsize=60, extent=(lo, hi, lo, hi), mincnt=1, bins="log")
-                ax.plot([lo, hi], [lo, hi], color="0.5", lw=0.8)
-                ax.set(xlim=(lo, hi), ylim=(lo, hi), aspect="equal",
-                       title=f"{DOF_NAMES[k]} [{DOF_UNITS[k]}]", xlabel="wavefront only",
-                       ylabel="joint")
-            fig.suptitle(f"Recovered hexapod deviation: joint ({tag}) vs wavefront only")
-            fig.tight_layout()
-            pdf.savefig(fig)
-            plt.close(fig)
+        fig = plt.figure(figsize=(11, 8.5))
+        fig.text(0.06, 0.92, "22/14 with pointing against today's 22/12", fontsize=15,
+                 weight="bold")
+        fig.text(0.06, 0.86,
+                 "Per science visit of epochs B and C, the hexapod state x' (= −dev) from the\n"
+                 "22/14 joint fit (corner wavefront weighted by the OGK d2 covariance, pointing\n"
+                 "at σ_B = 0.1 arcsec) against today's unweighted 22/12 wavefront-only recovery.\n"
+                 "Then the pointing residual of each scheme, the pointing datum against time, and\n"
+                 "the visit-to-visit change of M2 dx and camera dx over consecutive visits under\n"
+                 "5 minutes apart.", va="top", fontsize=11)
+        pdf.savefig(fig)
+        plt.close(fig)
+        fig, axs = plt.subplots(2, 5, figsize=(15, 6.5))
+        for k, ax in enumerate(axs.ravel()):
+            x, y = -u[f"dev_dof{k}_{tb}"], -u[f"dev_dof{k}_{tj}"]
+            lo, hi = np.nanpercentile(np.r_[x, y], [0.5, 99.5])
+            ax.hexbin(x, y, gridsize=60, extent=(lo, hi, lo, hi), mincnt=1, bins="log")
+            ax.plot([lo, hi], [lo, hi], color="0.5", lw=0.8)
+            ax.set(xlim=(lo, hi), ylim=(lo, hi), aspect="equal",
+                   title=f"{DOF_NAMES[k]} [{DOF_UNITS[k]}]", xlabel="22/12 wf, unweighted",
+                   ylabel="22/14 wf+pt")
+        fig.suptitle("Hexapod state x' per visit: 22/14 with pointing vs today's 22/12")
+        fig.tight_layout()
+        pdf.savefig(fig)
+        plt.close(fig)
         fig, axs = plt.subplots(1, 2, figsize=(11, 5))
-        for ax, ax_name, col in zip(axs, ("cross-elevation", "elevation"), ("d_xel", "d_el")):
+        for ax, axis in zip(axs, ("xel", "el")):
+            for label, s in stats.items():
+                r = u[f"rp_{axis}_{s['tag']}"]
+                ax.hist(r.clip(-30, 30), bins=120, range=(-30, 30), histtype="step",
+                        label=f"{label}, nMAD {nmad(r.values):.2f}")
+            ax.set(xlabel=f"pointing residual Δp − P x', {axis} [arcsec]", ylabel="visits",
+                   yscale="log", title=f"Pointing residual per scheme, {axis}")
+            ax.legend(fontsize=7)
+        fig.tight_layout()
+        pdf.savefig(fig)
+        plt.close(fig)
+        fig, axs = plt.subplots(2, 1, figsize=(11, 8))
+        for ax, axis in zip(axs, ("xel", "el")):
             for ep, g in u.groupby("epoch"):
-                ax.scatter(g.obs_start_mjd, g[col], s=1, label=f"epoch {ep}")
-            ax.set(xlabel="MJD (TAI)", ylabel=f"d, {ax_name} [arcsec]",
-                   title=f"Pointing datum d = r + Q(collOffset) − Q(Trim), {ax_name}")
+                ax.scatter(g.obs_start_mjd, g[f"dp_{axis}"], s=1, label=f"epoch {ep}")
+            ax.set(xlabel="MJD (TAI)", ylabel=f"Δp, {axis} [arcsec]",
+                   title=f"Pointing datum Δp = Δp^RTV + Δp^coll − Δp^epoch, {axis}")
             ax.legend(markerscale=6)
+        fig.tight_layout()
+        pdf.savefig(fig)
+        plt.close(fig)
+        o = out.sort_values("obs_start_mjd").reset_index(drop=True)
+        dt = np.diff(o.obs_start_mjd.to_numpy()) * 1440.0
+        same = (np.diff(o.day_obs.to_numpy()) == 0) & (dt < 5.0)
+        fig, axs = plt.subplots(1, 2, figsize=(11, 5))
+        for ax, k in zip(axs, (1, 6)):
+            for label, s in stats.items():
+                d = np.diff(o[f"dev_dof{k}_{s['tag']}"].to_numpy())[same]
+                ax.hist(np.clip(d, -800, 800), bins=160, range=(-800, 800), histtype="step",
+                        label=f"{label}, nMAD {nmad(d):.0f} µm")
+            ax.set(xlabel=f"change of {DOF_NAMES[k]} between consecutive visits [µm]",
+                   ylabel="pairs", yscale="log",
+                   title=f"{DOF_NAMES[k]}: consecutive visits under 5 min apart")
+            ax.legend(fontsize=7)
+        fig.tight_layout()
         pdf.savefig(fig)
         plt.close(fig)
 
