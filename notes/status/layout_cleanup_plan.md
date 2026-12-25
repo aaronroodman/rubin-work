@@ -76,7 +76,8 @@ behind the `<topic>/output` symlinks; what is listed here is newer.
      non-interactive shell loads the stack, is in `rubinwork/common/scripts/`. Left: the
      `blocks/querying_efd_consdb.ipynb` copy (Aaron deletes); the old `blocks/output/`
      files (step 6).
-   - `guider/guider_centroid_check.ipynb`, `guider/guider_star_detection_demo.ipynb`;
+   - **Done 2026-12-25:** `guider/guider_centroid_check.ipynb` and
+     `guider_star_detection_demo.ipynb` (kept as a walkthrough) into `guider/nightly_qa`.
    - `wfs/notebooks/wfs_donut_selection_stages.ipynb`;
    - `optics/code/batoid_single_ray.py` and its PDF.
 5. **Code that names the old output trees:**
