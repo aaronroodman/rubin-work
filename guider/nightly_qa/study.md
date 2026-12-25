@@ -33,7 +33,9 @@ Moved here from the top of `guider/`:
   calls one step at a time on 20251120 seq 53, kept as a walkthrough (Aaron). It gained a
   header, and its PNGs and GIF now go to a `star_detection_demo` run.
 
-Neither was rerun: both read guider stamps from the Butler.
+Both reran with no errors on 2026-12-25. The centroid check tracked 133 stamps on
+R00_SG1; median tracker - COM is dx -0.235 px, dy +0.050 px (rms 0.095 and 0.103 px).
+The walkthrough wrote its four PNGs and the GIF to run `20261225_star_detection_demo`.
 
 ### 2026-11-12 — owner of the guider Snakefile's QA rules
 
