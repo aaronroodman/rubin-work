@@ -11,15 +11,10 @@ set in ``common/dof_telemetry.py``:
     housekeeping topic, which the ConsDB transform does not carry at all, so this is
     raw-EFD only.
 
-Import from the repo root::
+Import::
 
-    import sys, pathlib
-    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[N]))
     from rubinwork.common.visit_telemetry import fetch_wind, fetch_camera
 """
-import pathlib
-import sys
-
 import numpy as np
 import pandas as pd
 

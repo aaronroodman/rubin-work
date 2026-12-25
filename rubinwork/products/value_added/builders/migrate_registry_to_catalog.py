@@ -50,12 +50,9 @@ The database is opened read-write, so no reader may hold it. Re-running after a 
 pass is a no-op: a value already in catalog form is left alone.
 """
 import argparse
-import pathlib
 import sys
 
 import duckdb
-
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 CATALOG_SEP = ':'
 """Separator marking a value as already-migrated, as in ``fam_tables:danish_1_2@...``."""

@@ -16,10 +16,8 @@ Provided:
   - ``get_m1m3_gradients`` -- the four M1M3 bulk thermal gradients interpolated onto
     each visit's ``obs_start``, in degrees Celsius per metre.
 
-Import from the repo root::
+Import::
 
-    import sys, pathlib
-    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[N]))
     from rubinwork.common.ess_telemetry import fetch_thermal_telemetry_sync
 
 The core functions are ``async`` (they await the ``lsst_efd_client`` EfdClient);
