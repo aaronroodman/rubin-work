@@ -1,6 +1,6 @@
 # Handoff: joint optical-state and pointing fit (astro_state step 3c)
 
-> **Status:** current · **Last updated:** 2026-12-25 · **Kind:** working state (handoff)
+> **Status:** current · **Last updated:** 2026-12-25 (evening) · **Kind:** working state (handoff)
 
 Paused 2026-12-25 by Aaron to review the sag-check and rotator-term outputs before deciding
 how to proceed. The study is `aos/astro_state` (`study.md` Log has the numbers). The model
@@ -43,18 +43,28 @@ camera-fixed term turning with the rotator.
   wavefront pattern that is absent from the MIW (the MIW build projects out the kept
   v-modes) and that the model reads as hexapod motion.
 
-## Next concrete action (pending Aaron's decision)
+## Step 3d: the revised LUT (done 2026-12-25)
 
-Proposed, not yet agreed:
+Aaron's correction: judge physical sag on the revised LUT (v23 + ΔLUT), not on the
+per-visit state x' beyond the LUT. Done the v24 way:
 
-1. Add a camera-fixed term to the joint fit in `joint_state.py`: a per-epoch CCS-fixed
-   wavefront constant, plus a CCS-fixed pointing offset rotated by r. Then rerun
-   `sag_check.py`.
-2. Identify the pattern: the CCS-fixed double-Zernike content of the frozen-Trim pair Δx'
-   (from `rotator_term.py`), against Batoid L1/L2/L3 and detector perturbations.
+- `rubinwork.joint_state` (library) holds the 22/14 + pointing estimator; the
+  `visit_pairs_lut` builder takes a `pointing:` block. Variant `v23post-cells-22_14pt@20261225`
+  (current) is v24's recipe with every pair in 22/14 + pointing, 20260420-20261219 in the
+  pointing epochs A2/B/C. Commit `2d23ee21`.
+- `aos/astro_state/code/lut_22_14.py` redraws the deck's ΔLUT/LUT figures (deck
+  `make_figures.py`, via `LUT_DECK_VPL_VARIANT` / `LUT_DECK_OUT`) for the new variant and for
+  v24, in `20261225_lut_22_14/lut_22_14.pdf`. Log entry `857f07e6`.
+- Result: on deck slide 36 the M2 rotator bands split more than in v24 (M2 dx at El 40
+  deg +260 vs −585 µm across bands; v24 about +15 vs −150). The camera keeps v23's rotator
+  shape, where v24 reverses it.
 
-Later: decide how Z^other enters the fit; build the visit-pair LUT step for 22/14; then the
-joint LUT and TPOINT adjustment.
+## Next concrete action (pending Aaron's review of lut_22_14.pdf)
+
+1. Variant B: M2 with rotator terms (Aaron agreed to try it second).
+2. Decide whether the wavefront or the pointing reading of the camera rotator term is right
+   before using either LUT. The frozen-Trim pair test (`rotator_term.py`) is the evidence so
+   far.
 
 ## Tried and rejected, and why
 
