@@ -21,14 +21,13 @@ import numpy as np
 import batoid
 from batoid_rubin import LSSTBuilder
 
+from rubinwork.products.full_smatrix import reader as full_smatrix
 from rubinwork.smatrix import compute_smatrix as C  # noqa: E402
 
 OUT = Path(__file__).resolve().parents[1] / "output"
-# batoid_rubin data. $BATOID_RUBIN_DATA_DIR is exported by the stack setup on the RSP and
-# the sdfiana nodes; the fallback is the /sdf/group form, which resolves identically there
-# and on slaciana batch nodes. fea_legacy/ and bend/ come from Zenodo (DOIs 8384326 and
-# 8384775); bend_full/ and bend_zemax/ are locally generated and are NOT on S3DF -- see
-# ../docs/status/laptop_only_data.md.
+# batoid_rubin data: fea_legacy/ (Zenodo 8384326). $BATOID_RUBIN_DATA_DIR is exported by
+# the stack setup; the fallback is the /sdf/group form, which also resolves on batch nodes.
+# The bending modes are the full_smatrix product's bend_zemax mode directory.
 _BRD = os.environ.get("BATOID_RUBIN_DATA_DIR",
                       "/sdf/group/rubin/u/roodman/LSST/packages/batoid_rubin_data")
 DD = _BRD
@@ -43,7 +42,7 @@ UNITS = ["C", "C/m", "C/m", "C/m", "C/m", "C/m", "C/m"]
 def builder_kwargs():
     kw = dict(C.BUILDER_KWARGS)
     kw["fea_dir"] = str(Path(DD) / kw["fea_dir"])
-    kw["bend_dir"] = str(Path(DD) / "bend_zemax")
+    kw["bend_dir"] = full_smatrix.bend_dir("bend_zemax")
     return kw
 
 

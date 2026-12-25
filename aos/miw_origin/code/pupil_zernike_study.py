@@ -35,9 +35,11 @@ from matplotlib.gridspec import GridSpec
 from matplotlib.colors import TwoSlopeNorm
 from matplotlib.backends.backend_pdf import PdfPages
 
-# The full-mode sensitivity and normalization are smatrix-internal datasets (triage
-# decision 3), read in place; the PDF goes to this study's output.
-SMATRIX_DATA = Path(__file__).resolve().parents[3] / "smatrix" / "output"
+from rubinwork.products.full_smatrix import reader as full_smatrix
+from rubinwork.smatrix import normalization_weights as NW
+
+# The full-mode sensitivity and forces are the full_smatrix product's bend_zemax build;
+# the range is computed from the forces as smatrix/normalization's make_normalization does.
 OUT = Path(__file__).resolve().parents[1] / "output"
 FR = 1.75
 N_RIGID, N_M1M3, N_M2 = 10, 153, 69
@@ -64,9 +66,12 @@ def main():
     ap.add_argument("--n-maps", type=int, default=18, help="# top maps to show")
     args = ap.parse_args()
 
-    sens = np.load(SMATRIX_DATA / "smatrix_dz_31_29_232_r_bend_zemax.npy")
+    sens = full_smatrix.load_smatrix("bend_zemax")
     # per-mode force-limited range (ZEMAX force), bending DOF only
-    r_all = np.load(SMATRIX_DATA / "normalization_all.npz")["full_zemax_r"]   # (232,)
+    forces = NW.load_force_zemax(full_smatrix.bend_dir("bend_zemax"))
+    with np.errstate(divide="ignore"):
+        r_all = NW.compute_range_weights(*forces, list(range(N_M1M3)), list(range(N_M2)))
+    r_all[~np.isfinite(r_all)] = np.nan                                 # (232,)
     r_bend = r_all[N_RIGID:] * args.range_fraction                    # (222,)
     t = np.linspace(-FR, FR, 120); X, Y = np.meshgrid(t, t)
     inside = np.hypot(X, Y) <= FR

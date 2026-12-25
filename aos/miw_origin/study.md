@@ -4,7 +4,8 @@ topic: aos
 status: parked
 question: "What produces the high-field-order Z5-Z8 (OCS, about 0.1 um RMS of wavefront) in the measured intrinsic wavefront that the batoid design does not predict: a static optic, a thermal state, or a bias in the wavefront retrieval?"
 answer: "Retrieval bias leads: the per-visit L test gives leave-night-out CV R2 = +0.408 (dimensionless) against a null of +0.014, n = 1126 visits. No physically plausible static figure explains more than about 0.11 of the MIW (dimensionless, explained variance), and 83 % of MIW power sits at focal orders above the k <= 6 the fit uses."
-uses: {}  # the coadds and miw products through the old aos/output tree; see coadd.md
+uses:  # the coadds and miw products also, through the old aos/output tree; see coadd.md
+  full_smatrix: bend_zemax@20261225
 started: 2026-08-18
 ---
 
@@ -45,6 +46,20 @@ Parked since 2026-10-11 with its next steps listed (handoff §7).
 
 ## Log
 
+### 2026-12-25 — the full-mode readers use the `full_smatrix` product
+
+`thermal_sensitivity.py`, `pupil_zernike_study.py` and `camera_gravity.py` read the
+`bend_zemax` modes and matrix from `full_smatrix@20261225`; `pupil_zernike_study.py`
+computes the ZEMAX-force range with `rubinwork.smatrix.normalization_weights` instead of
+reading `smatrix/output/normalization_all.npz`. Outputs stay in this study's `output/`.
+Rerun on S3DF, reproducing the July results:
+
+- thermal: M1M3 TzGrad gives Z4 -17.16 um of wavefront per C/m, TrGrad gives Z22 -0.0185
+  um per C/m, TxGrad and TyGrad give Z8 and Z7 coma, 0.170 um per C/m (field-constant DZ);
+- pupil slice (range fraction 1.0, threshold 0.02 um of wavefront): 13 modes drive Z5 and
+  Z6, 5 drive Z7, 4 drive Z8, all in the AOS 20; none drives Z11 (count);
+- `camera_gravity.base_builder` builds with the product's mode directory.
+
 ### 2026-12-03 — coadds against the Danish 1.4 sparse with-Z22 MIW
 
 New build `coadds/d14s-A_50_34_i_fsm_with22_5rot@20261203`, against the 5-bin MIW
@@ -77,8 +92,7 @@ last real work (the handoff, 2026-10-11):
 Moved scripts import `rubinwork.smatrix` and `rubinwork.products.miw` instead of the
 shims. The camera-gravity and smatrix scripts now write to this study's `output/`; their
 earlier outputs (`camera_gravity/`, `demo_field_order.png`) were copied there.
-`pupil_zernike_study.py` still reads the full-mode sensitivity from `smatrix/output/`
-(smatrix-internal data, triage decision 3). The coadd scripts keep reading and writing the
+The coadd scripts keep reading and writing the
 old `aos/output/coadd/` tree and the `coadds` product, as `coadd.md` describes. `rule
 fam_coadd_miw` in `aos/Snakefile` now runs `miw_origin/code/run_fam_coadd_miw.py`.
 

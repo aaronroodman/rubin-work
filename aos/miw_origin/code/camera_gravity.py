@@ -83,17 +83,17 @@ def base_builder(band="i", bend_dir=None):
     """Fiducial LSSTBuilder in the smatrix/OFC convention (no perturbations).
 
     Gravity does NOT use the bending-mode basis, so bend_dir is irrelevant to the
-    result; we just need a valid one.  Prefer an existing custom basis, else fall
-    back to batoid_rubin's bundled default.
+    result; we just need a valid one: the full_smatrix bend_zemax modes, else
+    batoid_rubin's bundled default.
     """
     from batoid_rubin import LSSTBuilder
+    from rubinwork.products import catalog
+    from rubinwork.products.full_smatrix import reader as full_smatrix
     dd = data_dir()
     if bend_dir is None:
-        for cand in ("bend_zemax", "bend_full", "bend"):
-            if (dd / cand).exists():
-                bend_dir = str(dd / cand)
-                break
-        else:
+        try:
+            bend_dir = full_smatrix.bend_dir("bend_zemax")
+        except catalog.ProductNotFound:
             bend_dir = "bend"   # batoid_rubin bundled default
     fid = batoid.Optic.fromYaml(f"LSST_{band}.yaml")
     return LSSTBuilder(

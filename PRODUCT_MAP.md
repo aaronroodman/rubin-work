@@ -485,7 +485,7 @@ Declared by studies (`uses:`): [aos/astro_state](aos/astro_state/study.md) spars
 
 ### full_smatrix
 
-Declared by studies (`uses:`): [smatrix/full_modes](smatrix/full_modes/study.md) bend_full@20261225; [smatrix/full_modes](smatrix/full_modes/study.md) bend_zemax@20261225; [smatrix/normalization](smatrix/normalization/study.md) bend_full@20261225; [smatrix/normalization](smatrix/normalization/study.md) bend_zemax@20261225.
+Declared by studies (`uses:`): [aos/miw_origin](aos/miw_origin/study.md) bend_zemax@20261225; [smatrix/full_modes](smatrix/full_modes/study.md) bend_full@20261225; [smatrix/full_modes](smatrix/full_modes/study.md) bend_zemax@20261225; [smatrix/normalization](smatrix/normalization/study.md) bend_full@20261225; [smatrix/normalization](smatrix/normalization/study.md) bend_zemax@20261225.
 
 | reader | kind | files (scanned) | literal variants |
 |---|---|---|---|
@@ -731,7 +731,7 @@ Declared by studies (`uses:`): [aos/astro_state](aos/astro_state/study.md) d14s-
 
 Built into (manifest): `lut_astrometry`.
 
-Declared by studies (`uses:`): [aos/astro_state](aos/astro_state/study.md) v23post-cells-22_14pt-az@20261225; [aos/astro_state](aos/astro_state/study.md) v23post-cells-22_14pt@20261225; [aos/astro_state](aos/astro_state/study.md) v23post-cells-extrap140@20261217; [aos/dlut_direct](aos/dlut_direct/study.md) v23post-cells-extrap140@20261217; [aos/dlut_direct](aos/dlut_direct/study.md) v23post-cells-extrap@20261217; [aos/dlut_direct](aos/dlut_direct/study.md) v23post-cells@20261216; [aos/dlut_fit_method](aos/dlut_fit_method/study.md) v23post-2step@20261216; [aos/dlut_fit_method](aos/dlut_fit_method/study.md) v23post-cells-extrap140@20261217; [aos/dlut_fit_method](aos/dlut_fit_method/study.md) v23post-cells-extrap@20261217; [aos/dlut_fit_method](aos/dlut_fit_method/study.md) v23post-cells-m2cam@20261216; [aos/dlut_fit_method](aos/dlut_fit_method/study.md) v23post-cells5_5-extrap140@20261217; [aos/dlut_fit_method](aos/dlut_fit_method/study.md) v23post-cells@20261216; [aos/dlut_fit_method](aos/dlut_fit_method/study.md) v23post-el10_10-rot5_5@20261216; [aos/dlut_fit_method](aos/dlut_fit_method/study.md) v23post-el10_8-rot5_5@20261216; [aos/dlut_fit_method](aos/dlut_fit_method/study.md) v23post-el22_12-rot5_5@20261216; [aos/dlut_fit_method](aos/dlut_fit_method/study.md) v23post-wf10_8@20261216; [aos/slew_iq](aos/slew_iq/study.md) v23post-cells-extrap140@20261217; [aos/slew_iq](aos/slew_iq/study.md) v23post-wf10_8@20261216; [astrometry/lut_v24_astrometry](astrometry/lut_v24_astrometry/study.md) v23post-cells-extrap140@20261217.
+Declared by studies (`uses:`): [aos/astro_state](aos/astro_state/study.md) v23post-cells-10_10pt-az@20261225; [aos/astro_state](aos/astro_state/study.md) v23post-cells-22_14pt-az@20261225; [aos/astro_state](aos/astro_state/study.md) v23post-cells-22_14pt@20261225; [aos/astro_state](aos/astro_state/study.md) v23post-cells-extrap140@20261217; [aos/dlut_direct](aos/dlut_direct/study.md) v23post-cells-extrap140@20261217; [aos/dlut_direct](aos/dlut_direct/study.md) v23post-cells-extrap@20261217; [aos/dlut_direct](aos/dlut_direct/study.md) v23post-cells@20261216; [aos/dlut_fit_method](aos/dlut_fit_method/study.md) v23post-2step@20261216; [aos/dlut_fit_method](aos/dlut_fit_method/study.md) v23post-cells-extrap140@20261217; [aos/dlut_fit_method](aos/dlut_fit_method/study.md) v23post-cells-extrap@20261217; [aos/dlut_fit_method](aos/dlut_fit_method/study.md) v23post-cells-m2cam@20261216; [aos/dlut_fit_method](aos/dlut_fit_method/study.md) v23post-cells5_5-extrap140@20261217; [aos/dlut_fit_method](aos/dlut_fit_method/study.md) v23post-cells@20261216; [aos/dlut_fit_method](aos/dlut_fit_method/study.md) v23post-el10_10-rot5_5@20261216; [aos/dlut_fit_method](aos/dlut_fit_method/study.md) v23post-el10_8-rot5_5@20261216; [aos/dlut_fit_method](aos/dlut_fit_method/study.md) v23post-el22_12-rot5_5@20261216; [aos/dlut_fit_method](aos/dlut_fit_method/study.md) v23post-wf10_8@20261216; [aos/slew_iq](aos/slew_iq/study.md) v23post-cells-extrap140@20261217; [aos/slew_iq](aos/slew_iq/study.md) v23post-wf10_8@20261216; [astrometry/lut_v24_astrometry](astrometry/lut_v24_astrometry/study.md) v23post-cells-extrap140@20261217.
 
 | reader | kind | files (scanned) | literal variants |
 |---|---|---|---|
@@ -787,7 +787,7 @@ A study listed here reads at least one product. **undeclared** marks a product i
 | [aos/mirror_edge_rolloff](aos/mirror_edge_rolloff/study.md) | active |  | giant_donuts | giant_donuts |
 | [aos/miw_compare_rbr](aos/miw_compare_rbr/study.md) | active | miw | miw |  |
 | [aos/miw_hull](aos/miw_hull/study.md) | answered | fam_tables, miw | miw |  |
-| [aos/miw_origin](aos/miw_origin/study.md) | parked |  | coadds, fam_tables, full_smatrix, miw | coadds, fam_tables, full_smatrix, miw |
+| [aos/miw_origin](aos/miw_origin/study.md) | parked | full_smatrix | coadds, fam_tables, full_smatrix, miw | coadds, fam_tables, miw |
 | [aos/miw_smatrix_consistency](aos/miw_smatrix_consistency/study.md) | answered | fam_tables, fitted_smatrix, miw | miw |  |
 | [aos/miw_version_comparisons](aos/miw_version_comparisons/study.md) | done |  | miw | miw |
 | [aos/ogk_covariance](aos/ogk_covariance/study.md) | active | cwfs_covariance, fam_covariance, ogk_covariance | cwfs_covariance, fam_covariance, fam_tables, ogk_covariance | fam_tables |
