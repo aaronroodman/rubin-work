@@ -13,14 +13,12 @@ Usage:
 
 import argparse
 import subprocess
-import sys
 from pathlib import Path
 
 import numpy as np
 from astropy.table import QTable
 from matplotlib.backends.backend_pdf import PdfPages
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))          # same-study siblings
 from lsst.ts.intrinsic.wavefront.dz_fitting import derive_noll_indices, flag_bad_fits
 from rubinwork.dz_plotting import (
     reconstruct_zk_fit,

@@ -20,14 +20,12 @@ RSP only: needs galsim, lsst.afw.cameraGeom, lsst.obs.lsst, batoid_rubin (CCD he
 """
 import argparse
 import os
-import sys
 from pathlib import Path
 
 import numpy as np
 
 os.environ.setdefault('NUMEXPR_MAX_THREADS', '8')   # silence galsim/numexpr thread warning
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))          # same-study siblings
 from rubinwork.common import study_run  # noqa: E402
 from rubinwork.common.psf_render import (   # noqa: E402  GalSim render + HSM
     ATM_FWHM, LAM_NM, build_psf_tools, render_measure, optics_fwhm)

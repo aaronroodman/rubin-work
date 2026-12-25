@@ -19,8 +19,6 @@ Run from the repository root::
     python aos/astro_state/code/joint_state.py
 """
 import argparse
-import sys
-from pathlib import Path
 
 import matplotlib
 matplotlib.use("Agg")
@@ -29,7 +27,6 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 from matplotlib.backends.backend_pdf import PdfPages  # noqa: E402
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from rubinwork import aos_state  # noqa: E402
 from rubinwork import joint_state as joint_lib  # noqa: E402

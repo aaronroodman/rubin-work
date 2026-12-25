@@ -31,7 +31,6 @@ galsim (rendering) -- RSP or an s3df node with the AOS/CWFS environment.
 """
 import argparse
 import os
-import sys
 from pathlib import Path
 
 import numpy as np
@@ -39,7 +38,6 @@ import pandas as pd
 
 os.environ.setdefault('NUMEXPR_MAX_THREADS', '8')
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))          # same-study siblings
 from rubinwork.common.psf_render import (   # noqa: E402
     LAM_NM, build_psf_tools, render_measure)
 from rubinwork.aos_state import DOF22  # noqa: E402  canonical 22-DOF index list

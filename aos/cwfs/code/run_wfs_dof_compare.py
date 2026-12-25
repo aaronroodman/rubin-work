@@ -34,7 +34,6 @@ truncation-only term (FAM-22/12 vs FAM-50/34).
 Needs ts_ofc (build_ofc_svd) + TS_CONFIG_MTTCS_DIR; runs in the LSST stack env.
 """
 import argparse
-import sys
 from pathlib import Path
 
 import numpy as np
@@ -42,7 +41,6 @@ import pandas as pd
 import pyarrow.parquet as pq
 from rubinwork.common.utils import nmad, robust_fit  # noqa: E402
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))          # same-study siblings
 
 CORNERS = ['R00_SW0', 'R04_SW0', 'R40_SW0', 'R44_SW0']
 FP_RADIUS = 1.75
