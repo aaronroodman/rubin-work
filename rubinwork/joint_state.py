@@ -18,7 +18,8 @@ from rubinwork.common.utils import nmad
 from rubinwork.smatrix.field_fit import field_basis
 
 __all__ = ["Z2_IMAGE_UM_PER_UM", "UM_PER_ARCSEC", "astro_matrix", "pointing_matrix",
-           "corner_model", "estimator", "pointing_datum", "epoch_cut", "JointRecovery"]
+           "corner_model", "estimator", "pointing_datum", "epoch_cut", "azimuth_terms",
+           "JointRecovery"]
 
 Z2_IMAGE_UM_PER_UM = -4.20761918   # image µm per µm of Noll 2 (3), batoid sign
 UM_PER_ARCSEC = 50.0               # focal-plane µm per arcsec
@@ -160,6 +161,60 @@ def epoch_cut(dp, epoch, cut_nmad=5.0):
         dp_c[m] -= zero[ep]
     lim = cut_nmad * np.array([nmad(dp_c[:, 0]), nmad(dp_c[:, 1])])
     return dp_c, ~(np.abs(dp_c) > lim).any(axis=1), zero
+
+
+def azimuth_terms(dp, el_deg, az_deg, rot_deg, night, poly_scale_deg=90.0):
+    """Fit the azimuth-dependent part of the pointing datum, to be subtracted.
+
+    The hexapod LUT depends on elevation and rotator angle only, so pointing that depends
+    on azimuth is a pointing-model error (TPOINT AN, AW and the like). Per axis, a Huber
+    fit of Δp on
+
+    - azimuth terms: sin A, cos A, sin 2A, cos 2A, each alone and times sin E (the AN, AW
+      shapes are among them);
+    - nuisance terms, kept: one constant per night and El^i RotAng^j (i ≤ 3, j ≤ 5, the
+      LUT basis, angles over ``poly_scale_deg``), so the azimuth terms take nothing that
+      a function of (El, RotAng) or a nightly offset could carry.
+
+    Parameters
+    ----------
+    dp : `numpy.ndarray`
+        Shape (n, 2), (cross-el, el) [arcsec].
+    el_deg, az_deg, rot_deg : array_like
+        Elevation, azimuth and camera rotator angle per row [deg].
+    night : array_like
+        Night label per row.
+    poly_scale_deg : `float`, optional
+        Angle scale of the polynomial [deg].
+
+    Returns
+    -------
+    az_part : `numpy.ndarray`
+        Shape (n, 2), the fitted azimuth terms [arcsec].
+    coeffs : `dict`
+        Per axis, ``{term: (coefficient, error)}`` [arcsec].
+    """
+    import pandas as pd
+    import statsmodels.api as sm
+
+    E, A = np.deg2rad(np.asarray(el_deg, float)), np.deg2rad(np.asarray(az_deg, float))
+    e = np.asarray(el_deg, float) / poly_scale_deg
+    r = np.asarray(rot_deg, float) / poly_scale_deg
+    harm = {"sinA": np.sin(A), "cosA": np.cos(A), "sin2A": np.sin(2 * A),
+            "cos2A": np.cos(2 * A)}
+    az = {**harm, **{f"{k}_sinE": v * np.sin(E) for k, v in harm.items()}}
+    names = list(az)
+    Xa = np.column_stack([az[k] for k in names])
+    poly = np.column_stack([e ** i * r ** j for i in range(4) for j in range(6) if i + j > 0])
+    nights = pd.get_dummies(pd.Series(np.asarray(night))).to_numpy(float)
+    X = np.hstack([Xa, poly, nights])
+    out, coeffs = np.zeros_like(np.asarray(dp, float)), {}
+    for a, ax in enumerate(("xel", "el")):
+        f = sm.RLM(np.asarray(dp, float)[:, a], X, M=sm.robust.norms.HuberT()).fit()
+        out[:, a] = Xa @ f.params[:len(names)]
+        coeffs[ax] = {k: (float(c), float(s)) for k, c, s in
+                      zip(names, f.params[:len(names)], f.bse[:len(names)])}
+    return out, coeffs
 
 
 class JointRecovery:

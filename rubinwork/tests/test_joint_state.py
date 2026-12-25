@@ -36,3 +36,19 @@ def test_epoch_cut_removes_epoch_medians():
     np.testing.assert_allclose(zero["a"], [1.1, 2.05])
     np.testing.assert_allclose(np.median(dp_c[2:], axis=0), 0.0, atol=1e-12)
     assert good.all()
+
+
+def test_azimuth_terms_take_azimuth_not_el_rot():
+    rng = np.random.default_rng(5)
+    n = 4000
+    el, az, rot = rng.uniform(25, 85, n), rng.uniform(0, 360, n), rng.uniform(-80, 80, n)
+    night = rng.integers(0, 20, n)
+    A = np.deg2rad(az)
+    az_true = 5.0 * np.cos(A) - 3.0 * np.sin(2 * A) * np.sin(np.deg2rad(el))
+    elrot = 0.002 * (el - 60) * rot + 0.1 * rot
+    offs = rng.normal(0, 2, 20)[night]
+    dp = np.column_stack([az_true + elrot + offs + rng.normal(0, 0.3, n), elrot])
+    part, coeffs = JS.azimuth_terms(dp, el, az, rot, night)
+    np.testing.assert_allclose(part[:, 0], az_true, atol=0.1)
+    assert np.abs(part[:, 1]).max() < 0.1
+    assert abs(coeffs["xel"]["cosA"][0] - 5.0) < 0.1

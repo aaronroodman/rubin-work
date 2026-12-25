@@ -14,10 +14,14 @@ group. Same cells, cell filling, polynomial terms and v23 base in both; M2 has e
 terms only in both. The figures come from the deck's own code (run as a subprocess with
 ``LUT_DECK_VPL_VARIANT`` and ``LUT_DECK_OUT`` set), so they match the deck's slides.
 
+``--variant v23post-cells-22_14pt-az`` draws the variant with the azimuth-dependent
+pointing removed instead.
+
 Run from the repository root::
 
-    python aos/astro_state/code/lut_22_14.py
+    python aos/astro_state/code/lut_22_14.py [--variant v23post-cells-22_14pt-az]
 """
+import argparse
 import json
 import os
 import subprocess
@@ -37,7 +41,9 @@ from rubinwork.products import visit_pairs_lut as vpl  # noqa: E402
 
 NEW = "v23post-cells-22_14pt"
 V24 = "v23post-cells-extrap140"
-LABEL = {NEW: "22/14 + pointing", V24: "LUT v24: 22/12 elevation pairs, Camera 5/5 rotator pairs"}
+LABEL = {NEW: "22/14 + pointing",
+         NEW + "-az": "22/14 + pointing, azimuth terms removed",
+         V24: "LUT v24: 22/12 elevation pairs, Camera 5/5 rotator pairs"}
 DECK = repo_root() / "notes/20261213-aos-lut-deck"
 CAM_MAPS = ["fig_lut_map_cam_dz", "fig_lut_map_cam_dx", "fig_lut_map_cam_dy",
             "fig_lut_map_cam_rx", "fig_lut_map_cam_ry"]
@@ -144,14 +150,17 @@ def build_info(variant):
     return path.name, man.get("config", {}), pairs.kind.value_counts().to_dict()
 
 
-def main():
-    run = study_run("aos/astro_state", "lut_22_14")
-    dirs = {v: run.path / f"figures_{v}" for v in (NEW, V24)}
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--variant", default=NEW, choices=[NEW, NEW + "-az"])
+    new = ap.parse_args(argv).variant
+    run = study_run("aos/astro_state", "lut_22_14" + ("_az" if new.endswith("-az") else ""))
+    dirs = {v: run.path / f"figures_{v}" for v in (new, V24)}
     for v, d in dirs.items():
         draw(v, d)
-    info = {v: build_info(v) for v in (NEW, V24)}
+    info = {v: build_info(v) for v in (new, V24)}
     lines = []
-    for v in (NEW, V24):
+    for v in (new, V24):
         b, cfg, n = info[v]
         z = cfg.get("pointing_epoch_zero_arcsec")
         lines.append(
@@ -162,9 +171,13 @@ def main():
                "zero points (cross-el, el) " + "; ".join(
                    f"{k} {a:+.1f}, {e:+.1f} arcsec" for k, (a, e) in z.items()) + "."
                if z else ""))
+    az = ("The azimuth-dependent pointing (sin A, cos A, sin 2A, cos 2A, alone and times "
+          "sin E) was fitted per visit, with nightly constants and the LUT's El × RotAng "
+          "polynomial as nuisance terms, and subtracted from the datum before the "
+          "recovery.\n\n" if new.endswith("-az") else "")
     summary = ("What this is: the deck's ΔLUT and LUT figures redrawn for a ΔLUT fit whose "
                "visit pairs are recovered in 22/14 with pointing, each followed by the "
-               "same figure for LUT v24.\n\n" + "\n\n".join(lines) + "\n\n"
+               "same figure for LUT v24.\n\n" + az + "\n\n".join(lines) + "\n\n"
                "The two differ in the recovery (and so in Π, the part of the Trim the "
                "recovery sees), in the rotator pairs (22/14 + pointing on all 10 hexapod DOF "
                "here, Camera 5/5 in v24) and in the nights (here also 20261115-20261219, "
@@ -176,16 +189,17 @@ def main():
                "terms until the LUT and the pointing model are adjusted together.")
     (run.path / "summary.txt").write_text(summary + "\n")
     print(summary)
-    with PdfPages(run.path / "lut_22_14.pdf") as pdf:
+    pdf_name = "lut_22_14_az.pdf" if new.endswith("-az") else "lut_22_14.pdf"
+    with PdfPages(run.path / pdf_name) as pdf:
         text_page(pdf, "Hexapod ΔLUT from 22/14 + pointing visit pairs, against LUT v24",
                   summary)
         for gtitle, gtext, figs in GROUPS:
             text_page(pdf, gtitle, gtext)
             for name, title, caption in figs:
-                for v in (NEW, V24):
+                for v in (new, V24):
                     figure_page(pdf, dirs[v] / f"{name}.png", f"{title} — {LABEL[v]}",
                                 caption + f" visit_pairs_lut {v}@{info[v][0]}.")
-    print("wrote", run.path / "lut_22_14.pdf")
+    print("wrote", run.path / pdf_name)
 
 
 if __name__ == "__main__":

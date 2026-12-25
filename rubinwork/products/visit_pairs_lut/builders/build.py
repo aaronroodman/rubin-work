@@ -179,7 +179,9 @@ def pointing_datum(sci, cfg):
     Δp = Δp^RTV + Δp^coll (cross-el, el). Kept: visits inside a ``cfg["epochs"]`` range,
     with a plate solve, no hexapod move during the exposure, a total offset below
     `rubinwork.tpoint.MAX_OFFSET`, a collimation offset where the epoch has one, and
-    |Δp − epoch median| within ``cfg["cut_nmad"]`` nMAD on both axes.
+    |Δp − epoch median| within ``cfg["cut_nmad"]`` nMAD on both axes. With
+    ``cfg["subtract_azimuth"]``, the azimuth terms of `rubinwork.joint_state.azimuth_terms`
+    are fitted and removed.
     """
     ep = pd.Series(pd.NA, index=sci.index, dtype=object)
     for name, e in cfg["epochs"].items():
@@ -193,9 +195,16 @@ def pointing_datum(sci, cfg):
     dp = JS.pointing_datum(s.pointing_dxel_arcsec, s.pointing_del_arcsec,
                            s.colloff_ca_arcsec, s.colloff_ce_arcsec)
     dp, good, zero = JS.epoch_cut(dp, ep[ok].to_numpy(), float(cfg["cut_nmad"]))
+    az_coeffs = None
+    if cfg.get("subtract_azimuth"):
+        g = s[good]
+        az_part, az_coeffs = JS.azimuth_terms(
+            dp[good], g.altitude_deg, g.azimuth_deg_consdb, g.rotator_angle_deg, g.day_obs,
+            poly_scale_deg=hexapod_lut.POLY_SCALE_DEG)
+        dp[good] -= az_part
     out = pd.DataFrame({"dp_xel": dp[:, 0], "dp_el": dp[:, 1]},
                        index=pd.Index(s.visit_id.to_numpy(), name="visit_id"))[good]
-    return out, zero
+    return out, zero, az_coeffs
 
 
 def joint_recovery(scheme, cfg, fsm_name, fsm_build, zk_noll):
@@ -224,7 +233,7 @@ def compute(variant):
     sci = science_visits(vc["day_obs"], pointing=bool(pt_cfg))
     pointing = None
     if pt_cfg:
-        pointing, pt_zero = pointing_datum(sci, pt_cfg)
+        pointing, pt_zero, az_coeffs = pointing_datum(sci, pt_cfg)
         sci = sci[sci.visit_id.isin(pointing.index)]
     ccd = cwfs_science.load_table("ccd_visits", vc["cwfs_variant"])
     cuts = {k: {kk: tuple(float(x) for x in vv) for kk, vv in vc[k].items()}
@@ -485,6 +494,8 @@ def compute(variant):
         config["pointing_epoch_zero_arcsec"] = {k: [float(x) for x in v]
                                                 for k, v in pt_zero.items()}
         config["n_pointing_visits"] = int(len(pointing))
+        if az_coeffs is not None:
+            config["pointing_azimuth_coeffs_arcsec"] = az_coeffs
     return tables, candidate, config, inputs
 
 

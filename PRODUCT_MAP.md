@@ -23,7 +23,7 @@ flowchart LR
     cwfs_science -->|1| cwfs_visit_blur
     cwfs_science -->|3| optatmo_fits
     cwfs_science -->|4| visit_dof
-    cwfs_science -->|12| visit_pairs_lut
+    cwfs_science -->|13| visit_pairs_lut
     cwfs_tables -->|5| bounce_aba
     cwfs_tables -->|4| optatmo_fits
     cwfs_tables -->|2| smatrix_ladders
@@ -46,8 +46,8 @@ flowchart LR
     fitted_smatrix -->|1| fam_state
     fitted_smatrix -->|8| miw
     fitted_smatrix -->|4| visit_dof
-    fitted_smatrix -->|12| visit_pairs_lut
-    fitted_smatrix_astro -->|1| visit_pairs_lut
+    fitted_smatrix -->|13| visit_pairs_lut
+    fitted_smatrix_astro -->|2| visit_pairs_lut
     guider_moments -->|2| atmo_sim
     lut_astrometry -->|3| pointing_model_delta
     miw -->|2| bounce_aba
@@ -59,7 +59,7 @@ flowchart LR
     miw -->|5| optatmo_fits
     ogk_covariance -->|1| fam_state
     ogk_covariance -->|1| miw
-    ogk_covariance -->|1| visit_pairs_lut
+    ogk_covariance -->|2| visit_pairs_lut
     psf_star_moments -->|5| optatmo_fits
     sim_donut_visits -->|6| sim_donut_visit_fits
     sim_donuts -->|7| sim_donut_fits
@@ -72,7 +72,7 @@ flowchart LR
     value_added -->|2| pointing_model_delta
     value_added -->|2| smatrix_ladders
     value_added -->|4| visit_dof
-    value_added -->|12| visit_pairs_lut
+    value_added -->|13| visit_pairs_lut
     visit_dof -->|6| dlut_maps
     visit_pairs_lut -->|1| lut_astrometry
     wfs_corner_compare -->|4| cwfs_covariance
@@ -226,6 +226,7 @@ flowchart LR
 | visit_pairs_lut | `v23post-2step` | 20261216 | yes | cwfs_science: d14-sparse_rso1224@20261202; fitted_smatrix: sparse_with22@20261114; value_added: v1@20261214 |
 | visit_pairs_lut | `v23post-cells` | 20261216 | yes | cwfs_science: d14-sparse_rso1224@20261202; fitted_smatrix: sparse_with22@20261114; value_added: v1@20261214 |
 | visit_pairs_lut | `v23post-cells-22_14pt` | 20261225 | yes | cwfs_science: d14-sparse_ext20261219@20261223; fitted_smatrix: sparse_with22@20261114; fitted_smatrix_astro: sparse_with22_astro@20261222b; ogk_covariance: d14s-T614@20261209; value_added: v1@20261223 |
+| visit_pairs_lut | `v23post-cells-22_14pt-az` | 20261225 | yes | cwfs_science: d14-sparse_ext20261219@20261223; fitted_smatrix: sparse_with22@20261114; fitted_smatrix_astro: sparse_with22_astro@20261222b; ogk_covariance: d14s-T614@20261209; value_added: v1@20261223 |
 | visit_pairs_lut | `v23post-cells-extrap` | 20261217 | yes | cwfs_science: d14-sparse_rso1224@20261202; fitted_smatrix: sparse_with22@20261114; value_added: v1@20261214 |
 | visit_pairs_lut | `v23post-cells-extrap140` | 20261217 | yes | cwfs_science: d14-sparse_rso1224@20261202; fitted_smatrix: sparse_with22@20261114; value_added: v1@20261214 |
 | visit_pairs_lut | `v23post-cells-m2cam` | 20261216 | yes | cwfs_science: d14-sparse_rso1224@20261202; fitted_smatrix: sparse_with22@20261114; value_added: v1@20261214 |
@@ -483,7 +484,10 @@ Declared by studies (`uses:`): [aos/astro_state](aos/astro_state/study.md) spars
 
 ### full_smatrix
 
-No reader found.
+| reader | kind | files (scanned) | literal variants |
+|---|---|---|---|
+| [smatrix/full_modes](smatrix/full_modes/study.md) | study | 4: `smatrix/full_modes/code/full_mode_analysis.py`, `smatrix/full_modes/code/plot_full_rf.py`, `smatrix/full_modes/code/plot_full_sensitivity.py`, `smatrix/full_modes/code/plot_full_svd.py` |  |
+| [smatrix/normalization](smatrix/normalization/study.md) | study | 3: `smatrix/normalization/code/full_normalization.py`, `smatrix/normalization/code/make_normalization.py`, `smatrix/normalization/code/validate_normalization.py` |  |
 
 ### giant_donuts
 
@@ -812,7 +816,9 @@ A study listed here reads at least one product. **undeclared** marks a product i
 | [optatmo/psf_vs_cwfs](optatmo/psf_vs_cwfs/study.md) | parked |  | fam_tables, miw, optatmo_fits, psf_star_moments, wfs_corner_compare | fam_tables, miw, optatmo_fits, psf_star_moments, wfs_corner_compare |
 | [optatmo/science_fit](optatmo/science_fit/study.md) | active | cwfs_science | cwfs_science, optatmo_fits, psf_star_moments | optatmo_fits, psf_star_moments |
 | [psf/wavefront_to_psf](psf/wavefront_to_psf/study.md) | dropped |  | fam_tables | fam_tables |
+| [smatrix/full_modes](smatrix/full_modes/study.md) | done |  | full_smatrix | full_smatrix |
 | [smatrix/ladder_slopes](smatrix/ladder_slopes/study.md) | active | fitted_smatrix, ogk_covariance, smatrix_ladders | fitted_smatrix, ogk_covariance, smatrix_ladders |  |
+| [smatrix/normalization](smatrix/normalization/study.md) | done |  | full_smatrix | full_smatrix |
 | [smatrix/regularized_inversion](smatrix/regularized_inversion/study.md) | active | bounce_tables | bounce_tables |  |
 | [smatrix/tilt_rows](smatrix/tilt_rows/study.md) | answered | fitted_smatrix, lut_astrometry | fitted_smatrix, lut_astrometry |  |
 | [thermal_focus/thermal_focus](thermal_focus/thermal_focus/study.md) | active | value_added | value_added |  |
