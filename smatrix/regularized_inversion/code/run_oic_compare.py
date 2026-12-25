@@ -51,11 +51,8 @@ scanned; `--rho-scan` selects the compact per-leg table.
 
 import argparse
 import pathlib
-import sys
 
 import numpy as np
-
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))       # this study
 
 from rubinwork.smatrix import regularized_inversion as ri   # noqa: E402
 from rubinwork.smatrix.regularized_inversion import invert_oic, oic_authority   # noqa: E402

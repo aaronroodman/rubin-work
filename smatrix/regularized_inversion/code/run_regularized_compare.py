@@ -43,7 +43,6 @@ method) and ``regularized_inversion_compare.pdf``.
 Needs `lsst.ts.ofc` and `lsst.ts.wep` (the FWHM conversion), so it is RSP/USDF-only.
 """
 import argparse
-import sys
 from pathlib import Path
 
 import numpy as np
@@ -51,7 +50,6 @@ import pandas as pd
 from astropy.table import QTable
 
 _HERE = Path(__file__).resolve()
-sys.path.insert(0, str(_HERE.parent))                 # same-study siblings
 
 from rubinwork.smatrix import regularized_inversion as RI            # noqa: E402
 # The bounce leg definitions and the pairing are a library, so this study reuses
