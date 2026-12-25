@@ -72,10 +72,10 @@ behind the `<topic>/output` symlinks; what is listed here is newer.
      `test_block_names.txt` became the `block_names` product (Aaron consults it): its
      builder does the Zephyr Scale lookups. Build `20261223` is the old file; `20261223b`,
      current, adds the 4 names it lacked. The notebook's FAM chunk check, which read the
-     gone `aos/output` tree, is dropped (Aaron). Left: the
-     `blocks/querying_efd_consdb.ipynb` copy and `blocks/stack_probe.sh` (Aaron deletes,
-     or the probe goes to `rubinwork/common/scripts/`); the old `blocks/output/` files
-     (step 6).
+     gone `aos/output` tree, is dropped (Aaron). `blocks/stack_probe.sh`, a check that a
+     non-interactive shell loads the stack, is in `rubinwork/common/scripts/`. Left: the
+     `blocks/querying_efd_consdb.ipynb` copy (Aaron deletes); the old `blocks/output/`
+     files (step 6).
    - `guider/guider_centroid_check.ipynb`, `guider/guider_star_detection_demo.ipynb`;
    - `wfs/notebooks/wfs_donut_selection_stages.ipynb`;
    - `optics/code/batoid_single_ray.py` and its PDF.
