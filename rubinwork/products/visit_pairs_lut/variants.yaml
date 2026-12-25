@@ -134,6 +134,37 @@ variants:
       min_pairs: 50
       fill: {min_pairs: 141, copy_wide: {25: 20}}   # fill cells of <= 140 pairs
 
+  v23post-cells-22_14pt:
+    description: >-
+      As v23post-cells-extrap140 (LUT v24), but every pair recovered in 22 DOF / 14 modes
+      from the corner wavefront and the pointing together (rubinwork.joint_state,
+      aos/astro_state step 3c), elevation and rotator pairs alike, and the nights through
+      20261219. Pointing epochs A2, B, C; 20260521-20260531 (collimation offset with the
+      wrong sign) and the shutdown fall outside them. M2 in elevation terms only, as v24.
+    lut_label: v24-22_14pt
+    day_obs: [20260420, 20261219]
+    cwfs_variant: d14-sparse_ext20261219
+    elevation_scheme: {dof_set: standard_22, n_modes: 14, pointing: true}
+    rotator_scheme: {dof_set: standard_22, n_modes: 14, pointing: true}
+    pointing:
+      sigma_b_arcsec: 0.1                       # plate-solve error per axis
+      covariance: [d14s-T614, cwfs, d2, OCS]    # ogk_covariance: corner wavefront weights
+      astro_smatrix: sparse_with22_astro        # fitted_smatrix with the Noll 2, 3 rows
+      cut_nmad: 5.0                             # |Δp − epoch median| cut, both axes
+      epochs:                                   # rubinwork.tpoint epochs; C to 20261219
+        A2: {day_obs: [20260420, 20260520], colloff: false}
+        B: {day_obs: [20260601, 20260714], colloff: true}
+        C: {day_obs: [20261026, 20261219], colloff: true}
+    fit_space: cells
+    camera_extra_terms: {z: [[0, 1]]}
+    cells:   # [deg]; as v23post-cells-extrap140
+      el_edges: [25, 35, 45, 55, 65, 75, 85]
+      rot_range: [-80, 80]
+      elevation_rot_cell_deg: 20
+      rotator_rot_cells: {25: [-80, -40, 0, 80], 35: 20, 45: 10}
+      min_pairs: 50
+      fill: {min_pairs: 141, copy_wide: {25: 20}}
+
   v23post-cells5_5-extrap140:
     description: >-
       Camera only: as v23post-cells-extrap140, but the elevation pairs also in Camera

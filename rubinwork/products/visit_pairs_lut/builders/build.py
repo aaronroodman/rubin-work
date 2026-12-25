@@ -14,9 +14,13 @@ import yaml
 from ... import catalog, manifest
 from .. import reader
 from ... import cwfs_science
+from ... import ogk_covariance
 from ... import value_added
 from ...fitted_smatrix import reader as fsm_reader
+from .... import aos_state
+from .... import joint_state as JS
 from .... import visit_pairs as VP
+from ....tpoint import MAX_OFFSET
 from ....common import hexapod_lut
 from ....thermal_focus import lib as tf_lib
 
@@ -32,13 +36,21 @@ def _current(product, variant):
     return catalog.manifest(product, variant)["build"]
 
 
-def science_visits(day_obs):
-    """Science visits with Trim + ΔLUT in dof0..9 and ConsDB pointing [µm, deg]."""
+POINTING_COLUMNS = ["pointing_dxel_arcsec", "pointing_del_arcsec", "colloff_ca_arcsec",
+                    "colloff_ce_arcsec", "hex_n_move"]
+
+
+def science_visits(day_obs, pointing=False):
+    """Science visits with Trim + ΔLUT in dof0..9 and ConsDB pointing [µm, deg].
+
+    ``pointing`` also loads the RubinTV pointing offset and the collimation offset.
+    """
     lo, hi = day_obs
     trim = [f"dof{k}" for k in range(50)]
     dlut = [f"dlut_dof{k}" for k in range(10)]
+    extra = POINTING_COLUMNS if pointing else []
     vis = value_added.visits(day_obs_range=(lo, hi),
-                             columns=["visit_id", "day_obs", "seq_num"] + trim + dlut)
+                             columns=["visit_id", "day_obs", "seq_num"] + trim + dlut + extra)
     vis = vis.dropna(subset=dlut)
     for k in range(10):
         vis[f"dof{k}"] = vis[f"dof{k}"] + vis[f"dlut_dof{k}"]
@@ -161,6 +173,44 @@ def fit_joint_wavefront(pairs, terms_by_dof, M, norm_weights, ridge=1e-6, n_iter
     return out
 
 
+def pointing_datum(sci, cfg):
+    """Visits with a usable pointing datum, and Δp less each epoch's median [arcsec].
+
+    Δp = Δp^RTV + Δp^coll (cross-el, el). Kept: visits inside a ``cfg["epochs"]`` range,
+    with a plate solve, no hexapod move during the exposure, a total offset below
+    `rubinwork.tpoint.MAX_OFFSET`, a collimation offset where the epoch has one, and
+    |Δp − epoch median| within ``cfg["cut_nmad"]`` nMAD on both axes.
+    """
+    ep = pd.Series(pd.NA, index=sci.index, dtype=object)
+    for name, e in cfg["epochs"].items():
+        ep[(sci.day_obs >= e["day_obs"][0]) & (sci.day_obs <= e["day_obs"][1])] = name
+    has_coll = ep.map({n: bool(e["colloff"]) for n, e in cfg["epochs"].items()})
+    ok = (ep.notna() & sci.pointing_dxel_arcsec.notna() & sci.pointing_del_arcsec.notna()
+          & (sci.hex_n_move.fillna(0) == 0)
+          & (np.hypot(sci.pointing_dxel_arcsec, sci.pointing_del_arcsec) < MAX_OFFSET)
+          & (sci.colloff_ca_arcsec.notna() | ~has_coll.fillna(True).astype(bool)))
+    s = sci[ok]
+    dp = JS.pointing_datum(s.pointing_dxel_arcsec, s.pointing_del_arcsec,
+                           s.colloff_ca_arcsec, s.colloff_ce_arcsec)
+    dp, good, zero = JS.epoch_cut(dp, ep[ok].to_numpy(), float(cfg["cut_nmad"]))
+    out = pd.DataFrame({"dp_xel": dp[:, 0], "dp_el": dp[:, 1]},
+                       index=pd.Index(s.visit_id.to_numpy(), name="visit_id"))[good]
+    return out, zero
+
+
+def joint_recovery(scheme, cfg, fsm_name, fsm_build, zk_noll):
+    """`rubinwork.joint_state.JointRecovery` of a scheme with ``pointing: true``."""
+    se = fsm_reader.state_estimator(fsm_name, fsm_build, dof_set=scheme["dof_set"],
+                                    n_modes=int(scheme["n_modes"]))
+    A, w, V = JS.corner_model(aos_state.corner_recovery_basis(se))
+    Q = JS.pointing_matrix(fsm_reader.load(cfg["astro_smatrix"])[0],
+                           n_dof=len(aos_state.DOF_SETS[scheme["dof_set"]]))
+    labels, C = ogk_covariance.matrix(*cfg["covariance"])
+    o = [labels.index((r, j)) for r in VP.RAFTS for j in zk_noll]
+    return JS.JointRecovery(A, Q, w, V, C[np.ix_(o, o)], int(scheme["n_modes"]),
+                            sigma_b=float(cfg["sigma_b_arcsec"]))
+
+
 def compute(variant):
     vc = reader.variant_config(variant)
     fsm_name, _, fsm_build = vc["fitted_smatrix"].partition("@")
@@ -170,7 +220,12 @@ def compute(variant):
         return fsm_reader.state_estimator(fsm_name, fsm_build, dof_set=scheme["dof_set"],
                                           n_modes=int(scheme["n_modes"]))
 
-    sci = science_visits(vc["day_obs"])
+    pt_cfg = vc.get("pointing")
+    sci = science_visits(vc["day_obs"], pointing=bool(pt_cfg))
+    pointing = None
+    if pt_cfg:
+        pointing, pt_zero = pointing_datum(sci, pt_cfg)
+        sci = sci[sci.visit_id.isin(pointing.index)]
     ccd = cwfs_science.load_table("ccd_visits", vc["cwfs_variant"])
     cuts = {k: {kk: tuple(float(x) for x in vv) for kk, vv in vc[k].items()}
             for k in ("el_cuts", "rot_cuts")}
@@ -181,6 +236,10 @@ def compute(variant):
     se_src = estimator(src)
 
     def pairs_for(scheme, dofs):
+        if scheme.get("pointing"):
+            jr = joint_recovery(scheme, pt_cfg, fsm_name, fsm_build, list(vc["zk_noll"]))
+            return VP.need_pairs(sci, ccd, None, int(scheme["n_modes"]), scheme["dof_set"],
+                                 *args, dofs, joint=jr, pointing=pointing)
         same = scheme["dof_set"] == src["dof_set"]
         return VP.need_pairs(sci, ccd, se_src if same else estimator(scheme),
                              int(scheme["n_modes"]), scheme["dof_set"], *args, dofs,
@@ -418,6 +477,14 @@ def compute(variant):
               "fitted_smatrix": f"{fsm_name}@{fsm_build}"}
     config = {**vc, "n_science_visits": int(len(sci)),
               "polynomial_scale_deg": hexapod_lut.POLY_SCALE_DEG}
+    if pt_cfg:
+        inputs["ogk_covariance"] = (f"{pt_cfg['covariance'][0]}@"
+                                    f"{_current('ogk_covariance', pt_cfg['covariance'][0])}")
+        inputs["fitted_smatrix_astro"] = (f"{pt_cfg['astro_smatrix']}@"
+                                          f"{_current('fitted_smatrix', pt_cfg['astro_smatrix'])}")
+        config["pointing_epoch_zero_arcsec"] = {k: [float(x) for x in v]
+                                                for k, v in pt_zero.items()}
+        config["n_pointing_visits"] = int(len(pointing))
     return tables, candidate, config, inputs
 
 

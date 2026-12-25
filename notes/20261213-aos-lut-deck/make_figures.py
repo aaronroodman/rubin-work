@@ -6,6 +6,7 @@ places them on the slides.
 Run: ``python notes/20261213-aos-lut-deck/make_figures.py fig04``
 """
 
+import os
 import pathlib
 import sys
 
@@ -16,8 +17,10 @@ import pandas as pd
 
 from rubinwork.products import catalog
 
-OUT = pathlib.Path(
-    "/sdf/group/rubin/u/roodman/LSST/rubin-work/notes/20261213-aos-lut-deck/figures")
+# LUT_DECK_OUT and LUT_DECK_VPL_VARIANT let a study redraw the ΔLUT figures for another
+# visit_pairs_lut variant without touching the deck's own figures.
+OUT = pathlib.Path(os.environ.get(
+    "LUT_DECK_OUT", "/sdf/group/rubin/u/roodman/LSST/rubin-work/notes/20261213-aos-lut-deck/figures"))
 NOLL = [4, 5, 6, 7, 8, 9, 10, 11, 14, 15, 20, 21, 22, 27, 28]
 K_FIELD = range(1, 7)
 PREFIX = "z1toz6"
@@ -1053,7 +1056,8 @@ def scheme_label(kind):
 
     sc = vpl.variant_config(VPL_VARIANT)[f"{kind}_scheme"]
     n_dof = {"standard_22": "22", "hexapod_10": "10", "camera_hexapod_5": "Camera 5"}
-    return f"{n_dof.get(sc['dof_set'], sc['dof_set'])}/{sc['n_modes']}"
+    pt = " + pointing" if sc.get("pointing") else ""
+    return f"{n_dof.get(sc['dof_set'], sc['dof_set'])}/{sc['n_modes']}{pt}"
 
 
 ROT_CELL_DEG = 10
@@ -1154,7 +1158,7 @@ def fig_rot_by_el2():
 
 
 # ---- the ΔLUT in the hexapod polynomial basis (visit_pairs_lut product) ----
-VPL_VARIANT = "v23post-cells-extrap140"
+VPL_VARIANT = os.environ.get("LUT_DECK_VPL_VARIANT", "v23post-cells-extrap140")
 CAM_AXIS = {5: "z", 6: "x", 7: "y", 8: "u", 9: "v"}
 HEX_AXIS = {**{d - 5: a for d, a in CAM_AXIS.items()}, **CAM_AXIS}
 

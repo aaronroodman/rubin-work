@@ -30,9 +30,9 @@ import pandas as pd  # noqa: E402
 from matplotlib.backends.backend_pdf import PdfPages  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from pointing_table import astro_matrix  # noqa: E402
 
 from rubinwork import aos_state  # noqa: E402
+from rubinwork import joint_state as joint_lib  # noqa: E402
 from rubinwork import visit_pairs as VP  # noqa: E402
 from rubinwork.common import study_run  # noqa: E402
 from rubinwork.common.utils import nmad  # noqa: E402
@@ -42,6 +42,7 @@ from rubinwork.products.value_added import reader as va  # noqa: E402
 from rubinwork.tpoint import MAX_OFFSET  # noqa: E402
 
 FSM = ("sparse_with22", "20261114")
+ASTRO_VARIANT = "sparse_with22_astro"
 CWFS_VARIANT = "d14-sparse_ext20261219"
 VISIT_DOF = "d14sx-22_12"
 COV = ("d14s-T614", "cwfs", "d2", "OCS")
@@ -89,12 +90,8 @@ def setup():
     """Corner sensitivity A (60, 22) in the stored (dev) sign, pointing Q (2, 22) per DOF
     unit in the true sign, weights w, corner basis V, and the corner covariance."""
     se = fsm_reader.state_estimator(*FSM, dof_set="standard_22", n_modes=12)
-    b = aos_state.corner_recovery_basis(se)
-    w, V = b["norm_vector"].astype(float), b["V"]
-    A = (b["U"] @ np.diag(b["s"]) @ V.T) / w[None, :]
-    ca_ce = astro_matrix()
-    Q = np.zeros((2, 22))
-    Q[:, :10] = np.vstack([ca_ce[0], -ca_ce[1]])
+    A, w, V = joint_lib.corner_model(aos_state.corner_recovery_basis(se))
+    Q = joint_lib.pointing_matrix(fsm_reader.load(ASTRO_VARIANT)[0])
     labels, C = ogk_covariance.matrix(*COV)
     want = [(r, j) for r in VP.RAFTS for j in ZK_NOLL]
     o = [labels.index(q) for q in want]
@@ -102,21 +99,9 @@ def setup():
 
 
 def estimator(A, Q, w, V, C, n, pointing, weighted):
-    """Linear maps from Z (wavefront only) and from [Z; Δp] (with pointing) to dev.
-
-    dev = −x'. Rows: Wz Z = Wz A dev, and Δp/σ_B = −Q dev/σ_B.
-    """
-    Wz = np.linalg.cholesky(np.linalg.inv(C)).T if weighted else np.eye(len(A)) / SIGMA_Z
-    B = w[:, None] * V[:, :n]
-    Gw = Wz @ A @ B
-    M_wf = B @ np.linalg.solve(Gw.T @ Gw, Gw.T @ Wz)
-    if not pointing:
-        return M_wf, None
-    Gp = -Q @ B / SIGMA_B
-    G = np.vstack([Gw, Gp])
-    H = np.linalg.solve(G.T @ G, G.T)
-    M_pt = B @ np.hstack([H[:, :len(A)] @ Wz, H[:, len(A):] / SIGMA_B])
-    return M_wf, M_pt
+    """`rubinwork.joint_state.estimator` with this study's σ_Z and σ_B."""
+    return joint_lib.estimator(A, Q, w, V, C, n, pointing, weighted,
+                               sigma_z=SIGMA_Z, sigma_b=SIGMA_B)
 
 
 # --------------------------------------------------------------------------- main

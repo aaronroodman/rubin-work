@@ -458,7 +458,7 @@ def huber_cluster_cov(X, y, clusters, params, scale, t=1.345):
 
 
 def need_visits(sci, ccd, state_estimator, n_modes, dof_set, zk_noll, dofs, visit_ids=None,
-                source_estimator=None, source_dof_set='standard_22'):
+                source_estimator=None, source_dof_set='standard_22', joint=None, pointing=None):
     """Per science visit, the DOF needed beyond the LUT: need = R(Dev) + Π(Trim + ΔLUT).
 
     Parameters
@@ -481,6 +481,12 @@ def need_visits(sci, ccd, state_estimator, n_modes, dof_set, zk_noll, dofs, visi
         Visits to recover; default every visit of ``sci``.
     source_estimator, source_dof_set : optional
         As in `need_pairs`: the Trim on ``source_dof_set`` projected into a reduced scheme.
+    joint : `rubinwork.joint_state.JointRecovery`, optional
+        Recover from the corner wavefront and the pointing together, on ``dof_set``; the
+        Trim is projected with ``joint.project``. ``state_estimator`` is then unused.
+    pointing : `pandas.DataFrame`, optional
+        With ``joint``: indexed by ``visit_id``, ``dp_xel``, ``dp_el``, the pointing datum
+        [arcsec]. Visits not in it are dropped.
 
     Returns
     -------
@@ -494,6 +500,8 @@ def need_visits(sci, ccd, state_estimator, n_modes, dof_set, zk_noll, dofs, visi
         visit_ids = sci['visit_id'].to_numpy()
     z_dev = corner_deviation(ccd, np.unique(visit_ids), zk_noll=zk_noll)
     sci_i = sci.set_index('visit_id')
+    if joint is not None:
+        return _need_visits_joint(z_dev, sci_i, joint, pointing, dof_idx, dofs)
     pvis = recover_states(z_dev, sci_i, state_estimator, n_modes, dof_set)
     vids = pvis.index.to_numpy()
     dev50 = np.zeros((len(vids), 50))
@@ -510,8 +518,27 @@ def need_visits(sci, ccd, state_estimator, n_modes, dof_set, zk_noll, dofs, visi
     return pd.DataFrame(cols, index=pvis.index)
 
 
+def _need_visits_joint(z_dev, sci_i, joint, pointing, dof_idx, dofs):
+    """`need_visits` with a `rubinwork.joint_state.JointRecovery`."""
+    vids = [v for v in z_dev.index if v in sci_i.index and v in pointing.index]
+    tr = sci_i.loc[vids, [f'dof{k}' for k in dof_idx]].to_numpy(float)
+    good = np.isfinite(tr).all(axis=1)
+    vids, tr = list(np.asarray(vids)[good]), tr[good]
+    dev, resid = joint.recover(z_dev.loc[vids].to_numpy(float),
+                               pointing.loc[vids, ['dp_xel', 'dp_el']].to_numpy(float))
+    dev50, trim_p = np.zeros((len(vids), 50)), np.zeros((len(vids), 50))
+    dev50[:, dof_idx] = dev
+    trim_p[:, dof_idx] = joint.project(tr)
+    cols = {}
+    for name, x in (('dev', dev50), ('trim', trim_p), ('need', dev50 + trim_p)):
+        cols.update({f'{name}_dof{k}': x[:, k] for k in dofs})
+    cols['resid_rms_um'] = resid
+    return pd.DataFrame(cols, index=pd.Index(vids, name='visit_id'))
+
+
 def need_pairs(sci, ccd, state_estimator, n_modes, dof_set, max_dt_min, el_cuts, rot_cuts,
-               zk_noll, dofs, source_estimator=None, source_dof_set='standard_22'):
+               zk_noll, dofs, source_estimator=None, source_dof_set='standard_22', joint=None,
+               pointing=None):
     """Elevation and rotator pairs with the DOF needed beyond the LUT at both ends.
 
     need = R(Dev) + Π(Trim + ΔLUT): the corner-sensor deviation recovered into DOF plus the
@@ -543,6 +570,8 @@ def need_pairs(sci, ccd, state_estimator, n_modes, dof_set, max_dt_min, el_cuts,
         so the Trim on all of those DOF is projected into the kept ones (`project_dofs`).
     source_dof_set : `str`, optional
         DOF set of the Trim when ``source_estimator`` is given.
+    joint, pointing : optional
+        As in `need_visits`: the joint wavefront and pointing recovery.
 
     Returns
     -------
@@ -557,7 +586,8 @@ def need_pairs(sci, ccd, state_estimator, n_modes, dof_set, max_dt_min, el_cuts,
                          pr['visit_id_2']])
     per = need_visits(sci, ccd, state_estimator, n_modes, dof_set, zk_noll, dofs,
                       visit_ids=pv, source_estimator=source_estimator,
-                      source_dof_set=source_dof_set)[[f'need_dof{k}' for k in dofs]]
+                      source_dof_set=source_dof_set, joint=joint,
+                      pointing=pointing)[[f'need_dof{k}' for k in dofs]]
     both = pd.concat([pe, pr], ignore_index=True)
     both['in_both'] = both.duplicated(['visit_id_1', 'visit_id_2'], keep=False)
     both = both.drop_duplicates(['visit_id_1', 'visit_id_2'], keep='first').reset_index(
