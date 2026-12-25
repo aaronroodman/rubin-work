@@ -59,6 +59,14 @@ per-visit state x' beyond the LUT. Done the v24 way:
   deg +260 vs −585 µm across bands; v24 about +15 vs −150). The camera keeps v23's rotator
   shape, where v24 reverses it.
 
+- Camera fit fixed (2026-12-25, `58ce9245`, Log `06280cd6`): the cross-elevation pointing
+  depends on azimuth (a pointing-model error), which made elevation and rotator cells
+  inconsistent for Cam dx (mismatch at El 70 deg 269 µm; more polynomial terms did not
+  help; 10/10 + pointing had it too). Variant `v23post-cells-22_14pt-az` fits and subtracts
+  the azimuth terms (`joint_state.azimuth_terms`): mismatch 33 µm, as v24. Plots:
+  `20261225_lut_22_14_az/lut_22_14_az.pdf`. Still open: Cam dz (rotator pairs trade focus
+  between M2 dz and Cam dz, ±175 µm to RotAng ±70 deg) and the M2 rotator split.
+
 ## Next concrete action (pending Aaron's review of lut_22_14.pdf)
 
 1. Variant B: M2 with rotator terms (Aaron agreed to try it second).
