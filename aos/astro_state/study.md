@@ -8,6 +8,7 @@ uses:
   cwfs_covariance: d14s-T614@20261206
   cwfs_science: d14-sparse_ext20261219@20261223
   fitted_smatrix: sparse_with22@20261114, sparse_with22_astro@20261222b
+  ogk_covariance: d14s-T614@20261209
   rubintv_metadata: lsstcam@live
   value_added: v1@snapshots/20261223
   visit_dof: d14s-22_12@20261217, d14sx-22_12@20261223
@@ -25,6 +26,42 @@ Do measured image-position terms (ΔZ2, ΔZ3) added to the Zernike deviations co
 None yet.
 
 ## Log
+
+### 2026-12-25 — step 3c: corrected datum, 22/14 follows the Trim
+
+Rerun of `joint_state.py` (run `20261224_joint_state`, replaced; `plan_3c_equations.md`
+eqn 6): corrected datum Δp = Δp^RTV + Δp^coll − Δp^epoch (no Trim term), corner rows
+weighted by `ogk_covariance d14s-T614` cwfs d2 OCS, σ_B = 0.1 arcsec, schemes 22/12 and
+22/14 (`aos/joint_recovery_sim`). 28,068 visits, 27,404 with a plate solve (74 cut at
+5 nMAD). Unweighted 22/12 reproduces `visit_dof d14sx-22_12` to 4.7e-11 (µm, deg).
+
+- Δp now carries the Trim's pointing: epoch zero points B −18.6, −71.1 arcsec, C −3.0,
+  −79.5 arcsec (cross-el, el); scatter 16.5, 14.8 arcsec nMAD.
+
+| scheme | pointing residual nMAD [arcsec] | corner wavefront rms, median [µm] | χ²/(60 − n), OGK, median | pairs < 5 min: M2 dx, Cam dx change nMAD [µm] |
+|---|---|---|---|---|
+| 22/12 wf, unweighted | 25.0, 13.7 | 0.078 | 15.9 | 36, 192 |
+| 22/12 wf | 25.9, 13.5 | 0.100 | 14.9 | 37, 203 |
+| 22/12 wf+pt | 0.05, 0.03 | 0.146 | 18.9 | 13, 98 |
+| 22/14 wf+pt | 0.02, 0.01 | 0.106 | 16.1 | 207, 97 |
+
+- **22/14 wf+pt follows the Trim.** Its camera decenter tracks the camera Trim (dx: Pearson
+  r +0.86, Spearman rho +0.86; dy: +0.91, +0.89; n = 27,404), where the wavefront-only state
+  does not (dx r −0.09). The pointing says the camera moved as commanded.
+- **To keep the wavefront, it moves M2 the other way.** Its M2 dx falls with the camera dx
+  Trim: Huber slope −0.539 ± 0.004 µm/µm, r −0.62, rho −0.64; M2 dy −0.253, r −0.36. M2's own
+  Trim scatters only 103 µm (dx) nMAD, but the joint M2 dx scatters 844 µm.
+- So the fit explains a camera move the wavefront does not see by an uncommanded, opposite
+  M2 decenter. That is the only way the model can, because it has no Z^other: the camera
+  Trim chases corner wavefront that is not a camera decenter (step 3b, H2), and with
+  Z^other = 0 the camera's real move must be cancelled in the wavefront by the pair.
+- The wavefront cost is small (0.100 → 0.106 µm rms against weighted 22/12; χ²/dof 14.9 →
+  16.1), and χ²/dof ≈ 15-16 in every scheme. The visit-to-visit noise is near the
+  simulation (M2 dx pairs 207 µm against 167 predicted), so the χ² excess is a static or
+  slow wavefront residual, not noise.
+
+Next: the Trim ladders. A commanded camera dx step tells whether the joint fit's M2 moves
+too (model wrong) or not. Then decide how Z^other enters the fit.
 
 ### 2026-12-24 — step 3c: cut on d
 
