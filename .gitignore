@@ -122,3 +122,6 @@ Untitled*.ipynb
 # Generated HTML site (python -m rubinwork.studies site)
 /site/
 /dataroot/
+
+# Office lock files (~$deck.pptx), made while a document is open
+~$*
