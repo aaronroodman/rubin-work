@@ -10,6 +10,7 @@ uses:
   fitted_smatrix: sparse_with22@20261114, sparse_with22_astro@20261222b
   ogk_covariance: d14s-T614@20261209
   rubintv_metadata: lsstcam@live
+  smatrix_ladders: d14s@20261206
   value_added: v1@snapshots/20261223
   visit_dof: d14s-22_12@20261217, d14sx-22_12@20261223
 started: 2026-12-22
@@ -26,6 +27,42 @@ Do measured image-position terms (ΔZ2, ΔZ3) added to the Zernike deviations co
 None yet.
 
 ## Log
+
+### 2026-12-25 — step 3c test 3: S-matrix test blocks
+
+Test 3 of the step 3c plan (`test_blocks.py`, run `20261225_test_blocks`): the joint fit on
+the hexapod S-matrix test blocks of `smatrix_ladders d14s`. 19 blocks, 97 FAM triplets with
+an in-focus corner wavefront (`cwfs_z`, OCS) and a RubinTV plate solve of the in-focus leg;
+BLOCK-T378 20250513 seq 539-553 (`z11_sensitivity`, M2 dz and camera dz stepped together)
+left out. Everything centred on its block mean, so the intrinsic and the pointing zero point
+drop out. Schemes and weights as `joint_state.py` (OGK d2, σ_B = 0.1 arcsec).
+
+- **The pointing matrix holds on commanded steps.** Centred Δp on P·Trim: slope 1.002 ±
+  0.003 (cross-el), 1.010 ± 0.005 (el), residual 0.49, 0.56 arcsec nMAD; per stepped DOF
+  0.94-1.05 (camera rx lowest). RubinTV is independent of the Danish image shifts P came
+  from.
+- **A commanded camera move does not make the joint fit move M2.** Camera dx blocks:
+  22/14 wf+pt recovers camera dx 0.988 ± 0.011 µm/µm and M2 dx −0.03 ± 0.03 µm/µm; camera dy
+  1.006 ± 0.009 and M2 dy −0.002 ± 0.06. Today's 22/12 gives camera dx 0.84 and M2 dx
+  +0.13.
+- M2 tilts: 22/14 wf+pt 0.999 (rx), 1.004 (ry); 22/12 0.73, 0.70. Camera tilts 0.98-0.99 in
+  all schemes.
+- **M2 decenters come back short:** 22/14 wf+pt M2 dx 0.71 ± 0.06, M2 dy 0.83 ± 0.06, with
+  M2 ry +2.5e-6 deg/µm taking the rest of the dx step's pointing (both are in the decenter
+  pair); 22/14 without pointing 0.90, 0.89; 22/12 0.38, 0.40. The simulation recovers them
+  exactly, so the shortfall is in the data: the M2 dx blocks span 4 mm, and the corners'
+  M2 decenter response may differ from `sparse_with22` there.
+- M2 dz and camera dz: slopes 0.7-1.4 ± 0.5-1.0 in every scheme; the 37.5 µm steps are near
+  the noise.
+
+So the −0.54 µm/µm M2 dx against the camera dx Trim on science visits is not the model
+inventing an M2 move for a camera move: on a commanded camera step it does not. On science
+visits the camera Trim moves without the wavefront showing it (the loop is cancelling
+something). Two readings: a real M2 decenter (sag) that 22/12 corrects partly with the camera,
+which 22/14 now reports; or corner wavefront that is not hexapod motion (Z^other).
+
+Next: tell the two apart on science visits: does the joint M2 decenter follow elevation and
+rotator as a gravity sag would, and does it match the M2 LUT residual?
 
 ### 2026-12-25 — step 3c: corrected datum, 22/14 follows the Trim
 
