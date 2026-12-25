@@ -78,7 +78,11 @@ behind the `<topic>/output` symlinks; what is listed here is newer.
      files (step 6).
    - **Done 2026-12-25:** `guider/guider_centroid_check.ipynb` and
      `guider_star_detection_demo.ipynb` (kept as a walkthrough) into `guider/nightly_qa`.
-   - `wfs/notebooks/wfs_donut_selection_stages.ipynb`;
+   - **Done 2026-12-25:** `wfs/notebooks/wfs_donut_selection_stages.ipynb` into a new
+     study, `wfs/donut_selection_stages`, as v1 (paired pipeline); v2 reads the Danish
+     1.4 blitz products through `cwfs_science`. Left: the `wfs/README.md` row, which
+     waits for another session's uncommitted README edits; the old
+     `wfs/output/wfs_donut_*_20260327.*` files (step 6).
    - `optics/code/batoid_single_ray.py` and its PDF.
 5. **Code that names the old output trees:**
    - `thermal_focus/thermal_focus/code/run_thermal_focus.py` and
