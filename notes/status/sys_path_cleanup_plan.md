@@ -1,6 +1,8 @@
 # sys.path cleanup — todo for the reorg session
 
-Status: **not started** (written 2026-12-25). Repo-wide work; belongs to the reorg session.
+Status: **steps 1, 2 and 4 done 2026-12-25**; step 3 noted, not done; two cross-study
+reaches and nine dead shim tests wait for Aaron (Log). Repo-wide work; belongs to the reorg
+session.
 
 ## Why
 
@@ -72,3 +74,71 @@ on the repo's layout. The 2026-12-25 breakage is the example.
   satisfy the old marker.** That would be a directory whose only job is to be a marker,
   or two paths to one package. A symlink in git is also a file, and output-dir symlinks
   already cause trouble (`.gitignore`).
+
+## Log
+
+### 2026-12-25 — steps 1 and 2
+
+**Step 1** (`aed0e1f6`): `repo_root()` returns the path only; a test checks it leaves
+`sys.path` alone. Only one bare `repo_root()` call existed, not about 26: the test that
+expects the error. No code imports a top-level repo directory as a package, so nothing
+leaned on the side effect.
+
+**Step 2**: 183 insert lines in 164 files before, 145 in 135 after. Each was classified by
+evaluating the inserted directory and checking which of the file's imports resolve there.
+Removed, one commit per topic:
+
+| topic | commit | files | removed |
+|---|---|---|---|
+| optatmo | `09acb5e0` | 1 | inserted `optatmo/` (its comment said repo root); imports only `rubinwork` |
+| olr | `068ddcca` | 1 | repo-root insert in a notebook |
+| psf | `a6f5a3ac` | 1 | repo-root insert in a notebook |
+| wfs | `edea696d` | 2 | repo-root inserts in two notebooks |
+| blocks | `17c27af3` | 1 | two repo-root inserts and a dead `aos/code` insert (t539 notebook) |
+| smatrix | `e8c024e1` | 5 | three vmode notebooks (repo root, `smatrix/code`, `aos/code`, the `code/*/` loop; none imported from); two regularized_inversion scripts (own dir, no sibling import) |
+| guider | `5b3a742a` | 3 | two nightly_qa scripts (own dir, no sibling import); a repo-root insert in roi_quality |
+| nightlyiq | `36f3eee9` | 2 | repo-root inserts in two notebooks |
+| thermal_focus | `fd4ce604` | 3 | own dir, no sibling import |
+| rubinwork | `7a815e95` | 5 | two value_added builders (own dir unused; `parents[3]` = `rubinwork/`); the notebook template's insert; the idiom in two docstrings |
+| aos | `6e50644e` | 6 | own dir, no sibling import |
+
+`import sys` (and `pathlib`/`Path`) went with an insert when nothing else used it. Each
+changed script loads from `/tmp`, each changed notebook's imports run, and
+`pytest rubinwork` passes after each group (628 passed, 15 skipped).
+
+**Kept** (the form root `CLAUDE.md` allows, or not a repo path):
+
+- 92 aos and 21 other inserts that add the file's own study `code/` and import a sibling
+  from it.
+- `guider/guider_atmo_sim/code/guider_atmo_night.py`: loads siblings by path, and those
+  import each other by name.
+- `aos/unpaired_intra_vs_extra`: the notebook and `_build_nb.py` add the study directory,
+  because `thermal_selection.py` sits there rather than in `code/` (a layout fix).
+- `aos/giant_donut_pupil/notebooks/hand_label_giant_donuts_v2.ipynb`: the repo-root insert
+  is deliberate; its comment says the kernel may lack the rubinwork install.
+- Directories outside the repo: the psfws package dir (`fetch_cp_weather.py`), the blitz
+  checkout (`rubinwork/giant_donuts/fit_giant_donut.py`), the exported ts_ofc
+  (`aos/aos_byvisit/code/byvisit.py`), rubin-optical-model (`obscuration_v402.py`).
+- Four value_added builders and tests reaching sibling builders (`build_optical_state`,
+  `build_efd_db`). Inside a package these could be package imports; left while the
+  iq-plots session owns value_added.
+
+**For Aaron, not fixed:**
+
+- Cross-study or cross-topic reaches:
+  - `aos/dlut_fit_method/code/score.py` and `evaluate.py` import `make_figures` from
+    `notes/20261213-aos-lut-deck/`.
+  - `rubinwork/products/bounce_tables/tests/test_bounce_tables.py` imports study code:
+    `aos/bounce/code/bounce_lib.py` (line 280) and `aos/cwfs_lut/code/bounce_compare.py`
+    (lines 522, 534).
+- Nine dead shim tests, skipped since the shims went on 2026-10-24:
+  `test_coadds.py` 1, `test_miw.py` 2, `test_guider_moments.py` 4,
+  `test_value_added.py` 2.
+- A stale docstring: `rubinwork/products/value_added/builders/m1m3_thermal_r2.py` says
+  `from value_added.code.m1m3_thermal_r2 import ...`.
+
+**Step 3**, noted: 12 files build a path into an `output/` directly from `repo_root()`
+(e.g. `aos/intra_extra` notebooks, `smatrix/tilt_rows`, `aos/astro_state`), plus
+`smatrix/vmode/notebooks/ofc_conversion_constants.ipynb`'s `_TOPIC / 'output'`.
+
+**Step 5**: no change to root `CLAUDE.md`; its rules already match.
