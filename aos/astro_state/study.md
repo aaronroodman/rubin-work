@@ -13,7 +13,7 @@ uses:
   smatrix_ladders: d14s@20261206
   value_added: v1@snapshots/20261223
   visit_dof: d14s-22_12@20261217, d14sx-22_12@20261223
-  visit_pairs_lut: v23post-cells-22_14pt@20261225, v23post-cells-extrap140@20261217
+  visit_pairs_lut: v23post-cells-22_14pt-az@20261225, v23post-cells-22_14pt@20261225, v23post-cells-extrap140@20261217
 started: 2026-12-22
 ---
 
@@ -28,6 +28,29 @@ Do measured image-position terms (ΔZ2, ΔZ3) added to the Zernike deviations co
 None yet.
 
 ## Log
+
+### 2026-12-25 — step 3d: azimuth pointing terms and the camera ΔLUT fit
+
+Aaron flagged that on the page "ΔLUT Fit: Camera Hexapod DOF vs. Elevation, 0 at (70, 0)" of `lut_22_14.pdf`, the 22/14 + pointing fits for Cam dz and Cam dx miss the points. Diagnosis, then a fix for Cam dx; commit `58ce9245`, run `20261225_lut_22_14_az` (`lut_22_14_az.pdf`).
+
+- **How the page works.** Each band's points are its elevation-pair cells chained from 70 deg, plus an offset at 70 deg from the El 65–75 deg rotator-pair cells chained from RotAng 0. The lines are the ΔLUT fit. The page tests whether the fit agrees with the rotator cells at El 70.
+- **Cam dz.** The 22/14 rotator pairs, now recovered on all 22 DOF, trade focus between the hexapods with an even rotator dependence. From RotAng 0 to ±70 deg: M2 dz −179 ± 3 µm, Cam dz +174 ± 2 µm, sum −5.6 ± 0.5 µm (Huber, 48,440 rotator pairs). v24's Camera 5/5 rotator pairs hold M2 fixed: 0, −0.4 µm. The Cam dz model (elevation terms plus a linear rotator term) cannot follow it. Not fixed here.
+- **Cam dx: an elevation-rotator inconsistency.** Fitted to the rotator cells alone, the polynomial matches them at El 70 deg (−514 against −542 µm at RotAng −66.6 deg). With the elevation cells included it does not (stored −228, no floors −46). More terms do not help: with 23 to 62 terms (i ≤ 6, j ≤ 8) the mismatch stays at 250–269 µm. v24 gives 33–50 µm with any term set.
+- **Cause: the cross-elevation pointing.** In-memory rebuilds give the rms mismatch at El 70 for Cam dx (Cam dy):
+  - 22/12 wavefront only 87 (63) µm; 22/14 wavefront only 117 (135); 10/10 wavefront only 140 (143);
+  - 22/12 + pointing 325 (35); 22/14 + pointing 319 (38); 10/10 + pointing 314 (35).
+
+  ΔXEl in the pairs depends on Δ of the azimuth harmonics, e.g. cos A −4.9 ± 0.1 arcsec in elevation pairs and −6.5 ± 0.1 arcsec in rotator pairs. The LUT cannot make an azimuth dependence, so this is a pointing-model error, which the joint fit turns into the decenter pair at about 48 µm per arcsec.
+- **Fix.** `rubinwork.joint_state.azimuth_terms`: per visit and axis, a Huber fit of Δp on sin A, cos A, sin 2A, cos 2A, alone and times sin E. Nuisance terms, kept: nightly constants and the LUT's El^i RotAng^j polynomial (i ≤ 3, j ≤ 5). The azimuth part is subtracted. New variant `visit_pairs_lut v23post-cells-22_14pt-az@20261225` (current).
+- **Result.**
+  - The Cam dx mismatch at El 70 falls from 269 to 33 µm, as in v24. Rotator chi2 per cell falls from 5.55 to 3.62, and the rotator floor from 4.15 to 2.81 µm/deg.
+  - The camera fits on the abs page follow the points for dx, dy, rx and ry ([figure](figures/lut_22_14_az_cells_cam_el_abs.png)). Cam dz is still off (the focus split above).
+  - The M2 rotator split on deck slide 36 is unchanged (M2 dx at El 40 deg about +320 and −600 µm across bands), so it does not come from azimuth pointing.
+
+Next:
+- Cam dz: tie M2 dz and Cam dz in the rotator pairs, or recover them in Camera 5/5 + pointing;
+- M2: variant B with rotator terms;
+- the M2 rotator split itself.
 
 ### 2026-12-25 — step 3d: 22/14 + pointing ΔLUT against v24
 
