@@ -13,6 +13,7 @@ uses:
   smatrix_ladders: d14s@20261206
   value_added: v1@snapshots/20261223
   visit_dof: d14s-22_12@20261217, d14sx-22_12@20261223
+  visit_pairs_lut: v23post-cells-22_14pt@20261225, v23post-cells-extrap140@20261217
 started: 2026-12-22
 ---
 
@@ -27,6 +28,20 @@ Do measured image-position terms (ΔZ2, ΔZ3) added to the Zernike deviations co
 None yet.
 
 ## Log
+
+### 2026-12-25 — step 3d: 22/14 + pointing ΔLUT against v24
+
+Hexapod ΔLUT rebuilt from visit pairs recovered in 22/14 with pointing, and the LUT deck's ΔLUT/LUT figures redrawn for it beside LUT v24 (Aaron: the physical test belongs on the revised LUT, not on the per-visit state beyond the LUT). Commit `2d23ee21`; run `20261225_lut_22_14` (`lut_22_14.pdf`).
+
+- **Code.** The joint estimator is now the library `rubinwork.joint_state`: estimator, pointing datum, epoch cut, and `JointRecovery` with its projection Π of the Trim. `joint_state.py` uses it, giving the same matrices to 0.0. `visit_pairs.need_visits` takes `joint=`, and the `visit_pairs_lut` builder takes a `pointing:` block. The deck's `make_figures.py` reads `LUT_DECK_VPL_VARIANT` and `LUT_DECK_OUT`; its defaults are unchanged.
+- **Product.** `visit_pairs_lut v23post-cells-22_14pt@20261225` (current). Built from v24's cells, fill, terms and v23 base, with M2 in elevation terms only. Elevation and rotator pairs are both recovered in 22/14 + pointing (σ_B = 0.1 arcsec, OGK d14s-T614 covariance). The range is 20260420–20261219, in pointing epochs A2, B and C; 20260521–31, when the collimation offset had the wrong sign, falls outside them. Inputs: 36,863 visits with a usable pointing datum, 94,330 elevation pairs and 48,440 rotator pairs. Build wall clock 38 s.
+- **M2 (deck slide 36, `fig_cells_m2_el`).** The rotator bands split by rotator sign, more than in v24. Read from the figures: the M2 dx cell chain at El 40 deg is +260 µm for RotAng −80 to −60 deg and −585 µm for 40 to 60 deg, against about +15 and −150 µm in v24. M2 ry splits the same way (+4.5e-3 vs −0.6e-3 deg). M2 dy and rx split too, where v24 had little. The elevation-only M2 LUT moves the cross-plane DOF more than v24 does. From El 70 to 30 deg: M2 dx −180 µm vs −80 µm, and M2 ry +2.1e-3 deg vs +0.9e-3 deg. M2 dy and rx stay within about 100 µm and 1.5e-3 deg of v23 in both. So 22/14 + pointing does not make the M2 correction more physical: the rotator dependence that slide 36 attributes to 22/12 grows.
+- **Camera (`fig_lut_v24`, rotator cut at El 70 deg).** v24 reverses v23's Cam dx rotator term. 22/14 + pointing keeps v23's shape (Cam dx about −1150 µm at RotAng −90 deg, −3400 µm at +90). This is the same wavefront-versus-pointing disagreement as the frozen-Trim pairs (entry "step 3c: sag check finds a camera-fixed rotator term").
+- **Caveat.** In elevation pairs the error of the TPOINT model in force changes between the two visits. So the El dependence of the M2-against-camera decenter pair partly carries TPOINT terms.
+
+Next:
+- variant B: M2 with rotator terms (Aaron's option B);
+- decide between the wavefront and the pointing reading of the camera rotator term before using either LUT.
 
 ### 2026-12-25 — step 3c: sag check finds a camera-fixed rotator term
 
