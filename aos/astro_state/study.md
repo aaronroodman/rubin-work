@@ -28,6 +28,25 @@ None yet.
 
 ## Log
 
+### 2026-12-25 — step 3c: sag check finds a camera-fixed rotator term
+
+Gravity-sag check of the joint states (`sag_check.py`, run `20261225_sag_check`) and a follow-up on what it found (`rotator_term.py`, run `20261225_rotator_term`); commit `0214a24b`. Science visits of B and C, n = 27,404; Huber fits of x' = −dev on cos El, the rotator harmonics and one constant per epoch. (The previous entry's run is `20261225_joint_state`; the name is corrected there.)
+
+**The 22/14 + pointing state does not look like physical sag.** M2 follows the rotator: the 1st rotator harmonic holds 0.70–0.80 of the power (variance) of M2 dx, dy and ry. The El trend lands in the cross-elevation plane: M2 dx +407 ± 11 µm and M2 ry −0.0039 deg from El 80 to 30 deg, against M2 dy +90 µm. M2 against camera is anti-correlated (dx Pearson r −0.79, Spearman rho −0.80, n = 27,404), which is the decenter pair v13/v14 at work, not a shared sag.
+
+**Cause: a camera-fixed term that turns with the rotator, on which wavefront and pointing disagree.**
+- It depends on the rotator, not on sky position. In each of 8 azimuth octants the Δp XEl slope is −0.26 to −0.35 arcsec per deg of rotator, and the wavefront-only camera dx slope is −11 to −13 µm per deg.
+- The rotating part of Δp is the collimation offset. Δp^coll XEl = −19.1 sin r arcsec, against +1.5 sin r for RubinTV. Δp^coll equals Q·Trim: Huber slope 1.002 (XEl) and 1.003 (El), dimensionless, Pearson r = 1.000. So the summit Trim turns with the rotator, camera dx +1016 sin r µm. The loop is chasing a camera-fixed wavefront pattern with the camera hexapod.
+- The wavefront-only x' (22/12 unweighted) turns the opposite way: camera dx −765 sin r µm. Its predicted pointing Q·x' is XEl +19.3 sin r arcsec, against the datum's −17.5.
+- Frozen-Trim pairs settle which side is physical: 402 consecutive pairs, < 5 min apart, |ΔEl| < 5 deg, median |Δr| 20.4 deg, every Trim DOF unchanged within 1 µm or 1e-3 deg. The wavefront sees a turning camera decenter of about 1.3 mm: Δx' camera dx −1439 ± 20 sin r µm, dy +1131 ± 33 cos r µm. As a rigid camera move this would turn the pointing by XEl +31.4 sin r and El +26.9 cos r arcsec. RubinTV turns by −4.7 ± 0.3 sin r and −12.5 ± 0.5 cos r arcsec. So the pointing rules out a rigid camera decenter. The wavefront sees a camera-fixed pattern, missing from the MIW, that the model reads as camera hexapod motion.
+- Likely origin: a camera-internal (CCS-fixed) misalignment inside the controllable subspace, for example L1-L2 on their mount. The MIW build projects out the kept v-modes, so such a pattern cannot live in the MIW. It then appears in OCS as a hexapod state turning with the rotator, with a pointing signature different from Q.
+
+**Elevation terms, 22/12 unweighted** (relative to the LUT, El 80 → 30 deg): M2 dy −66 ± 2 µm, M2 dx +42 ± 2 µm; camera dy −494 ± 13 µm, camera dx +228 ± 10 µm; M2 rx −0.0009 deg, camera rx −0.0010 deg. Both are larger in the gravity plane (dy, rx), as expected. Their M2-camera correlation (dy r +0.93) is built into the 22/12 v-modes and is no evidence of shared sag.
+
+Next:
+- add a camera-fixed term to the joint fit: a per-epoch CCS-fixed wavefront constant, plus a CCS-fixed pointing offset rotated by r. Then redo the sag check.
+- identify the pattern: the CCS-fixed double-Zernike content of the frozen-pair Δx', against Batoid L1/L2/L3 and detector perturbations.
+
 ### 2026-12-25 — step 3c test 3: S-matrix test blocks
 
 Test 3 of the step 3c plan (`test_blocks.py`, run `20261225_test_blocks`): the joint fit on
@@ -66,7 +85,7 @@ rotator as a gravity sag would, and does it match the M2 LUT residual?
 
 ### 2026-12-25 — step 3c: corrected datum, 22/14 follows the Trim
 
-Rerun of `joint_state.py` (run `20261224_joint_state`, replaced; `plan_3c_equations.md`
+Rerun of `joint_state.py` (run `20261225_joint_state`; `plan_3c_equations.md`
 eqn 6): corrected datum Δp = Δp^RTV + Δp^coll − Δp^epoch (no Trim term), corner rows
 weighted by `ogk_covariance d14s-T614` cwfs d2 OCS, σ_B = 0.1 arcsec, schemes 22/12 and
 22/14 (`aos/joint_recovery_sim`). 28,068 visits, 27,404 with a plate solve (74 cut at
