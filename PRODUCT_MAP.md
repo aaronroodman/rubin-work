@@ -484,9 +484,12 @@ Declared by studies (`uses:`): [aos/astro_state](aos/astro_state/study.md) spars
 
 ### full_smatrix
 
+Declared by studies (`uses:`): [smatrix/full_modes](smatrix/full_modes/study.md) bend_full@20261225; [smatrix/full_modes](smatrix/full_modes/study.md) bend_zemax@20261225; [smatrix/normalization](smatrix/normalization/study.md) bend_full@20261225; [smatrix/normalization](smatrix/normalization/study.md) bend_zemax@20261225.
+
 | reader | kind | files (scanned) | literal variants |
 |---|---|---|---|
-| [smatrix/full_modes](smatrix/full_modes/study.md) | study | 4: `smatrix/full_modes/code/full_mode_analysis.py`, `smatrix/full_modes/code/plot_full_rf.py`, `smatrix/full_modes/code/plot_full_sensitivity.py`, `smatrix/full_modes/code/plot_full_svd.py` |  |
+| [aos/miw_origin](aos/miw_origin/study.md) | study | 3: `aos/miw_origin/code/camera_gravity.py`, `aos/miw_origin/code/pupil_zernike_study.py`, `aos/miw_origin/code/thermal_sensitivity.py` |  |
+| [smatrix/full_modes](smatrix/full_modes/study.md) | study | 6: `smatrix/full_modes/code/full_mode_analysis.py`, `smatrix/full_modes/code/mode_gallery_full.py`, `smatrix/full_modes/code/plot_b52.py`, `smatrix/full_modes/code/plot_full_rf.py`, `smatrix/full_modes/code/plot_full_sensitivity.py`, `smatrix/full_modes/code/plot_full_svd.py` |  |
 | [smatrix/normalization](smatrix/normalization/study.md) | study | 3: `smatrix/normalization/code/full_normalization.py`, `smatrix/normalization/code/make_normalization.py`, `smatrix/normalization/code/validate_normalization.py` |  |
 
 ### giant_donuts
@@ -727,7 +730,7 @@ Declared by studies (`uses:`): [aos/astro_state](aos/astro_state/study.md) d14s-
 
 Built into (manifest): `lut_astrometry`.
 
-Declared by studies (`uses:`): [aos/astro_state](aos/astro_state/study.md) v23post-cells-22_14pt@20261225; [aos/astro_state](aos/astro_state/study.md) v23post-cells-extrap140@20261217; [aos/dlut_direct](aos/dlut_direct/study.md) v23post-cells-extrap140@20261217; [aos/dlut_direct](aos/dlut_direct/study.md) v23post-cells-extrap@20261217; [aos/dlut_direct](aos/dlut_direct/study.md) v23post-cells@20261216; [aos/dlut_fit_method](aos/dlut_fit_method/study.md) v23post-2step@20261216; [aos/dlut_fit_method](aos/dlut_fit_method/study.md) v23post-cells-extrap140@20261217; [aos/dlut_fit_method](aos/dlut_fit_method/study.md) v23post-cells-extrap@20261217; [aos/dlut_fit_method](aos/dlut_fit_method/study.md) v23post-cells-m2cam@20261216; [aos/dlut_fit_method](aos/dlut_fit_method/study.md) v23post-cells5_5-extrap140@20261217; [aos/dlut_fit_method](aos/dlut_fit_method/study.md) v23post-cells@20261216; [aos/dlut_fit_method](aos/dlut_fit_method/study.md) v23post-el10_10-rot5_5@20261216; [aos/dlut_fit_method](aos/dlut_fit_method/study.md) v23post-el10_8-rot5_5@20261216; [aos/dlut_fit_method](aos/dlut_fit_method/study.md) v23post-el22_12-rot5_5@20261216; [aos/dlut_fit_method](aos/dlut_fit_method/study.md) v23post-wf10_8@20261216; [aos/slew_iq](aos/slew_iq/study.md) v23post-cells-extrap140@20261217; [aos/slew_iq](aos/slew_iq/study.md) v23post-wf10_8@20261216; [astrometry/lut_v24_astrometry](astrometry/lut_v24_astrometry/study.md) v23post-cells-extrap140@20261217.
+Declared by studies (`uses:`): [aos/astro_state](aos/astro_state/study.md) v23post-cells-22_14pt-az@20261225; [aos/astro_state](aos/astro_state/study.md) v23post-cells-22_14pt@20261225; [aos/astro_state](aos/astro_state/study.md) v23post-cells-extrap140@20261217; [aos/dlut_direct](aos/dlut_direct/study.md) v23post-cells-extrap140@20261217; [aos/dlut_direct](aos/dlut_direct/study.md) v23post-cells-extrap@20261217; [aos/dlut_direct](aos/dlut_direct/study.md) v23post-cells@20261216; [aos/dlut_fit_method](aos/dlut_fit_method/study.md) v23post-2step@20261216; [aos/dlut_fit_method](aos/dlut_fit_method/study.md) v23post-cells-extrap140@20261217; [aos/dlut_fit_method](aos/dlut_fit_method/study.md) v23post-cells-extrap@20261217; [aos/dlut_fit_method](aos/dlut_fit_method/study.md) v23post-cells-m2cam@20261216; [aos/dlut_fit_method](aos/dlut_fit_method/study.md) v23post-cells5_5-extrap140@20261217; [aos/dlut_fit_method](aos/dlut_fit_method/study.md) v23post-cells@20261216; [aos/dlut_fit_method](aos/dlut_fit_method/study.md) v23post-el10_10-rot5_5@20261216; [aos/dlut_fit_method](aos/dlut_fit_method/study.md) v23post-el10_8-rot5_5@20261216; [aos/dlut_fit_method](aos/dlut_fit_method/study.md) v23post-el22_12-rot5_5@20261216; [aos/dlut_fit_method](aos/dlut_fit_method/study.md) v23post-wf10_8@20261216; [aos/slew_iq](aos/slew_iq/study.md) v23post-cells-extrap140@20261217; [aos/slew_iq](aos/slew_iq/study.md) v23post-wf10_8@20261216; [astrometry/lut_v24_astrometry](astrometry/lut_v24_astrometry/study.md) v23post-cells-extrap140@20261217.
 
 | reader | kind | files (scanned) | literal variants |
 |---|---|---|---|
@@ -783,7 +786,7 @@ A study listed here reads at least one product. **undeclared** marks a product i
 | [aos/mirror_edge_rolloff](aos/mirror_edge_rolloff/study.md) | active |  | giant_donuts | giant_donuts |
 | [aos/miw_compare_rbr](aos/miw_compare_rbr/study.md) | active | miw | miw |  |
 | [aos/miw_hull](aos/miw_hull/study.md) | answered | fam_tables, miw | miw |  |
-| [aos/miw_origin](aos/miw_origin/study.md) | parked |  | coadds, fam_tables, miw | coadds, fam_tables, miw |
+| [aos/miw_origin](aos/miw_origin/study.md) | parked |  | coadds, fam_tables, full_smatrix, miw | coadds, fam_tables, full_smatrix, miw |
 | [aos/miw_smatrix_consistency](aos/miw_smatrix_consistency/study.md) | answered | fam_tables, fitted_smatrix, miw | miw |  |
 | [aos/miw_version_comparisons](aos/miw_version_comparisons/study.md) | done |  | miw | miw |
 | [aos/ogk_covariance](aos/ogk_covariance/study.md) | active | cwfs_covariance, fam_covariance, ogk_covariance | cwfs_covariance, fam_covariance, fam_tables, ogk_covariance | fam_tables |
@@ -816,9 +819,9 @@ A study listed here reads at least one product. **undeclared** marks a product i
 | [optatmo/psf_vs_cwfs](optatmo/psf_vs_cwfs/study.md) | parked |  | fam_tables, miw, optatmo_fits, psf_star_moments, wfs_corner_compare | fam_tables, miw, optatmo_fits, psf_star_moments, wfs_corner_compare |
 | [optatmo/science_fit](optatmo/science_fit/study.md) | active | cwfs_science | cwfs_science, optatmo_fits, psf_star_moments | optatmo_fits, psf_star_moments |
 | [psf/wavefront_to_psf](psf/wavefront_to_psf/study.md) | dropped |  | fam_tables | fam_tables |
-| [smatrix/full_modes](smatrix/full_modes/study.md) | done |  | full_smatrix | full_smatrix |
+| [smatrix/full_modes](smatrix/full_modes/study.md) | done | full_smatrix | full_smatrix |  |
 | [smatrix/ladder_slopes](smatrix/ladder_slopes/study.md) | active | fitted_smatrix, ogk_covariance, smatrix_ladders | fitted_smatrix, ogk_covariance, smatrix_ladders |  |
-| [smatrix/normalization](smatrix/normalization/study.md) | done |  | full_smatrix | full_smatrix |
+| [smatrix/normalization](smatrix/normalization/study.md) | done | full_smatrix | full_smatrix |  |
 | [smatrix/regularized_inversion](smatrix/regularized_inversion/study.md) | active | bounce_tables | bounce_tables |  |
 | [smatrix/tilt_rows](smatrix/tilt_rows/study.md) | answered | fitted_smatrix, lut_astrometry | fitted_smatrix, lut_astrometry |  |
 | [thermal_focus/thermal_focus](thermal_focus/thermal_focus/study.md) | active | value_added | value_added |  |

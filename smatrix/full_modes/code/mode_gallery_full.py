@@ -6,11 +6,10 @@ natural raw order (B_n = raw n-1 = DOF index).  Each panel is the mirror figure
 for a unit (1 um) mode coefficient, reconstructed as Zernike(mode.zk) +
 grid_residual on the true footprint (M1M3 = M1 outer annulus + M3 inner).
 
-Output: ../output/mode_gallery_full.pdf
+Input: a full_smatrix mode directory (--variant, bend_zemax by default). Output:
+mode_gallery_full.pdf in a mode_gallery_full run.
 """
-import os
 import argparse
-from pathlib import Path
 
 import numpy as np
 import galsim
@@ -20,14 +19,8 @@ from matplotlib.backends.backend_pdf import PdfPages
 
 from batoid_rubin.builder import load_bend
 
-# batoid_rubin data. $BATOID_RUBIN_DATA_DIR is exported by the stack setup on the RSP and
-# the sdfiana nodes; the fallback is the /sdf/group form, which resolves identically there
-# and on slaciana batch nodes. fea_legacy/ and bend/ come from Zenodo (DOIs 8384326 and
-# 8384775); bend_full/ and bend_zemax/ are locally generated and are NOT on S3DF -- see
-# ../docs/status/laptop_only_data.md.
-_BRD = os.environ.get("BATOID_RUBIN_DATA_DIR",
-                      "/sdf/group/rubin/u/roodman/LSST/packages/batoid_rubin_data")
-DATA = _BRD
+from rubinwork.common import study_run
+from rubinwork.products.full_smatrix import reader as full_smatrix
 
 
 def mode_surface(bm, i, X, Y):
@@ -82,17 +75,12 @@ def build_mirror(pdf, mirror, nmode, bend_dir):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--data-dir", default=DATA)
-    p.add_argument("--bend-dir", default="bend_zemax")
+    p.add_argument("--variant", default="bend_zemax", choices=full_smatrix.variants())
     args = p.parse_args()
-    import os
-    os.environ.setdefault("BATOID_RUBIN_DATA_DIR", args.data_dir)
-    bd = str(Path(args.data_dir) / args.bend_dir)
-    import yaml
-    cfg = yaml.safe_load(open(f"{bd}/bend.yaml"))
-    n1 = len(cfg["use_m1m3_modes"]); n2 = len(cfg["use_m2_modes"])
+    bd = full_smatrix.bend_dir(args.variant)
+    n1, n2 = full_smatrix.mode_counts(bd)
 
-    out = Path(__file__).resolve().parents[2] / "output" / "mode_gallery_full.pdf"
+    out = study_run("smatrix/full_modes", "mode_gallery_full").path / "mode_gallery_full.pdf"
     with PdfPages(out) as pdf:
         build_mirror(pdf, "M1M3", n1, bd)
         build_mirror(pdf, "M2", n2, bd)

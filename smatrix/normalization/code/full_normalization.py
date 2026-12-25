@@ -10,29 +10,23 @@ ZEMAX sensitivity with IM-basis force).
   r_i = (force_range/20)/max|force-per-um| ; rb_stroke         [DOF-unit]
   w_i = sqrt(r_i/f_i)                                          (v13 geometric)
 
-Outputs ../output/:
+Inputs: the full_smatrix product's bend_zemax matrix and forces.
+Outputs, in a full_normalization run:
   normalization_full.npz              (f, r, w, labels)
   fullmode_normalization.png          (f, r, w vs mode number)
 """
 import os
 import numpy as np
-from pathlib import Path
 from astropy.io import fits
 import matplotlib.pyplot as plt
 
+from rubinwork.common import study_run
+from rubinwork.products.full_smatrix import reader as full_smatrix
 from rubinwork.smatrix import normalization_weights as NW
 
 N_RIGID = 10
 N_M1M3 = 153
 N_M2 = 69
-# batoid_rubin data. $BATOID_RUBIN_DATA_DIR is exported by the stack setup on the RSP and
-# the sdfiana nodes; the fallback is the /sdf/group form, which resolves identically there
-# and on slaciana batch nodes. fea_legacy/ and bend/ come from Zenodo (DOIs 8384326 and
-# 8384775); bend_full/ and bend_zemax/ are locally generated and are NOT on S3DF -- see
-# ../docs/status/laptop_only_data.md.
-_BRD = os.environ.get("BATOID_RUBIN_DATA_DIR",
-                      "/sdf/group/rubin/u/roodman/LSST/packages/batoid_rubin_data")
-DATA = os.path.join(_BRD, "bend_zemax")
 # OFC configuration. $TS_CONFIG_MTTCS_DIR is exported by the stack setup; fallback is
 # the cross-environment /sdf/group form.
 _MTTCS = os.environ.get("TS_CONFIG_MTTCS_DIR",
@@ -42,8 +36,9 @@ V13 = os.path.join(_MTTCS, "MTAOS/v13/ofc/normalization_weights",
 
 
 def main():
-    outdir = Path(__file__).resolve().parents[2] / "output"
-    sens = np.load(outdir / "smatrix_dz_31_29_232_r_bend_zemax.npy")   # (31,29,232)
+    outdir = study_run("smatrix/normalization", "full_normalization").path
+    DATA = full_smatrix.bend_dir("bend_zemax")
+    sens = full_smatrix.load_smatrix("bend_zemax")                      # (31,29,232)
     assert sens.shape[2] == N_RIGID + N_M1M3 + N_M2
 
     # f: field-averaged FWHM, Noll 4-22

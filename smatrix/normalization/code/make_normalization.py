@@ -11,83 +11,50 @@ Force sources (r = (force_range/20)/max|force-per-N-um|):
           with the ZEMAX/OFC-basis modes (bend_zemax) that reproduce the OFC
           *sensitivity* exactly.
 
-Combinations produced (all saved to ../output/normalization_all.npz):
+Combinations produced (saved to normalization_all.npz in a make_normalization run):
   50dof_im     : OFC 50-DOF sensitivity + IM force (first-20)   -> reproduces v13
   50dof_zemax  : OFC 50-DOF sensitivity + ZEMAX force (bend.yaml modes)
   full_im      : bend_full (238 DOF, IM basis) + IM force (raw order)
   full_zemax   : bend_zemax (232 DOF, ZEMAX basis) + ZEMAX force (raw order)
 
+The matrices and the ZEMAX forces come from the full_smatrix product; the OFC 50-DOF
+sensitivity is the bend_zemax build's 50 OFC columns.
+
 f is field-averaged quadrature FWHM over Noll Z4-Z22 (the v13 convention).
 """
-import os
 import numpy as np
 import yaml
-from pathlib import Path
-from astropy.io import fits
 
+from rubinwork.common import study_run
+from rubinwork.products.full_smatrix import reader as full_smatrix
 from rubinwork.smatrix import normalization_weights as NW
 
-LBF2N = 4.4482216
-OUT = Path(__file__).resolve().parents[2] / "output"
-# batoid_rubin data. $BATOID_RUBIN_DATA_DIR is exported by the stack setup on the RSP and
-# the sdfiana nodes; the fallback is the /sdf/group form, which resolves identically there
-# and on slaciana batch nodes. fea_legacy/ and bend/ come from Zenodo (DOIs 8384326 and
-# 8384775); bend_full/ and bend_zemax/ are locally generated and are NOT on S3DF -- see
-# ../docs/status/laptop_only_data.md.
-_BRD = os.environ.get("BATOID_RUBIN_DATA_DIR",
-                      "/sdf/group/rubin/u/roodman/LSST/packages/batoid_rubin_data")
-DATA = _BRD
-# OFC configuration. $TS_CONFIG_MTTCS_DIR is exported by the stack setup; fallback is the
-# cross-environment /sdf/group form.
-_MTTCS = os.environ.get("TS_CONFIG_MTTCS_DIR",
-                        "/sdf/group/rubin/u/roodman/LSST/packages/ts_config_mttcs")
-V13 = os.path.join(_MTTCS, "MTAOS/v13/ofc")
+V13 = NW.v13_ofc_dir()
 
 # bend.yaml AOS mode selections (raw indices), per basis
 AOS_M1M3_IM = list(range(20))                    # IM first-20 == bend.yaml modes
 AOS_M2_IM = list(range(20))
-AOS_M1M3_ZEMAX = list(range(19)) + [26]          # ZEMAX bend.yaml
-AOS_M2_ZEMAX = list(range(17)) + [25, 26, 27]
-
-
-def load_force(source):
-    """Return (F_m1m3, F_m2) force-per-um matrices in Newtons, columns = raw modes.
-    F shape (n_act, n_mode) so max over axis 0 gives per-mode peak force."""
-    if source == "im":
-        F1 = np.array(yaml.safe_load(open(f"{V13}/M1M3/M1M3_1um_156_force.yaml")))[:, 3:]   # (156,156) N
-        F2 = np.array(yaml.safe_load(open(f"{V13}/M2/M2_1um_72_force.yaml")))[:, 3:]         # (72,72) N
-        return np.abs(F1), np.abs(F2)            # (act, mode) already
-    elif source == "zemax":
-        F1 = fits.getdata(f"{DATA}/bend_zemax/M1M3_bend_forces.fits.gz").T                   # (mode,act)->(act,mode)
-        F2 = fits.getdata(f"{DATA}/bend_zemax/M2_bend_forces.fits.gz").T * LBF2N             # lbf -> N
-        return np.abs(F1), np.abs(F2)
-    raise ValueError(source)
-
-
-def compute(sens, F1, F2, sel1, sel2):
-    f = NW.compute_f_quadrature(sens, rings=5, spokes=6, znmin=4, znmax=22)
-    with np.errstate(divide="ignore"):
-        r = NW.compute_range_weights(F1, F2, sel1, sel2)   # rb_stroke + bending
-    # null-space modes (zero actuator force -> infinite range) are not physically
-    # controllable; mark them NaN so they don't pollute the weights.
-    r[~np.isfinite(r)] = np.nan
-    w = NW.geometric_weights(r, f)
-    return f, r, w
+AOS_M1M3_ZEMAX = list(full_smatrix.OFC_M1M3_MODES)     # ZEMAX bend.yaml
+AOS_M2_ZEMAX = list(full_smatrix.OFC_M2_MODES)
+compute = NW.normalization
 
 
 def main():
+    OUT = study_run("smatrix/normalization", "make_normalization").path
     res = {}
 
     # --- 50 DOF (OFC sensitivity; force source differs) ---
-    sens50 = np.load(OUT / "smatrix_dz_31_29_50_r_ofc_zcs.npy")
-    F1_im, F2_im = load_force("im")
-    F1_zx, F2_zx = load_force("zemax")
+    bend_zx = full_smatrix.bend_dir("bend_zemax")
+    sfull_zx = full_smatrix.load_smatrix("bend_zemax")                   # ZEMAX basis, 153+69
+    n_m1m3_zx, _ = full_smatrix.mode_counts(bend_zx)
+    sens50 = sfull_zx[:, :, full_smatrix.ofc_dof_columns(n_m1m3_zx)]
+    F1_im, F2_im = NW.load_force_im(V13)
+    F1_zx, F2_zx = NW.load_force_zemax(bend_zx)
     res["50dof_im"] = compute(sens50, F1_im, F2_im, AOS_M1M3_IM, AOS_M2_IM)
     res["50dof_zemax"] = compute(sens50, F1_zx, F2_zx, AOS_M1M3_ZEMAX, AOS_M2_ZEMAX)
 
     # --- full sets (each in its own self-consistent basis) ---
-    sfull_im = np.load(OUT / "smatrix_dz_31_29_238_r_bend_full.npy")     # IM basis, 156+72
-    sfull_zx = np.load(OUT / "smatrix_dz_31_29_232_r_bend_zemax.npy")    # ZEMAX basis, 153+69
+    sfull_im = full_smatrix.load_smatrix("bend_full")                    # IM basis, 156+72
     res["full_im"] = compute(sfull_im, F1_im, F2_im, list(range(156)), list(range(72)))
     res["full_zemax"] = compute(sfull_zx, F1_zx, F2_zx, list(range(153)), list(range(69)))
 

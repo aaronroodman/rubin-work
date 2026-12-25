@@ -110,3 +110,12 @@ def test_concurrent_writers_share_a_run_directory(tmp_path):
 
 def test_catalog_shares_data_root(tmp_path):
     assert catalog.data_root() == runs.data_root() == tmp_path
+
+
+def test_latest_run_takes_the_newest_date(tmp_path):
+    study_run("aos/demo", "fit", date="20261201")
+    newest = study_run("aos/demo", "fit", date="20261225")
+    study_run("aos/demo", "other", date="20261230")
+    assert runs.latest_run("aos/demo", "fit") == newest.path
+    with pytest.raises(FileNotFoundError):
+        runs.latest_run("aos/demo", "missing")

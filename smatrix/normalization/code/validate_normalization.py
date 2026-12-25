@@ -15,11 +15,12 @@ Result: all 50 DOF agree with the official weights to < 0.1%.
 """
 import os
 import argparse
-from pathlib import Path
 
 import numpy as np
 import yaml
 
+from rubinwork.common import study_run
+from rubinwork.products.full_smatrix import reader as full_smatrix
 from rubinwork.smatrix import normalization_weights as NW
 
 # default locations (edit for USDF: /sdf/group/rubin/u/roodman/LSST/packages/...)
@@ -49,14 +50,18 @@ DOF_LABELS = (["M2 dz", "M2 dx", "M2 dy", "M2 Rx", "M2 Ry",
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--smatrix", default=None,
-                   help="50-DOF OFC-basis DZ matrix .npy")
+                   help="50-DOF OFC-basis DZ matrix .npy; default the full_smatrix "
+                        "bend_zemax build's 50 OFC columns")
     p.add_argument("--ts-ofc", default=TS_OFC)
     p.add_argument("--v13", default=V13)
     args = p.parse_args()
 
-    outdir = Path(__file__).resolve().parents[2] / "output"
-    sm = args.smatrix or (outdir / "smatrix_dz_31_29_50_r_ofc_zcs.npy")
-    sens = np.load(sm)
+    outdir = study_run("smatrix/normalization", "validate_normalization").path
+    if args.smatrix:
+        sens = np.load(args.smatrix)
+    else:
+        n_m1m3, _ = full_smatrix.mode_counts(full_smatrix.bend_dir("bend_zemax"))
+        sens = full_smatrix.load_smatrix("bend_zemax")[:, :, full_smatrix.ofc_dof_columns(n_m1m3)]
 
     # f (FWHM, arcsec/DOF), field-averaged quadrature, Noll 4-22
     f = NW.compute_f_quadrature(sens, rings=5, spokes=6, znmin=4, znmax=22)

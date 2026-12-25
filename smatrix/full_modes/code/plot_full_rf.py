@@ -1,22 +1,29 @@
 #!/usr/bin/env python
 """Full-DOF normalization components: range r (ZEMAX and IM) and FWHM impact f.
 
-Reads normalization_all.npz (from make_normalization.py).
-Output: ../output/full_rf.png
+Computes the full_zemax f, r and the full_im r as make_normalization.py does, from the
+full_smatrix product and the v13 IM forces. Output: full_rf.png in a plot_full_rf run.
 """
-from pathlib import Path
 import numpy as np
 import matplotlib.pyplot as plt
 
-OUT = Path(__file__).resolve().parents[2] / "output"
+from rubinwork.common import study_run
+from rubinwork.products.full_smatrix import reader as full_smatrix
+from rubinwork.smatrix import normalization_weights as NW
+
 N_RIGID, N_M1M3_Z, N_M2_Z = 10, 153, 69
 N_M1M3_I, N_M2_I = 156, 72
 
 
 def main():
-    d = np.load(OUT / "normalization_all.npz")
-    fZ, rZ = d["full_zemax_f"], d["full_zemax_r"]     # 232
-    rI = d["full_im_r"]                                # 238 (IM basis)
+    OUT = study_run("smatrix/full_modes", "plot_full_rf").path
+    sens = full_smatrix.load_smatrix("bend_zemax")
+    forces = NW.load_force_zemax(full_smatrix.bend_dir("bend_zemax"))
+    fZ, rZ, _ = NW.normalization(sens, *forces, list(range(N_M1M3_Z)), list(range(N_M2_Z)))  # 232
+    with np.errstate(divide="ignore"):
+        rI = NW.compute_range_weights(*NW.load_force_im(), list(range(N_M1M3_I)),
+                                      list(range(N_M2_I)))   # 238 (IM basis)
+    rI[~np.isfinite(rI)] = np.nan
 
     fig, axes = plt.subplots(2, 1, figsize=(14, 8), sharex=False)
 

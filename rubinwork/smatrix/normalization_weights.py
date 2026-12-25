@@ -14,6 +14,9 @@ Reproduces lsst.ts.ofc scripts/generate_normalization_weights.py (PR #119):
 convertZernikesToPsfWidth / getPsfGradPerZernike are reimplemented verbatim
 from lsst.ts.wep.utils.zernikeUtils (galsim only).
 """
+import os
+from pathlib import Path
+
 import numpy as np
 import galsim
 
@@ -116,6 +119,93 @@ def compute_range_weights(force_m1m3, force_m2, sel_m1m3, sel_m2,
 def geometric_weights(r, f, alpha=0.5, beta=-0.5):
     """Official v13 normalization: w_i = r_i^alpha * f_i^beta  (sqrt(r/f))."""
     return r**alpha * f**beta
+
+
+# ---- force sources and the full normalization ----------------------------
+LBF2N = 4.4482216
+"""Newtons per pound-force; the raw M2 FEA and ``match_forces`` forces are in lbf."""
+
+
+def v13_ofc_dir():
+    """``MTAOS/v13/ofc`` of ts_config_mttcs; ``$TS_CONFIG_MTTCS_DIR`` overrides the root."""
+    root = os.environ.get("TS_CONFIG_MTTCS_DIR",
+                          "/sdf/group/rubin/u/roodman/LSST/packages/ts_config_mttcs")
+    return Path(root) / "MTAOS" / "v13" / "ofc"
+
+
+def load_force_im(ofc_dir=None):
+    """Bo's influence-matrix (IM) force per um of each raw mode, the one v13 used.
+
+    Parameters
+    ----------
+    ofc_dir : `str` or `pathlib.Path`, optional
+        ``MTAOS/v13/ofc`` of ts_config_mttcs; `v13_ofc_dir` by default.
+
+    Returns
+    -------
+    force_m1m3, force_m2 : `numpy.ndarray`
+        abs(force), N per um, shape (actuator, raw mode): (156, 156) and (72, 72).
+    """
+    import yaml
+
+    d = Path(ofc_dir or v13_ofc_dir())
+    f1 = np.array(yaml.safe_load(open(d / "M1M3" / "M1M3_1um_156_force.yaml")))[:, 3:]
+    f2 = np.array(yaml.safe_load(open(d / "M2" / "M2_1um_72_force.yaml")))[:, 3:]
+    return np.abs(f1), np.abs(f2)
+
+
+def load_force_zemax(bend_dir):
+    """The ZEMAX ``match_forces`` force per um of each raw mode, from a mode directory.
+
+    Parameters
+    ----------
+    bend_dir : `str` or `pathlib.Path`
+        A ``bend_zemax`` mode directory, holding ``M1M3_bend_forces.fits.gz`` (N) and
+        ``M2_bend_forces.fits.gz`` (lbf).
+
+    Returns
+    -------
+    force_m1m3, force_m2 : `numpy.ndarray`
+        abs(force), N per um, shape (actuator, raw mode); M2 converted from lbf.
+    """
+    from astropy.io import fits
+
+    d = Path(bend_dir)
+    f1 = fits.getdata(d / "M1M3_bend_forces.fits.gz").T
+    f2 = fits.getdata(d / "M2_bend_forces.fits.gz").T * LBF2N
+    return np.abs(f1), np.abs(f2)
+
+
+def normalization(sens, force_m1m3, force_m2, sel_m1m3, sel_m2):
+    """FWHM response f, range r and geometric weight w of every DOF of a matrix.
+
+    f is the field-averaged quadrature FWHM over Noll Z4-Z22 (the v13 convention), r
+    the force-limited range, w = sqrt(r / f). A mode with zero actuator force (a
+    null-space mode, infinite range) gets r = NaN, so it is not taken as controllable.
+
+    Parameters
+    ----------
+    sens : `numpy.ndarray`
+        DZ sensitivity, (31, 29, ndof), um of wavefront per DOF unit.
+    force_m1m3, force_m2 : `numpy.ndarray`
+        Force per um, (actuator, raw mode), N.
+    sel_m1m3, sel_m2 : `list` [`int`]
+        Raw mode of each bending DOF of `sens`, in its column order.
+
+    Returns
+    -------
+    f : `numpy.ndarray`
+        arcsec of FWHM per DOF unit.
+    r : `numpy.ndarray`
+        DOF units (um, or deg for the rigid-body tilts).
+    w : `numpy.ndarray`
+        sqrt(r / f).
+    """
+    f = compute_f_quadrature(sens, rings=5, spokes=6, znmin=4, znmax=22)
+    with np.errstate(divide="ignore"):
+        r = compute_range_weights(force_m1m3, force_m2, sel_m1m3, sel_m2)
+    r[~np.isfinite(r)] = np.nan
+    return f, r, geometric_weights(r, f)
 
 
 if __name__ == "__main__":

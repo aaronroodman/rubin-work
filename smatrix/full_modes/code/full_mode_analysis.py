@@ -1,7 +1,8 @@
 #!/usr/bin/env python
 """Analyze the full-mode DZ sensitivity matrix (all M1M3 + M2 bending modes).
 
-Inputs ../output/smatrix_dz_31_29_238_<band>_bend_full.npy  (31,29,238).
+Input: the full_smatrix product's bend_full matrix (31,29,238); output in a
+full_mode_analysis run.
 DOF layout: 0-9 rigid, 10..10+NM1M3-1 M1M3 modes, then NM2 M2 modes.
 
 Produces (../output/):
@@ -9,11 +10,13 @@ Produces (../output/):
   fullmode_pupil_heatmap_<band>.png    - field-constant pupil-Zernike x mode
 """
 import argparse
-from pathlib import Path
 
 import numpy as np
 import matplotlib.pyplot as plt
 from matplotlib.colors import TwoSlopeNorm
+
+from rubinwork.common import study_run
+from rubinwork.products.full_smatrix import reader as full_smatrix
 
 N_RIGID = 10
 N_M1M3 = 156
@@ -33,8 +36,8 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--band", default="r")
     args = p.parse_args()
-    outdir = Path(__file__).resolve().parents[2] / "output"
-    sens = np.load(outdir / f"smatrix_dz_31_29_238_{args.band}_bend_full.npy")
+    outdir = study_run("smatrix/full_modes", "full_mode_analysis").path
+    sens = full_smatrix.load_smatrix("bend_full", band=args.band)
     ndof = sens.shape[2]
     assert ndof == N_RIGID + N_M1M3 + N_M2, ndof
 

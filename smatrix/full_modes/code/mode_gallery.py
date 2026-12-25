@@ -10,7 +10,7 @@ plotted in um of surface), on the true mirror footprint.  Modes are labeled
 B1..B20 (1-indexed) with the underlying raw SVD index in parentheses; the AOS
 set (from bend.yaml) is M1M3=[0..18,26], M2=[0..16,25,26,27].
 
-Outputs (../output/):
+Outputs, in a mode_gallery run:
     mode_gallery_M1M3.png
     mode_gallery_M2.png
 """
@@ -24,6 +24,8 @@ import matplotlib.pyplot as plt
 from matplotlib.colors import TwoSlopeNorm
 
 from batoid_rubin.builder import load_bend
+
+from rubinwork.common import study_run
 
 # batoid_rubin data. $BATOID_RUBIN_DATA_DIR is exported by the stack setup on the RSP and
 # the sdfiana nodes; the fallback is the /sdf/group form, which resolves identically there
@@ -102,8 +104,7 @@ def main():
     m1m3_sel = cfg["use_m1m3_modes"]
     m2_sel = cfg["use_m2_modes"]
 
-    outdir = Path(__file__).resolve().parents[2] / "output"
-    outdir.mkdir(parents=True, exist_ok=True)
+    outdir = study_run("smatrix/full_modes", "mode_gallery").path
     build_page("M1M3", m1m3_sel, args.data_dir, outdir / "mode_gallery_M1M3.png")
     build_page("M2", m2_sel, args.data_dir, outdir / "mode_gallery_M2.png")
 

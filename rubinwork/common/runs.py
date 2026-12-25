@@ -188,6 +188,35 @@ class StudyRun:
         return target
 
 
+def latest_run(study, label):
+    """The newest existing run directory of a study with one label.
+
+    For a study script that reads what an earlier script of the same study wrote.
+
+    Parameters
+    ----------
+    study : `str`
+        ``"<topic>/<study>"``.
+    label : `str`
+        The run label.
+
+    Returns
+    -------
+    path : `pathlib.Path`
+        ``<data root>/studies/<topic>/<study>/<YYYYMMDD>_<label>`` with the latest date.
+
+    Raises
+    ------
+    `FileNotFoundError`
+        If the study has no run with that label.
+    """
+    base = data_root() / "studies" / study
+    runs = sorted(p for p in base.glob(f"[0-9]" * 8 + f"_{label}") if p.is_dir())
+    if not runs:
+        raise FileNotFoundError(f"no {label!r} run of {study} under {base}")
+    return runs[-1]
+
+
 def study_run(study, label, date=None):
     """Make a dated run directory for a study and write its ``run.json``.
 

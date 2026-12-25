@@ -3,4 +3,4 @@
 ``study_run`` makes a study's dated run directory; see `rubinwork.common.runs`.
 """
 
-from .runs import study_run  # noqa: F401
+from .runs import latest_run, study_run  # noqa: F401

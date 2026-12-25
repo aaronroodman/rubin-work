@@ -8,23 +8,28 @@ DOF space) and the principal-value (singular-value) spectrum S.
 
 A = DZ sensitivity, pupil Noll Z4-Z22, field Noll k=1..30.
 
-Outputs (../output/):
+Inputs: the full_smatrix bend_zemax matrix and ZEMAX forces, with the full_zemax
+weights computed as make_normalization does. Outputs, in a plot_full_svd run:
   full_svd_spectrum.png     - v-mode singular-value spectrum
   full_svd_dz_vmode.png     - DZ (pupil-Noll) content of each v-mode
 """
-from pathlib import Path
 import numpy as np
 import matplotlib.pyplot as plt
 
-OUT = Path(__file__).resolve().parents[2] / "output"
+from rubinwork.common import study_run
+from rubinwork.products.full_smatrix import reader as full_smatrix
+from rubinwork.smatrix import normalization_weights as NW
+
 N_RIGID, N_M1M3, N_M2 = 10, 153, 69
 PUP = np.arange(4, 23)     # pupil Noll 4-22
 FLD = np.arange(1, 31)     # field Noll 1-30
 
 
 def main():
-    sens = np.load(OUT / "smatrix_dz_31_29_232_r_bend_zemax.npy")   # (31,29,232)
-    w = np.load(OUT / "normalization_all.npz")["full_zemax_w"]      # (232,)
+    OUT = study_run("smatrix/full_modes", "plot_full_svd").path
+    sens = full_smatrix.load_smatrix("bend_zemax")                   # (31,29,232)
+    forces = NW.load_force_zemax(full_smatrix.bend_dir("bend_zemax"))
+    w = NW.normalization(sens, *forces, list(range(N_M1M3)), list(range(N_M2)))[2]   # (232,)
 
     A = sens[np.ix_(FLD, PUP)].reshape(len(FLD) * len(PUP), -1)     # (nrows, 232)
     A_norm = A * w[None, :]                                          # columns scaled by w

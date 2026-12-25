@@ -4,7 +4,8 @@ topic: smatrix
 status: done
 question: "How much wavefront leverage do the bending modes beyond the 20 per mirror that the AOS uses carry?"
 answer: "M1M3 modes stay active well past 20: cumulative wavefront variance reaches 90% (dimensionless) only by mode about 99; M2 reaches it by about 36. B52 is 96% m=0 (dimensionless, power fraction) and drives Z4, Z11 and Z22, and is not in the AOS set."
-uses: {}  # no rubin-work products; smatrix-internal bend_full and bend_zemax mode sets
+uses:
+  full_smatrix: bend_full@20261225, bend_zemax@20261225
 started: 2026-07-31
 ---
 
@@ -31,8 +32,14 @@ From the full FEA mode sets, 156 M1M3 and 72 M2 modes (`bend_full`, 238 DOF with
 
 The builders (`build_full_modes.py`, `zemax_build/`) became the `full_smatrix` product,
 build `20261225` of both variants (`179bf9dd`; sensitivity stage in batch jobs 51039448 and
-51039449, 11-12 min on 32 CPUs). The scripts here still read the old `smatrix/output`
-tree; switching them to the catalog is next.
+51039449, 11-12 min on 32 CPUs). All seven scripts now read the product and write into dated runs
+(`20261225_full_mode_analysis`, `_plot_full_sensitivity`, `_plot_full_svd`, `_plot_full_rf`,
+`_plot_b52`, `_mode_gallery`, `_mode_gallery_full`), not the old `smatrix/output`;
+`plot_full_rf` and `plot_full_svd` compute the full weights with
+`rubinwork.smatrix.normalization_weights` instead of reading `normalization_all.npz` from
+`smatrix/normalization`. Rerun: B52 (raw 51) is 0.961 m=0 on M1 (surface Zernike power,
+dimensionless), as recorded; the full ZEMAX SVD gives s1 17.4, s20 0.173, s50 0.0394
+(dimensionless, singular values of the weighted matrix).
 
 - `bend_full` (238 DOF) reproduces this study's answer: M1M3 leverage variance reaches 90%
   (dimensionless) by mode 99 and 99% by 137; M2 90% by mode 36.

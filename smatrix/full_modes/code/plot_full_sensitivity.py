@@ -7,18 +7,20 @@ Rows = double-Zernike terms (field Noll k x pupil Noll j, j>=4), columns = the
 
 Output: ../output/full_sensitivity_matrix.png
 """
-from pathlib import Path
 import numpy as np
 import matplotlib.pyplot as plt
 from matplotlib.colors import SymLogNorm
 
-OUT = Path(__file__).resolve().parents[2] / "output"
+from rubinwork.common import study_run
+from rubinwork.products.full_smatrix import reader as full_smatrix
+
 KMAX, JMAX = 30, 28
 N_RIGID, N_M1M3, N_M2 = 10, 153, 69
 
 
 def main():
-    sens = np.load(OUT / "smatrix_dz_31_29_232_r_bend_zemax.npy")   # (31,29,232)
+    OUT = study_run("smatrix/full_modes", "plot_full_sensitivity").path
+    sens = full_smatrix.load_smatrix("bend_zemax")                    # (31,29,232)
     # rows: field k = 1..KMAX (skip k=0 unused), pupil j = 4..JMAX
     ks = np.arange(1, KMAX + 1)
     js = np.arange(4, JMAX + 1)

@@ -4,7 +4,8 @@ topic: smatrix
 status: done
 question: "Can the 50-DOF normalization weights w_j = r_j^0.5 f_j^-0.5 of the OFC v13 configuration be rebuilt from the range and PSF-width sensitivity of each DOF?"
 answer: "Yes: rebuilt weights match v13 to < 0.1% (relative), but only with f_j computed over Noll Z4 to Z22. The canonical weights are the ones stored in the v13 OFC config; read them, do not recompute."
-uses: {}  # no rubin-work products; ts_config_mttcs v13
+uses:
+  full_smatrix: bend_full@20261225, bend_zemax@20261225
 started: 2026-08-01
 ---
 
@@ -23,6 +24,24 @@ Can the 50-DOF normalization weights w_j = r_j^0.5 f_j^-0.5 of the OFC v13 confi
 - **Read the stored v13 `normalization_weights`; do not recompute them.** Details, the 50 values and the degenerate v-modes are in [`../docs/vmode_normalization.md`](../docs/vmode_normalization.md); open items go to `../docs/status/future_issues.md`.
 
 ## Log
+
+### 2026-12-25 — scripts read the `full_smatrix` product; one old bug found
+
+`make_normalization`, `full_normalization` and `validate_normalization` now read the
+matrices and ZEMAX forces from `full_smatrix@20261225` and write into dated runs
+(`20261225_make_normalization`, `20261225_full_normalization`,
+`20261225_validate_normalization`) instead of the old `smatrix/output`. The OFC 50-DOF
+matrix is the `bend_zemax` build's 50 OFC columns, equal to the Zenodo-mode 50-DOF matrix
+to 7e-9 (relative). The IM and ZEMAX force loading and the f, r, w computation moved into
+`rubinwork.smatrix.normalization_weights` (`load_force_im`, `load_force_zemax`,
+`normalization`), so `smatrix/full_modes` computes the same weights instead of reading
+`normalization_all.npz`.
+
+Rerun: the rebuilt 50-DOF weights match v13 to 0.086% at most (50 of 50 within 0.2%,
+relative). The ZEMAX over IM range ratio of the 50 DOF is median 1.065 (0.94 to 1.75) for
+M1M3 and 1.000 for M2 (dimensionless). `full_normalization` gives an M2 B1-B20 median weight
+ratio against v13 of 2.109 (dimensionless) = sqrt(4.448): it does not convert the M2 ZEMAX
+forces from lbf to N, which `make_normalization` does. Not fixed yet.
 
 ### 2026-09-07 — backfilled from docs and history
 

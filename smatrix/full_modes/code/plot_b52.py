@@ -6,25 +6,18 @@ B52 (raw index 51) is 96% m=0 (axisymmetric), dominated by Noll Z4/Z11/Z22
 primary spherical Z11 -- i.e. B52 is the M1M3 mode that controls spherical
 aberration, which the AOS 20-mode set omits.
 
-Output: ../output/m1m3_B52.png
+Inputs: the full_smatrix bend_zemax modes and matrix. Output: m1m3_B52.png in a
+plot_b52 run.
 """
-import os
-from pathlib import Path
 import numpy as np
 import galsim
 import matplotlib.pyplot as plt
 from matplotlib.colors import TwoSlopeNorm
 from batoid_rubin.builder import load_bend
 
-OUT = Path(__file__).resolve().parents[2] / "output"
-# batoid_rubin data. $BATOID_RUBIN_DATA_DIR is exported by the stack setup on the RSP and
-# the sdfiana nodes; the fallback is the /sdf/group form, which resolves identically there
-# and on slaciana batch nodes. fea_legacy/ and bend/ come from Zenodo (DOIs 8384326 and
-# 8384775); bend_full/ and bend_zemax/ are locally generated and are NOT on S3DF -- see
-# ../docs/status/laptop_only_data.md.
-_BRD = os.environ.get("BATOID_RUBIN_DATA_DIR",
-                      "/sdf/group/rubin/u/roodman/LSST/packages/batoid_rubin_data")
-BZ = os.path.join(_BRD, "bend_zemax")
+from rubinwork.common import study_run
+from rubinwork.products.full_smatrix import reader as full_smatrix
+
 I = 51   # B52 (0-based raw index)
 
 
@@ -36,9 +29,8 @@ def surf(bm, X, Y):
 
 
 def main():
-    import os
-    os.environ.setdefault("BATOID_RUBIN_DATA_DIR", _BRD)
-    modes = load_bend(BZ, tuple(range(60)))
+    OUT = study_run("smatrix/full_modes", "plot_b52").path
+    modes = load_bend(full_smatrix.bend_dir("bend_zemax"), tuple(range(60)))
     fig, axes = plt.subplots(1, 3, figsize=(18, 5.5))
 
     # (1) surface
@@ -70,7 +62,7 @@ def main():
 
     # (3) field-constant DZ (wavefront pupil-Noll sensitivity)
     ax = axes[2]
-    sens = np.load(OUT / "smatrix_dz_31_29_232_r_bend_zemax.npy")
+    sens = full_smatrix.load_smatrix("bend_zemax")
     fc = sens[1, :, 10 + I]                    # field-constant, pupil Noll
     js = np.arange(4, 23)
     ax.bar(js, fc[js], color=["crimson" if j in (4, 11, 22) else "steelblue" for j in js])
