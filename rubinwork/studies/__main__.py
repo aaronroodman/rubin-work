@@ -6,7 +6,7 @@ import json
 import pathlib
 import sys
 
-from . import core, index, link, new, product_map, review, site, wrap
+from . import core, index, link, new, product_map, review, wrap
 
 
 def main(argv=None):
@@ -66,6 +66,8 @@ def main(argv=None):
         print(f"PRODUCT_MAP.md {'written' if changed else 'unchanged'}")
         return 0
     if args.command == "site":
+        # Imported here: it needs markdown and pygments, which the laptop lacks.
+        from . import site
         print(f"wrote {site.build_site(out=args.out)}")
         return 0
     if args.command == "review":
