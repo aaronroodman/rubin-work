@@ -77,6 +77,7 @@ flowchart LR
     visit_pairs_lut -->|1| lut_astrometry
     wfs_corner_compare -->|4| cwfs_covariance
     wfs_corner_compare -->|2| smatrix_ladders
+    full_smatrix
     guider_adjacent_moments
     guider_streaks
     rubintv_metadata
@@ -155,6 +156,8 @@ flowchart LR
 | fitted_smatrix | `sparse_no22_astro` | 20261222b | yes |  |
 | fitted_smatrix | `sparse_with22` | 20261114 | yes |  |
 | fitted_smatrix | `sparse_with22_astro` | 20261222b | yes |  |
+| full_smatrix | `bend_full` | 20261225 | yes |  |
+| full_smatrix | `bend_zemax` | 20261225 | yes |  |
 | giant_donuts | `v402s_fitc` | 20261118 | yes | value_added: v1@20261118 |
 | guider_adjacent_moments | `v1` | nights/20260712 | no |  |
 | guider_moments | `v4` | nights/20260712 | no |  |
@@ -478,6 +481,10 @@ Declared by studies (`uses:`): [aos/astro_state](aos/astro_state/study.md) spars
 | `value_added` | product | 1: `rubinwork/products/value_added/builders/build_optical_state.py` |  |
 | `notes` | topic code, no study | 2: `notes/20261206-aos-bounce-aba-d14s/make_figures.py`, `notes/20261213-aos-lut-deck/make_figures.py` |  |
 
+### full_smatrix
+
+No reader found.
+
 ### giant_donuts
 
 | reader | kind | files (scanned) | literal variants |
@@ -716,10 +723,11 @@ Declared by studies (`uses:`): [aos/astro_state](aos/astro_state/study.md) d14s-
 
 Built into (manifest): `lut_astrometry`.
 
-Declared by studies (`uses:`): [aos/dlut_direct](aos/dlut_direct/study.md) v23post-cells-extrap140@20261217; [aos/dlut_direct](aos/dlut_direct/study.md) v23post-cells-extrap@20261217; [aos/dlut_direct](aos/dlut_direct/study.md) v23post-cells@20261216; [aos/dlut_fit_method](aos/dlut_fit_method/study.md) v23post-2step@20261216; [aos/dlut_fit_method](aos/dlut_fit_method/study.md) v23post-cells-extrap140@20261217; [aos/dlut_fit_method](aos/dlut_fit_method/study.md) v23post-cells-extrap@20261217; [aos/dlut_fit_method](aos/dlut_fit_method/study.md) v23post-cells-m2cam@20261216; [aos/dlut_fit_method](aos/dlut_fit_method/study.md) v23post-cells5_5-extrap140@20261217; [aos/dlut_fit_method](aos/dlut_fit_method/study.md) v23post-cells@20261216; [aos/dlut_fit_method](aos/dlut_fit_method/study.md) v23post-el10_10-rot5_5@20261216; [aos/dlut_fit_method](aos/dlut_fit_method/study.md) v23post-el10_8-rot5_5@20261216; [aos/dlut_fit_method](aos/dlut_fit_method/study.md) v23post-el22_12-rot5_5@20261216; [aos/dlut_fit_method](aos/dlut_fit_method/study.md) v23post-wf10_8@20261216; [aos/slew_iq](aos/slew_iq/study.md) v23post-cells-extrap140@20261217; [aos/slew_iq](aos/slew_iq/study.md) v23post-wf10_8@20261216; [astrometry/lut_v24_astrometry](astrometry/lut_v24_astrometry/study.md) v23post-cells-extrap140@20261217.
+Declared by studies (`uses:`): [aos/astro_state](aos/astro_state/study.md) v23post-cells-22_14pt@20261225; [aos/astro_state](aos/astro_state/study.md) v23post-cells-extrap140@20261217; [aos/dlut_direct](aos/dlut_direct/study.md) v23post-cells-extrap140@20261217; [aos/dlut_direct](aos/dlut_direct/study.md) v23post-cells-extrap@20261217; [aos/dlut_direct](aos/dlut_direct/study.md) v23post-cells@20261216; [aos/dlut_fit_method](aos/dlut_fit_method/study.md) v23post-2step@20261216; [aos/dlut_fit_method](aos/dlut_fit_method/study.md) v23post-cells-extrap140@20261217; [aos/dlut_fit_method](aos/dlut_fit_method/study.md) v23post-cells-extrap@20261217; [aos/dlut_fit_method](aos/dlut_fit_method/study.md) v23post-cells-m2cam@20261216; [aos/dlut_fit_method](aos/dlut_fit_method/study.md) v23post-cells5_5-extrap140@20261217; [aos/dlut_fit_method](aos/dlut_fit_method/study.md) v23post-cells@20261216; [aos/dlut_fit_method](aos/dlut_fit_method/study.md) v23post-el10_10-rot5_5@20261216; [aos/dlut_fit_method](aos/dlut_fit_method/study.md) v23post-el10_8-rot5_5@20261216; [aos/dlut_fit_method](aos/dlut_fit_method/study.md) v23post-el22_12-rot5_5@20261216; [aos/dlut_fit_method](aos/dlut_fit_method/study.md) v23post-wf10_8@20261216; [aos/slew_iq](aos/slew_iq/study.md) v23post-cells-extrap140@20261217; [aos/slew_iq](aos/slew_iq/study.md) v23post-wf10_8@20261216; [astrometry/lut_v24_astrometry](astrometry/lut_v24_astrometry/study.md) v23post-cells-extrap140@20261217.
 
 | reader | kind | files (scanned) | literal variants |
 |---|---|---|---|
+| [aos/astro_state](aos/astro_state/study.md) | study | 1: `aos/astro_state/code/lut_22_14.py` |  |
 | [aos/dlut_direct](aos/dlut_direct/study.md) | study | 1: `aos/dlut_direct/code/compare.py` |  |
 | [aos/dlut_fit_method](aos/dlut_fit_method/study.md) | study | 6: `aos/dlut_fit_method/code/cell_fit.py`, `aos/dlut_fit_method/code/evaluate.py`, `aos/dlut_fit_method/code/m2_terms.py`, `aos/dlut_fit_method/code/m2_to_camera.py`, `aos/dlut_fit_method/code/mode_iq.py`, `aos/dlut_fit_method/code/score.py` |  |
 | [aos/slew_iq](aos/slew_iq/study.md) | study | 3: `aos/slew_iq/code/extra_component.py`, `aos/slew_iq/code/quadrature_check.py`, `aos/slew_iq/code/slew_iq.py` |  |
@@ -747,7 +755,7 @@ A study listed here reads at least one product. **undeclared** marks a product i
 | study | status | declared (`uses:`) | scanned | undeclared |
 |---|---|---|---|---|
 | [airflow/airflow_correlations](airflow/airflow_correlations/study.md) | active | value_added | value_added |  |
-| [aos/astro_state](aos/astro_state/study.md) | active | cwfs_covariance, cwfs_science, fitted_smatrix, ogk_covariance, rubintv_metadata, smatrix_ladders, value_added, visit_dof | cwfs_covariance, cwfs_science, fitted_smatrix, ogk_covariance, smatrix_ladders, value_added, visit_dof |  |
+| [aos/astro_state](aos/astro_state/study.md) | active | cwfs_covariance, cwfs_science, fitted_smatrix, ogk_covariance, rubintv_metadata, smatrix_ladders, value_added, visit_dof, visit_pairs_lut | cwfs_covariance, cwfs_science, fitted_smatrix, ogk_covariance, smatrix_ladders, value_added, visit_dof, visit_pairs_lut |  |
 | [aos/bending_mode_test](aos/bending_mode_test/study.md) | parked |  | value_added | value_added |
 | [aos/bounce](aos/bounce/study.md) | answered | bounce_aba, fam_tables, fitted_smatrix, miw | bounce_aba, miw, wfs_corner_compare | wfs_corner_compare |
 | [aos/closed_loop](aos/closed_loop/study.md) | parked |  | fam_tables, miw | fam_tables, miw |

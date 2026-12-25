@@ -27,6 +27,27 @@ From the full FEA mode sets, 156 M1M3 and 72 M2 modes (`bend_full`, 238 DOF with
 
 ## Log
 
+### 2026-12-25 — the mode sets and full matrices are the `full_smatrix` product
+
+The builders (`build_full_modes.py`, `zemax_build/`) became the `full_smatrix` product,
+build `20261225` of both variants (`179bf9dd`; sensitivity stage in batch jobs 51039448 and
+51039449, 11-12 min on 32 CPUs). The scripts here still read the old `smatrix/output`
+tree; switching them to the catalog is next.
+
+- `bend_full` (238 DOF) reproduces this study's answer: M1M3 leverage variance reaches 90%
+  (dimensionless) by mode 99 and 99% by 137; M2 90% by mode 36.
+- `bend_zemax` (232 DOF) was never on S3DF. The flags that rebuild it, so that its first 30
+  modes per mirror equal the Zenodo `bend/` set to 4.3e-6 of the largest value, are
+  `--M1ptt 0 --M3ptt 0`, `--M2ptt 6`, annular per-mirror Zernikes, no swap,
+  `--nkeep 153`/`69`. The OFC's 20 modes are raw M1M3 [0-18, 26] and M2 [0-16, 25-27].
+- Its 50 OFC columns match the shipped ts_ofc matrix with a median max-based relative
+  difference of 1.4e-4 (dimensionless) but 1.8e-2 on M1M3 b15 and 5.2e-3 on b14; the
+  Zenodo modes give the same, so this is the stack against the shipped matrix, not the
+  rebuild (the `ofc_reproduction` study recorded < 0.2% for every DOF).
+- The IM and ZEMAX M1M3 bases are not equal in the sensitivity: S-matrix columns of raw
+  modes 0-13 agree to corr >= 0.994, but modes 14, 15 and 24-28 to 0.90-0.96, and raw 19
+  and 26 trade places (corr 0.095 and 0.141; dimensionless, n = 899 DZ terms).
+
 ### 2026-09-07 — backfilled from docs and history
 
 Backfilled 2026-10-18 from `smatrix/README.md` and `docs/plots.md`. Done in the phase 5 triage (no work since July to September). Seven analysis and plot scripts moved here from `smatrix/code/`; the dataset builder `build_full_modes.py`, `zemax_build/` (tooling, the only recovery path for `bend_zemax/`) and `compute_smatrix.py` stay in `smatrix/code/`. Outputs stay in `smatrix/output/`.
