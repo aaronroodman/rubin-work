@@ -139,7 +139,8 @@ Output is **not** in git — `.gitignore` excludes the contents of every `<topic
 On the USDF RSP several of those directories are symlinks to
 `/sdf/group/rubin/u/roodman/LSST/notebooks/rubin-work/<topic>/output/` for disk quota, and
 output is pulled down to the laptop with the `sync_rubin_work_output` rsync wrapper there.
-Large or ephemeral intermediates go to `~/notebooks/rubin-data/<topic>/` instead.
+Large or ephemeral intermediates go under the data root,
+`/sdf/group/rubin/u/roodman/LSST/rubin-work/`, instead.
 
 Within a topic's `output/`, products are laid out **study outermost with exactly one data
 level**, and where a product depends on more than one data axis those axes are joined into

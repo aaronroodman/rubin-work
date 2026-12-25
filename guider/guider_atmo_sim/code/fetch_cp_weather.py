@@ -16,7 +16,7 @@ Usage:
   python fetch_cp_weather.py                       # July 2026 nights (default), dry-run preflight
   python fetch_cp_weather.py --run                 # actually download
   python fetch_cp_weather.py --d1 20260701 --d2 20260731 --run
-  python fetch_cp_weather.py --outdir ~/rubin-data/guider/psfws --run
+  python fetch_cp_weather.py --outdir /sdf/group/rubin/u/roodman/LSST/rubin-work/studies/guider/guider_atmo_sim/psfws --run
 
 Then feed it to the simulator:
   python guider_atmo_sim.py --atmo-source psfws \
