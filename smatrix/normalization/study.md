@@ -25,6 +25,18 @@ Can the 50-DOF normalization weights w_j = r_j^0.5 f_j^-0.5 of the OFC v13 confi
 
 ## Log
 
+### 2026-12-25 — `full_normalization`: M2 forces in N, OFC column map
+
+Two fixes to `full_normalization.py`. The M2 ZEMAX forces are now converted from lbf to N
+(through `normalization_weights.normalization` and `load_force_zemax`): M2 range r changes by
+a factor 0.2248 = 1/4.448 and M2 weight w by 0.4741 = 1/sqrt(4.448) (dimensionless,
+after over before); f and every M1M3 and rigid-body value are unchanged. The v13 comparison
+now takes the OFC's 50 columns from `full_smatrix.reader.ofc_dof_columns`, so M1M3 b19 is raw
+mode 26 and M2 b17-b19 are raw 25-27, instead of the contiguous raw 0-19. Against v13, the
+B1-B20 median weight ratio is now 1.032 for M1M3 and 1.000 for M2 (dimensionless, full over
+v13); it was 2.109 for M2. Rigid-body weights agree to 0.08%. Run
+`20261225_full_normalization`, overwritten in place.
+
 ### 2026-12-25 — scripts read the `full_smatrix` product; one old bug found
 
 `make_normalization`, `full_normalization` and `validate_normalization` now read the

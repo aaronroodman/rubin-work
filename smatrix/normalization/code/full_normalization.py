@@ -17,7 +17,6 @@ Outputs, in a full_normalization run:
 """
 import os
 import numpy as np
-from astropy.io import fits
 import matplotlib.pyplot as plt
 
 from rubinwork.common import study_run
@@ -41,19 +40,10 @@ def main():
     sens = full_smatrix.load_smatrix("bend_zemax")                      # (31,29,232)
     assert sens.shape[2] == N_RIGID + N_M1M3 + N_M2
 
-    # f: field-averaged FWHM, Noll 4-22
-    f = NW.compute_f_quadrature(sens, rings=5, spokes=6, znmin=4, znmax=22)
-
-    # r: ZEMAX force-per-um (self-consistent basis), all modes
-    F1 = fits.getdata(f"{DATA}/M1M3_bend_forces.fits.gz")   # (153, n_act) mode x act
-    F2 = fits.getdata(f"{DATA}/M2_bend_forces.fits.gz")     # (69, n_act)
-    fpu1 = np.max(np.abs(F1), axis=1)                       # per-mode peak |force/um|
-    fpu2 = np.max(np.abs(F2), axis=1)
-    r_m1m3 = (NW.M1M3_FORCE_RANGE / 20.0) / fpu1
-    r_m2 = (NW.M2_FORCE_RANGE / 20.0) / fpu2
-    r = np.concatenate([NW.RB_STROKE, r_m1m3, r_m2])
-
-    w = NW.geometric_weights(r, f)                          # sqrt(r/f)
+    # f: field-averaged FWHM, Noll 4-22; r: ZEMAX force per um (N; M2 converted from
+    # lbf), all modes; w = sqrt(r/f). Null modes get r = w = NaN.
+    f, r, w = NW.normalization(sens, *NW.load_force_zemax(DATA),
+                               range(N_M1M3), range(N_M2))
 
     labels = (["M2dz", "M2dx", "M2dy", "M2Rx", "M2Ry",
                "Cdz", "Cdx", "Cdy", "CRx", "CRy"]
@@ -65,8 +55,8 @@ def main():
     # low-20 sanity vs official v13
     import yaml
     w_off = np.array(yaml.safe_load(open(V13)))
-    # map: rigid 0-9, M1M3 B1-20 (full 10-29), M2 B1-20 (full 163-182)
-    idx_full = list(range(10)) + list(range(10, 30)) + list(range(163, 183))
+    # The OFC's 50 DOF in v13 order: M1M3 b19 is raw mode 26, M2 b17-b19 raw 25-27.
+    idx_full = full_smatrix.ofc_dof_columns(N_M1M3)
     ratio = w[idx_full] / w_off
     print(f"\nlow-50-DOF geom weights vs official v13 (ZEMAX force):")
     print(f"  rigid (0-9) max dev: {np.max(np.abs(ratio[:10]-1))*100:.2f}%")
