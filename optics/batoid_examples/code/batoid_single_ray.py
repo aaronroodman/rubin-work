@@ -3,7 +3,9 @@
 One ray at field angle theta_x = 1.5 deg, entering the pupil at x = +3.0 m
 (on the M1 annulus), traced M1 -> M2 -> M3 -> L1 -> L2 -> filter -> L3 ->
 detector.  Output: a two-page PDF with the side (x-z) view of the full
-system and a zoom on the camera.
+system and a zoom on the camera, in a ``single_ray`` run of the study.
+
+    python optics/batoid_examples/code/batoid_single_ray.py
 """
 
 import numpy as np
@@ -11,10 +13,12 @@ import matplotlib.pyplot as plt
 from matplotlib.backends.backend_pdf import PdfPages
 import batoid
 
+from rubinwork.common import study_run
+
 FIELD_DEG = 1.5        # field angle [deg]
 PUPIL_X = 3.0          # pupil x-coordinate of the ray [m]
 WAVELENGTH = 620e-9    # [m], r band
-OUTFILE = "batoid_single_ray.pdf"
+OUTFILE = study_run("optics/batoid_examples", "single_ray").path / "batoid_single_ray.pdf"
 
 telescope = batoid.Optic.fromYaml("LSST_r.yaml")
 

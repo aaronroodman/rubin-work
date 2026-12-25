@@ -83,7 +83,10 @@ behind the `<topic>/output` symlinks; what is listed here is newer.
      1.4 blitz products through `cwfs_science`. Left: the `wfs/README.md` row, which
      waits for another session's uncommitted README edits; the old
      `wfs/output/wfs_donut_*_20260327.*` files (step 6).
-   - `optics/code/batoid_single_ray.py` and its PDF.
+   - **Done 2026-12-25:** `optics/code/batoid_single_ray.py` and
+     `optics/notebooks/lsst_perturbations.ipynb` into a new study, `optics/batoid_examples`.
+     Left: the committed `optics/code/batoid_single_ray.pdf` (Aaron deletes); the script
+     now writes it into a study run.
 5. **Code that names the old output trees:**
    - `thermal_focus/thermal_focus/code/run_thermal_focus.py` and
      `run_thermal_focus_analysis.py` default to `thermal_focus/output`, not a `study_run`
