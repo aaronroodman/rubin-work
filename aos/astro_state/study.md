@@ -29,6 +29,21 @@ None yet.
 
 ## Log
 
+### 2026-12-25 — step 3d: the dz trade is not spherical
+
+Aaron asked whether the anticorrelated M2 dz / Cam dz, the even rotator term of about ±180 µm, is the state fixing real spherical, DZ(1, 11). Script `dz_trade.py` (commit above), on the `v23post-cells-10_10pt-az` pairs.
+
+- **Despace signature** (fitted_smatrix, true sign, per µm of M2 dz −1 and Cam dz +1): DZ(1, 4) +0.0006 µm (the focus-free ratio is Cam dz/M2 dz = −0.964), DZ(1, 11) +0.0002 µm, everything else ≤ 0.0001. At the trade's size this predicts Z11 changing by about 0.045 µm at every corner from RotAng 0 to ±70 deg.
+- **Measured even rotator term, 0 to ±70 deg:**
+  - corner-mean Z11 +0.0015 ± 0.0012 µm in rotator pairs (n = 48,440) and −0.008 ± 0.002 µm in elevation pairs;
+  - corner-mean Z4 −0.024 ± 0.007 and +0.056 ± 0.016 µm;
+  - Trim dz: M2 −7 ± 3, Cam +7 ± 3 µm (rotator pairs). The trade comes from the measured wavefront, not the commanded state.
+- **What drives the trade.** Passing the 60 corner inputs' even terms through the 10/10 + pointing recovery map, (M2 dz − Cam dz)/2 = −182 µm comes from Z8 −103, Z7 −45, Z5 −36, Z11 +17 µm (rotator pairs). Elevation pairs: −208 µm from Z8 −100, Z5 −44, Z7 −41, Z11 −12 µm.
+- **Measured pattern against the despace signature.** The measured even corner pattern is large astigmatism and coma: Z5 at R00/R04/R40/R44 +0.60/+0.13/−0.50/+0.25 µm; Z7 −0.02/−0.18/−0.03/−0.21 µm. It has no Z11 (≤ 0.015 µm per corner) and little Z4. Its rms is 0.127 µm over the 60 inputs, against 0.031 µm for the despace signature; cosine between them +0.12.
+- **Conclusion.** Not spherical. The dz trade is most likely a bias: the hexapod DOF cannot make the rotator-dependent astigmatism and coma pattern, and the dz pair takes up the small part that overlaps.
+
+Next: identify the rotator-dependent astigmatism and coma pattern. Is it a camera-fixed pattern missing from the MIW? Or a telescope-fixed field pattern sampled at corners that turn with the rotator, while the S-matrix is evaluated at rotator 0?
+
 ### 2026-12-25 — step 3d: 10/10 + pointing and the M2 dz / Cam dz trade
 
 Aaron: the anticorrelated M2 dz and Cam dz is probably the state trying to fix spherical, likely a bias; would 10/10 + pointing lessen it? New variant `visit_pairs_lut v23post-cells-10_10pt-az@20261225` (current): as `v23post-cells-22_14pt-az`, but every pair recovered in the 10 hexapod DOF / 10 modes with pointing. The 22-DOF Trim is projected through that recovery: `JointRecovery` takes `A_src`, `Q_src`. Checks: a 500 µm Cam dx Trim comes back as 500 µm; 0.1 µm of M1M3 bending mode 1 leaks 23 µm into M2 dx. Commit `365204c6`; run `20261225_lut_10_10_az` (`lut_10_10_az.pdf`).
