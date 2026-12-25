@@ -207,17 +207,28 @@ def pointing_datum(sci, cfg):
     return out, zero, az_coeffs
 
 
-def joint_recovery(scheme, cfg, fsm_name, fsm_build, zk_noll):
-    """`rubinwork.joint_state.JointRecovery` of a scheme with ``pointing: true``."""
-    se = fsm_reader.state_estimator(fsm_name, fsm_build, dof_set=scheme["dof_set"],
-                                    n_modes=int(scheme["n_modes"]))
-    A, w, V = JS.corner_model(aos_state.corner_recovery_basis(se))
-    Q = JS.pointing_matrix(fsm_reader.load(cfg["astro_smatrix"])[0],
-                           n_dof=len(aos_state.DOF_SETS[scheme["dof_set"]]))
+def joint_recovery(scheme, cfg, fsm_name, fsm_build, zk_noll, source=None):
+    """`rubinwork.joint_state.JointRecovery` of a scheme with ``pointing: true``.
+
+    ``source`` (the variant's ``trim_source``): when its DOF set is larger than the
+    scheme's, the Trim on it is projected through the scheme's recovery.
+    """
+    S_astro = fsm_reader.load(cfg["astro_smatrix"])[0]
+
+    def model(dof_set, n_modes):
+        se = fsm_reader.state_estimator(fsm_name, fsm_build, dof_set=dof_set, n_modes=n_modes)
+        A, w, V = JS.corner_model(aos_state.corner_recovery_basis(se))
+        return A, w, V, JS.pointing_matrix(S_astro, n_dof=len(aos_state.DOF_SETS[dof_set]))
+
+    A, w, V, Q = model(scheme["dof_set"], int(scheme["n_modes"]))
+    src = {}
+    if source is not None and source["dof_set"] != scheme["dof_set"]:
+        A_s, _, _, Q_s = model(source["dof_set"], int(source["n_modes"]))
+        src = dict(A_src=A_s, Q_src=Q_s, src_idx=aos_state.DOF_SETS[source["dof_set"]])
     labels, C = ogk_covariance.matrix(*cfg["covariance"])
     o = [labels.index((r, j)) for r in VP.RAFTS for j in zk_noll]
     return JS.JointRecovery(A, Q, w, V, C[np.ix_(o, o)], int(scheme["n_modes"]),
-                            sigma_b=float(cfg["sigma_b_arcsec"]))
+                            sigma_b=float(cfg["sigma_b_arcsec"]), **src)
 
 
 def compute(variant):
@@ -246,7 +257,8 @@ def compute(variant):
 
     def pairs_for(scheme, dofs):
         if scheme.get("pointing"):
-            jr = joint_recovery(scheme, pt_cfg, fsm_name, fsm_build, list(vc["zk_noll"]))
+            jr = joint_recovery(scheme, pt_cfg, fsm_name, fsm_build, list(vc["zk_noll"]),
+                                source=src)
             return VP.need_pairs(sci, ccd, None, int(scheme["n_modes"]), scheme["dof_set"],
                                  *args, dofs, joint=jr, pointing=pointing)
         same = scheme["dof_set"] == src["dof_set"]

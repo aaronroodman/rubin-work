@@ -521,7 +521,8 @@ def need_visits(sci, ccd, state_estimator, n_modes, dof_set, zk_noll, dofs, visi
 def _need_visits_joint(z_dev, sci_i, joint, pointing, dof_idx, dofs):
     """`need_visits` with a `rubinwork.joint_state.JointRecovery`."""
     vids = [v for v in z_dev.index if v in sci_i.index and v in pointing.index]
-    tr = sci_i.loc[vids, [f'dof{k}' for k in dof_idx]].to_numpy(float)
+    trim_idx = dof_idx if joint.src_idx is None else list(joint.src_idx)
+    tr = sci_i.loc[vids, [f'dof{k}' for k in trim_idx]].to_numpy(float)
     good = np.isfinite(tr).all(axis=1)
     vids, tr = list(np.asarray(vids)[good]), tr[good]
     dev, resid = joint.recover(z_dev.loc[vids].to_numpy(float),

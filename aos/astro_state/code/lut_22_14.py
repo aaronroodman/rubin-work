@@ -14,8 +14,9 @@ group. Same cells, cell filling, polynomial terms and v23 base in both; M2 has e
 terms only in both. The figures come from the deck's own code (run as a subprocess with
 ``LUT_DECK_VPL_VARIANT`` and ``LUT_DECK_OUT`` set), so they match the deck's slides.
 
-``--variant v23post-cells-22_14pt-az`` draws the variant with the azimuth-dependent
-pointing removed instead.
+``--variant`` picks another joint variant: ``v23post-cells-22_14pt-az`` (azimuth-dependent
+pointing removed) or ``v23post-cells-10_10pt-az`` (10 hexapod DOF / 10 modes + pointing,
+azimuth removed). Run names: ``lut_22_14``, ``lut_22_14_az``, ``lut_10_10_az``.
 
 Run from the repository root::
 
@@ -27,6 +28,7 @@ import os
 import subprocess
 import sys
 import textwrap
+from pathlib import Path
 
 import matplotlib
 matplotlib.use("Agg")
@@ -35,7 +37,6 @@ import matplotlib.pyplot as plt  # noqa: E402
 from matplotlib.backends.backend_pdf import PdfPages  # noqa: E402
 
 from rubinwork.common import study_run  # noqa: E402
-from rubinwork.common.utils import repo_root  # noqa: E402
 from rubinwork.products import catalog  # noqa: E402
 from rubinwork.products import visit_pairs_lut as vpl  # noqa: E402
 
@@ -43,8 +44,9 @@ NEW = "v23post-cells-22_14pt"
 V24 = "v23post-cells-extrap140"
 LABEL = {NEW: "22/14 + pointing",
          NEW + "-az": "22/14 + pointing, azimuth terms removed",
+         "v23post-cells-10_10pt-az": "10/10 + pointing, azimuth terms removed",
          V24: "LUT v24: 22/12 elevation pairs, Camera 5/5 rotator pairs"}
-DECK = repo_root() / "notes/20261213-aos-lut-deck"
+DECK = Path(__file__).resolve().parents[3] / "notes/20261213-aos-lut-deck"
 CAM_MAPS = ["fig_lut_map_cam_dz", "fig_lut_map_cam_dx", "fig_lut_map_cam_dy",
             "fig_lut_map_cam_rx", "fig_lut_map_cam_ry"]
 
@@ -152,9 +154,10 @@ def build_info(variant):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--variant", default=NEW, choices=[NEW, NEW + "-az"])
+    ap.add_argument("--variant", default=NEW, choices=[v for v in LABEL if v != V24])
     new = ap.parse_args(argv).variant
-    run = study_run("aos/astro_state", "lut_22_14" + ("_az" if new.endswith("-az") else ""))
+    tag = new.removeprefix("v23post-cells-").replace("pt", "").replace("-", "_")
+    run = study_run("aos/astro_state", f"lut_{tag}")
     dirs = {v: run.path / f"figures_{v}" for v in (new, V24)}
     for v, d in dirs.items():
         draw(v, d)
@@ -176,7 +179,7 @@ def main(argv=None):
           "polynomial as nuisance terms, and subtracted from the datum before the "
           "recovery.\n\n" if new.endswith("-az") else "")
     summary = ("What this is: the deck's ΔLUT and LUT figures redrawn for a ΔLUT fit whose "
-               "visit pairs are recovered in 22/14 with pointing, each followed by the "
+               f"visit pairs are recovered in {LABEL[new]}, each followed by the "
                "same figure for LUT v24.\n\n" + az + "\n\n".join(lines) + "\n\n"
                "The two differ in the recovery (and so in Π, the part of the Trim the "
                "recovery sees), in the rotator pairs (22/14 + pointing on all 10 hexapod DOF "
@@ -189,7 +192,7 @@ def main(argv=None):
                "terms until the LUT and the pointing model are adjusted together.")
     (run.path / "summary.txt").write_text(summary + "\n")
     print(summary)
-    pdf_name = "lut_22_14_az.pdf" if new.endswith("-az") else "lut_22_14.pdf"
+    pdf_name = f"lut_{tag}.pdf"
     with PdfPages(run.path / pdf_name) as pdf:
         text_page(pdf, "Hexapod ΔLUT from 22/14 + pointing visit pairs, against LUT v24",
                   summary)

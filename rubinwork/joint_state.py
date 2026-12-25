@@ -228,10 +228,20 @@ class JointRecovery:
         Modes kept.
     sigma_b : `float`, optional
         Pointing error per axis [arcsec].
+    A_src, Q_src : `numpy.ndarray`, optional
+        Corner sensitivity (60, n_src) and pointing (2, n_src) of a larger DOF set the
+        offsets passed to `project` live on (the 22-DOF Trim seen by a 10-DOF recovery).
+        Default: the recovery's own.
+    src_idx : sequence of `int`, optional
+        50-DOF indices of the source DOF set, kept for the caller.
     """
 
-    def __init__(self, A, Q, w, V, C, n_modes, sigma_b=0.1):
+    def __init__(self, A, Q, w, V, C, n_modes, sigma_b=0.1, A_src=None, Q_src=None,
+                 src_idx=None):
         self.A, self.Q = A, Q
+        self.A_src = A if A_src is None else A_src
+        self.Q_src = Q if Q_src is None else Q_src
+        self.src_idx = src_idx
         _, self.M = estimator(A, Q, w, V, C, n_modes, True, True, sigma_b=sigma_b)
 
     def recover(self, z, dp):
@@ -241,9 +251,9 @@ class JointRecovery:
         return dev, np.sqrt(np.mean(resid ** 2, axis=1))
 
     def project(self, x):
-        """Π x: the part of a DOF offset x (n, n_dof) the joint recovery returns.
+        """Π x: the part of a DOF offset x (n, n_src) the joint recovery returns, (n, n_dof).
 
-        An offset x' = x makes Z = −A x and Δp = Q x; the recovery gives dev = −Π x.
+        An offset x' = x makes Z = −A_src x and Δp = Q_src x; the recovery gives dev = −Π x.
         """
         x = np.atleast_2d(x)
-        return np.hstack([x @ self.A.T, -(x @ self.Q.T)]) @ self.M.T
+        return np.hstack([x @ self.A_src.T, -(x @ self.Q_src.T)]) @ self.M.T
