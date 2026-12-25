@@ -127,6 +127,14 @@ is indexed in its topic's `README.md`.
 
 ### Output conventions
 
+Each study's `output` is a gitignored symlink to `<data root>/studies/<topic>/<study>/`
+(`$RUBINWORK_DATA`). A new clone has none; make them with
+`python -m rubinwork.studies link` (`-n` to preview), and again after new studies arrive.
+On the laptop, first set `RUBINWORK_DATA=<clone>/dataroot` (gitignored), where
+`claude-send -R` delivers study output; the links there are relative.
+
+The rest of this section describes the old per-topic `output/` layout.
+
 Output is **not** in git — `.gitignore` excludes the contents of every `<topic>/output/`.
 On the USDF RSP several of those directories are symlinks to
 `/sdf/group/rubin/u/roodman/LSST/notebooks/rubin-work/<topic>/output/` for disk quota, and

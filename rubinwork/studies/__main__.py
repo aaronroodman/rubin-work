@@ -1,12 +1,12 @@
 """Command line for `rubinwork.studies`: ``index``, ``map``, ``site``, ``check``, ``new``,
-``variants``, ``wrap-gather``, ``wrap-apply`` and ``review``."""
+``link``, ``variants``, ``wrap-gather``, ``wrap-apply`` and ``review``."""
 
 import argparse
 import json
 import pathlib
 import sys
 
-from . import core, index, new, product_map, review, site, wrap
+from . import core, index, link, new, product_map, review, site, wrap
 
 
 def main(argv=None):
@@ -40,6 +40,9 @@ def main(argv=None):
     make.add_argument("--uses", action="append", default=[],
                       metavar="PRODUCT=VARIANT[@BUILD]")
     make.add_argument("--new-topic", action="store_true")
+    links = sub.add_parser("link", help="make each study's missing output link")
+    links.add_argument("-n", "--dry-run", action="store_true",
+                       help="show what would be made, change nothing")
     sub.add_parser("variants", help="each product's variants.yaml and its variants")
     gather = sub.add_parser("wrap-gather", help="what /wrap writes the entry from")
     gather.add_argument("study", help="<topic>/<study>")
@@ -92,6 +95,17 @@ def main(argv=None):
         print(f"created {directory}")
         print(f"output -> {(directory / 'output').readlink()}")
         return 0
+    if args.command == "link":
+        results = link.link_studies(dry_run=args.dry_run)
+        for r in results:
+            if r.status != "ok":
+                verb = "would link" if r.status == "linked" and args.dry_run else r.status
+                print(f"{verb:10s} {r.study}/output -> {r.detail}")
+        counts = {s: sum(r.status == s for r in results)
+                  for s in ("ok", "linked", "other", "not-link")}
+        print(f"{len(results)} studies: " + ", ".join(f"{n} {s}" for s, n in counts.items())
+              + f"; data root {link.data_root()}")
+        return 1 if counts["other"] or counts["not-link"] else 0
     if args.command == "variants":
         for product, (path, names) in new.product_variants().items():
             print(f"{product}: {path.relative_to(core.repo_root())}")
