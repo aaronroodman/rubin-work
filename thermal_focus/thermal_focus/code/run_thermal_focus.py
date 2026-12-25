@@ -47,13 +47,11 @@ including a running build.
 """
 import argparse
 import pathlib
-import sys
 
 import numpy as np
 import pandas as pd
 
 _HERE = pathlib.Path(__file__).resolve().parent
-sys.path.insert(0, str(_HERE))                                   # -> thermal_focus_lib
 _ROOT = _HERE.parents[2]
 
 from rubinwork.thermal_focus import lib as L                                    # noqa: E402

@@ -36,13 +36,11 @@ temperature's variance is within-night, so consecutive visits are near-duplicate
 space and a visit-level split leaks; see `thermal_focus_fit` for the measured size of that leak.
 """
 import pathlib
-import sys
 
 import numpy as np
 import pandas as pd
 
 _HERE = pathlib.Path(__file__).resolve().parent
-sys.path.insert(0, str(_HERE))
 _ROOT = _HERE.parents[2]
 
 from rubinwork.thermal_focus import fit as F                                    # noqa: E402

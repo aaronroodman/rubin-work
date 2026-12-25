@@ -69,7 +69,6 @@ missing, the build stage is what needs re-running.
 """
 import argparse
 import pathlib
-import sys
 
 import matplotlib
 matplotlib.use('Agg')
@@ -79,7 +78,6 @@ import pandas as pd                                               # noqa: E402
 from matplotlib.backends.backend_pdf import PdfPages              # noqa: E402
 
 _HERE = pathlib.Path(__file__).resolve().parent
-sys.path.insert(0, str(_HERE))
 _ROOT = _HERE.parents[2]
 
 from rubinwork.thermal_focus import fit as F                                     # noqa: E402
