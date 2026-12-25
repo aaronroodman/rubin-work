@@ -51,11 +51,15 @@ behind the `<topic>/output` symlinks; what is listed here is newer.
      (first 30 per mirror to 4.3e-6 of the largest value) are `--M1ptt 0 --M3ptt 0`,
      `--M2ptt 6`, annular per-mirror decomposition, no swap, `--nkeep 153`/`69` (the last 3
      modes per mirror are NaN, the null modes); needs `pip install --user asdf-astropy`.
-     `compute_smatrix --output-dir` is now required. Next: the modes stage of both
-     variants into build `20261225`, then two batch jobs (ask); then switch the readers
-     (`smatrix/full_modes`, `smatrix/normalization`, `aos/miw_origin`
-     `thermal_sensitivity.py`, `camera_gravity.py`) to the catalog. `smatrix/README.md`
-     still names `build_full_modes.py`; it waits for another session's uncommitted edits.
+     `compute_smatrix --output-dir` is now required. Builds `20261225` of both variants are
+     current. **Readers done 2026-12-25:** `smatrix/full_modes` (7 scripts),
+     `smatrix/normalization` (3) and `aos/miw_origin` (`thermal_sensitivity.py`,
+     `pupil_zernike_study.py`, `camera_gravity.py`) read the catalog and write study runs;
+     the 50-DOF matrix is the `bend_zemax` OFC columns and the normalization is computed
+     from `rubinwork.smatrix.normalization_weights`. All reproduce their recorded numbers.
+     Left: `smatrix/regularized_inversion/code/run_penalty_matrix_compare.py` (a laptop
+     script) still reads `smatrix/output/normalization_50dof.npz`; `smatrix/README.md`
+     still names `build_full_modes.py`, waiting for another session's uncommitted edits.
    - **Done 2026-12-22:** `consdb_vs_efd_aos_dof_20260513.ipynb` into
      `value_added/compare_trim_consdb` (todo 16 checks whether ConsDB can replace the
      value-added Trim).
