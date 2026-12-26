@@ -29,6 +29,26 @@ None yet.
 
 ## Log
 
+### 2026-12-26 — step 3d: miw_corner fixed; corner pattern by epoch
+
+Two follow-ups to the MIW-at-the-corners check.
+
+**`miw_corner` fixed** (`a7afc504`). `MiwCornerLookup` read the reconstructed OCS field at the rotator-zero corner points for every angle. It now rotates the points by rotTelPos first. On the d14s 5-bin and 9-bin builds it matches the true-position evaluator of `miw_corner_rot.py` to ≤ 0.007 µm over five angles; test `rubinwork/tests/test_miw_corner.py`. Through the 22/12 `sparse_with22` recovery, the old readout's intrinsic error (0.08–0.11 µm rms at ±30–60 deg) put an anticorrelated M2 dz / Cam dz of −31 to −104 / +29 to +99 µm, and Cam dx/dy up to 119 µm, into the MIW-route states. The visit pairs never used it.
+
+**Is the corner pattern stable in time?** (`aos/astro_state/code/pattern_epochs.py`, run `20261226_pattern_epochs`.) The rotator curves fitted per epoch:
+
+| epoch | pairs | curve rms (µm) |
+|---|---|---|
+| A2 | 11,486 | 0.171 |
+| B | 19,400 | 0.149 |
+| C | 17,554 | 0.134 |
+
+- B vs C: rms difference 0.061 µm, cosine +0.91 (dimensionless).
+- Month to month, outside May 2026: differences 0.04–0.15 µm, cosines +0.59 to +0.96.
+- May 2026 stands apart: curve rms 0.335 µm, cosine with other months +0.33 to +0.57.
+
+Pairs are at most 5 min apart, so a drift cancels inside a pair. The pattern is mostly a persistent rotator dependence, not a temporal instability. May 2026 needs a look.
+
 ### 2026-12-26 — step 3d: the MIW does not explain the rotator corner pattern
 
 The MIW at the corner sensors against camera rotator angle. `aos/astro_state/code/miw_corner_rot.py`, commit `d5600d53`, run `20261226_miw_corner_rot`. For every visit of the 10/10 + pointing pairs, m = MIW − Batoid was evaluated at each half-chip and averaged per corner, three ways:
