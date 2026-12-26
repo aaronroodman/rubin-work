@@ -2,8 +2,8 @@
 
 For each variant named: its fit summary, its ΔLUT against the current deck variant, its
 binned fits against the fit, its ΔLUT maps and the proposed Camera LUT; first, the scores
-of every candidate (score.py). Reuses the deck's figure functions in
-``notes/20261213-aos-lut-deck/make_figures.py``, pointed at each variant in turn.
+of every candidate (score.py). The figures are drawn by
+`rubinwork.products.visit_pairs_lut.figures`, for each variant in turn.
 
 Run from the repo root: ``python aos/dlut_fit_method/code/evaluate.py [VARIANT ...]``;
 writes ``score.csv`` and ``dlut_fit_method_evaluation.pdf`` into an ``evaluation`` run
@@ -20,11 +20,10 @@ from matplotlib.backends.backend_pdf import PdfPages
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-sys.path.insert(0, str(HERE.parents[2] / "notes" / "20261213-aos-lut-deck"))
-import make_figures as M  # noqa: E402
 import score as SC  # noqa: E402
 from rubinwork.common import study_run  # noqa: E402
 from rubinwork.products import catalog  # noqa: E402
+from rubinwork.products.visit_pairs_lut import figures as M  # noqa: E402
 from rubinwork.products import visit_pairs_lut as vpl  # noqa: E402
 
 VARIANTS = sys.argv[1:] or ["v23post-cells-m2cam", "v23post-cells"]
@@ -140,12 +139,10 @@ def variant_pages(pdf, variant, tmp):
     build = catalog.manifest("visit_pairs_lut", variant)["build"]
     d = tmp / variant
     d.mkdir()
-    M.OUT = d
-    M.VPL_VARIANT = variant
-    M.fig_poly_maps()
-    M.fig_poly_proj()
-    M.fig_m2_by_rot()
-    M.fig_lut_v24()
+    M.fig_poly_maps(variant=variant, out_dir=d)
+    M.fig_poly_proj(variant=variant, out_dir=d)
+    M.fig_m2_by_rot(variant=variant, out_dir=d)
+    M.fig_lut_v24(variant=variant, out_dir=d)
     compare_figure(variant, d / "compare.png")
     cols = [c for c in ("hexapod", "axis", "n_pairs", "n_cells", "n_terms", "constant",
                         "nmad_resid", "floor_elevation", "chi2dof_elevation", "floor_rotator",

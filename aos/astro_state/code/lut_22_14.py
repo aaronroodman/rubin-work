@@ -1,7 +1,7 @@
 """Step 3d: the hexapod LUT from visit pairs recovered in 22/14 with pointing, against v24.
 
-Draws the ΔLUT and LUT figures of the LUT deck (``notes/20261213-aos-lut-deck``,
-``make_figures.py``) twice, for
+Draws the ΔLUT and LUT figures of the LUT deck
+(`rubinwork.products.visit_pairs_lut.figures`) twice, for
 
 - ``visit_pairs_lut v23post-cells-22_14pt``: elevation and rotator pairs, each visit
   recovered in 22 DOF / 14 modes from the corner wavefront and the pointing together
@@ -11,8 +11,7 @@ Draws the ΔLUT and LUT figures of the LUT deck (``notes/20261213-aos-lut-deck``
 
 and puts each pair of figures, 22/14 first, into one PDF with a description page per
 group. Same cells, cell filling, polynomial terms and v23 base in both; M2 has elevation
-terms only in both. The figures come from the deck's own code (run as a subprocess with
-``LUT_DECK_VPL_VARIANT`` and ``LUT_DECK_OUT`` set), so they match the deck's slides.
+terms only in both. The figures come from the code that drew the deck's slides, so they match them.
 
 ``--variant`` picks another joint variant: ``v23post-cells-22_14pt-az`` (azimuth-dependent
 pointing removed) or ``v23post-cells-10_10pt-az`` (10 hexapod DOF / 10 modes + pointing,
@@ -24,11 +23,7 @@ Run from the repository root::
 """
 import argparse
 import json
-import os
-import subprocess
-import sys
 import textwrap
-from pathlib import Path
 
 import matplotlib
 matplotlib.use("Agg")
@@ -39,6 +34,7 @@ from matplotlib.backends.backend_pdf import PdfPages  # noqa: E402
 from rubinwork.common import study_run  # noqa: E402
 from rubinwork.products import catalog  # noqa: E402
 from rubinwork.products import visit_pairs_lut as vpl  # noqa: E402
+from rubinwork.products.visit_pairs_lut import figures  # noqa: E402
 
 NEW = "v23post-cells-22_14pt"
 V24 = "v23post-cells-extrap140"
@@ -46,7 +42,6 @@ LABEL = {NEW: "22/14 + pointing",
          NEW + "-az": "22/14 + pointing, azimuth terms removed",
          "v23post-cells-10_10pt-az": "10/10 + pointing, azimuth terms removed",
          V24: "LUT v24: 22/12 elevation pairs, Camera 5/5 rotator pairs"}
-DECK = Path(__file__).resolve().parents[3] / "notes/20261213-aos-lut-deck"
 CAM_MAPS = ["fig_lut_map_cam_dz", "fig_lut_map_cam_dx", "fig_lut_map_cam_dy",
             "fig_lut_map_cam_rx", "fig_lut_map_cam_ry"]
 
@@ -119,9 +114,8 @@ GROUPS = [
 def draw(variant, out):
     out.mkdir(parents=True, exist_ok=True)
     names = sorted({f for _, _, figs in GROUPS for f, _, _ in figs if f not in CAM_MAPS})
-    env = dict(os.environ, LUT_DECK_VPL_VARIANT=variant, LUT_DECK_OUT=str(out))
-    subprocess.run([sys.executable, "make_figures.py", *names, "fig_lut_cam_maps"],
-                   cwd=DECK, env=env, check=True, stdout=subprocess.DEVNULL)
+    for name in names + ["fig_lut_cam_maps"]:
+        getattr(figures, name)(variant=variant, out_dir=out)
 
 
 def text_page(pdf, title, body):

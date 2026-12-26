@@ -7,19 +7,14 @@ same binning and head-to-tail chaining as the measurement; what is left, as a wa
 through the fitted sensitivity matrix, is given as an AOS FWHM [arcsec].
 
 Run from the repo root: ``python aos/dlut_fit_method/code/score.py``; writes
-``score.csv`` into a ``score`` run directory. Reuses the deck's binning helpers in
-``notes/20261213-aos-lut-deck/make_figures.py``.
+``score.csv`` into a ``score`` run directory. Reuses the binning helpers in `rubinwork.products.visit_pairs_lut.figures`.
 """
-import sys
-
 import numpy as np
 import pandas as pd
 
-sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[3]
-                       / "notes" / "20261213-aos-lut-deck"))
-import make_figures as M  # noqa: E402
-from rubinwork.common import study_run  # noqa: E402
-from rubinwork.products import visit_pairs_lut as vpl  # noqa: E402
+from rubinwork.common import study_run
+from rubinwork.products import visit_pairs_lut as vpl
+from rubinwork.products.visit_pairs_lut import figures as M
 
 MEASURE = "v23post-wf10_8"
 CANDIDATES = ["v23post-el22_12-rot5_5", "v23post-el10_8-rot5_5", "v23post-wf10_8",

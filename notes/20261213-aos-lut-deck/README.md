@@ -17,6 +17,8 @@ numbers behind the slide.
   keeping untagged (hand-added) slides after the slide they follow. Only the slides named
   are redrafted, so Aaron's edits elsewhere survive.
 - `make_figures.py` — the figures, `python notes/20261213-aos-lut-deck/make_figures.py fig06 fig09`.
+  The ΔLUT and LUT figures are in `rubinwork.products.visit_pairs_lut.figures`;
+  the same command names them.
   PNGs go to `figures/` in the deck folder under the data root, not git.
 - The ΔLUT method numbers come from the study `aos/dlut_fit_method` (its `code/mode_iq.py`,
   `score.py`, `evaluate.py`; outputs in its dated run directories). `build_deck.py` reads
