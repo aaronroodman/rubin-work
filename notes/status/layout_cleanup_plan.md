@@ -1,6 +1,6 @@
 # Layout cleanup: what is left of the old topic layout
 
-> **Status:** steps 1–3 and 3b done 2026-12-22; step 4 next · **Last updated:** 2026-12-22 · **Kind:** plan
+> **Status:** steps 1–4 done 2026-12-25; step 5 done 2026-12-26 except value_added, next · **Last updated:** 2026-12-26 · **Kind:** plan
 
 Phase 5 (`organization_plan.md` section 8) moved every study into `<topic>/<study>/`, but
 the old layout (`<topic>/code/`, `<topic>/notebooks/`, `<topic>/output/`) survives for
@@ -95,14 +95,27 @@ behind the `<topic>/output` symlinks; what is listed here is newer.
      Left: the committed `optics/code/batoid_single_ray.pdf` (Aaron deletes); the script
      now writes it into a study run.
 5. **Code that names the old output trees:**
-   - `thermal_focus/thermal_focus/code/run_thermal_focus.py` and
-     `run_thermal_focus_analysis.py` default to `thermal_focus/output`, not a `study_run`
-     directory;
-   - `rubinwork/giant_donuts/fit_giant_donut.py` (and `gen_mask_params.py`, and the
-     `aos/intra_extra` notebook `giant_donut_radial_profiles.ipynb`) read
-     `wfs/output/giant_donuts/maskParams_v1000.yaml`; commit the yaml beside the library;
-   - `rubinwork/common/scripts/package_versions.py` usage text names
-     `value_added/output/`;
+   - **Done 2026-12-26 (`39860778`, with `latest_run(holding=)` in `d12217b1`):**
+     thermal_focus. The build writes `<date>_tables`, and the analysis reads each table from
+     the newest `tables` run holding it and writes `<date>_analysis`. `thermal_vmodes`
+     writes `<date>_mode_tables`, and the `corner_z4` notebook writes `<date>_corner_z4`.
+     `trim_calculator/code/check_against_fit.py` read the thermal_focus study's cached
+     table; it now builds the sample from value_added over the fitted span
+     (`FIT_DAY_OBS_RANGE`, 20251103–20260713). Checks:
+     - analysis, old code against new on the same tables: printed output the same
+       apart from the new `read` lines, and the PDF byte-identical (17,143,529 bytes);
+     - check_against_fit, by default: 68,079 visits, max calculator-minus-refit
+       difference 0.0034 µm of equivalent hexapod dz, the same as from the cached
+       table, in 51 s.
+
+     The old tables are still in `thermal_focus/output`; until step 6 moves them into
+     dated runs, the analysis default stops with "absent; build it".
+   - **Done 2026-12-26 (`0c700094`):** `maskParams_v1000.yaml` is committed in
+     `rubinwork/giant_donuts/` as `rubinwork.giant_donuts.MASK_PARAMS_V1000`;
+     `pupil_override` uses it for v1000 by default, and the `aos/intra_extra` notebook
+     passes `None`. `pupil_override` gives the same pupil as from the study-output copy.
+   - **Done 2026-12-26 (`a1308d92`):** `package_versions.py` usage text and
+     `docs/package_versions.md`;
    - value_added: `builders/run_build.sh` writes shards to `value_added/output/shards`
      (339 MB, in use), and `default_db_path` falls back to the old-tree DB. Do this with
      phase 8 Tier 2 item 6, after the iq-plots session's value_added work lands.
@@ -134,6 +147,16 @@ behind the `<topic>/output` symlinks; what is listed here is newer.
   (Aaron).
 
 ## Tried and rejected
+
+- The thermal_focus analysis reading only the newest `tables` run: a stage rerun alone
+  (`--only-truss-all`) makes a run holding one table, which would then hide the rest.
+  Hence `latest_run(holding=)`, which keeps the old folder's mix of build dates.
+- `check_against_fit.py` reading the newest thermal_focus `tables` run: a study reading
+  another study's output. The value_added route gives the same sample.
+- `MASK_PARAMS_V1000` defined in `fit_giant_donut`: importing that module puts the blitz
+  checkout first on `sys.path` for the whole process, which made
+  `rubinwork/tests/test_frames.py::test_instrument_uses_obscuration_file` fail when a test
+  imported it first. The constant is in the package `__init__.py`.
 
 - Building `guider_adjacent_moments` from `run_snake.sh` by calling the builder directly:
   a `run_snake.sh ... -n` dry run would then run the Butler build. A one-rule Snakefile
