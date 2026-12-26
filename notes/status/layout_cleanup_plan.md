@@ -108,8 +108,7 @@ behind the `<topic>/output` symlinks; what is listed here is newer.
        difference 0.0034 µm of equivalent hexapod dz, the same as from the cached
        table, in 51 s.
 
-     The old tables are still in `thermal_focus/output`; until step 6 moves them into
-     dated runs, the analysis default stops with "absent; build it".
+     The old tables moved into dated runs (step 6), and the analysis default reads them.
    - **Done 2026-12-26 (`0c700094`):** `maskParams_v1000.yaml` is committed in
      `rubinwork/giant_donuts/` as `rubinwork.giant_donuts.MASK_PARAMS_V1000`;
      `pupil_override` uses it for v1000 by default, and the `aos/intra_extra` notebook
@@ -119,8 +118,11 @@ behind the `<topic>/output` symlinks; what is listed here is newer.
    - value_added: `builders/run_build.sh` writes shards to `value_added/output/shards`
      (339 MB, in use), and `default_db_path` falls back to the old-tree DB. Do this with
      phase 8 Tier 2 item 6, after the iq-plots session's value_added work lands.
-6. **Old untracked output, about 170 MB:** thermal_focus 54 MB (last written 2026-10-08),
-   psf 40 MB (2026-07-09), wfs 35 MB (2026-12-03), common 26 MB, blocks 13 MB, nightlyiq
+6. **Old untracked output, about 170 MB:** thermal_focus 54 MB, **moved 2026-12-26**
+   (Aaron) into `thermal_focus/thermal_focus/` runs `20260928_tables`, `20261001_tables`,
+   `20261008_tables` and `20261008_analysis`, and `thermal_vmodes/20261007_mode_tables`,
+   by file date; left for Aaron to delete: 4.1 MB of `.ipynb_checkpoints` PDFs and empty
+   folders. Still to move: psf 40 MB (2026-07-09), wfs 35 MB (2026-12-03), common 26 MB, blocks 13 MB, nightlyiq
    1.5 MB, smatrix 1 MB; and `optatmo/output`, a symlink into the old data tree. Move each
    into its study's output or an archive directory under the data root. Moves, not
    deletions; ask first.
