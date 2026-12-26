@@ -10,7 +10,7 @@ started: 2026-07-09
 
 # `psf_vs_cwfs`: the PSF-moment wavefront fit against the corner sensors
 
-> **Code:** `code/` (old campaign scripts, run from `optatmo/`; `compare_rerun.py`, `validate_refactor.py`), library `rubinwork/optatmo/`, products `psf_star_moments`, `optatmo_fits` · **Output:** old tree `optatmo/output/runs/famcwfs_prod/`, new runs in `output/`
+> **Code:** `code/` (old campaign scripts, run from `optatmo/`; `compare_rerun.py`, `validate_refactor.py`), library `rubinwork/optatmo/`, products `psf_star_moments`, `optatmo_fits` · **Output:** `output/`; the 2026-08 campaign is `output/20260910_famcwfs_prod/`
 
 ## Question
 

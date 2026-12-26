@@ -1,4 +1,6 @@
-"""Compare the famcwfs_prod fits (old tree, old SVD basis) with their optatmo_fits rerun.
+"""Compare the famcwfs_prod fits (2026-08, old SVD basis) with their optatmo_fits rerun.
+
+The famcwfs_prod fits are this study's ``famcwfs_prod`` run.
 
 Per visit, both fits' deviation wavefront (fit minus MIW) is evaluated at the four
 corner sensors, at the corner positions of the old corner table
@@ -28,13 +30,12 @@ import statsmodels.api as sm  # noqa: E402
 from matplotlib.backends.backend_pdf import PdfPages  # noqa: E402
 from scipy import stats  # noqa: E402
 
-from rubinwork.common import study_run  # noqa: E402
+from rubinwork.common import latest_run, study_run  # noqa: E402
 from rubinwork.common.utils import nmad, repo_root  # noqa: E402
 from rubinwork.optatmo.vmode_fit import NOLL_CWFS, wavefront_at  # noqa: E402
 from rubinwork.products import optatmo_fits, psf_star_moments  # noqa: E402
 
 OLD = repo_root() / 'optatmo'
-OLD_RUNS = OLD / 'output' / 'runs' / 'famcwfs_prod'
 CORNERS = ['R00', 'R04', 'R40', 'R44']
 MIW_COLL = 'u/gmegias/calib/DM-55048/intrinsicZernikes.v3'
 JMAX = 26
@@ -43,7 +44,8 @@ JMAX = 26
 def old_fits():
     """{visit: npz path} of the famcwfs_prod fits."""
     out = {}
-    for f in glob.glob(str(OLD_RUNS / '*' / 'fits' / 'vmodefit_*.npz')):
+    runs = latest_run('optatmo/psf_vs_cwfs', 'famcwfs_prod')
+    for f in glob.glob(str(runs / '*' / 'fits' / 'vmodefit_*.npz')):
         day = int(f.split('/')[-3])
         seq = int(f.split('_')[-1][:-4])
         out[day * 100000 + seq] = f

@@ -14,7 +14,7 @@ import jax
 jax.config.update('jax_enable_x64', True)
 import numpy as np  # noqa: E402
 
-from rubinwork.common import study_run  # noqa: E402
+from rubinwork.common import latest_run, study_run  # noqa: E402
 from rubinwork.common.utils import repo_root  # noqa: E402
 from rubinwork.optatmo import fit as fitmod, staged_fit  # noqa: E402
 from rubinwork.optatmo.config import ParamLayout, load_config  # noqa: E402
@@ -22,7 +22,6 @@ from rubinwork.optatmo.miw import MIWCalib  # noqa: E402
 from rubinwork.optatmo.vmode_fit import cwfs_vmode_amps  # noqa: E402
 
 OLD = repo_root() / 'optatmo'
-OLD_RUNS = OLD / 'output' / 'runs' / 'famcwfs_prod'
 
 
 def main():
@@ -31,7 +30,8 @@ def main():
     ap.add_argument('--seq', type=int, required=True)
     args = ap.parse_args()
     visit = args.day * 100000 + args.seq
-    old = dict(np.load(OLD_RUNS / str(args.day) / 'fits' / f'vmodefit_{args.seq}.npz'))
+    runs = latest_run('optatmo/psf_vs_cwfs', 'famcwfs_prod')
+    old = dict(np.load(runs / str(args.day) / 'fits' / f'vmodefit_{args.seq}.npz'))
     svd = str(OLD / old['svd_file'].item())
     rot = float(old['rot'])
 

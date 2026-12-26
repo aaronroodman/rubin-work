@@ -34,8 +34,8 @@ Generated from each `<study>/study.md`; edit those, not this table.
 | product | `rubinwork/products/optatmo_fits/` | per-visit fits: v-mode amplitudes, atmosphere, binned data and model moments |
 | studies | `momfit_accuracy/`, `psf_vs_cwfs/`, `miw_radial_correlations/`, `science_fit/` | see the table above |
 
-The `psf_vs_cwfs` campaign `famcwfs_prod` (2026-08, the old SVD basis) stays in the old
-tree, `optatmo/output/runs/famcwfs_prod/`, with its inputs in `optatmo/data/`; its
+The `psf_vs_cwfs` campaign `famcwfs_prod` (2026-08, the old SVD basis) is the study run
+`psf_vs_cwfs/output/20260910_famcwfs_prod/`, with its inputs in `optatmo/data/`; its
 scripts are in `psf_vs_cwfs/code/` and run from `optatmo/`.
 
 ## Conventions
