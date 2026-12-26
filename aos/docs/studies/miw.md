@@ -51,6 +51,11 @@ multi-rotator-bin OCS/CCS split, so the camera-fixed (CCS) part is nonzero **onl
 as expected. The plain `A_50_34_i` maps carry a nonzero CCS term in every Zernike
 (0.003–0.037 µm standard deviation) and are not the split to use.
 
+The Z4-only CCS term is a choice made from data, not an assumption. The split was first
+run with a CCS part for every Zernike, on both the 5 and the 9 rotator bins; no Zernike
+other than Z4 showed a significant camera-following term, so the build was set to keep
+the CCS part for Z4 only (`split_js: [4]`).
+
 ### Findings: frame and calibration copy
 
 - **The MIW OCS frame is the batoid frame, identity mapping** (validated 2026-08-20). Feed
