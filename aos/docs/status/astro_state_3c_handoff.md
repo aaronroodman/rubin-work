@@ -97,9 +97,9 @@ Commits `6c36e34c`, `d5600d53`, `a7afc504`, `da1fe377`; Log entries `d15f4942`, 
   The first submission died with `No space left on device` on /sdf/scratch, which may
   also explain December's unexplained failures. Snapshot `v1/snapshots/20261226` is
   current.
-- **Still buggy:** 21,969 rows of `v50_34__miw__consdb_v1` for 20261027–20261221, added
-  by nightly updates. These need a 2-shard rebuild (a new batch ask), then a merge and a
-  snapshot.
+- The 21,969 `v50_34__miw__consdb_v1` rows for 20261027–20261221, added by nightly
+  updates, were rebuilt (2 shards, `miwfix_20261226b`) and merged. No row from the old
+  readout is left in either MIW variant. Snapshot `20261226b` is current.
 - Remade: `nightlyiq/psf_field_drivers` run `20261226_drivers` (and `cache/inputs.parquet`);
   `thermal_focus/thermal_vmodes` run `20261226_mode_tables` (pinned to 20250724–20260714);
   `aos/cwfs_lut/output/cwfs_lut.pdf` and its parquets (pinned, overwritten in place; the
@@ -107,8 +107,10 @@ Commits `6c36e34c`, `d5600d53`, `a7afc504`, `da1fe377`; Log entries `d15f4942`, 
   `value_added_db_validation.ipynb` (`c741a0a2`). Set `bounce_tables
   d12-A_50_34_i_5rot_july` current to `old-tree-20261001`, its only build, so `cwfs_lut`
   finds its bounce pages again.
-- Waiting on the 2-shard rebuild: `aos/elevation_pairs/notebooks/elevation_pairs_v1.ipynb`,
-  which reads every night.
+- `aos/elevation_pairs/notebooks/elevation_pairs_v1.ipynb` re-executed (run
+  `20261226_pairs_dt2min`). It reads every night, so it now has 132 pairs, not 85; its
+  2026-10-29 Log numbers are superseded by both the fix and the larger sample.
+- All five remakes are done. Nightly updates now use the fixed `miw_corner`.
 
 ### Outputs made with the bug, to remake
 
