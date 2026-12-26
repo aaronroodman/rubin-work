@@ -304,6 +304,7 @@ Declared by studies (`uses:`): [aos/bounce](aos/bounce/study.md) d13-A_50_50_i_r
 | [aos/elevation_pairs](aos/elevation_pairs/study.md) | study | 4: `aos/elevation_pairs/code/bounce_compare.py`, `aos/elevation_pairs/code/elevation_pairs_bins.py`, `aos/elevation_pairs/notebooks/elevation_pairs_bins_v1.ipynb`, `aos/elevation_pairs/notebooks/elevation_pairs_bins_v2.ipynb` |  |
 | [aos/rotator_pairs](aos/rotator_pairs/study.md) | study | 5: `aos/rotator_pairs/code/corner_bounce.py`, `aos/rotator_pairs/code/cross_term.py`, `aos/rotator_pairs/code/rotator_compare.py`, `aos/rotator_pairs/code/rotator_pairs_bins.py`, `aos/rotator_pairs/code/thermal_dz.py` |  |
 | [aos/slew_iq](aos/slew_iq/study.md) | study | 1: `aos/slew_iq/code/slew_iq.py` |  |
+| `visit_pairs_lut` | product | 1: `rubinwork/products/visit_pairs_lut/figures.py` |  |
 | `notes` | topic code, no study | 4: `notes/20261122-aos-bounce-aba/make_figures.py`, `notes/20261122-aos-elevation-pairs/make_figures.py`, `notes/20261206-aos-bounce-aba-d14s/make_figures.py`, `notes/20261213-aos-lut-deck/make_figures.py` |  |
 
 ### bounce_tables
@@ -347,7 +348,7 @@ Declared by studies (`uses:`): [aos/astro_state](aos/astro_state/study.md) d14-s
 
 | reader | kind | files (scanned) | literal variants |
 |---|---|---|---|
-| [aos/astro_state](aos/astro_state/study.md) | study | 1: `aos/astro_state/code/joint_state.py` |  |
+| [aos/astro_state](aos/astro_state/study.md) | study | 5: `aos/astro_state/code/dz_trade.py`, `aos/astro_state/code/joint_state.py`, `aos/astro_state/code/miw_corner_rot.py`, `aos/astro_state/code/pattern_epochs.py`, `aos/astro_state/code/pattern_frame.py` |  |
 | [aos/cwfs](aos/cwfs/study.md) | study | 1: `aos/cwfs/code/run_cwfs_science_compare.py` |  |
 | [aos/cwfs_blur_intra_extra](aos/cwfs_blur_intra_extra/study.md) | study | 4: `aos/cwfs_blur_intra_extra/code/blur_gbt.py`, `aos/cwfs_blur_intra_extra/code/fetch_history.py`, `aos/cwfs_blur_intra_extra/code/fetch_thermal.py`, `aos/cwfs_blur_intra_extra/code/fetch_wind.py` |  |
 | [aos/elevation_pairs](aos/elevation_pairs/study.md) | study | 4: `aos/elevation_pairs/code/elevation_pairs_bins.py`, `aos/elevation_pairs/notebooks/elevation_pairs_bins_v1.ipynb`, `aos/elevation_pairs/notebooks/elevation_pairs_bins_v2.ipynb`, `aos/elevation_pairs/notebooks/elevation_pairs_state_v2.ipynb` |  |
@@ -369,6 +370,7 @@ Declared by studies (`uses:`): [aos/cwfs](aos/cwfs/study.md) d12-refitWcs@202610
 
 | reader | kind | files (scanned) | literal variants |
 |---|---|---|---|
+| [aos/astro_state](aos/astro_state/study.md) | study | 1: `aos/astro_state/code/miw_corner_rot.py` | `d14s-fam_infocus` |
 | [aos/cwfs](aos/cwfs/study.md) | study | 3: `aos/cwfs/code/run_wfs_corner_compare.py`, `aos/cwfs/code/run_wfs_dof_compare.py`, `aos/cwfs/code/run_wfs_fam_compare.py` |  |
 | [aos/cwfs_covariance](aos/cwfs_covariance/study.md) | study | 1: `aos/cwfs_covariance/code/compare_aidonut.py` | `d13-ai_donut_t614` |
 | [aos/processing_compare](aos/processing_compare/study.md) | study | 1: `aos/processing_compare/notebooks/aos_danish_tarts_compare_20260713.ipynb` |  |
@@ -466,7 +468,7 @@ Declared by studies (`uses:`): [aos/astro_state](aos/astro_state/study.md) spars
 
 | reader | kind | files (scanned) | literal variants |
 |---|---|---|---|
-| [aos/astro_state](aos/astro_state/study.md) | study | 4: `aos/astro_state/code/joint_state.py`, `aos/astro_state/code/observability.py`, `aos/astro_state/code/pointing_modes.py`, `aos/astro_state/code/pointing_table.py` |  |
+| [aos/astro_state](aos/astro_state/study.md) | study | 5: `aos/astro_state/code/dz_trade.py`, `aos/astro_state/code/joint_state.py`, `aos/astro_state/code/observability.py`, `aos/astro_state/code/pointing_modes.py`, `aos/astro_state/code/pointing_table.py` |  |
 | [aos/dlut_direct](aos/dlut_direct/study.md) | study | 1: `aos/dlut_direct/code/compare.py` |  |
 | [aos/dlut_fit_method](aos/dlut_fit_method/study.md) | study | 2: `aos/dlut_fit_method/code/m2_to_camera.py`, `aos/dlut_fit_method/code/mode_iq.py` |  |
 | [aos/elevation_pairs](aos/elevation_pairs/study.md) | study | 2: `aos/elevation_pairs/code/elevation_pairs_bins.py`, `aos/elevation_pairs/notebooks/elevation_pairs_bins_v2.ipynb` |  |
@@ -481,6 +483,7 @@ Declared by studies (`uses:`): [aos/astro_state](aos/astro_state/study.md) spars
 | `fam_state` | product | 1: `rubinwork/products/fam_state/builders/build_fam_state.py` |  |
 | `miw` | product | 1: `rubinwork/products/miw/Snakefile` |  |
 | `value_added` | product | 1: `rubinwork/products/value_added/builders/build_optical_state.py` |  |
+| `visit_pairs_lut` | product | 1: `rubinwork/products/visit_pairs_lut/figures.py` |  |
 | `notes` | topic code, no study | 2: `notes/20261206-aos-bounce-aba-d14s/make_figures.py`, `notes/20261213-aos-lut-deck/make_figures.py` |  |
 
 ### full_smatrix
@@ -549,6 +552,7 @@ Declared by studies (`uses:`): [aos/bounce](aos/bounce/study.md) d13-A_50_50_i_r
 
 | reader | kind | files (scanned) | literal variants |
 |---|---|---|---|
+| [aos/astro_state](aos/astro_state/study.md) | study | 1: `aos/astro_state/code/miw_corner_rot.py` |  |
 | [aos/bounce](aos/bounce/study.md) | study | 13: `aos/bounce/code/bounce_lib.py`, `aos/bounce/code/run_bounce.py`, `aos/bounce/notebooks/bounce_aba_optical_state_v1.ipynb`, `aos/bounce/notebooks/bounce_aba_optical_state_v2.ipynb`, `aos/bounce/notebooks/bounce_aba_optical_state_v3.ipynb`, `aos/bounce/notebooks/bounce_aba_optical_state_v4.ipynb`, `aos/bounce/notebooks/bounce_aba_optical_state_v5.ipynb`, `aos/bounce/notebooks/bounce_delta_derivation_v1.ipynb`, `aos/bounce/notebooks/bounce_delta_derivation_v2.ipynb`, `aos/bounce/notebooks/bounce_delta_derivation_v3.ipynb`, `aos/bounce/notebooks/bounce_delta_derivation_v4.ipynb`, `aos/bounce/notebooks/bounce_dz_pairs_summary_v1.ipynb`, `aos/bounce/notebooks/bounce_white_noise_pairs_v1.ipynb` |  |
 | [aos/closed_loop](aos/closed_loop/study.md) | study | 1: `aos/closed_loop/code/run_closed_loop.py` |  |
 | [aos/correlations](aos/correlations/study.md) | study | 4: `aos/correlations/code/run_dz_correlations.py`, `aos/correlations/code/run_dz_explained.py`, `aos/correlations/code/run_thermal_correlations.py`, `aos/correlations/code/run_vmode_correlations.py` |  |
@@ -735,7 +739,7 @@ Declared by studies (`uses:`): [aos/astro_state](aos/astro_state/study.md) v23po
 
 | reader | kind | files (scanned) | literal variants |
 |---|---|---|---|
-| [aos/astro_state](aos/astro_state/study.md) | study | 1: `aos/astro_state/code/lut_22_14.py` |  |
+| [aos/astro_state](aos/astro_state/study.md) | study | 5: `aos/astro_state/code/dz_trade.py`, `aos/astro_state/code/lut_22_14.py`, `aos/astro_state/code/miw_corner_rot.py`, `aos/astro_state/code/pattern_epochs.py`, `aos/astro_state/code/pattern_frame.py` |  |
 | [aos/dlut_direct](aos/dlut_direct/study.md) | study | 1: `aos/dlut_direct/code/compare.py` |  |
 | [aos/dlut_fit_method](aos/dlut_fit_method/study.md) | study | 6: `aos/dlut_fit_method/code/cell_fit.py`, `aos/dlut_fit_method/code/evaluate.py`, `aos/dlut_fit_method/code/m2_terms.py`, `aos/dlut_fit_method/code/m2_to_camera.py`, `aos/dlut_fit_method/code/mode_iq.py`, `aos/dlut_fit_method/code/score.py` |  |
 | [aos/slew_iq](aos/slew_iq/study.md) | study | 3: `aos/slew_iq/code/extra_component.py`, `aos/slew_iq/code/quadrature_check.py`, `aos/slew_iq/code/slew_iq.py` |  |
@@ -763,7 +767,7 @@ A study listed here reads at least one product. **undeclared** marks a product i
 | study | status | declared (`uses:`) | scanned | undeclared |
 |---|---|---|---|---|
 | [airflow/airflow_correlations](airflow/airflow_correlations/study.md) | active | value_added | value_added |  |
-| [aos/astro_state](aos/astro_state/study.md) | active | cwfs_covariance, cwfs_science, fitted_smatrix, ogk_covariance, rubintv_metadata, smatrix_ladders, value_added, visit_dof, visit_pairs_lut | cwfs_covariance, cwfs_science, fitted_smatrix, ogk_covariance, smatrix_ladders, value_added, visit_dof, visit_pairs_lut |  |
+| [aos/astro_state](aos/astro_state/study.md) | active | cwfs_covariance, cwfs_science, fitted_smatrix, ogk_covariance, rubintv_metadata, smatrix_ladders, value_added, visit_dof, visit_pairs_lut | cwfs_covariance, cwfs_science, cwfs_tables, fitted_smatrix, miw, ogk_covariance, smatrix_ladders, value_added, visit_dof, visit_pairs_lut | cwfs_tables, miw |
 | [aos/bending_mode_test](aos/bending_mode_test/study.md) | parked |  | value_added | value_added |
 | [aos/bounce](aos/bounce/study.md) | answered | bounce_aba, fam_tables, fitted_smatrix, miw | bounce_aba, miw, wfs_corner_compare | wfs_corner_compare |
 | [aos/closed_loop](aos/closed_loop/study.md) | parked |  | fam_tables, miw | fam_tables, miw |
