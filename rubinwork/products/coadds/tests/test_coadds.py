@@ -8,7 +8,6 @@ are the ones the builder understands.
 """
 
 import pathlib
-import sys
 
 import numpy as np
 import pandas as pd
@@ -378,16 +377,3 @@ def test_block_key_is_the_comparison_key():
     assert coadds.BLOCK_KEY == ("block",)
     assert compare_builds.TABLE_KEYS["blocks_summary"] == ["block"]
     assert compare_builds.TABLE_KEYS["coadd_metrics"] == ["block"]
-
-
-# ---- the shim at the old path ---------------------------------------------------
-
-@pytest.mark.skipif(not ((REPO_ROOT / "aos/code/coadd/run_coadd_blocks_miw.py").exists()), reason='shim removed')
-def test_the_old_path_shim_gives_the_same_module():
-    """aos/moresnippets.ipynb and two study scripts import the builder by bare name."""
-    sys.path.insert(0, str(REPO_ROOT / "aos" / "code" / "coadd"))
-    import run_coadd_blocks_miw as shim
-    from rubinwork.products.coadds.builders import run_coadd_blocks_miw as real
-    assert shim is real
-    for name in ("assign_blocks", "block_summary", "main", "THERMAL_VARS"):
-        assert getattr(shim, name) is getattr(real, name), name

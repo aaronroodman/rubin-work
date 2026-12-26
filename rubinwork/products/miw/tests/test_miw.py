@@ -11,7 +11,6 @@ configuration through, and whose body phase 3a requires to be byte-identical.
 import hashlib
 import json
 import pathlib
-import sys
 
 import pandas as pd
 import pytest
@@ -475,36 +474,6 @@ def test_staged_provenance_agrees_with_the_variant_entry():
     assert prov["param_set"] == cfg["source_param_set"]
     assert prov["mi_name"] == cfg["source_mi_name"]
     assert prov["git_sha"] == cfg["source_git_sha"]
-
-
-# ---- the shims at the old paths -------------------------------------------------
-
-@pytest.mark.skipif(not ((REPO_ROOT / "aos/code/miw_io.py").exists()), reason='shim removed')
-def test_miw_io_shim_gives_the_same_module_object():
-    sys.path.insert(0, str(REPO_ROOT / "aos" / "code"))
-    try:
-        import miw_io
-    finally:
-        sys.path.pop(0)
-    assert miw_io is mi_reader
-    assert miw_io.load_miw is mi_reader.load_maps
-    assert miw_io.JS_DEFAULT is mi_reader.JS_DEFAULT
-
-
-@pytest.mark.skipif(not ((REPO_ROOT / "aos/code/miw_corner_intrinsic.py").exists()), reason='shim removed')
-def test_miw_corner_shim_gives_the_same_module_object():
-    from rubinwork import miw_corner
-
-    sys.path.insert(0, str(REPO_ROOT / "aos" / "code"))
-    try:
-        import miw_corner_intrinsic
-    finally:
-        sys.path.pop(0)
-    assert miw_corner_intrinsic is miw_corner
-    for name in ("MiwCornerLookup", "decomp_path", "load_decomposition",
-                 "corner_field_points", "corner_z4_height_um", "DEFAULT_PARAM_SET",
-                 "DEFAULT_MI_NAME"):
-        assert getattr(miw_corner_intrinsic, name) is getattr(miw_corner, name)
 
 
 def test_decomp_path_accepts_the_joined_build_directory_name(tmp_path):

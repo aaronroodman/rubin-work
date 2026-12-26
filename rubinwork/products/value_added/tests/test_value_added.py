@@ -1,15 +1,12 @@
-"""Tests for the ``value_added`` product: the reader's path resolution, the shims, the
-catalog route, the scratch-versus-catalog manifest rule, and the build comparison.
+"""Tests for the ``value_added`` product: the reader's path resolution, the former shim
+importers, the catalog route, the scratch-versus-catalog manifest rule, and the build
+comparison.
 
 The path tests are what matter most here. Before phase 3a the reader sat in
 ``value_added/code/`` and resolved its default database from its own ``parents[1]``; from
 ``rubinwork/products/value_added/`` that names the products package, so the anchor had to
 change to the repository root. A silent regression there would point every reader at a
 non-existent database, or worse at the wrong one.
-
-The shim tests assert **module identity**, not just importability: five scripts and three
-notebooks do a bare-name ``import efd_db`` after a ``sys.path`` insert, and two of them
-hand each other the connection it opens, which separate copies would break.
 
 Nothing here opens the live database.
 """
@@ -33,20 +30,6 @@ EFD_DB_IMPORTERS = (
     "aos/giant_donut_pupil/code/find_giant_nights.py",
 )
 """Code files that used the ``efd_db`` shim and now import the package."""
-
-EFD_DB_NOTEBOOKS = (
-    "aos/bending_mode_test/notebooks/bending_mode_test_lut_trim.ipynb",
-    "aos/notebooks/bounce/_exectest.ipynb",
-    "aos/intra_extra/notebooks/blur_intra_extra_offset.ipynb",
-)
-"""Notebooks that import ``efd_db`` the same way."""
-
-SHIMMED_BUILDERS = (
-    "build_efd_db", "build_optical_state", "build_fam_dz", "build_m1m3_thermal_r2",
-    "m1m3_thermal_r2", "merge_db_shards", "backfill_commanded_vmodes",
-    "backfill_optical_state_pointing",
-)
-"""Modules that moved into ``builders/`` and left a shim at the old path."""
 
 
 @pytest.fixture
@@ -282,79 +265,13 @@ def test_manifest_needs_a_build_or_a_build_dir():
         write_manifest.write("v1")
 
 
-# ---- the shims -----------------------------------------------------------------
-
-@pytest.mark.skipif(not ((REPO_ROOT / "value_added/code/efd_db.py").exists()), reason='shims removed')
-def test_the_efd_db_shim_gives_the_same_module_object():
-    """Not a copy: two importers hand each other the connection it opens."""
-    sys.path.insert(0, str(REPO_ROOT / "value_added" / "code"))
-    import efd_db
-
-    assert efd_db is va_reader
-
-
-@pytest.mark.skipif(not ((REPO_ROOT / "value_added/code/build_efd_db.py").exists()), reason='shims removed')
-def test_every_builder_shim_gives_the_same_module_object():
-    """Checked in a **fresh interpreter** per shim.
-
-    In this one, several builders have already been imported as top-level modules by
-    their own siblings' ``sys.path`` bootstrap, so ``sys.modules`` legitimately holds two
-    entries for one file and an in-process check would compare the wrong pair. A
-    subprocess sees only the import under test.
-    """
-    for name in SHIMMED_BUILDERS:
-        script = (
-            "import sys\n"
-            "sys.path.insert(0, 'value_added/code')\n"
-            f"import {name} as shim\n"
-            f"import rubinwork.products.value_added.builders.{name} as pkg\n"
-            "assert shim is pkg, (shim, pkg)\n"
-            f"print('{name} ok')\n")
-        out = subprocess.run([sys.executable, "-c", script],
-                             cwd=REPO_ROOT, capture_output=True, text=True)
-        assert out.returncode == 0, f"{name}: {out.stderr[-2000:]}"
-        assert f"{name} ok" in out.stdout
-
-
-@pytest.mark.skipif(not ((REPO_ROOT / "value_added/code/build_efd_db.py").exists()), reason='shims removed')
-def test_a_shim_exists_for_every_moved_file():
-    code = REPO_ROOT / "value_added" / "code"
-    for name in SHIMMED_BUILDERS:
-        assert (code / f"{name}.py").exists(), name
-    assert (code / "run_build.sh").exists()
-
-
-@pytest.mark.skipif(not ((REPO_ROOT / "value_added/code/build_efd_db.py").exists()), reason='shims removed')
-def test_the_shims_are_shims_and_not_copies():
-    """A shim is short and re-exports; a leftover copy would be hundreds of lines."""
-    code = REPO_ROOT / "value_added" / "code"
-    for name in SHIMMED_BUILDERS + (("efd_db",) if (code / "efd_db.py").exists() else ()):
-        text = (code / f"{name}.py").read_text()
-        n_lines = len(text.splitlines())
-        assert n_lines < 60, f"{name}.py is {n_lines} lines; a shim should be short"
-        assert "sys.modules[__name__] = _real" in text, name
-
+# ---- the former shim importers -------------------------------------------------
 
 def test_former_shim_importers_import_the_package():
     for rel in EFD_DB_IMPORTERS:
         text = (REPO_ROOT / rel).read_text()
         assert "from rubinwork.products import value_added as efd_db" in text, rel
         assert "'value_added' / 'code'" not in text, rel
-
-
-def test_the_notebooks_still_import_efd_db_by_bare_name():
-    """Read as JSON rather than executed: the point is only that the import they contain
-    is one the shim satisfies."""
-    import json
-
-    for rel in EFD_DB_NOTEBOOKS:
-        path = REPO_ROOT / rel
-        if not path.exists():
-            pytest.skip(f"{rel} is not in this checkout")
-        doc = json.loads(path.read_text())
-        src = "\n".join("".join(c.get("source", [])) for c in doc["cells"]
-                        if c.get("cell_type") == "code")
-        assert "efd_db" in src, rel
 
 
 # ---- the moved builders --------------------------------------------------------

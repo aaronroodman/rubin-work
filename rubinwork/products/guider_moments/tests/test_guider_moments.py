@@ -1,12 +1,11 @@
-"""Tests for the ``guider_moments`` product: the night-partition layout, the shims, the
-catalog route, the scratch-versus-catalog manifest rule, and the build comparison.
+"""Tests for the ``guider_moments`` product: the night-partition layout, the HSM
+importers, the catalog route, the scratch-versus-catalog manifest rule, and the build
+comparison.
 
 Two things matter most. First, the **variant is the schema version**: ``v6`` has to equal
 ``guiderMoments.SCHEMA_VERSION`` or a night would be filed under a schema it was not
-written with, and nothing else would notice. Second the **shims assert module identity**,
-not just importability: the atmosphere study imports ``guiderMoments`` by bare name and two
-study runners import ``guiderEdgeRecovery`` the same way, and three scripts in two topics
-import the HSM estimator, where separate copies would silently unmatch the
+written with, and nothing else would notice. Second, every HSM importer must use
+``rubinwork.hsm_moments``: a separate copy of the estimator would silently unmatch the
 guider-vs-science-CCD moment comparison.
 
 Nothing here reads the real data root or queries the Butler.
@@ -14,8 +13,6 @@ Nothing here reads the real data root or queries the Butler.
 
 import json
 import pathlib
-import subprocess
-import sys
 
 import pandas as pd
 import pytest
@@ -27,9 +24,6 @@ from rubinwork.products.guider_moments import reader as gm_reader  # noqa: E402
 from rubinwork.products.guider_moments import write_manifest  # noqa: E402
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[4]
-
-SHIMMED_BUILDERS = ("run_guider_moments", "combine_moments", "list_guider_exposures")
-"""Builders that moved into ``builders/`` and left a shim in ``guider/code/``."""
 
 HSM_IMPORTERS = (
     "rubinwork/products/guider_moments/builders/run_guider_moments.py",
@@ -270,61 +264,6 @@ def test_table_keys_are_the_verified_ones():
     assert gm_reader.TABLE_KEYS["moments"] == ("expId", "detector")
     assert gm_reader.TABLE_KEYS["stars"] == ("expid", "detector", "trackid")
     assert gm_reader.TABLE_KEYS["metrics"] == ("expId",)
-
-
-# ---- the shims: module identity, one fresh interpreter each --------------------
-
-def _identity_check(code):
-    """Run `code` in a fresh interpreter, so no sibling's path bootstrap interferes."""
-    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True,
-                         cwd=str(REPO_ROOT))
-    assert out.returncode == 0, out.stdout + out.stderr
-    return out.stdout.strip()
-
-
-@pytest.mark.parametrize("name", SHIMMED_BUILDERS)
-def test_builder_shim_gives_the_same_module_object(name):
-    if not ((REPO_ROOT / "guider" / "code" / f"{name}.py").exists()):
-        pytest.skip('shim removed')
-    assert _identity_check(
-        "import sys; sys.path.insert(0, 'guider/code');"
-        f"import {name};"
-        f"from rubinwork.products.guider_moments.builders import {name} as real;"
-        f"print({name} is real)") == "True"
-
-
-@pytest.mark.skipif(not ((REPO_ROOT / "guider/code/guiderMoments.py").exists()), reason='shim removed')
-def test_guider_moments_shim_gives_the_same_module_object():
-    """The atmosphere study imports three names from it by bare name."""
-    assert _identity_check(
-        "import sys; sys.path.insert(0, 'guider/code');"
-        "import guiderMoments;"
-        "from rubinwork.products.guider_moments import guiderMoments as real;"
-        "print(guiderMoments is real and "
-        "guiderMoments.measureStampMoments is real.measureStampMoments and "
-        "guiderMoments._FWHM_PER_SIGMA == real._FWHM_PER_SIGMA)") == "True"
-
-
-@pytest.mark.skipif(not ((REPO_ROOT / "guider/code/guiderEdgeRecovery.py").exists()), reason='shim removed')
-def test_guider_edge_recovery_shim_gives_the_same_module_object():
-    """Two study runners import ``makeTrackerConfig`` from it by bare name."""
-    assert _identity_check(
-        "import sys; sys.path.insert(0, 'guider/code');"
-        "import guiderEdgeRecovery;"
-        "from rubinwork import guider_edge_recovery as real;"
-        "print(guiderEdgeRecovery is real and "
-        "guiderEdgeRecovery.makeTrackerConfig is real.makeTrackerConfig)") == "True"
-
-
-@pytest.mark.skipif(not ((REPO_ROOT / "optatmo/code/moments_hsm.py").exists()), reason='shim removed')
-def test_hsm_moments_shim_gives_the_same_module_object():
-    """The matched-estimator property depends on one estimator, not two copies."""
-    assert _identity_check(
-        "import sys; sys.path.insert(0, 'optatmo/code');"
-        "import moments_hsm;"
-        "from rubinwork import hsm_moments as real;"
-        "print(moments_hsm is real and "
-        "moments_hsm.measure_hsm_moments is real.measure_hsm_moments)") == "True"
 
 
 def test_every_hsm_importer_uses_the_library():

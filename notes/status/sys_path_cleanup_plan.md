@@ -1,7 +1,7 @@
 # sys.path cleanup — todo for the reorg session
 
-Status: **steps 1, 2 and 4 done 2026-12-25**; step 3 noted, not done; two cross-study
-reaches and nine dead shim tests wait for Aaron (Log). Repo-wide work; belongs to the reorg
+Status: **steps 1, 2 and 4 done 2026-12-25**, and the dead shim tests removed; step 3
+noted, not done; the cross-study reaches wait for Aaron (Log). Repo-wide work; belongs to the reorg
 session.
 
 ## Why
@@ -77,6 +77,16 @@ on the repo's layout. The 2026-12-25 breakage is the example.
 
 ## Log
 
+### 2026-12-25 — dead shim tests removed
+
+Removed the 11 shim tests that had skipped since the shims went on 2026-10-24 (13 test
+items: `test_coadds.py` 1, `test_miw.py` 2, `test_guider_moments.py` 4 with one
+parametrized over 3 builders, `test_value_added.py` 4), plus
+`test_the_notebooks_still_import_efd_db_by_bare_name`, which skipped on a missing notebook
+and checked for the bare `import efd_db` the shim served. The two notebooks it lists that
+still exist import the package. Also dropped the constants, helper and imports only those
+tests used. `pytest rubinwork`: 628 passed, 1 skipped (was 628 passed, 15 skipped).
+
 ### 2026-12-25 — steps 1 and 2
 
 **Step 1** (`aed0e1f6`): `repo_root()` returns the path only; a test checks it leaves
@@ -127,13 +137,13 @@ changed script loads from `/tmp`, each changed notebook's imports run, and
 
 - Cross-study or cross-topic reaches:
   - `aos/dlut_fit_method/code/score.py` and `evaluate.py` import `make_figures` from
-    `notes/20261213-aos-lut-deck/`.
+    `notes/20261213-aos-lut-deck/`; `evaluate.py` also sets its `OUT` and `VPL_VARIANT`.
+  - `aos/astro_state/code/lut_22_14.py` runs the deck's `make_figures.py` as a
+    subprocess, choosing the variant and output directory by environment variable.
   - `rubinwork/products/bounce_tables/tests/test_bounce_tables.py` imports study code:
     `aos/bounce/code/bounce_lib.py` (line 280) and `aos/cwfs_lut/code/bounce_compare.py`
     (lines 522, 534).
-- Nine dead shim tests, skipped since the shims went on 2026-10-24:
-  `test_coadds.py` 1, `test_miw.py` 2, `test_guider_moments.py` 4,
-  `test_value_added.py` 2.
+- Dead shim tests: done, see the next entry.
 - A stale docstring: `rubinwork/products/value_added/builders/m1m3_thermal_r2.py` says
   `from value_added.code.m1m3_thermal_r2 import ...`.
 
