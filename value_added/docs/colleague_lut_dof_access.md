@@ -1,6 +1,6 @@
 # Reading per-visit hexapod LUT and AOS DOF (Trim) from the value-added DuckDB on s3df
 
-> **Status:** current, examples run against the live file 2026-10-19 · **Last updated:** 2026-10-19 · **Kind:** how-to
+> **Status:** current, examples run against the live file 2026-10-19 · **Last updated:** 2026-12-26 · **Kind:** how-to
 
 For colleagues on s3df / the USDF RSP. No `rubin-work` code needed — just the LSST stack
 and `duckdb`.
@@ -15,8 +15,11 @@ pip install --user duckdb
 Database file (read-only for you):
 
 ```
-/sdf/group/rubin/u/roodman/LSST/notebooks/rubin-work/value_added/output/aos_efd.duckdb
+/sdf/group/rubin/u/roodman/LSST/rubin-work/products/value_added/v1/current/aos_efd.duckdb
 ```
+
+`current` is a link to the newest dated snapshot, `v1/snapshots/YYYYMMDD/`. It moves
+after each nightly update; a snapshot itself never changes.
 
 **Always open it `read_only=True`.** DuckDB's file lock is process-wide: a read-write
 handle blocks every other reader and any running build.
@@ -58,7 +61,7 @@ Things to get right:
 ```python
 import duckdb
 
-DB = '/sdf/group/rubin/u/roodman/LSST/notebooks/rubin-work/value_added/output/aos_efd.duckdb'
+DB = '/sdf/group/rubin/u/roodman/LSST/rubin-work/products/value_added/v1/current/aos_efd.duckdb'
 con = duckdb.connect(DB, read_only=True)
 
 lut  = ', '.join(f'lut_dof{i}' for i in range(10))
