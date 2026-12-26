@@ -21,12 +21,12 @@ Usage
 -----
 Register and build a new variant::
 
-    python value_added/code/build_optical_state.py --scheme 50_34 --intrinsic batoid \\
+    python -m rubinwork.products.value_added.builders.build_optical_state --scheme 50_34 --intrinsic batoid \\
         --opd-version consdb_v1 --day-obs 20251023-20260913
 
 Fill only the gaps in an existing variant::
 
-    python value_added/code/build_optical_state.py --variant v50_34__batoid__consdb_v1 \\
+    python -m rubinwork.products.value_added.builders.build_optical_state --variant v50_34__batoid__consdb_v1 \\
         --day-obs 20251023-20260913 --resume
 
 Build a variant from a ``cwfs_science`` corner wavefront (here Danish 1.4 sparse) on a
@@ -44,7 +44,7 @@ v-modes are in the fitted matrix's basis, not ts_ofc's.
 
 List what is registered::
 
-    python value_added/code/build_optical_state.py --list
+    python -m rubinwork.products.value_added.builders.build_optical_state --list
 
 Alongside the measured state, each row stores the **commanded** v-modes — the hexapod
 look-up-table (LUT) and the Trim, read from `visit_telemetry` and projected in the variant's

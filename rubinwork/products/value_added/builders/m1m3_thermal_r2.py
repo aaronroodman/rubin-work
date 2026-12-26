@@ -27,7 +27,7 @@ Provided:
 Import from the repo root::
 
     import sys, pathlib
-    from value_added.code.m1m3_thermal_r2 import fit_r2_terms
+    from rubinwork.products.value_added.builders.m1m3_thermal_r2 import fit_r2_terms
 
 Notes
 -----

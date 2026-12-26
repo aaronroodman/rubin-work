@@ -4,17 +4,15 @@ Both cases here were real defects found in the first full-span batch run, where 
 pre-20251102 era -- which has exposures in ConsDB but no corner-WFS quicklook -- either
 crashed the build or filled it with rows carrying no information.
 
-Run directly (``python code/test_build_optical_state.py``) or under pytest.
+Run directly (``python rubinwork/products/value_added/builders/test_build_optical_state.py``)
+or under pytest.
 """
-import pathlib
 import sys
 
 import numpy as np
 import pandas as pd
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[0]))
-
-import build_optical_state as bos
+from rubinwork.products.value_added.builders import build_optical_state as bos
 
 ZK_NOLL = [4, 5, 6]
 

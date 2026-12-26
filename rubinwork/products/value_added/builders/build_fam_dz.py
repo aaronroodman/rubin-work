@@ -29,17 +29,17 @@ Usage
 -----
 Register and build the Batoid-intrinsic k=1..6 variant at 50 DOF / 34 v-modes::
 
-    python value_added/code/build_fam_dz.py \\
+    python -m rubinwork.products.value_added.builders.build_fam_dz \\
         --param-set fam_danish_1_2_0_wep17_6_1_refitWCS_bin2x
 
 The same for a Measured Intrinsic Wavefront build::
 
-    python value_added/code/build_fam_dz.py \\
+    python -m rubinwork.products.value_added.builders.build_fam_dz \\
         --param-set fam_danish_1_2_0_wep17_6_1_refitWCS_bin2x --mi pathA_50_34_i_5rot
 
 List what is registered::
 
-    python value_added/code/build_fam_dz.py --list
+    python -m rubinwork.products.value_added.builders.build_fam_dz --list
 
 Notes
 -----

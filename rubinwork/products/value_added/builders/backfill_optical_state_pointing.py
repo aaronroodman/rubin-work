@@ -12,20 +12,17 @@ intrinsic-wavefront evaluation uses, so it was being fetched and discarded.
 
 Usage::
 
-    python value_added/code/backfill_optical_state_pointing.py --day-obs 20250724-20260714
-    python value_added/code/backfill_optical_state_pointing.py --day-obs 20260318 --dry-run
+    python -m rubinwork.products.value_added.builders.backfill_optical_state_pointing --day-obs 20250724-20260714
+    python -m rubinwork.products.value_added.builders.backfill_optical_state_pointing --day-obs 20260318 --dry-run
 """
 import argparse
-import pathlib
 import sys
 
 import numpy as np
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[0]))
-
 from rubinwork.common.telemetry_clients import make_consdb_client
 
-import build_optical_state as bos
+from rubinwork.products.value_added.builders import build_optical_state as bos
 from rubinwork.products.value_added import reader as efd_db
 
 

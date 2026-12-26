@@ -1,12 +1,8 @@
 """The m1m3_support group: raise bookkeeping and the column specification."""
-import pathlib
-import sys
-
 import pandas as pd
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "builders"))
-import build_efd_db  # noqa: E402
-from rubinwork.products.value_added import reader  # noqa: E402
+from rubinwork.products.value_added import reader
+from rubinwork.products.value_added.builders import build_efd_db
 
 
 def _states(pairs):

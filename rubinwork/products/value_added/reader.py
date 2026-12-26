@@ -30,10 +30,6 @@ Import it as the installed product reader — no ``sys.path`` work::
 
     from rubinwork.products import value_added as efd_db
 
-A shim remains at ``value_added/code/efd_db.py`` and registers *this* module under that
-path's name, so the older bare-name ``import efd_db`` after a ``sys.path`` insert of
-``value_added/code`` still gives the same objects, not copies. The shim goes in phase 5.
-
 Typical read, EFD columns joined to live ConsDB metadata::
 
     df = efd_db.visits(day_obs_range=(20251023, None))
@@ -607,7 +603,8 @@ def open_db(path=None, readonly=True, create=False):
     elif not path.exists():
         raise FileNotFoundError(
             f'no value-added database at {path}\n'
-            f'build it with: python value_added/code/build_efd_db.py --day-obs <range>')
+            'build it with: python -m rubinwork.products.value_added.builders.build_efd_db'
+            ' --day-obs <range>')
     con = duckdb.connect(str(path), read_only=readonly)
     if create:
         create_schema(con)

@@ -10,15 +10,15 @@ Usage
 -----
 One night, every group (do this first, before any backfill)::
 
-    python value_added/code/build_efd_db.py --day-obs 20251102 --groups all
+    python -m rubinwork.products.value_added.builders.build_efd_db --day-obs 20251102 --groups all
 
 A range, resuming an interrupted run::
 
-    python value_added/code/build_efd_db.py --day-obs 20250415-20260913 --groups all --resume
+    python -m rubinwork.products.value_added.builders.build_efd_db --day-obs 20250415-20260913 --groups all --resume
 
 Add a newly-defined group over nights already built, touching nothing else::
 
-    python value_added/code/build_efd_db.py --day-obs 20250415-20260913 --groups turbulence
+    python -m rubinwork.products.value_added.builders.build_efd_db --day-obs 20250415-20260913 --groups turbulence
 
 Groups
 ------

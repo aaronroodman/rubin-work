@@ -13,9 +13,9 @@ basis and ``v1_lut + v1_trim - v1_meas`` mixes none.
 
 Usage
 -----
-    python value_added/code/backfill_commanded_vmodes.py
-    python value_added/code/backfill_commanded_vmodes.py --variant v50_34__batoid__consdb_v1
-    python value_added/code/backfill_commanded_vmodes.py --dry-run
+    python -m rubinwork.products.value_added.builders.backfill_commanded_vmodes
+    python -m rubinwork.products.value_added.builders.backfill_commanded_vmodes --variant v50_34__batoid__consdb_v1
+    python -m rubinwork.products.value_added.builders.backfill_commanded_vmodes --dry-run
 
 Options
 -------
@@ -25,17 +25,14 @@ Options
 --dry-run       report what would be filled, write nothing
 """
 import argparse
-import pathlib
 import sys
 
 import numpy as np
 import pandas as pd
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-
 from rubinwork.products.value_added import reader as efd_db
-from build_optical_state import (build_state_estimator, make_commanded_projector,  # noqa: E402
-                                 DEFAULT_OFC_VERSION)
+from rubinwork.products.value_added.builders.build_optical_state import (
+    build_state_estimator, make_commanded_projector, DEFAULT_OFC_VERSION)
 
 
 def missing_counts(con, variant=None, force=False):

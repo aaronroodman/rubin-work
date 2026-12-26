@@ -8,8 +8,8 @@ Database (EFD) loop and the database write.
 
 Run from the repository root, one night or a range::
 
-    python value_added/code/build_m1m3_thermal_r2.py --day-obs 20260315
-    python value_added/code/build_m1m3_thermal_r2.py --day-obs 20251103-20260714 --resume
+    python -m rubinwork.products.value_added.builders.build_m1m3_thermal_r2 --day-obs 20260315
+    python -m rubinwork.products.value_added.builders.build_m1m3_thermal_r2 --day-obs 20251103-20260714 --resume
 
 Key arguments:
 
