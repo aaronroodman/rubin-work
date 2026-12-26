@@ -88,6 +88,28 @@ Commits `6c36e34c`, `d5600d53`, `a7afc504`, `da1fe377`; Log entries `d15f4942`, 
   this put M2 dz / Cam dz of ±30–104 µm and Cam dx/dy up to 119 µm into the MIW route at
   ±30–60 deg.
 
+### Remake status (2026-12-26)
+
+- Rebuilt and merged into `v1/live`: `v22_12__miw__d14s_rso1224`, all 191,294 rows;
+  `v50_34__miw__consdb_v1` for 20250728–20260713, now 129,232 rows (ConsDB has gained
+  quicklook exposures since the October build; the batoid 50/34 variants have 102,448 in
+  that span). Shards are in `/sdf/group/rubin/u/roodman/LSST/va_shards/miwfix_20261226`.
+  The first submission died with `No space left on device` on /sdf/scratch, which may
+  also explain December's unexplained failures. Snapshot `v1/snapshots/20261226` is
+  current.
+- **Still buggy:** 21,969 rows of `v50_34__miw__consdb_v1` for 20261027–20261221, added
+  by nightly updates. These need a 2-shard rebuild (a new batch ask), then a merge and a
+  snapshot.
+- Remade: `nightlyiq/psf_field_drivers` run `20261226_drivers` (and `cache/inputs.parquet`);
+  `thermal_focus/thermal_vmodes` run `20261226_mode_tables` (pinned to 20250724–20260714);
+  `aos/cwfs_lut/output/cwfs_lut.pdf` and its parquets (pinned, overwritten in place; the
+  October PDF is in `output/.ipynb_checkpoints/cwfs_lut-checkpoint.pdf`);
+  `value_added_db_validation.ipynb` (`c741a0a2`). Set `bounce_tables
+  d12-A_50_34_i_5rot_july` current to `old-tree-20261001`, its only build, so `cwfs_lut`
+  finds its bounce pages again.
+- Waiting on the 2-shard rebuild: `aos/elevation_pairs/notebooks/elevation_pairs_v1.ipynb`,
+  which reads every night.
+
 ### Outputs made with the bug, to remake
 
 The rebuild needs Aaron's OK for both batch submissions and for the merge into the live
