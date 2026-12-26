@@ -1,6 +1,6 @@
 # Layout cleanup: what is left of the old topic layout
 
-> **Status:** steps 1–4 done 2026-12-25; step 5 done 2026-12-26; step 6 next · **Last updated:** 2026-12-26 · **Kind:** plan
+> **Status:** steps 1–6 done 2026-12-26 (`optatmo/data` not moved); step 7 next · **Last updated:** 2026-12-26 · **Kind:** plan
 
 Phase 5 (`organization_plan.md` section 8) moved every study into `<topic>/<study>/`, but
 the old layout (`<topic>/code/`, `<topic>/notebooks/`, `<topic>/output/`) survives for
@@ -125,14 +125,32 @@ behind the `<topic>/output` symlinks; what is listed here is newer.
      variants (3,268, 1,988 and 1,854 visit pairs); both registered MIW variants resolve
      to their catalog builds. `value_added/docs/colleague_lut_dof_access.md` still names the
      old database; left to the iq-plots session.
-6. **Old untracked output, about 170 MB:** thermal_focus 54 MB, **moved 2026-12-26**
-   (Aaron) into `thermal_focus/thermal_focus/` runs `20260928_tables`, `20261001_tables`,
-   `20261008_tables` and `20261008_analysis`, and `thermal_vmodes/20261007_mode_tables`,
-   by file date; left for Aaron to delete: 4.1 MB of `.ipynb_checkpoints` PDFs and empty
-   folders. Still to move: psf 40 MB (2026-07-09), wfs 35 MB (2026-12-03), common 26 MB, blocks 13 MB, nightlyiq
-   1.5 MB, smatrix 1 MB; and `optatmo/output`, a symlink into the old data tree. Move each
-   into its study's output or an archive directory under the data root. Moves, not
-   deletions; ask first.
+6. **Old untracked output.** Done 2026-12-26 (Aaron). Each group went into a dated run of
+   the study whose code wrote it, dated by its newest file; 5,683 files with thermal_focus:
+   - thermal_focus 54 MB: `thermal_focus/thermal_focus/` runs `20260928_tables`,
+     `20261001_tables`, `20261008_tables` and `20261008_analysis`, and
+     `thermal_vmodes/20261007_mode_tables`;
+   - psf mosaics to `psf/wavefront_to_psf/20260319_psf_mosaics` (403 files, 40 MB);
+     nightlyiq to `nightlyiq/guider_iq/20260714_byband`; smatrix to
+     `smatrix/regularized_inversion/20261001_danish_1_2_A_50_34_i_5rot_july`,
+     `smatrix/sparse_fit/20260908_sparse_fit_study` and
+     `aos/miw_origin/20260907_demo_field_order`; wfs to
+     `wfs/cwfs_sky_foreground/20260613_sky_foreground`,
+     `wfs/donut_selection_stages/20260614_donut_stages` and
+     `aos/intra_extra/20260615_giant_donut_fit`; blocks to
+     `blocks/block_census/20261028_locate_test_blocks`;
+   - the optatmo old tree (2.1 GB) to `optatmo/psf_vs_cwfs/` runs `20260910_famcwfs_prod`,
+     `20260813_focus_then_full`, `20260813_focus_then_full_migrad` and `20260821_miw_maps`;
+     `compare_rerun.py` and `validate_refactor.py` read famcwfs_prod with `latest_run`
+     (926 fits found);
+   - files whose writer is gone (psf `ofc_svd_22_12_k6.npz`, the two smatrix sparse PDFs,
+     optatmo `old/` and `older/`, 222 files) to `<data root>/archive/old_topic_output/`.
+
+   `common` was already gone. Byte-identical or superseded copies were left for Aaron to
+   delete: `wfs/output/giant_donuts` (same as `aos/intra_extra/output/giant_donuts`) and
+   `blocks/output/test_block_names.txt` (every line is in the `block_names` product).
+   **Not moved:** `optatmo/data`, 2.0 GB in home, the famcwfs_prod inputs that both
+   scripts read; ask before moving it.
 7. **Deletions, run by Aaron:** the tracked `.gitkeep` files in old `code/` and `output/`
    directories (22 before step 2); the 14 topic `__init__.py` package markers, which no
    tracked `.py` imports (`olr`'s can shadow `olr/olr_pipeline/code/olr.py` if the repo
