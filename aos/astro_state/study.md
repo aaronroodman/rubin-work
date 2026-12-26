@@ -29,6 +29,27 @@ None yet.
 
 ## Log
 
+### 2026-12-26 — step 3d: the MIW does not explain the rotator corner pattern
+
+The MIW at the corner sensors against camera rotator angle. `aos/astro_state/code/miw_corner_rot.py`, commit `d5600d53`, run `20261226_miw_corner_rot`. For every visit of the 10/10 + pointing pairs, m = MIW − Batoid was evaluated at each half-chip and averaged per corner, three ways:
+- `true9`: the free 9-bin split, with O read at the corner's true OCS position;
+- `true5`: the Z4-only 5-bin split, read the same way;
+- `fixed5`: `rubinwork.miw_corner`, which reads the reconstructed OCS field at the rotator-zero corner points for every angle.
+
+The true-position evaluator matches the package's CWFS sidecar to ≤ 0.001 µm in Z5–Z28 (Z4 differs by 0.038 µm, from the sidecar's sensor-height Z4). The fixed-point readout reproduces `miw_corner` to 0.0003 µm.
+
+- **Persistent corner offset.** The median corner deviation over these visits reaches 0.36 µm in Z5 and 0.33 µm in Z7 (CCS). m is at most 0.14 µm per term in any evaluation, so the MIW does not hold the offset.
+- **Rotator curves.** Measured curve rms 0.138 µm; m rms 0.060 µm (`true9`), 0.054 µm (`true5`), 0.064 µm (`fixed5`). Subtracting m leaves chi2 fractions (dimensionless, of the measured curves' chi2) of 0.81, 0.96 and 1.41. The fixed-point readout adds a spurious curve of 0.088 µm rms. Curves reach ±1 µm in the data and at most about ±0.3 µm in m.
+- **Z4.** The camera-fixed Z4 part is constant at a camera-fixed sensor when read correctly: rotator curve 0.000 µm. The fixed-point readout gives −0.025 to −0.037 µm at ±40–60 deg. The measured corner-mean Z4 curve is +0.10 to +0.14 µm at ±40–60 deg.
+- **After subtracting `true9`,** a 10-DOF state leaves 0.41 of the chi2 (0.65 before), and camera-fixed + state leaves 0.13 (0.16 before).
+- **Elevation pairs.** Median rotator change 1.14 deg; m changes by 0.004–0.008 µm rms per pair, against 0.122 µm rms for the measured deviation. Leaving the MIW out of these pairs costs nothing.
+
+The `rubinwork.miw_corner` readout is a bug for any rotated visit. It feeds the `value_added` `--intrinsic miw` optical-state variants, such as `v22_12__miw__d14s_rso1224`, which is another topic's code. It does not touch the visit pairs, which never used the MIW.
+
+Next: the rotator-dependent corner pattern is not static intrinsic. Candidate: camera-internal gravity flexure, with lens decenters and figure turning with the rotator (`aos/miw_origin/camera_gravity.md`, batoid_rubin `with_camera_gravity` plus the rigid-body FEA files). The FAM per-visit DZ fit absorbs most of that as state, so the MIW could not show it.
+
+![curves](figures/miw_corner_rot_curves.png)
+
 ### 2026-12-26 — step 3d: the rotator corner pattern is camera-fixed
 
 Step 1 of the MIW question: which frame does the rotator-dependent corner wavefront live in. `aos/astro_state/code/pattern_frame.py`, run `20261226_pattern_frame`. For the 48,440 rotator pairs of `visit_pairs_lut v23post-cells-10_10pt-az`, each corner Zernike's change with camera rotator angle (knots every 10 deg, zero at 0 deg) was fitted from the pair differences, in OCS and CCS. Then the OCS curves were fitted with three models:
