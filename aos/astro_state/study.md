@@ -29,6 +29,24 @@ None yet.
 
 ## Log
 
+### 2026-12-26 — step 3d: the rotator corner pattern is camera-fixed
+
+Step 1 of the MIW question: which frame does the rotator-dependent corner wavefront live in. `aos/astro_state/code/pattern_frame.py`, run `20261226_pattern_frame`. For the 48,440 rotator pairs of `visit_pairs_lut v23post-cells-10_10pt-az`, each corner Zernike's change with camera rotator angle (knots every 10 deg, zero at 0 deg) was fitted from the pair differences, in OCS and CCS. Then the OCS curves were fitted with three models:
+- (a) a constant per corner in CCS;
+- (b) a telescope-fixed OCS field pattern, sampled where the corners actually sit;
+- (c) a hexapod or 22-DOF state free at each knot.
+
+The pairs subtract only the Batoid design intrinsic, not the MIW. The design intrinsic itself is flat in CCS (curve rms 0.0009 µm).
+
+- rotator curve rms over 60 corner terms and 16 knots: 0.138 µm in OCS, 0.142 µm in CCS;
+- fraction of the curves' chi2 left (dimensionless): state 10 DOF 0.65, state 22 DOF 0.54, camera-fixed 0.24, telescope field 0.33, camera-fixed + state 10 DOF 0.16, all three 0.02;
+- the a-only camera-fixed vector matches the median CCS corner deviation over the same visits: Z5 within 0.01–0.03 µm, Z7/Z8 within 0.01–0.11 µm. Z6 is offset by 0.10–0.25 µm, the fit less negative at every corner;
+- the a/b split is not unique: with all three blocks, the camera-fixed amplitudes run to 0.7–1.2 µm, larger than the corners' mean deviation of 0.1–0.4 µm.
+
+So the corners carry a persistent astigmatism and coma of 0.2–0.4 µm that is fixed in the camera frame. The OCS recovery reads its rotation as a rotator-dependent hexapod state, which is the dz trade's source. Separating camera-fixed from telescope-fixed needs the full field: step 2, the 9 rotator-angle FAM blocks.
+
+![OCS curves](figures/pattern_frame_ocs_curves.png)
+
 ### 2026-12-25 — step 3d: the dz trade is not spherical
 
 Aaron asked whether the anticorrelated M2 dz / Cam dz, the even rotator term of about ±180 µm, is the state fixing real spherical, DZ(1, 11). Script `dz_trade.py` (commit above), on the `v23post-cells-10_10pt-az` pairs.
