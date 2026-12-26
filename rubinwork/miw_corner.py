@@ -24,9 +24,13 @@ field points wanted.
 Two properties of this problem make the evaluation direct rather than requiring the
 pseudo-donut table and ``run_make_intrinsic_sidecar.py`` route:
 
-- The four corner field points are **fixed** in the OCS -- they are `ts_ofc`'s
-  ``sample_points`` for the corner sensors -- so the barycentric interpolation weights onto
-  the decomposition's polar grid are computed once for all visits.
+- The four corner sensors are fixed in the CCS, at `ts_ofc`'s ``sample_points``. At camera
+  rotator angle theta (rotTelPos) they sit at OCS azimuth phi_CCS + theta, so the
+  reconstructed OCS field is read at the sample points rotated by theta: the telescope-fixed
+  part where the corner actually is, and the camera-fixed part at the sensor's own CCS
+  position, as ``run_make_intrinsic_sidecar.py`` does for donuts.
+  ``reconstruct_at`` rolls the camera-fixed part by a whole number of azimuth steps, so it is
+  read up to half a step (1 deg on a 2 deg grid) from the exact angle.
 - Reconstruction costs about 1 ms per rotator angle for all 21 Zernike terms, so every
   distinct rotator angle in a multi-year sample is reconstructed exactly, with no
   interpolation over rotator angle.
@@ -214,13 +218,15 @@ def corner_field_points(ofc_version=None):
     Returns
     -------
     pts : `numpy.ndarray`
-        Shape ``(4, 2)``, ``(thx, thy)`` [deg] in the OCS, ordered as
-        `aos_state.SENSOR_NAMES`.
+        Shape ``(4, 2)``, ``(thx, thy)`` [deg] in the CCS, which is also the OCS at camera
+        rotator angle 0 deg, ordered as `aos_state.SENSOR_NAMES`.
 
     Notes
     -----
-    These are `ts_ofc`'s ``sample_points``, the same interface the batoid route uses, so both
-    intrinsic routes are evaluated at identical field positions.
+    These are `ts_ofc`'s ``sample_points``, the points at which the sensitivity matrix is
+    evaluated (at rotator 0 deg, `aos_state.SMATRIX_ROTATION_ANGLE_DEG`). The MIW is a
+    wavefront at a physical position, so `MiwCornerLookup` rotates them by the rotator angle
+    before reading the OCS field.
     """
     from lsst.ts.ofc import OFCData
 
@@ -324,7 +330,7 @@ class MiwCornerLookup:
     """MIW intrinsic at the four corner sensors, as a function of rotator angle.
 
     Reconstructs the MIW field at each distinct rotator angle and interpolates it to the four
-    fixed corner field points, returning the corner-major vector
+    corner sensors' OCS positions at that angle, returning the corner-major vector
     ``build_optical_state.measured_deviation`` expects.
 
     Parameters
@@ -383,11 +389,9 @@ class MiwCornerLookup:
         self.points = corner_field_points(ofc_version)
         self.round_deg = int(round_deg)
 
-        # The corner field points are fixed, so triangulate and weight once.
         X, Y = self.dec['X'], self.dec['Y']
-        tri = Delaunay(np.column_stack([X.ravel(), Y.ravel()]))
-        self._simp, self._verts, self._bary = _barycentric_weights(tri, self.points)
-        n_out = int((self._simp < 0).sum())
+        self._tri = Delaunay(np.column_stack([X.ravel(), Y.ravel()]))
+        n_out = int((_barycentric_weights(self._tri, self.points)[0] < 0).sum())
         if n_out:
             raise ValueError(
                 f'{n_out} of 4 corner field points fall outside the MIW field coverage '
@@ -422,14 +426,18 @@ class MiwCornerLookup:
             return hit
         theta = np.deg2rad(key)
         d = self.dec
-        out = np.empty((4, len(self.noll)))
+        # The sensors turn with the camera: OCS position = R(+theta) . CCS position.
+        c, s = np.cos(theta), np.sin(theta)
+        pts = self.points @ np.array([[c, s], [-s, c]])
+        simp, verts, bary = _barycentric_weights(self._tri, pts)
+        out = np.full((4, len(self.noll)), np.nan)
         for ij in range(len(self.noll)):
             recon = isp.reconstruct_at(
                 {'O_pol': d['O_pol'][ij], 'C_pol': d['C_pol'][ij],
                  'n_spin': int(d['n_spin'][ij]), 's': int(d['s'][ij])}, theta, d['A'])
             fld = recon.real if d['part'][ij] == 0 else recon.imag
             flat = np.ascontiguousarray(fld).ravel()
-            out[:, ij] = np.einsum('ij,ij->i', flat[self._verts], self._bary)
+            out[:, ij] = np.where(simp >= 0, np.einsum('ij,ij->i', flat[verts], bary), np.nan)
         if self.z4_height_um is not None and 4 in self.noll:
             j4 = self.noll.index(4)
             h = self.z4_height_um
