@@ -5,15 +5,15 @@
 re-fitted and the file is not updated, the maximum difference grows from rounding noise to
 something that matters. This refits the deliverable model on the science sample and compares.
 
-The sample is the cached ``thermal_focus.parquet`` the ``thermal_focus`` build writes, with
-the analysis-stage cuts (truss temperature, complete features) re-applied. ``--from-product``
-rebuilds it from the value-added product instead, one ConsDB round trip per night.
+The sample is built from the value-added product the way the ``thermal_focus`` build builds
+it, one ConsDB round trip per night, with the analysis-stage cuts (truss temperature, complete
+features) re-applied, over the nights the coefficients were fitted on (`FIT_DAY_OBS_RANGE`).
+``--sci-path`` reads a cached ``thermal_focus.parquet`` instead.
 
 Invocation::
 
     python check_against_fit.py
-    python check_against_fit.py --day-obs-range 20251103 20260713
-    python check_against_fit.py --from-product
+    python check_against_fit.py --sci-path thermal_focus.parquet
 """
 import argparse
 import pathlib
@@ -21,29 +21,30 @@ import pathlib
 import numpy as np
 import pandas as pd
 
-from rubinwork.common.utils import repo_root
 from rubinwork.thermal_focus import fit as F
 from rubinwork.thermal_focus import lib as L
 
 from test_trim_calculator import load_test_cases
 from trim_calculator import TrimCalculator
 
+#: Nights of the sample the coefficients were fitted on, inclusive, as ``YYYYMMDD``.
+FIT_DAY_OBS_RANGE = (20251103, 20260713)
+
 #: The calculator's five channels, in its argument order.
 CALCULATOR_COLS = ['truss_temp_mean_c', 'm1m3_z_gradient_c_per_m', 'm1m3_y_gradient_c_per_m',
                    'm1m3_radial_gradient_c_per_m', 'm1m3_x_gradient_c_per_m']
 
 
-def load_sample(sci_path=None, day_obs_range=None, from_product=False):
+def load_sample(sci_path=None, day_obs_range=None):
     """Load the science sample the deliverable model is fitted on.
 
     Parameters
     ----------
     sci_path : `pathlib.Path`, optional
-        Cached ``thermal_focus.parquet``; ``thermal_focus/output/`` by default.
+        A cached ``thermal_focus.parquet``; by default the sample is built from the
+        value-added product.
     day_obs_range : `tuple` [`int`], optional
         Inclusive ``(lo, hi)`` night range as ``YYYYMMDD``.
-    from_product : `bool`, optional
-        Rebuild the sample from the value-added product rather than the cache.
 
     Returns
     -------
@@ -53,13 +54,12 @@ def load_sample(sci_path=None, day_obs_range=None, from_product=False):
         The deliverable feature columns, in fitted order.
     """
     features = L.resolve_features(L.DELIVERABLE_GROUPS)
-    if from_product:
+    if sci_path is None:
         from rubinwork.products import value_added
         from rubinwork.thermal_focus import sample as S
         sci = S.load_science(value_added, L.DEFAULT_VARIANT, day_obs_range,
                              L.v1_per_um_dz_value(verbose=False))
     else:
-        sci_path = sci_path or repo_root() / 'thermal_focus' / 'output' / 'thermal_focus.parquet'
         sci = pd.read_parquet(sci_path)
         if day_obs_range:
             sci = sci[sci['day_obs'].between(*day_obs_range)]
@@ -122,16 +122,16 @@ def compare(sci, features, model='huber', verbose=True):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
-    src = ap.add_mutually_exclusive_group()
-    src.add_argument('--sci-path', type=pathlib.Path, default=None,
-                     help='cached thermal_focus.parquet')
-    src.add_argument('--from-product', action='store_true',
-                     help='rebuild the sample from the value-added product')
-    ap.add_argument('--day-obs-range', nargs=2, type=int, default=None, metavar=('LO', 'HI'))
+    ap.add_argument('--sci-path', type=pathlib.Path, default=None,
+                    help='a cached thermal_focus.parquet; default: build the sample from the '
+                         'value-added product')
+    ap.add_argument('--day-obs-range', nargs=2, type=int, default=FIT_DAY_OBS_RANGE,
+                    metavar=('LO', 'HI'),
+                    help='inclusive night range as YYYYMMDD; default the fitted span')
     ap.add_argument('--model', default='huber', choices=F.MODEL_NAMES)
     args = ap.parse_args()
     day_obs_range = tuple(args.day_obs_range) if args.day_obs_range else None
-    sci, features = load_sample(args.sci_path, day_obs_range, args.from_product)
+    sci, features = load_sample(args.sci_path, day_obs_range)
     compare(sci, features, model=args.model)
 
 

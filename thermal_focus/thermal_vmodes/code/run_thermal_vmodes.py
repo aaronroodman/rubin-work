@@ -1,6 +1,7 @@
 """Run the all-v-mode thermal study: per-mode skill, the noise floor, the two intrinsic routes.
 
-Three products, written to ``thermal_focus/output/thermal_vmodes/``:
+Three products, written into a dated ``mode_tables`` run directory of the study
+(`rubinwork.common.study_run`) unless ``--output-dir`` names one:
 
 * ``mode_table_<variant>.parquet`` -- one row per v-mode on the primary variant: night-grouped
   Huber skill against a median-intercept null, the Benjamini-Hochberg flag over the 34
@@ -20,10 +21,11 @@ is v-mode 1 in physical units and is overwritten per mode by
 
 Invocation::
 
-    python thermal_vmodes/code/run_thermal_vmodes.py
-    python thermal_vmodes/code/run_thermal_vmodes.py --no-intrinsic
-    python thermal_vmodes/code/run_thermal_vmodes.py --no-figures
-    python thermal_vmodes/code/run_thermal_vmodes.py --day-obs-range 20251103 20260713
+    python thermal_focus/thermal_vmodes/code/run_thermal_vmodes.py
+    python thermal_focus/thermal_vmodes/code/run_thermal_vmodes.py --no-intrinsic
+    python thermal_focus/thermal_vmodes/code/run_thermal_vmodes.py --no-figures
+    python thermal_focus/thermal_vmodes/code/run_thermal_vmodes.py \
+        --day-obs-range 20251103 20260713
 
 This stage needs the network: the truss temperature is derived on a ConsDB join rather than
 stored, so each variant costs one round trip per night. ``--no-intrinsic`` skips the two extra
@@ -38,8 +40,8 @@ import pandas as pd
 
 _HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(_HERE))                                   # -> thermal_vmodes
-_ROOT = _HERE.parents[2]
 
+from rubinwork.common import study_run                           # noqa: E402
 from rubinwork.products import value_added                       # noqa: E402
 from rubinwork.thermal_focus import sample as S                  # noqa: E402
 from rubinwork.thermal_focus import lib as L                                    # noqa: E402
@@ -102,11 +104,11 @@ def main():
     ap.add_argument('--channel-pdf-name', default='thermal_vmodes_channels.pdf',
                     help='PDF filename for the per-channel screen')
     ap.add_argument('--output-dir', default=None,
-                    help='where to write; default thermal_focus/output/thermal_vmodes')
+                    help='where to write; default a new dated `mode_tables` run')
     args = ap.parse_args()
 
     out_dir = (pathlib.Path(args.output_dir) if args.output_dir
-               else _ROOT / 'thermal_focus' / 'output' / 'thermal_vmodes')
+               else study_run('thermal_focus/thermal_vmodes', 'mode_tables').path)
     out_dir.mkdir(parents=True, exist_ok=True)
     rng = tuple(args.day_obs_range) if args.day_obs_range else None
 

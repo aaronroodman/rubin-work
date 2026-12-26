@@ -1,9 +1,11 @@
 """The thermal-focus analysis: every fit and cross-check, one PDF, no network.
 
-Reads the cached tables written by ``run_thermal_focus.py`` and produces one document. The
-headline is that the telescope's uniform-defocus error is predictable from five thermal
-channels — the Telescope Mount Assembly (TMA) truss temperature and the four M1M3 bulk
-thermal gradients — with one band-independent Huber robust linear model.
+Reads the cached tables written by ``run_thermal_focus.py``, each from the newest dated
+``tables`` run of the study holding it, and writes one document into a new ``analysis`` run;
+``--output-dir`` names one directory for both. The headline is that the telescope's
+uniform-defocus error is predictable from five thermal channels — the Telescope Mount Assembly
+(TMA) truss temperature and the four M1M3 bulk thermal gradients — with one band-independent
+Huber robust linear model.
 
 Computed sections, in the order they are printed:
 
@@ -57,9 +59,10 @@ nothing the one retained optimism check does not state in a single line; see `se
 
 Invocation::
 
-    python thermal_focus/code/run_thermal_focus_analysis.py
-    python thermal_focus/code/run_thermal_focus_analysis.py --day-obs-range 20251103 20260713
-    python thermal_focus/code/run_thermal_focus_analysis.py --no-pdf
+    python thermal_focus/thermal_focus/code/run_thermal_focus_analysis.py
+    python thermal_focus/thermal_focus/code/run_thermal_focus_analysis.py \
+        --day-obs-range 20251103 20260713
+    python thermal_focus/thermal_focus/code/run_thermal_focus_analysis.py --no-pdf
 
 Notes
 -----
@@ -77,13 +80,13 @@ import numpy as np                                                # noqa: E402
 import pandas as pd                                               # noqa: E402
 from matplotlib.backends.backend_pdf import PdfPages              # noqa: E402
 
-_HERE = pathlib.Path(__file__).resolve().parent
-_ROOT = _HERE.parents[2]
-
+from rubinwork.common import latest_run, study_run
 from rubinwork.thermal_focus import fit as F                                     # noqa: E402
 from rubinwork.thermal_focus import lib as L                                     # noqa: E402
 import rubinwork.common.utils as U                                          # noqa: E402
 from rubinwork.common.utils import nmad                                     # noqa: E402
+
+STUDY = 'thermal_focus/thermal_focus'
 
 #: Bands in plotting order, bluest first, with a colour each.
 BAND_COLOUR = {'u': '#3b4cc0', 'g': '#4fa845', 'r': '#d62728',
@@ -159,13 +162,38 @@ CANDIDATE_TERMS = (
 BASELINE_FEATURES = ('truss_temp_mean_c',)
 
 
-def load(out_dir, fam_dir_name, day_obs_range=None, verbose=True):
+def _table_path(tables_dir, name):
+    """Path of one cached table, or `None` if it is absent.
+
+    Parameters
+    ----------
+    tables_dir : `pathlib.Path` or `None`
+        Directory holding the tables; `None` takes the newest ``tables`` run of the study
+        holding ``name``.
+    name : `str`
+        The table's path relative to that directory.
+
+    Returns
+    -------
+    path : `pathlib.Path` or `None`
+    """
+    if tables_dir is not None:
+        path = tables_dir / name
+        return path if path.exists() else None
+    try:
+        return latest_run(STUDY, 'tables', holding=name) / name
+    except FileNotFoundError:
+        return None
+
+
+def load(tables_dir, fam_dir_name, day_obs_range=None, verbose=True):
     """Read the cached tables and apply the feature cut.
 
     Parameters
     ----------
-    out_dir : `pathlib.Path`
-        Directory holding ``thermal_focus.parquet``.
+    tables_dir : `pathlib.Path` or `None`
+        Directory holding the tables; `None` reads each from the newest ``tables`` run of
+        the study holding it.
     fam_dir_name : `str`
         Subdirectory holding ``thermal_focus_fam.parquet``.
     day_obs_range : `tuple` [`int`] or `None`, optional
@@ -205,10 +233,10 @@ def load(out_dir, fam_dir_name, day_obs_range=None, verbose=True):
     after it. It is a pure row filter on a cached column, so re-applying it costs nothing
     and removes the only way the two stages could disagree on the sample.
     """
-    sci_path = out_dir / 'thermal_focus.parquet'
-    if not sci_path.exists():
-        raise SystemExit(f'{sci_path} is absent; build it with\n  python '
-                         f'thermal_focus/code/run_thermal_focus.py')
+    sci_path = _table_path(tables_dir, 'thermal_focus.parquet')
+    if sci_path is None:
+        raise SystemExit(f'thermal_focus.parquet is absent from {tables_dir or STUDY}; build '
+                         f'it with\n  python thermal_focus/thermal_focus/code/run_thermal_focus.py')
     sci = pd.read_parquet(sci_path)
     features = L.resolve_features(L.DELIVERABLE_GROUPS)
 
@@ -225,8 +253,8 @@ def load(out_dir, fam_dir_name, day_obs_range=None, verbose=True):
                   n_hot_nights=n_hot_nights, n_no_features=n_before_feat - len(sci),
                   n_lut_nights=len(L.LUT_EPOCH_OFFSET_NIGHTS))
 
-    fam_path = out_dir / fam_dir_name / 'thermal_focus_fam.parquet'
-    fam = pd.read_parquet(fam_path) if fam_path.exists() else None
+    fam_path = _table_path(tables_dir, f'{fam_dir_name}/thermal_focus_fam.parquet')
+    fam = pd.read_parquet(fam_path) if fam_path else None
     if fam is not None and day_obs_range:
         fam = fam[(fam.day_obs >= day_obs_range[0]) & (fam.day_obs <= day_obs_range[1])]
     if fam is not None and 'truss_temp_mean_c' in fam.columns:
@@ -234,18 +262,21 @@ def load(out_dir, fam_dir_name, day_obs_range=None, verbose=True):
 
     # The build stage already applied the LUT-epoch and truss-temperature cuts to this table, and
     # the features it carries are suffixed `_first`, so the row filter above does not apply here.
-    t539_path = out_dir / 'thermal_focus_t539.parquet'
-    t539 = pd.read_parquet(t539_path) if t539_path.exists() else None
+    t539_path = _table_path(tables_dir, 'thermal_focus_t539.parquet')
+    t539 = pd.read_parquet(t539_path) if t539_path else None
     if t539 is not None and day_obs_range:
         t539 = t539[(t539.day_obs >= day_obs_range[0])
                     & (t539.day_obs <= day_obs_range[1])].reset_index(drop=True)
 
     # No day_obs restriction and no cut of any kind: this table is the context the fitted sample
     # is shown against, so narrowing it to the fitted span would defeat its purpose.
-    truss_path = out_dir / 'thermal_focus_truss_all.parquet'
-    truss_all = pd.read_parquet(truss_path) if truss_path.exists() else None
+    truss_path = _table_path(tables_dir, 'thermal_focus_truss_all.parquet')
+    truss_all = pd.read_parquet(truss_path) if truss_path else None
 
     if verbose:
+        for path in (sci_path, fam_path, t539_path, truss_path):
+            if path:
+                print(f'read {path}')
         print(f'cached science visits                 : {n_cached}')
         if day_obs_range:
             print(f'  within day_obs {day_obs_range[0]} to {day_obs_range[1]}   : {n_span}')
@@ -3323,8 +3354,9 @@ def main():
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--output-dir', default=None,
-                    help='directory holding the cached tables; default '
-                         'thermal_focus/output')
+                    help='directory holding the cached tables, and where the PDF goes; '
+                         'default each table from the newest `tables` run holding it and '
+                         'the PDF in a new `analysis` run')
     ap.add_argument('--fam-dir-name', default='fam_danish_1_2',
                     help='subdirectory holding the FAM table')
     ap.add_argument('--day-obs-range', nargs=2, type=int, default=None,
@@ -3336,12 +3368,11 @@ def main():
     ap.add_argument('--pdf-name', default='thermal_focus.pdf', help='PDF filename')
     args = ap.parse_args()
 
-    out_dir = (pathlib.Path(args.output_dir) if args.output_dir
-               else _ROOT / 'thermal_focus' / 'output')
+    tables_dir = pathlib.Path(args.output_dir) if args.output_dir else None
     day_obs_range = tuple(args.day_obs_range) if args.day_obs_range else None
 
     print('=== 1. the open-loop focus and the sample ===')
-    sci, fam, t539, truss_all, features, funnel = load(out_dir, args.fam_dir_name, day_obs_range)
+    sci, fam, t539, truss_all, features, funnel = load(tables_dir, args.fam_dir_name, day_obs_range)
     samp = section_sample(sci, features)
 
     print('\n=== 2. settling the model: the candidate telemetry terms in sequence ===')
@@ -3423,7 +3454,7 @@ def main():
     print('\n=== 14. against the Trim the initial alignment block settled on ===')
     if t539 is None or not len(t539):
         print('  thermal_focus_t539.parquet is absent; build it with\n'
-              '    python thermal_focus/code/run_thermal_focus.py')
+              '    python thermal_focus/thermal_focus/code/run_thermal_focus.py --only-t539')
         t539res = {}
     else:
         t539res = section_t539(t539, full, features)
@@ -3431,6 +3462,7 @@ def main():
     if args.no_pdf:
         return
 
+    out_dir = tables_dir or study_run(STUDY, 'analysis').path
     out_dir.mkdir(parents=True, exist_ok=True)
     pdf_path = out_dir / args.pdf_name
     with PdfPages(pdf_path) as pdf:
@@ -3470,7 +3502,8 @@ def main():
             figure_truss_all(pdf, truss_all, sci)
         else:
             print('  thermal_focus_truss_all.parquet is absent; the database-wide truss page is '
-                  'skipped. Build it with\n    python thermal_focus/code/run_thermal_focus.py --only-truss-all')
+                  'skipped. Build it with\n    python '
+                  'thermal_focus/thermal_focus/code/run_thermal_focus.py --only-truss-all')
         figure_sample(pdf, sci, samp)
         figure_visits_per_night(pdf, sci, samp)
 

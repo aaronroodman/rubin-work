@@ -6,7 +6,7 @@
 > `thermal_vmodes/code/thermal_vmodes_figures.py`, `thermal_vmodes/code/thermal_vmodes_channels.py`,
 > `thermal_vmodes/code/thermal_vmodes_channel_figures.py`, `thermal_vmodes/code/test_thermal_vmodes.py`,
 > `thermal_vmodes/code/test_thermal_vmodes_channels.py`
-> **Output:** `output/thermal_vmodes/`
+> **Output:** `output/<YYYYMMDD>_mode_tables/`
 > **Notebooks:** `notebooks/`
 
 Extends the [thermal-focus](../thermal_focus/thermal_focus.md) deliverable from v-mode 1 to every v-mode the
@@ -337,11 +337,11 @@ term the loop removes well would be absent here whatever the mirror does.
 Reproduce with:
 
 ```bash
-python thermal_vmodes/code/run_thermal_vmodes.py
-python thermal_vmodes/code/run_thermal_vmodes.py --no-channels      # the first-pass products alone
+python thermal_focus/thermal_vmodes/code/run_thermal_vmodes.py
+python thermal_focus/thermal_vmodes/code/run_thermal_vmodes.py --no-channels      # the first-pass products alone
 ```
 
-Products in `output/thermal_vmodes/`: `mode_table_<variant>.parquet`, `noise_floor.parquet`,
+Products in `output/<YYYYMMDD>_mode_tables/`: `mode_table_<variant>.parquet`, `noise_floor.parquet`,
 `intrinsic_comparison.parquet`, `thermal_vmodes.pdf`, and from the per-channel screen
 `channel_grid_<variant>.parquet`, `channel_combined.parquet`, `channel_nmad_summary.parquet`,
 `channel_prediction.parquet`, `channel_expectation.parquet`, `vmode_zernike_content.parquet`

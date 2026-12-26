@@ -5,7 +5,8 @@ DuckDB except the Telescope Mount Assembly (TMA) truss temperature, which the Co
 Database (ConsDB) serves and `efd_db.join_consdb` derives on the fly, so the table is cached to
 parquet and the analysis stage runs offline from it.
 
-Four tables are written:
+Four tables are written into a dated ``tables`` run directory of the study
+(`rubinwork.common.study_run`), unless ``--output-dir`` names one:
 
 * ``thermal_focus.parquet`` -- ordinary science visits, the sample the focus model is fitted on.
 * ``<fam_dir>/thermal_focus_fam.parquet`` -- the in-focus ``acq`` visit of each Full Array Mode
@@ -23,14 +24,17 @@ Four tables are written:
   seen. This is the most expensive stage, one ConsDB round trip per night, and is the reason
   ``--only-truss-all`` exists.
 
+A stage rerun alone (``--only-truss-all``, ``--only-t539``) makes a run holding that one
+table; the analysis reads each table from the newest ``tables`` run that has it.
+
 Invocation::
 
-    python thermal_focus/code/run_thermal_focus.py
-    python thermal_focus/code/run_thermal_focus.py --day-obs-range 20251103 20260713
-    python thermal_focus/code/run_thermal_focus.py --no-fam
-    python thermal_focus/code/run_thermal_focus.py --no-truss-all
-    python thermal_focus/code/run_thermal_focus.py --only-truss-all
-    python thermal_focus/code/run_thermal_focus.py --only-t539
+    python thermal_focus/thermal_focus/code/run_thermal_focus.py
+    python thermal_focus/thermal_focus/code/run_thermal_focus.py --day-obs-range 20251103 20260713
+    python thermal_focus/thermal_focus/code/run_thermal_focus.py --no-fam
+    python thermal_focus/thermal_focus/code/run_thermal_focus.py --no-truss-all
+    python thermal_focus/thermal_focus/code/run_thermal_focus.py --only-truss-all
+    python thermal_focus/thermal_focus/code/run_thermal_focus.py --only-t539
 
 Notes
 -----
@@ -51,9 +55,7 @@ import pathlib
 import numpy as np
 import pandas as pd
 
-_HERE = pathlib.Path(__file__).resolve().parent
-_ROOT = _HERE.parents[2]
-
+from rubinwork.common import study_run
 from rubinwork.thermal_focus import lib as L                                    # noqa: E402
 from rubinwork.common.utils import nmad                          # noqa: E402
 from rubinwork.products import value_added as efd_db             # noqa: E402
@@ -577,7 +579,7 @@ def main():
     ap.add_argument('--n-modes', type=int, default=34,
                     help='v-modes retained in the conversion')
     ap.add_argument('--output-dir', default=None,
-                    help='where to write; default thermal_focus/output')
+                    help='where to write; default a new dated `tables` run')
     ap.add_argument('--fam-dir-name', default='fam_danish_1_2',
                     help='short directory name for the FAM variant')
     ap.add_argument('--no-fam', action='store_true', help='skip the FAM table')
@@ -593,7 +595,7 @@ def main():
     args = ap.parse_args()
 
     out_dir = (pathlib.Path(args.output_dir) if args.output_dir
-               else _ROOT / 'thermal_focus' / 'output')
+               else study_run('thermal_focus/thermal_focus', 'tables').path)
     out_dir.mkdir(parents=True, exist_ok=True)
 
     day_obs_range = tuple(args.day_obs_range) if args.day_obs_range else None

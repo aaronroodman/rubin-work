@@ -8,9 +8,9 @@
 > within-block comparison measured the frozen commanded Trim rather than a focus prediction.
 
 > **Code:** `code/` · **Notebooks:** `notebooks/`
-> **Output:** `output/` (`thermal_focus.pdf`, `thermal_focus.parquet`,
+> **Output:** `output/<YYYYMMDD>_tables/` (`thermal_focus.parquet`,
 > `thermal_focus_t539.parquet`, `thermal_focus_truss_all.parquet`,
-> `<fam_dir>/thermal_focus_fam.parquet`)
+> `<fam_dir>/thermal_focus_fam.parquet`) and `output/<YYYYMMDD>_analysis/thermal_focus.pdf`
 
 Prediction of the Rubin telescope's uniform-defocus error from thermal telemetry alone, so that
 focus can be set open-loop from a table instead of being driven by the wavefront sensors. The
@@ -994,9 +994,9 @@ standard error of unity.
 | file | role |
 |---|---|
 | `rubinwork/thermal_focus/lib.py` | the response definition, the conversions and the feature groups — one definition, so nothing can drift |
-| `thermal_focus/code/run_thermal_focus.py` | build: the value-added database plus live ConsDB, writing four cached tables |
+| `code/run_thermal_focus.py` | build: the value-added database plus live ConsDB, writing four cached tables |
 | `rubinwork/thermal_focus/fit.py` | the fitting core: the models, night-grouped evaluation, the block assignment and the diagnostics |
-| `thermal_focus/code/run_thermal_focus_analysis.py` | the analysis: sixteen sections and one 26-page document, no network |
+| `code/run_thermal_focus_analysis.py` | the analysis: sixteen sections and one 26-page document, no network |
 | `trim_calculator/code/trim_calculator.py` | the standalone online calculator: numpy and pyyaml only, no repository imports |
 | `trim_calculator/code/trim_coefficients.yaml` | the fitted coefficients the calculator reads, with units and provenance |
 | `trim_calculator/code/test_trim_calculator.py` | the calculator's tests, data in `trim_calculator/code/trim_test_cases.yaml` |
@@ -1093,6 +1093,10 @@ online scheme.
 
 ### Output
 
+The build writes the tables into a dated run directory, `output/<YYYYMMDD>_tables/`; a stage
+rerun alone makes a run holding that one table. The analysis reads each table from the newest
+run holding it and writes the PDF into `output/<YYYYMMDD>_analysis/`.
+
 | product | content |
 |---|---|
 | `thermal_focus.parquet` | one row per science visit: identity, band, pointing, the v-mode-1 components, the response [µm equiv hexapod dz] and the thermal telemetry |
@@ -1101,7 +1105,7 @@ online scheme.
 | `thermal_focus_truss_all.parquet` | one row per exposure in the database, science and calibration alike: identity, `obs_start_mjd` [d], `img_type` and the mean TMA truss temperature [°C] with its interpolation flag |
 | `thermal_focus.pdf` | the analysis document, 26 pages in one linear order: (1) the study, its goal, method and sample; (2) the open-loop focus by band and against truss temperature; (3) the truss temperature over the whole database; (4) the nightly medians with the outlier nights named; (5) the visits per night by band; (6-7) the individual and cumulative telemetry-term grids; (8) the term summary; (9-10) the deliverable model and its plots; (11) the quadratic radial terms; (12) the FAM in-focus comparison; (13-15) the correction as degrees of freedom, over all visits and at the start of each night; (16) closed-loop performance; (17) the measured `v1_dz` over its full range; (18) the residual against time since sunset; (19) the filter LUT; (20) the outlier-night counts; (21-26) the initial alignment block -- its outlier nights as a table, how long the block runs, the shortened-epoch nights outside the nominal duration as a table, the prediction against the first science visit after it, the prediction at the first visit of the night, and the settled Trim per degree of freedom |
 
-`output/` has no data-axis level: the products depend on the database and the optical
+The run directories have no data-axis level: the products depend on the database and the optical
 prescription, not on a Butler collection or processing variant. The FAM table is the exception,
 depending on which reduction produced the DZ coefficients, so it sits under the FAM variant's short
 directory name.

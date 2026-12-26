@@ -11,7 +11,7 @@ started: 2026-09-09
 
 # `thermal_focus`: the focus error as a function of temperature
 
-> **Write-up:** [`thermal_focus.md`](thermal_focus.md) · **Code:** `code/` (build and analysis); the shared modules are the library `rubinwork.thermal_focus` · **Notebook:** `notebooks/corner_z4_vs_temperature_science.ipynb` · **Output:** `thermal_focus/output/`
+> **Write-up:** [`thermal_focus.md`](thermal_focus.md) · **Code:** `code/` (build and analysis); the shared modules are the library `rubinwork.thermal_focus` · **Notebook:** `notebooks/corner_z4_vs_temperature_science.ipynb` · **Output:** `output/`, in dated runs: `<YYYYMMDD>_tables`, `<YYYYMMDD>_analysis`, `<YYYYMMDD>_corner_z4`
 
 ## Question
 

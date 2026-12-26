@@ -65,7 +65,7 @@ by 3.39 times (dimensionless; see `thermal_focus/thermal_focus.md`).
 | `rubinwork/thermal_focus/fit.py` | the fitting core: models, night-grouped evaluation, FAM block assignment |
 | `thermal_focus/thermal_focus/code/run_thermal_focus_analysis.py` | the analysis: sixteen sections and one document, no network |
 | `thermal_vmodes/code/thermal_vmodes.py` | the all-34-v-mode study: per-mode fits, the null, the FDR cut, the noise floor |
-| `thermal_vmodes/code/run_thermal_vmodes.py` | the all-34-v-mode run: the per-mode table, the noise floor, both intrinsic routes, the figures |
+| `thermal_focus/thermal_vmodes/code/run_thermal_vmodes.py` | the all-34-v-mode run: the per-mode table, the noise floor, both intrinsic routes, the figures |
 | `thermal_vmodes/code/thermal_vmodes_figures.py` | the all-34-v-mode figures: five pages, one function each |
 | `thermal_vmodes/code/thermal_vmodes_channels.py` | the per-channel thermal screen: every v-mode against every telemetry line, and the v-mode Zernike content |
 | `thermal_vmodes/code/thermal_vmodes_channel_figures.py` | the screen's figures: the correlation heatmaps and one page per responding mode |
@@ -99,7 +99,10 @@ sets, and reads the value-added DuckDB through the `rubinwork.products.value_add
 
 ## Output
 
-`output/` holds `thermal_focus.parquet` (one row per science visit),
+Each study writes dated run directories under its own `output/`. The `thermal_focus` build
+writes `<YYYYMMDD>_tables/`: `thermal_focus.parquet` (one row per science visit),
 `thermal_focus_t539.parquet` (one row per night of the initial alignment block),
-`thermal_focus.pdf` (the analysis document) and, under the FAM variant's short directory name,
-`thermal_focus_fam.parquet` (one row per FAM triplet).
+`thermal_focus_truss_all.parquet` (one row per exposure in the database) and, under the FAM
+variant's short directory name, `thermal_focus_fam.parquet` (one row per FAM triplet). The
+analysis writes `thermal_focus.pdf` into `<YYYYMMDD>_analysis/`; `thermal_vmodes` writes
+`<YYYYMMDD>_mode_tables/`.
