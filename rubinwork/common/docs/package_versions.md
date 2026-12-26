@@ -48,8 +48,8 @@ Two lockfiles are checked in under `rubinwork/common/package_locks/`:
 
 ## Recommended workflow
 
-1. **Snapshot at the start of every long build**, next to the output it describes:
-   `value_added/output/aos_efd.versions.txt`. The builders already carry provenance
+1. **Snapshot at the start of every long build**, next to the output it describes, such
+   as a `packages.lock.txt` in the value_added build directory. The builders already carry provenance
    tags (`opd_version`, `fits_path`); the package lockfile is the same idea one level
    down. Consider having `build_efd_db.py` call `snapshot_text()` and write the lockfile
    automatically, and stamp a `package_lock` value into `fetch_log`.

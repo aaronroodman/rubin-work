@@ -20,21 +20,21 @@ Two modes:
 
 Examples
 --------
-Snapshot before a rebuild, and keep it with the output::
+Snapshot before a rebuild::
 
-    python common/scripts/package_versions.py snapshot \\
-        -o value_added/output/aos_efd.versions.txt
+    python rubinwork/common/scripts/package_versions.py snapshot \\
+        -o rubinwork/common/package_locks/packages.lock.txt
 
 What has changed since that snapshot::
 
-    python common/scripts/package_versions.py diff \\
-        value_added/output/aos_efd.versions.txt --log
+    python rubinwork/common/scripts/package_versions.py diff \\
+        rubinwork/common/package_locks/packages.lock.txt --log
 
 Restore the exact code a snapshot describes (prints the commands, runs with
 ``--apply``)::
 
-    python common/scripts/package_versions.py checkout \\
-        value_added/output/aos_efd.versions.txt
+    python rubinwork/common/scripts/package_versions.py checkout \\
+        rubinwork/common/package_locks/packages.lock.txt
 """
 
 from __future__ import annotations
@@ -107,7 +107,7 @@ def snapshot_text(
     now = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     lines = [
         "# rubin-work package lockfile -- versions of the non-DM-stack packages in use.",
-        "# Written by common/scripts/package_versions.py; see its docstring.",
+        "# Written by rubinwork/common/scripts/package_versions.py; see its docstring.",
         f"# generated: {now}",
         f"# host:      {socket.gethostname()}",
         f"# packages:  {packages_dir}",
