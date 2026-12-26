@@ -119,3 +119,15 @@ def test_latest_run_takes_the_newest_date(tmp_path):
     assert runs.latest_run("aos/demo", "fit") == newest.path
     with pytest.raises(FileNotFoundError):
         runs.latest_run("aos/demo", "missing")
+
+
+def test_latest_run_holding_skips_runs_without_the_file(tmp_path):
+    full = study_run("aos/demo", "tables", date="20261201")
+    (full.path / "sub").mkdir()
+    (full.path / "sub" / "a.parquet").write_text("")
+    partial = study_run("aos/demo", "tables", date="20261225")
+    (partial.path / "b.parquet").write_text("")
+    assert runs.latest_run("aos/demo", "tables", holding="sub/a.parquet") == full.path
+    assert runs.latest_run("aos/demo", "tables", holding="b.parquet") == partial.path
+    with pytest.raises(FileNotFoundError, match="holding c.parquet"):
+        runs.latest_run("aos/demo", "tables", holding="c.parquet")

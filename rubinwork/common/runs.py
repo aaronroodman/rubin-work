@@ -188,7 +188,7 @@ class StudyRun:
         return target
 
 
-def latest_run(study, label):
+def latest_run(study, label, holding=None):
     """The newest existing run directory of a study with one label.
 
     For a study script that reads what an earlier script of the same study wrote.
@@ -199,6 +199,9 @@ def latest_run(study, label):
         ``"<topic>/<study>"``.
     label : `str`
         The run label.
+    holding : `str`, optional
+        A path relative to the run directory; only runs where it exists count. For a
+        script whose stages can be rerun one at a time, each into its own run.
 
     Returns
     -------
@@ -208,12 +211,14 @@ def latest_run(study, label):
     Raises
     ------
     `FileNotFoundError`
-        If the study has no run with that label.
+        If the study has no run with that label (holding that path).
     """
     base = data_root() / "studies" / study
-    runs = sorted(p for p in base.glob(f"[0-9]" * 8 + f"_{label}") if p.is_dir())
+    runs = sorted(p for p in base.glob(f"[0-9]" * 8 + f"_{label}")
+                  if p.is_dir() and (holding is None or (p / holding).exists()))
     if not runs:
-        raise FileNotFoundError(f"no {label!r} run of {study} under {base}")
+        what = f"{label!r} run" + (f" holding {holding}" if holding else "")
+        raise FileNotFoundError(f"no {what} of {study} under {base}")
     return runs[-1]
 
 
