@@ -1,7 +1,8 @@
 # sys.path cleanup — todo for the reorg session
 
-Status: **steps 1, 2 and 4 done 2026-12-25**, and the dead shim tests removed; step 3
-noted, not done; the cross-study reaches wait for Aaron (Log). Repo-wide work; belongs to the reorg
+Status: **steps 1, 2 and 4 done 2026-12-25**; dead shim tests, the value_added sibling
+inserts and the LUT-deck reaches fixed 2026-12-26; step 3 noted, not done; one cross-study
+reach (bounce_tables test) waits for Aaron (Log). Repo-wide work; belongs to the reorg
 session.
 
 ## Why
@@ -77,6 +78,25 @@ on the repo's layout. The 2026-12-25 breakage is the example.
 
 ## Log
 
+### 2026-12-26 — value_added inserts and the LUT-deck reaches
+
+- `7f03ae38`: the four value_added files that put `builders/` on `sys.path` and imported
+  a sibling by bare name now use package imports. The bare imports loaded
+  `build_optical_state` and `build_efd_db` a second time as top-level modules. The
+  builders' usage lines and the missing-database message named `value_added/code/`, which
+  is gone; they now give `python -m rubinwork.products.value_added.builders.<name>`. Also
+  the stale `m1m3_thermal_r2` docstring.
+- `a9fbbd56`: the deck's ΔLUT and LUT figures and their binning helpers (663 lines of
+  `notes/20261213-aos-lut-deck/make_figures.py`) are now
+  `rubinwork.products.visit_pairs_lut.figures`, with `variant` and `out_dir` as keywords
+  in place of the `VPL_VARIANT` and `OUT` globals and the `LUT_DECK_*` environment
+  variables. `aos/dlut_fit_method` (`score.py`, `evaluate.py`) and `aos/astro_state`
+  (`lut_22_14.py`) import it; the deck imports it back. Check: the deck's 49 figure
+  functions on `v23post-cells-extrap140` and the 13 moved ones on
+  `v23post-cells-22_14pt` redrawn before and after, 77 PNGs pixel-identical;
+  `score.score_table()` equal (36 rows × 12 columns); the two study code paths drawn
+  directly, 22 PNGs identical. `pytest rubinwork`: 630 passed, 1 skipped.
+
 ### 2026-12-25 — dead shim tests removed
 
 Removed the 11 shim tests that had skipped since the shims went on 2026-10-24 (13 test
@@ -130,22 +150,18 @@ changed script loads from `/tmp`, each changed notebook's imports run, and
   checkout (`rubinwork/giant_donuts/fit_giant_donut.py`), the exported ts_ofc
   (`aos/aos_byvisit/code/byvisit.py`), rubin-optical-model (`obscuration_v402.py`).
 - Four value_added builders and tests reaching sibling builders (`build_optical_state`,
-  `build_efd_db`). Inside a package these could be package imports; left while the
-  iq-plots session owns value_added.
+  `build_efd_db`): converted to package imports 2026-12-26.
 
 **For Aaron, not fixed:**
 
 - Cross-study or cross-topic reaches:
-  - `aos/dlut_fit_method/code/score.py` and `evaluate.py` import `make_figures` from
-    `notes/20261213-aos-lut-deck/`; `evaluate.py` also sets its `OUT` and `VPL_VARIANT`.
-  - `aos/astro_state/code/lut_22_14.py` runs the deck's `make_figures.py` as a
-    subprocess, choosing the variant and output directory by environment variable.
+  - The LUT-deck reaches of `aos/dlut_fit_method` and `aos/astro_state`: fixed, see the
+    2026-12-26 entry.
   - `rubinwork/products/bounce_tables/tests/test_bounce_tables.py` imports study code:
     `aos/bounce/code/bounce_lib.py` (line 280) and `aos/cwfs_lut/code/bounce_compare.py`
     (lines 522, 534).
 - Dead shim tests: done, see the next entry.
-- A stale docstring: `rubinwork/products/value_added/builders/m1m3_thermal_r2.py` says
-  `from value_added.code.m1m3_thermal_r2 import ...`.
+- A stale docstring in `m1m3_thermal_r2.py`: fixed, see the 2026-12-26 entry.
 
 **Step 3**, noted: 12 files build a path into an `output/` directly from `repo_root()`
 (e.g. `aos/intra_extra` notebooks, `smatrix/tilt_rows`, `aos/astro_state`), plus
