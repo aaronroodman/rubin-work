@@ -48,7 +48,7 @@ did not have to change.
 Run as a script::
 
     python -m rubinwork.giant_donuts.gen_mask_params \\
-        --output wfs/output/giant_donuts/maskParams_v1000.yaml
+        --output rubinwork/giant_donuts/maskParams_v1000.yaml
 """
 import argparse
 import copy

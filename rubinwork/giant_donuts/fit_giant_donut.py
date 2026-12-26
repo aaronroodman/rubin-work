@@ -52,6 +52,8 @@ import sys
 import numpy as np
 import yaml
 
+from rubinwork.giant_donuts import MASK_PARAMS_V1000
+
 
 # Default location of the blitz checkout. The shared ts_wep is on `develop`, which
 # does not carry the blitz prototype, so the path is explicit rather than relying
@@ -179,10 +181,11 @@ def pupil_override(blitz_utils, model, mask_params_file=None):
         ``lsst.ts.wep.blitz.utils``.
     model : {'v3.14', 'v1000'}
         Pupil model to install.
-    mask_params_file : `str`, optional
+    mask_params_file : `str` or `pathlib.Path`, optional
         YAML file of generated ``maskParams``, as written by
-        `gen_mask_params`. Required for ``'v1000'``; ignored for ``'v3.14'``,
-        which uses the shipped values.
+        `gen_mask_params`, for ``'v1000'``; the committed
+        `rubinwork.giant_donuts.MASK_PARAMS_V1000` by default.
+        Ignored for ``'v3.14'``, which uses the shipped values.
 
     Returns
     -------
@@ -206,7 +209,7 @@ def pupil_override(blitz_utils, model, mask_params_file=None):
     instrument = blitz_utils._INSTRUMENT
     if model == 'v1000':
         if mask_params_file is None:
-            raise ValueError('v1000 needs --mask-params from gen_mask_params.py')
+            mask_params_file = MASK_PARAMS_V1000
         with open(mask_params_file) as f:
             mask_params = yaml.safe_load(f)['maskParams']
         instrument.maskParams = mask_params
@@ -222,7 +225,7 @@ def pupil_override(blitz_utils, model, mask_params_file=None):
         inner_m = float(np.polyval(mask_params['M1']['inner']['radius'], 0.0))
         instrument.diameter = 2.0 * outer_m
         instrument.obscuration = inner_m / outer_m
-        source = mask_params_file
+        source = str(mask_params_file)
     else:
         source = 'shipped policy:instruments/LsstCam.yaml'
 
@@ -415,8 +418,8 @@ def main():
     ap = argparse.ArgumentParser(description='Fit giant donuts with danish.')
     ap.add_argument('--detector', default='R22_S10')
     ap.add_argument('--pupil-model', default='v3.14', choices=('v3.14', 'v1000'))
-    ap.add_argument('--mask-params',
-                    default='wfs/output/giant_donuts/maskParams_v1000.yaml')
+    ap.add_argument('--mask-params', default=None,
+                    help='v1000 maskParams YAML; default the one beside this module')
     ap.add_argument('--fwhm-max', type=float, default=1.5,
                     help='upper bound on fitted blur FWHM, in arcsec')
     ap.add_argument('--fwhm-fixed', type=float, default=None,
