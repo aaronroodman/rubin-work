@@ -1,6 +1,6 @@
 # Handoff: joint optical-state and pointing fit (astro_state step 3c)
 
-> **Status:** current · **Last updated:** 2026-12-25 (evening) · **Kind:** working state (handoff)
+> **Status:** current · **Last updated:** 2026-12-26 · **Kind:** working state (handoff)
 
 Paused 2026-12-25 by Aaron to review the sag-check and rotator-term outputs before deciding
 how to proceed. The study is `aos/astro_state` (`study.md` Log has the numbers). The model
@@ -67,6 +67,60 @@ per-visit state x' beyond the LUT. Done the v24 way:
   `20261225_lut_22_14_az/lut_22_14_az.pdf`. Still open: Cam dz (rotator pairs trade focus
   between M2 dz and Cam dz, ±175 µm to RotAng ±70 deg) and the M2 rotator split.
 
+## The rotator corner pattern and the MIW (2026-12-26)
+
+Commits `6c36e34c`, `d5600d53`, `a7afc504`, `da1fe377`; Log entries `d15f4942`, `e6526d1f`,
+`868498c6`.
+
+- `pattern_frame.py`: the corner deviation (total − Batoid) depends on camera rotator angle
+  by 0.138 µm rms (curves to ±1 µm in Z5). A hexapod state explains 0.35 of its chi2. A
+  per-corner camera-fixed constant explains 0.76; that constant matches the median CCS
+  corner deviation in Z5, Z7 and Z8. The M2 dz / Cam dz trade comes from this.
+- `miw_corner_rot.py`: the MIW (free 9-bin split or Z4-only 5-bin split, read at the true
+  corner position) explains at most 0.19 of it, and none of the steady 0.2–0.4 µm corner
+  offset. In elevation pairs the rotator-driven MIW change is 0.004–0.008 µm rms, which is
+  negligible.
+- `pattern_epochs.py`: the pattern is stable (B vs C cosine +0.91), except May 2026
+  (cosine +0.33 to +0.57 with the other months). So it is not the MIW's temporal
+  instability.
+- **Bug fixed in `rubinwork.miw_corner`** (`a7afc504`): `MiwCornerLookup` read the OCS
+  field at the rotator-zero corner points for every rotator angle. For the 22/12 states
+  this put M2 dz / Cam dz of ±30–104 µm and Cam dx/dy up to 119 µm into the MIW route at
+  ±30–60 deg.
+
+### Outputs made with the bug, to remake
+
+The rebuild needs Aaron's OK for both batch submissions and for the merge into the live
+database.
+
+1. value_added `optical_state` rows, both `--intrinsic miw` variants. The merge upserts on
+   (visit_id, variant_id), so the rows are replaced in place.
+   - `v22_12__miw__d14s_rso1224` (191,294 rows, 386 nights, 17 shards):
+     `bash rubinwork/products/value_added/builders/run_build.sh --what state --variant v22_12__miw__d14s_rso1224 --miw-build d14s-A_50_34_i_fsm_with22_5rot@20261203 --day-obs 20250415-20261114 --chunk 24 --shard-dir /sdf/scratch/users/r/roodman/va_shards_miwfix --mode batch`
+     Its 2026-12-19/20 batch runs died, with home-file-system writes the suspect; the
+     shard databases now go to /sdf/scratch, but the logs still go to `value_added/logs`.
+   - `v50_34__miw__consdb_v1` (98,831 rows, 265 nights, 12 shards):
+     `bash rubinwork/products/value_added/builders/run_build.sh --what state --variant v50_34__miw__consdb_v1 --miw-build d12-A_50_34_i_5rot@20261014 --day-obs 20250728-20260713 --chunk 24 --shard-dir /sdf/scratch/users/r/roodman/va_shards_miwfix --mode batch`
+   - then `python -m rubinwork.products.value_added.builders.merge_db_shards --shards '/sdf/scratch/users/r/roodman/va_shards_miwfix/state_*.duckdb'`
+2. Studies to rerun after the merge:
+   - `nightlyiq/psf_field_drivers`: `20261220_drivers/psf_field_drivers.pdf` and its CSVs;
+     `cache/inputs.parquet` (rerun `fetch_inputs.py`, which calls `MiwCornerLookup`
+     directly); possibly `figures/best_wavefront_features.png`.
+     `20261220_pointing/psf_pointing.pdf` uses no d14 column.
+   - `thermal_focus/thermal_vmodes`: `20261007_mode_tables/thermal_vmodes.pdf`
+     (intrinsic-comparison page) and `intrinsic_comparison.parquet`.
+   - `aos/cwfs_lut`: `cwfs_lut.pdf` (intrinsic-spread pages) and
+     `intrinsic_spread_*.parquet`.
+   - `aos/elevation_pairs/notebooks/elevation_pairs_v1.ipynb`, whose embedded outputs and
+     2026-10-29 Log numbers come from `v50_34__miw__consdb_v1`.
+   - `value_added/db_validation/notebooks/value_added_db_validation.ipynb`, which plots the
+     most-populated variant, `v22_12__miw__d14s_rso1224`.
+3. Not affected: the visit pairs and every `visit_pairs_lut` LUT; the FAM and CWFS MIW
+   sidecars (`run_make_intrinsic_sidecar.py` reads the true donut position), and hence
+   `wfs_dof_compare`, the `cwfs` comparisons, the MIW `fits.parquet` and `bounce_aba` miw;
+   optatmo's `MIWCombined` (it is given the donut OCS position); `miw_hull/azimuth_probe`
+   (it samples OCS points directly).
+
 ## Next concrete action (pending Aaron's review of lut_22_14.pdf)
 
 1. Variant B: M2 with rotator terms (Aaron agreed to try it second).
@@ -89,6 +143,10 @@ per-visit state x' beyond the LUT. Done the v24 way:
 - **Reading the sag terms in the 22/14 state at face value:** invalid until the rotator
   term is modelled. The rotator harmonics carry 0.7–0.8 of the power of M2 dx, dy and ry,
   and the TPOINT residual El trend lands in M2 dx.
+- **The MIW as the source of the rotator corner pattern:** ruled out (2026-12-26). It
+  explains at most 0.19 of the chi2, and the pattern is stable across epochs.
+- **Rebuilding the MIW with 22/14 + pointing:** not useful. The build removes the reachable
+  wavefront, and pointing only re-splits that among DOF.
 - **Rotator dependence as a sky-position (azimuth or hour-angle) effect:** ruled out. The
   slopes are the same in all 8 azimuth octants.
 - **A wrong collOffset sign in the datum:** ruled out. (CA, −CE) equals Q·Trim, with slope
