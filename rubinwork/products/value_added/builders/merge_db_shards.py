@@ -9,13 +9,17 @@ a shard never clobbers a column another pass owns.
 
 Usage
 -----
-Merge every shard of one build and leave the shard files in place::
+Merge every shard of one build into the live database and leave the shard files in
+place::
 
-    python -m rubinwork.products.value_added.builders.merge_db_shards --shards value_added/output/shards/telemetry_*.duckdb
+    python -m rubinwork.products.value_added.builders.merge_db_shards \\
+        --db /sdf/group/rubin/u/roodman/LSST/rubin-work/products/value_added/v1/live/aos_efd.duckdb \\
+        --shards '/sdf/group/rubin/u/roodman/LSST/rubin-work/products/value_added/v1/_work/shards/telemetry_*.duckdb'
 
 Report what would be merged without writing::
 
-    python -m rubinwork.products.value_added.builders.merge_db_shards --shards 'value_added/output/shards/*.duckdb' --dry-run
+    python -m rubinwork.products.value_added.builders.merge_db_shards --dry-run \\
+        --shards '/sdf/group/rubin/u/roodman/LSST/rubin-work/products/value_added/v1/_work/shards/*.duckdb'
 
 Notes
 -----

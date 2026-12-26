@@ -2,8 +2,8 @@
 """Build the value-added telemetry database, one night and one group at a time.
 
 Fetches the slow Engineering Facility Database (EFD) quantities and the value-added
-quantities derived from them into ``value_added/output/aos_efd.duckdb``, so that later
-analysis never re-pays the EFD cost. Consolidated Database (ConsDB) columns are **not**
+quantities derived from them into the value-added database (the ``value_added`` product's
+``v1/live`` build), so that later analysis never re-pays the EFD cost. Consolidated Database (ConsDB) columns are **not**
 copied — ConsDB is fast and is read live via `efd_db.join_consdb`.
 
 Usage
@@ -1304,7 +1304,8 @@ def main(argv=None):
     p.add_argument('--refetch', action='store_true',
                    help='fetch even pairs already recorded ok, overwriting them')
     p.add_argument('--db', default=None,
-                   help='database file; default value_added/output/aos_efd.duckdb')
+                   help='database file; default AOS_EFD_DB, else the current catalog '
+                        'build, which is read-only, so a build passes v1/live')
     p.add_argument('--consdb-url', default='auto')
     p.add_argument('--quiet', action='store_true')
     a = p.parse_args(argv)

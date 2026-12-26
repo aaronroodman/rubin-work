@@ -754,21 +754,12 @@ CATALOG_MIW_PREFIX = 'miw:'
 
 
 def resolve_miw_decomp(a, intrinsic_ref=None):
-    """The ``intrinsic_split_decomp.parquet`` to use, or `None` to let the old tree decide.
+    """The ``intrinsic_split_decomp.parquet`` to use.
 
     Resolution order: ``--miw-decomp-path``, then ``--miw-build`` through the product
     catalog, then `intrinsic_ref` through the catalog -- in catalog form
     (``miw:<variant>@<build>``) or as an old-tree build directory name
-    (``danish_1_2_A_50_34_i_5rot``), mapped to its ``miw`` variant's ``current`` build --
-    then `None`.
-
-    A `None` return leaves `rubinwork.miw_corner.MiwCornerLookup` to call
-    ``decomp_path``, which reads ``aos/output/miw/``. That happens only for a name no
-    ``miw`` variant claims or a variant with no catalog build. The two trees are not the
-    same: for ``d12-A_50_34_i_5rot`` they differ on the outermost radial ring of the field
-    grid, by up to 0.6966 µm of wavefront in ``O_re`` (ring 79 of 80, r = 1.7500 deg of
-    field angle), which is the convex-hull and NaN-rim fix. At the four corner field points
-    (r = 1.6833 deg) they agree to 1.1244e-03 µm of wavefront.
+    (``danish_1_2_A_50_34_i_5rot``), mapped to its ``miw`` variant's ``current`` build.
 
     Parameters
     ----------
@@ -779,13 +770,15 @@ def resolve_miw_decomp(a, intrinsic_ref=None):
 
     Returns
     -------
-    decomp : `pathlib.Path` or `None`
-        The decomposition to read, or `None` for the `MiwCornerLookup` default.
+    decomp : `pathlib.Path`
+        The decomposition to read.
 
     Raises
     ------
     `FileNotFoundError`
-        If an explicit path or a resolved catalog build has no decomposition file.
+        If an explicit path or a resolved catalog build has no decomposition file, or no
+        ``miw`` variant claims `intrinsic_ref` (`rubinwork.products.catalog.ProductNotFound`,
+        a subclass, if the variant has no build).
     """
     from rubinwork.miw_corner import DECOMP_FILE
     from rubinwork.products import catalog
@@ -803,21 +796,16 @@ def resolve_miw_decomp(a, intrinsic_ref=None):
 
         by_dir = {f'{miw.fam_variant(v)}_{miw.dir_name(v)}': v
                   for v in miw.variants(registered_only=False)}
-        variant = by_dir.get(str(intrinsic_ref))
-        if variant is not None:
-            try:
-                decomp = catalog.path('miw', variant, catalog.CURRENT) / DECOMP_FILE
-            except catalog.ProductNotFound:
-                return None
-            return decomp if decomp.exists() else None
-    if ref:
-        variant, _, build = ref.partition('@')
-        decomp = catalog.path('miw', variant, build or catalog.CURRENT) / DECOMP_FILE
-        if not decomp.exists():
-            raise FileNotFoundError(
-                f'catalog build {ref!r} of miw holds no {DECOMP_FILE}: {decomp}')
-        return decomp
-    return None
+        ref = by_dir.get(str(intrinsic_ref))
+    if not ref:
+        raise FileNotFoundError(f'no miw variant claims intrinsic_ref {intrinsic_ref!r}; '
+                                'pass --miw-build or --miw-decomp-path')
+    variant, _, build = ref.partition('@')
+    decomp = catalog.path('miw', variant, build or catalog.CURRENT) / DECOMP_FILE
+    if not decomp.exists():
+        raise FileNotFoundError(
+            f'catalog build {ref!r} of miw holds no {DECOMP_FILE}: {decomp}')
+    return decomp
 
 
 def main(argv=None):
@@ -839,18 +827,13 @@ def main(argv=None):
                    help="MIW build name for --intrinsic miw, e.g. pathA_50_34_i_5rot; "
                         "defaults to the ts_ofc config version for the batoid route")
     p.add_argument('--ofc-version', default=DEFAULT_OFC_VERSION)
-    p.add_argument('--miw-param-set', default=None,
-                   help='param_set holding the MIW build named by --intrinsic-ref; '
-                        'defaults to the one in rubinwork/miw_corner.py')
     p.add_argument('--miw-build', default=None, metavar='VARIANT[@BUILD]',
-                   help='resolve the MIW intrinsic from the product catalog instead of the '
-                        'old aos/output tree, e.g. d12-A_50_34_i_5rot@20261014 (omit @BUILD '
-                        'for that variant\'s current). PREFER THIS: --intrinsic-ref alone '
-                        'resolves old-tree-first and silently reads a stale build if one is '
-                        'still on disk')
+                   help='the MIW intrinsic\'s catalog build, e.g. '
+                        'd12-A_50_34_i_5rot@20261014 (omit @BUILD for that variant\'s '
+                        'current), overriding --intrinsic-ref')
     p.add_argument('--miw-decomp-path', default=None,
-                   help='explicit intrinsic_split_decomp.parquet, overriding --miw-build, '
-                        '--intrinsic-ref and --miw-param-set')
+                   help='explicit intrinsic_split_decomp.parquet, overriding --miw-build '
+                        'and --intrinsic-ref')
     p.add_argument('--miw-ccd-height', action='store_true',
                    help='add a standalone per-sensor height-equivalent defocus to the MIW '
                         'Zernike 4. Normally leave this off: the detector heights are '
@@ -969,13 +952,9 @@ def main(argv=None):
     # variant rather than a switch here.
     miw_lookup = None
     if route == 'miw':
-        from rubinwork.miw_corner import DEFAULT_PARAM_SET, MiwCornerLookup
+        from rubinwork.miw_corner import MiwCornerLookup
         decomp = resolve_miw_decomp(a, intrinsic_ref)
-        if decomp is None and intrinsic_ref.startswith(CATALOG_MIW_PREFIX):
-            raise FileNotFoundError(f'cannot resolve {intrinsic_ref!r} in the catalog')
-        miw_lookup = MiwCornerLookup(mi_name=intrinsic_ref,
-                                     param_set=a.miw_param_set or DEFAULT_PARAM_SET,
-                                     path=decomp,
+        miw_lookup = MiwCornerLookup(mi_name=intrinsic_ref, path=decomp,
                                      add_ccd_height=a.miw_ccd_height)
         print(f'  MIW intrinsic from {miw_lookup.path}')
         print(f'  corner field points [deg, OCS]: '

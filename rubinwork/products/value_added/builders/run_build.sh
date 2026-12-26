@@ -36,14 +36,13 @@
 #   --mode local|batch       default local
 #   --variant ID             registered variant id, for --what state
 #   --miw-build VAR[@BUILD]  resolve the MIW intrinsic from the product catalog, e.g.
-#                            d12-A_50_34_i_5rot@20261014.  PREFER THIS for the miw route
-#   --miw-param-set NAME     param_set dir under aos/output holding the MIW build; the
-#                            old-tree alternative to --miw-build.  One of the two is
-#                            required when the variant's intrinsic_route is miw
+#                            d12-A_50_34_i_5rot@20261014; without it, the variant's
+#                            intrinsic_ref names the catalog build
 #   --img-type LIST          ConsDB img_types, comma separated, for --what state
 #   --groups LIST            EFD/value-added groups, for --what telemetry (default all)
 #   --resume                 pass --resume to the builder (skip what is already done)
-#   --shard-dir DIR          where shard databases go (default output/shards)
+#   --shard-dir DIR          where shard databases go (default the catalog's
+#                            v1/_work/shards, which is not a catalog build)
 #   --main-db PATH           the merged database, and the read-only source of
 #                            visit_telemetry for every state shard (default the
 #                            catalog's v1/live)
@@ -55,19 +54,18 @@
 #
 # After every shard finishes, merge them into the main database:
 #   python -m rubinwork.products.value_added.builders.merge_db_shards \\
-#       --shards '<shard-dir>/<tag>_*.duckdb'
+#       --db '<main-db>' --shards '<shard-dir>/<tag>_*.duckdb'
 set -euo pipefail
-# Phase 3a moved this script into rubinwork/products/value_added/builders/, four levels
-# below the repository root.  It still runs with the value_added TOPIC directory as its
-# working directory, because that is where output/ and logs/ live and where the builders
-# resolve their relative default paths from; only the paths to the builders themselves
-# changed, from code/x.py to the installed module.
+# The script runs in the value_added topic directory, where logs/ lives. The shard and main
+# databases are absolute paths in the product's tree.
 repo=$(cd "$(dirname "$0")/../../../.." && pwd)
 cd "$repo/value_added"
 topic=$PWD
 
 what=""; day_obs=""; chunk=24; mode=local; variant=""; img_type=""
-groups="all"; resume=0; shard_dir="output/shards"; dry=0; miw_param_set=""; miw_build=""
+groups="all"; resume=0; dry=0; miw_build=""
+shard_dir=$(python -c 'from rubinwork.products.value_added import reader
+print(reader.build_dir("v1") / reader.WORK_DIR / "shards")' 2>/dev/null)
 # The merged database, and the source of visit_telemetry for every state shard. Absolute,
 # because a batch shard cds into $topic but the builder may resolve relative paths itself.
 main_db=$(python -c 'from rubinwork.products.value_added import reader
@@ -84,8 +82,6 @@ while [ $# -gt 0 ]; do
         --mode=*)     mode="${1#*=}"; shift;;
         --variant)    variant="$2"; shift 2;;
         --variant=*)  variant="${1#*=}"; shift;;
-        --miw-param-set)   miw_param_set="$2"; shift 2;;
-        --miw-param-set=*) miw_param_set="${1#*=}"; shift;;
         --miw-build)       miw_build="$2"; shift 2;;
         --miw-build=*)     miw_build="${1#*=}"; shift;;
         --main-db)         main_db="$2"; shift 2;;
@@ -152,20 +148,7 @@ PY
     [ -n "${vrow[3]}" ] && variant_flags+=(--intrinsic-ref "${vrow[3]}")
     [ -n "${vrow[4]}" ] && variant_flags+=(--ofc-version "${vrow[4]}")
     [ -n "${vrow[5]}" ] && variant_flags+=(--opd-source "${vrow[5]}")
-    # state_variant has no column for the MIW param_set, and the module default does not
-    # exist on disk, so the miw route needs this passed explicitly or every shard dies on
-    # FileNotFoundError.
-    [ -n "$miw_param_set" ] && variant_flags+=(--miw-param-set "$miw_param_set")
-    # --miw-build resolves the intrinsic through the product catalog instead, which is what
-    # a build against the catalog needs: --miw-param-set alone resolves old-tree-first and
-    # every shard would silently read whatever is left in aos/output.
     [ -n "$miw_build" ] && variant_flags+=(--miw-build "$miw_build")
-    if [ "${vrow[1]}" = miw ] && [ -z "$miw_param_set" ] && [ -z "$miw_build" ]; then
-        echo "error: --intrinsic miw needs --miw-build (a catalog build, preferred) or" >&2
-        echo "       --miw-param-set (the old aos/output directory holding the build" >&2
-        echo "       named by intrinsic_ref)" >&2
-        exit 2
-    fi
     echo "variant $variant -> ${variant_flags[*]}"
 fi
 
@@ -269,4 +252,4 @@ esac
 echo
 echo "when every shard has finished, merge into the main database:"
 echo "  cd $topic && python -m rubinwork.products.value_added.builders.merge_db_shards \\"
-echo "        --shards '$merge_glob'"
+echo "        --db '$main_db' --shards '$merge_glob'"

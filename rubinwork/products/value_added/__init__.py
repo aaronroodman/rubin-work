@@ -47,9 +47,8 @@ Read it as the product reader::
     df = efd_db.join_consdb(df)            # band, pointing, temperatures from ConsDB
     st = efd_db.optical_state('v50_34__miw__consdb_v1')
 
-``default_db_path`` resolves **the catalog's current build first, then the old tree**
-``value_added/output/aos_efd.duckdb``, with ``AOS_EFD_DB`` overriding both. So a plain
-`open_db` and `connect` both open the current build.
+``default_db_path`` resolves the catalog's current build, with ``AOS_EFD_DB`` overriding
+it. So a plain `open_db` and `connect` both open the current build.
 
 Build it with the builders under `builders`, driven by ``builders/run_build.sh``, which
 shards a long backfill because DuckDB's file lock is process-wide and excludes readers as
@@ -69,12 +68,11 @@ nights do not.
 from .reader import (  # noqa: F401
     DB_FILE, PRODUCT, PRODUCT_VARIANT, REGISTRIES, TABLE_KEYS, TABLES,
     build_dir, catalog_db_path, connect, coverage, default_db_path, fam_dz, fam_variants,
-    fetch_status, join_consdb, load, m1m3_thermal_r2, old_tree_db_path, open_db,
-    optical_state, variants, visits,
+    fetch_status, join_consdb, load, m1m3_thermal_r2, open_db, optical_state, variants,
+    visits,
 )
 
 __all__ = ["DB_FILE", "PRODUCT", "PRODUCT_VARIANT", "REGISTRIES", "TABLE_KEYS", "TABLES",
            "build_dir", "catalog_db_path", "connect", "coverage", "default_db_path",
            "fam_dz", "fam_variants", "fetch_status", "join_consdb", "load",
-           "m1m3_thermal_r2", "old_tree_db_path", "open_db", "optical_state", "variants",
-           "visits"]
+           "m1m3_thermal_r2", "open_db", "optical_state", "variants", "visits"]

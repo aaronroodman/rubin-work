@@ -15,7 +15,7 @@ Like `optical_state`, it is a *family* of variants, so the table is long and key
 
 * **param_set** — the Butler collection paired with a processing variant;
 * **intrinsic route** — ``batoid`` (the design intrinsic) or ``miw`` (a Measured Intrinsic
-  Wavefront build, read from ``<param_set>/<mi_name>/fits.parquet``);
+  Wavefront build, whose refit DZ fits are read from its ``miw`` product build);
 * **prefix** — ``z1toz6`` (focal orders k=1..6) or ``z1toz3`` (k=1..3);
 * **scheme** — ``50_34`` (50 DOF, 34 v-modes) or ``22_12``.
 
@@ -72,12 +72,6 @@ PREFIX_K_RANGE = {'z1toz3': (1, 3), 'z1toz6': (1, 6)}
 #: Degree-of-freedom and v-mode counts for each scheme name.
 SCHEMES = {'50_34': (50, 34), '22_12': (22, 12)}
 
-#: Default old-tree root for the FAM tables, relative to the repo root. The
-#: ``fam_processing`` level is part of the path: ``aos/output`` alone names the parent of
-#: every study's output, not the FAM tables.
-DEFAULT_AOS_OUTPUT = 'aos/output/fam_processing'
-
-
 def _miw_variant(fam_variant, mi_name):
     """The ``miw`` variant built from `fam_variant` under `mi_name`, or `None`."""
     from rubinwork.products import miw
@@ -87,34 +81,21 @@ def _miw_variant(fam_variant, mi_name):
     return None
 
 
-def resolve_paths(aos_output, param_set, mi=None, prefer='catalog'):
-    """Locate the ``fits.parquet`` and ``visits.parquet`` for a param_set.
+def resolve_paths(param_set, mi=None):
+    """Locate the ``fits.parquet`` and ``visits.parquet`` for a param_set in the catalog.
 
-    By default resolves in the same order as the ``aos/Snakefile``: the **catalog's**
-    ``current`` build of the matching `fam_tables` variant, else the **old tree** under
-    `aos_output`. ``prefer='old'`` reverses that, for reproducing a pre-catalog build.
-
-    The old-tree directory is the variant's short ``dir_name``, which for `fam_tables`
-    **is** the variant name — ``danish_1_2``, not the long param_set key
-    ``fam_danish_1_2_0_wep17_6_1_refitWCS_bin2x``. Building the path from the long key is
-    what made the registered variant unreachable: that layout has named nothing on disk
-    since ``dir_name`` arrived. Either name may be passed in.
+    Both come from the ``current`` build of the matching `fam_tables` variant. With `mi`,
+    the DZ fits are the refit against that Measured Intrinsic Wavefront, from the matching
+    ``miw`` variant's ``current`` build, while the visits sidecar stays with `fam_tables`:
+    the pupil Noll set is a property of the donut extraction rather than of the intrinsic.
 
     Parameters
     ----------
-    aos_output : `pathlib.Path`
-        The old-tree ``aos/output/fam_processing`` directory.
     param_set : `str`
-        A long ``param_set`` key or a `fam_tables` variant name; both resolve.
+        A long ``param_set`` key, such as ``fam_danish_1_2_0_wep17_6_1_refitWCS_bin2x``, or
+        a `fam_tables` variant name, such as ``danish_1_2``; both resolve.
     mi : `str`, optional
-        Measured Intrinsic Wavefront build name. When given, the DZ fits are the refit
-        against the MIW: the current build of the matching ``miw`` variant in the catalog,
-        or ``<dir_name>/<mi>/fits.parquet`` in the old tree — while the visits
-        sidecar stays at the param_set level, since the pupil Noll set is a property of the
-        donut extraction rather than of the intrinsic.
-    prefer : {'old', 'catalog'}, optional
-        Which tree to try first. ``'catalog'`` (default) uses the old tree only as a
-        fallback; ``'old'`` tries it first.
+        Measured Intrinsic Wavefront build name.
 
     Returns
     -------
@@ -123,8 +104,8 @@ def resolve_paths(aos_output, param_set, mi=None, prefer='catalog'):
     Raises
     ------
     FileNotFoundError
-        Naming the missing file, the param_set and both places looked, rather than
-        failing later inside pandas.
+        Naming the missing build or file and the param_set, rather than failing later
+        inside pandas.
     """
     from rubinwork.products import catalog
     from rubinwork.products import fam_tables
@@ -132,58 +113,24 @@ def resolve_paths(aos_output, param_set, mi=None, prefer='catalog'):
     try:
         variant = fam_tables.variant_for_param_set(param_set)
     except KeyError:
-        # Not a registered param_set or variant: fall back to using it as the directory
-        # name, which is what a hand-staged build directory needs.
         variant = param_set
+    what = f'param_set {param_set!r} (variant {variant!r})' + (f', mi {mi!r}' if mi else '')
 
-    def _pair(base):
-        return ((base / mi / 'fits.parquet') if mi else (base / 'fits.parquet'),
-                base / 'visits.parquet')
-
-    if prefer not in ('old', 'catalog'):
-        raise ValueError(f"prefer must be 'old' or 'catalog', not {prefer!r}")
-
-    looked = []
-    old_base = pathlib.Path(aos_output) / variant
-    fits_path, visits_path = _pair(old_base)
-
-    def _try_old():
-        looked.append(str(old_base))
-        if fits_path.exists() and visits_path.exists():
-            return fits_path, visits_path
-        return None
-
-    def _try_catalog():
-        try:
-            cat_base = pathlib.Path(catalog.path('fam_tables', variant))
-        except Exception as exc:
-            looked.append(f'catalog fam_tables/{variant} ({type(exc).__name__})')
-            return None
-        looked.append(str(cat_base))
-        cfits, cvisits = _pair(cat_base)
-        if mi:
-            # The MIW refit lives in the miw product, not under the fam_tables build.
-            mv = _miw_variant(variant, mi)
-            if mv is None:
-                looked.append(f'catalog miw (no variant for {variant}/{mi})')
-                return None
-            cfits = pathlib.Path(catalog.path('miw', mv)) / 'fits.parquet'
-            looked.append(str(cfits.parent))
-        if cfits.exists() and cvisits.exists():
-            return cfits, cvisits
-        return None
-
-    order = (_try_old, _try_catalog) if prefer == 'old' else (_try_catalog, _try_old)
-    for attempt in order:
-        hit = attempt()
-        if hit is not None:
-            return hit
-
-    missing = ('DZ fits' if not fits_path.exists() else 'visits sidecar')
-    raise FileNotFoundError(
-        f'{missing} not found for param_set {param_set!r} (variant {variant!r})'
-        + (f', mi {mi!r}' if mi else '')
-        + '; looked in ' + ', '.join(looked))
+    try:
+        base = pathlib.Path(catalog.path('fam_tables', variant))
+    except Exception as exc:
+        raise FileNotFoundError(
+            f'no catalog build of fam_tables for {what}: {type(exc).__name__}: {exc}') from exc
+    fits_path, visits_path = base / 'fits.parquet', base / 'visits.parquet'
+    if mi:
+        mv = _miw_variant(variant, mi)
+        if mv is None:
+            raise FileNotFoundError(f'no miw variant for {what}')
+        fits_path = pathlib.Path(catalog.path('miw', mv)) / 'fits.parquet'
+    for path, name in ((fits_path, 'DZ fits'), (visits_path, 'visits sidecar')):
+        if not path.exists():
+            raise FileNotFoundError(f'{name} not found for {what}: {path}')
+    return fits_path, visits_path
 
 
 def read_pupil_j(visits_path):
@@ -338,9 +285,6 @@ def main():
     ap.add_argument('--mi', default=None,
                     help='Measured Intrinsic Wavefront build name; omit for the batoid '
                          'design intrinsic')
-    ap.add_argument('--prefer', choices=('old', 'catalog'), default='catalog',
-                    help="which tree to resolve the FAM tables from first (default "
-                         "catalog; 'old' tries aos/output/fam_processing first)")
     ap.add_argument('--prefix', default='z1toz6', choices=sorted(PREFIX_K_RANGE),
                     help='DZ-fit column prefix (default z1toz6, focal orders k=1..6)')
     ap.add_argument('--scheme', default='50_34', choices=sorted(SCHEMES),
@@ -348,8 +292,6 @@ def main():
     ap.add_argument('--programs', default=None,
                     help='comma-separated science_program filter; omit for all')
     ap.add_argument('--day-obs', default=None, help='YYYYMMDD or YYYYMMDD-YYYYMMDD')
-    ap.add_argument('--aos-output', default=None,
-                    help=f'override the {DEFAULT_AOS_OUTPUT} directory')
     ap.add_argument('--db-path', default=None, help='override the database path')
     ap.add_argument('--list', action='store_true',
                     help='list registered FAM variants and exit')
@@ -363,9 +305,6 @@ def main():
     if not args.param_set:
         ap.error('--param-set is required unless --list is given')
 
-    repo = pathlib.Path(__file__).resolve().parents[4]
-    aos_output = pathlib.Path(args.aos_output) if args.aos_output \
-        else repo / DEFAULT_AOS_OUTPUT
     k_min, k_max = PREFIX_K_RANGE[args.prefix]
     n_dof, n_modes = SCHEMES[args.scheme]
     route = 'miw' if args.mi else 'batoid'
@@ -376,8 +315,7 @@ def main():
         parts = args.day_obs.split('-')
         day_obs_range = (int(parts[0]), int(parts[-1]))
 
-    fits_path, visits_path = resolve_paths(aos_output, args.param_set, args.mi,
-                                           prefer=args.prefer)
+    fits_path, visits_path = resolve_paths(args.param_set, args.mi)
     pupil_j = read_pupil_j(visits_path)
     print(f'param_set {args.param_set}  intrinsic {route}'
           + (f' ({args.mi})' if args.mi else '')

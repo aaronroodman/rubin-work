@@ -54,8 +54,6 @@ import pandas as pd
 
 from rubinwork import psf_field as _psf_field
 
-DEFAULT_DB = 'output/aos_efd.duckdb'
-
 PRODUCT = 'value_added'
 """Product name, as it appears in the catalog and in every manifest."""
 
@@ -488,30 +486,6 @@ def all_columns():
 # ---------------------------------------------------------------------------
 # Connection and schema
 # ---------------------------------------------------------------------------
-def old_tree_db_path():
-    """The database in the pre-phase-3 tree, ``<repo root>/value_added/output/``.
-
-    Returns
-    -------
-    path : `pathlib.Path`
-        ``<repo_root>/value_added/output/aos_efd.duckdb``, whether or not it exists.
-
-    Notes
-    -----
-    Resolved from the **repository root** rather than from this file's own
-    ``parents[N]``. Before phase 3a this module sat in ``value_added/code/`` and used
-    ``parents[1]``, which named the topic directory; from
-    ``rubinwork/products/value_added/`` that would name the products package instead, so
-    the hop count could not simply be adjusted — the anchor had to change. No hardcoded
-    ``/sdf`` or ``/home`` path, so it is correct in the RSP notebook, an RSP terminal and
-    a Slurm job alike. On the USDF RSP ``value_added/output`` is a symlink into
-    ``/sdf/group/rubin`` for disk quota, which this resolution follows transparently.
-    """
-    from rubinwork.common.utils import repo_root
-
-    return pathlib.Path(repo_root()) / 'value_added' / DEFAULT_DB
-
-
 def catalog_db_path(variant=PRODUCT_VARIANT, build=None):
     """The database in a catalog build of this product, or `None` if there is none.
 
@@ -539,20 +513,24 @@ def catalog_db_path(variant=PRODUCT_VARIANT, build=None):
 
 
 def default_db_path():
-    """Absolute path to the default database file: the catalog first, then the old tree.
+    """Absolute path to the default database file.
 
     Returns
     -------
     path : `pathlib.Path`
         ``AOS_EFD_DB`` when set; else the catalog's ``current`` build of the ``v1``
-        variant; else the old-tree ``<repo_root>/value_added/output/aos_efd.duckdb``,
-        whether or not it exists, so a caller that opens a missing database gets an
-        error naming a familiar location.
+        variant.
+
+    Raises
+    ------
+    FileNotFoundError
+        If ``AOS_EFD_DB`` is unset and the catalog has no ``current`` build holding a
+        database.
 
     Notes
     -----
-    ``AOS_EFD_DB`` wins over both. It is how a scratch build stays off the catalog
-    database, and how a notebook points at an archive copy or back at the old tree.
+    ``AOS_EFD_DB`` wins over the catalog. It is how a scratch build stays off the catalog
+    database, and how a notebook points at an archive copy.
 
     The ``current`` build is a snapshot, and its database file is read-only, so a
     builder run with no ``--db`` fails rather than writing into it. Builders write to
@@ -561,7 +539,12 @@ def default_db_path():
     env = os.environ.get('AOS_EFD_DB')
     if env:
         return pathlib.Path(env)
-    return catalog_db_path() or old_tree_db_path()
+    path = catalog_db_path()
+    if path is None:
+        raise FileNotFoundError(
+            f'the catalog has no current {PRODUCT} {PRODUCT_VARIANT} build holding '
+            f'{DB_FILE}; set AOS_EFD_DB or pass a database path')
+    return path
 
 
 def open_db(path=None, readonly=True, create=False):
@@ -1135,7 +1118,7 @@ def fam_variant_id(param_set, intrinsic_route, prefix, scheme):
     Parameters
     ----------
     param_set : `str`
-        Butler collection paired with a processing variant, as used in ``aos/output/``.
+        Butler collection paired with a processing variant, as `fam_tables` names them.
     intrinsic_route : `str`
         ``'batoid'`` for the design intrinsic, ``'miw'`` for a Measured Intrinsic Wavefront
         build.
@@ -2050,8 +2033,7 @@ def connect(variant=PRODUCT_VARIANT, build=None, readonly=True):
     if path is None:
         raise catalog.ProductNotFound(
             f'no complete {PRODUCT} build of variant {variant!r}'
-            + (f' build {build!r}' if build else ' (current)')
-            + f'; the database in the old tree is {old_tree_db_path()}')
+            + (f' build {build!r}' if build else ' (current)'))
     return open_db(path, readonly=readonly)
 
 

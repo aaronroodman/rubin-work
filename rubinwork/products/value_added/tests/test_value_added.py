@@ -2,11 +2,8 @@
 importers, the catalog route, the scratch-versus-catalog manifest rule, and the build
 comparison.
 
-The path tests are what matter most here. Before phase 3a the reader sat in
-``value_added/code/`` and resolved its default database from its own ``parents[1]``; from
-``rubinwork/products/value_added/`` that names the products package, so the anchor had to
-change to the repository root. A silent regression there would point every reader at a
-non-existent database, or worse at the wrong one.
+The path tests are what matter most here: a silent regression would point every reader at
+a non-existent database, or worse at the wrong one.
 
 Nothing here opens the live database.
 """
@@ -57,21 +54,7 @@ def _write_db(path, n_visits=3):
     return path
 
 
-# ---- the default database path, the one thing the move breaks -------------------
-
-def test_old_tree_path_is_anchored_at_the_repo_root():
-    """Not at the reader's own parents[N], which the move changed."""
-    assert va_reader.old_tree_db_path() == (
-        REPO_ROOT / "value_added" / "output" / "aos_efd.duckdb")
-
-
-def test_old_tree_path_is_not_inside_the_products_package():
-    """The regression the move could have introduced: parents[1] of the moved reader is
-    ``rubinwork/products``, so a naive hop-count fix would have resolved there."""
-    path = va_reader.old_tree_db_path()
-    assert "rubinwork/products" not in str(path)
-    assert path.parent.parent.name == "value_added"
-
+# ---- the default database path ----------------------------------------------------
 
 def test_aos_efd_db_overrides_everything(monkeypatch, tmp_path):
     scratch = tmp_path / "scratch" / "aos_efd.duckdb"
@@ -79,12 +62,8 @@ def test_aos_efd_db_overrides_everything(monkeypatch, tmp_path):
     assert va_reader.default_db_path() == scratch
 
 
-def test_default_path_prefers_the_catalog_over_the_old_tree(monkeypatch, data_root):
-    """Catalog first: an existing old-tree database does not shadow a current build."""
+def test_default_path_is_the_current_catalog_build(monkeypatch, data_root):
     monkeypatch.delenv("AOS_EFD_DB", raising=False)
-    old = data_root / "old_tree" / "aos_efd.duckdb"
-    _write_db(old)
-    monkeypatch.setattr(va_reader, "old_tree_db_path", lambda: old)
     build = data_root / "products" / "value_added" / "v1" / "20261013"
     _write_db(build / va_reader.DB_FILE)
     write_manifest.write("v1", build="20261013", build_dir=build)
@@ -92,22 +71,11 @@ def test_default_path_prefers_the_catalog_over_the_old_tree(monkeypatch, data_ro
     assert va_reader.default_db_path() == build / va_reader.DB_FILE
 
 
-def test_default_path_falls_back_to_the_old_tree_without_a_build(monkeypatch, data_root):
-    """With no catalog build, an existing old-tree database is used."""
+def test_default_path_raises_without_a_build(monkeypatch, data_root):
+    """Naming the way out, rather than returning a path that does not exist."""
     monkeypatch.delenv("AOS_EFD_DB", raising=False)
-    old = data_root / "old_tree" / "aos_efd.duckdb"
-    _write_db(old)
-    monkeypatch.setattr(va_reader, "old_tree_db_path", lambda: old)
-    assert va_reader.default_db_path() == old
-
-
-def test_default_path_falls_back_to_the_old_tree_path_when_nothing_exists(
-        monkeypatch, data_root):
-    """So a caller opening a missing database gets the familiar error and location."""
-    monkeypatch.delenv("AOS_EFD_DB", raising=False)
-    missing = data_root / "no_such_tree" / "aos_efd.duckdb"
-    monkeypatch.setattr(va_reader, "old_tree_db_path", lambda: missing)
-    assert va_reader.default_db_path() == missing
+    with pytest.raises(FileNotFoundError, match="AOS_EFD_DB"):
+        va_reader.default_db_path()
 
 
 def test_catalog_db_path_is_none_without_a_build(data_root):
@@ -167,11 +135,6 @@ def test_a_catalog_path_is_a_catalog_build(data_root):
 
 def test_a_scratch_path_is_not_a_catalog_build(data_root, tmp_path):
     assert not write_manifest.is_catalog_build(tmp_path / "ref" / "aos_efd.duckdb")
-
-
-def test_the_old_tree_database_is_not_a_catalog_build(data_root):
-    """So the live database is never registered by accident."""
-    assert not write_manifest.is_catalog_build(va_reader.old_tree_db_path())
 
 
 def test_finish_build_writes_nothing_for_a_scratch_database(data_root, tmp_path):
@@ -376,22 +339,19 @@ def test_compare_treats_nan_as_equal_to_nan():
 
 
 # ---------------------------------------------------------------------------
-# Resolving the FAM and MIW inputs: old tree versus product catalog
+# Resolving the FAM and MIW inputs through the product catalog
 # ---------------------------------------------------------------------------
-# Both builders resolved their input old-tree-first, so a rebuild meant to run against the
-# catalog silently read whatever was left in aos/output. For the MIW the two are not the
-# same build -- they differ on the outermost radial ring of the field grid, the convex-hull
-# and NaN-rim fix -- so the override has to be explicit and has to be tested.
 
 
-def test_resolve_miw_decomp_returns_none_without_an_override():
-    """No override means the historical MiwCornerLookup behaviour, unchanged."""
+def test_resolve_miw_decomp_needs_a_source():
+    """No path, build or intrinsic_ref: fail, rather than read an old-tree default."""
     import argparse
 
     from rubinwork.products.value_added.builders import build_optical_state as bos
 
     a = argparse.Namespace(miw_decomp_path=None, miw_build=None)
-    assert bos.resolve_miw_decomp(a) is None
+    with pytest.raises(FileNotFoundError, match="--miw-build"):
+        bos.resolve_miw_decomp(a)
 
 
 def test_resolve_miw_decomp_prefers_an_explicit_path(tmp_path):
@@ -419,8 +379,8 @@ def test_resolve_miw_decomp_rejects_a_missing_path(tmp_path):
 
 def test_resolve_miw_decomp_follows_a_catalog_intrinsic_ref(tmp_path, monkeypatch):
     """Once the registry row holds ``miw:<variant>@<build>``, no flag is needed; a
-    joined old-tree name resolves to its variant's current build; an unknown name to
-    `None`."""
+    joined old-tree name resolves to its variant's current build; an unknown name
+    fails."""
     import argparse
 
     from rubinwork.products.value_added.builders import build_optical_state as bos
@@ -439,40 +399,32 @@ def test_resolve_miw_decomp_follows_a_catalog_intrinsic_ref(tmp_path, monkeypatc
     assert seen == [("miw", "d12-A_50_34_i_5rot", "20261014")]
     assert bos.resolve_miw_decomp(a, "danish_1_2_A_50_34_i_5rot") == got
     assert seen[-1] == ("miw", "d12-A_50_34_i_5rot", catalog.CURRENT)
-    assert bos.resolve_miw_decomp(a, "not_a_miw_build") is None
+    with pytest.raises(FileNotFoundError, match="not_a_miw_build"):
+        bos.resolve_miw_decomp(a, "not_a_miw_build")
 
 
-def test_resolve_paths_prefers_the_catalog_when_asked(tmp_path, monkeypatch):
-    """With both trees populated, prefer='catalog' must not return the old tree.
-
-    This is the regression that matters: the old tree is still on disk, so the default
-    'old' order wins silently and a build meant to read the catalog does not.
-    """
+def test_resolve_paths_reads_the_fam_tables_build(tmp_path, monkeypatch):
     from rubinwork.products.value_added.builders import build_fam_dz
 
-    old = tmp_path / "aos_output" / "danish_x"
-    old.mkdir(parents=True)
     cat = tmp_path / "catalog" / "danish_x"
     cat.mkdir(parents=True)
-    for base in (old, cat):
-        (base / "fits.parquet").write_bytes(b"")
-        (base / "visits.parquet").write_bytes(b"")
-
+    (cat / "fits.parquet").write_bytes(b"")
+    (cat / "visits.parquet").write_bytes(b"")
     monkeypatch.setattr(catalog, "path", lambda product, variant, *a, **k: cat)
-
-    fits_old, _ = build_fam_dz.resolve_paths(old.parent, "danish_x", None, prefer="old")
-    fits_cat, _ = build_fam_dz.resolve_paths(old.parent, "danish_x", None,
-                                             prefer="catalog")
-    assert fits_old == old / "fits.parquet"
-    assert fits_cat == cat / "fits.parquet"
+    assert build_fam_dz.resolve_paths("danish_x") == (cat / "fits.parquet",
+                                                      cat / "visits.parquet")
 
 
-def test_resolve_paths_rejects_an_unknown_prefer():
-    """A typo must not quietly fall back to the old tree."""
+def test_resolve_paths_names_the_missing_file(tmp_path, monkeypatch):
+    """Fail naming the file, rather than later inside pandas."""
     from rubinwork.products.value_added.builders import build_fam_dz
 
-    with pytest.raises(ValueError):
-        build_fam_dz.resolve_paths(pathlib.Path("/nonexistent"), "x", None, prefer="catalogue")
+    cat = tmp_path / "catalog" / "danish_x"
+    cat.mkdir(parents=True)
+    (cat / "fits.parquet").write_bytes(b"")
+    monkeypatch.setattr(catalog, "path", lambda product, variant, *a, **k: cat)
+    with pytest.raises(FileNotFoundError, match="visits sidecar"):
+        build_fam_dz.resolve_paths("danish_x")
 
 
 # ---------------------------------------------------------------------------
