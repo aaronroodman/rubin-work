@@ -1,6 +1,6 @@
 # Layout cleanup: what is left of the old topic layout
 
-> **Status:** steps 1–4 done 2026-12-25; step 5 done 2026-12-26 except value_added, next · **Last updated:** 2026-12-26 · **Kind:** plan
+> **Status:** steps 1–4 done 2026-12-25; step 5 done 2026-12-26; step 6 next · **Last updated:** 2026-12-26 · **Kind:** plan
 
 Phase 5 (`organization_plan.md` section 8) moved every study into `<topic>/<study>/`, but
 the old layout (`<topic>/code/`, `<topic>/notebooks/`, `<topic>/output/`) survives for
@@ -115,9 +115,16 @@ behind the `<topic>/output` symlinks; what is listed here is newer.
      passes `None`. `pupil_override` gives the same pupil as from the study-output copy.
    - **Done 2026-12-26 (`a1308d92`):** `package_versions.py` usage text and
      `docs/package_versions.md`;
-   - value_added: `builders/run_build.sh` writes shards to `value_added/output/shards`
-     (339 MB, in use), and `default_db_path` falls back to the old-tree DB. Do this with
-     phase 8 Tier 2 item 6, after the iq-plots session's value_added work lands.
+   - **Done 2026-12-26 (`4f1bcf29`), value_added** (Aaron: go ahead while iq-plots waits):
+     `default_db_path` raises instead of falling back to `value_added/output`;
+     `build_fam_dz` (`--prefer`, `--aos-output`) and `build_optical_state`
+     (`--miw-param-set`) read only the catalog, as no `aos/output` exists; `run_build.sh`
+     writes shards to `v1/_work/shards` and its merge hint names the live database. Checks:
+     value_added tests 61 passed (7 old-tree tests dropped, 3 added); `run_build.sh --what
+     state --dry-run` on one night; `build_fam_dz --dry-run` on the three registered FAM
+     variants (3,268, 1,988 and 1,854 visit pairs); both registered MIW variants resolve
+     to their catalog builds. `value_added/docs/colleague_lut_dof_access.md` still names the
+     old database; left to the iq-plots session.
 6. **Old untracked output, about 170 MB:** thermal_focus 54 MB, **moved 2026-12-26**
    (Aaron) into `thermal_focus/thermal_focus/` runs `20260928_tables`, `20261001_tables`,
    `20261008_tables` and `20261008_analysis`, and `thermal_vmodes/20261007_mode_tables`,
