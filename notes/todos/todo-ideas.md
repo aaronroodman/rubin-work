@@ -33,7 +33,7 @@ follow.
 | [18](#18-report-that-donutblitzcornerresults-loses-its-table-metadata-on-butler-read) | Report that `donutBlitzCornerResults` loses its table metadata on Butler read | not started |
 | [19](#19-measure-what-the-rapid-analysis-blitz-tags-change-in-the-danish-14-sparse-zernikes) | Measure what the rapid-analysis blitz tags change in the Danish 1.4 sparse Zernikes | not started |
 | [20](#20-make-the-svd-and-optical-state-notation-the-same-across-the-aos-notes) | Make the SVD and optical-state notation the same across the AOS notes | not started |
-| [21](#21-decide-how-the-optatmo-cwfs-start-treats-corners-outside-the-miw-hull) | Decide how the optatmo CWFS start treats corners outside the MIW hull | not started, before more `se50_34-ftf` visits |
+| [21](#21-find-why-the-old-famcwfs_prod-corner-tables-fall-outside-the-miw) | Find why the old famcwfs_prod corner tables fall outside the MIW | not started; old-campaign reference only |
 
 Recently closed and moved out: the Danish 1.3 blitz Full Array Mode (FAM) processing, the
 July bounce test and its note for Guillem, the `thermal_focus` study, the `visit_telemetry`
@@ -2125,43 +2125,38 @@ the notes can be read together.
 
 </details>
 
-## 21. Decide how the optatmo CWFS start treats corners outside the MIW hull
+## 21. Find why the old famcwfs_prod corner tables fall outside the MIW
 
-**Status:** not started · **Blocked on:** Aaron's choice, before more `se50_34-ftf` visits are fitted
+**Status:** not started · **Blocked on:** nothing; affects only the old-campaign reference
 
-The `optatmo_fits` fit starts from v-mode amplitudes solved from the corner wavefront sensor
-(CWFS) wavefront minus the measured intrinsic wavefront (MIW) at the four corners. With the
-`DM-55048 intrinsicZernikes.v3` MIW, corners outside its interpolation hull have no MIW, and the
-old and current code treat them differently. Decide which rule the `se50_34-ftf` variant uses,
-so visits fitted now match the ones already in it.
+The old `famcwfs_prod` campaign started each fit from corner wavefront sensor (CWFS) tables
+whose corner positions mostly fall where the `DM-55048 intrinsicZernikes.v3` measured
+intrinsic wavefront (MIW) is undefined, so those starts subtracted no MIW. Find why the old
+positions differ from the sensor positions, and decide whether the refactor check
+(`validate_refactor.py`) should use corrected tables or be retired.
 
-**Goals:** One CWFS-start rule per `optatmo_fits` variant, and a refactor check
-(`validate_refactor.py`) that passes again or is replaced.
+**Goals:** Know whether the old campaign's starts, and so the old fits used as a reference,
+were made in a different corner frame; a refactor check that passes or is replaced.
 
 <details>
 
-### What was seen (2026-12-27)
+### What was measured (2026-12-27)
 
-- `psf_vs_cwfs/code/validate_refactor.py` on 20260315 seq 200 (rotator -60.1 deg) passed on
-  2026-12-02: start amplitudes equal to the old `famcwfs_prod` fit's (max |dA| 0.0, unit-norm
-  amplitude), final cost 1137.02. Rerun 2026-12-27: max |dA| 0.853 at the start, final cost
-  1041.08 (lower), atmosphere FWHM 0.510 against 0.533 arcsec.
-- Cause: at that visit the MIW is NaN at the R00 and R04 corners (outside the hull) for every
-  CWFS Noll term (4-19, 22-26). Before `88a1acb4` (2026-12-06) `cwfs_vmode_amps` replaced NaN
-  MIW terms by 0, so those two corners entered with no MIW subtracted; since then they are
-  skipped and the start comes from R40 and R44 alone.
-- The `famcwfs_prod` campaign and the `se50_34-ftf` visits built before 2026-12-06 used the
-  zero fill; visits built since use the skip. Which variants' builds straddle the date is not
-  yet checked.
-- Item 2 (extending the MIW grid hull) removes the case for a grid MIW; this calibration is
-  the Butler one, not the grid.
-
-### Choices
-
-- Keep the skip (the start ignores corners with no MIW) and make it a new variant, or rebuild
-  the pre-2026-12-06 visits.
-- Restore the zero fill for `se50_34-ftf` only, as a variant setting, so the variant stays
-  consistent with `famcwfs_prod`.
-- Use an MIW fallback at those corners (`miw_fallback` exists for missing Noll terms).
+- Current products are not affected. At the corner sensor centres (`corner_ocs_positions`),
+  none of the five `optatmo_fits` variants' MIWs is NaN at any rotator angle from -90 to +90
+  deg (1 deg steps). Over the real starts: 0 of 1,446 `se50_34-ftf` visits (sensor-centre
+  positions) and 0 corner terms lost in 4,050 d13/d14s visits (Danish corner tables).
+- The old corner tables (`famcwfs_inputs/cwfs/`, 926 visits, with the old fits' rotator
+  angles): corners where the MIW is NaN per visit, 0: 35, 1: 86, 2: 112, 3: 188, 4: 505.
+  Each corner is affected about equally (R00 733, R40 732, R04 723, R44 706 of 926).
+- Not the hull edge: median corner radius 1.661 deg where the MIW is NaN, 1.657 deg where it
+  is not. The MIW's camera-fixed part is defined only inside each sensor, so the old
+  positions likely map off the SW0 sensor; a reflected frame (radius kept) is the first
+  guess, not checked.
+- Effect: until `88a1acb4` (2026-12-06) `cwfs_vmode_amps` set NaN MIW terms to 0, which is
+  how the old fits and the 2026-12-02 refactor check started. It now skips them, so
+  `validate_refactor.py` no longer reproduces the old fit (20260315 seq 200: start max |dA|
+  0.853 unit-norm, final cost 1041.08 against 1137.02), and 505 of the 926 visits would have
+  no usable corner.
 
 </details>
