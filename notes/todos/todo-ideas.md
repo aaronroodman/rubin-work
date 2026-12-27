@@ -1,6 +1,6 @@
 # Rubin AOS — TODO / Ideas
 
-> **Status:** current · **Last updated:** 2026-12-23 · **Kind:** working state (queue)
+> **Status:** current · **Last updated:** 2026-12-27 · **Kind:** working state (queue)
 
 Open ideas and todo items for future Claude Code sessions to work on in
 `~/notebooks/rubin-work` (mostly `aos/`). New and in-process items only — items that are
@@ -33,6 +33,7 @@ follow.
 | [18](#18-report-that-donutblitzcornerresults-loses-its-table-metadata-on-butler-read) | Report that `donutBlitzCornerResults` loses its table metadata on Butler read | not started |
 | [19](#19-measure-what-the-rapid-analysis-blitz-tags-change-in-the-danish-14-sparse-zernikes) | Measure what the rapid-analysis blitz tags change in the Danish 1.4 sparse Zernikes | not started |
 | [20](#20-make-the-svd-and-optical-state-notation-the-same-across-the-aos-notes) | Make the SVD and optical-state notation the same across the AOS notes | not started |
+| [21](#21-decide-how-the-optatmo-cwfs-start-treats-corners-outside-the-miw-hull) | Decide how the optatmo CWFS start treats corners outside the MIW hull | not started, before more `se50_34-ftf` visits |
 
 Recently closed and moved out: the Danish 1.3 blitz Full Array Mode (FAM) processing, the
 July bounce test and its note for Guillem, the `thermal_focus` study, the `visit_telemetry`
@@ -2121,5 +2122,46 @@ the notes can be read together.
 - `aos/docs/status/corner_recovery_route_comparison.md`
 - `notes/20261122-aos-bounce-aba/note.md`, `notes/aos-bounce-test-summary/note.md`
 - `notes/ts-ofc-rso-1007/note.md`
+
+</details>
+
+## 21. Decide how the optatmo CWFS start treats corners outside the MIW hull
+
+**Status:** not started · **Blocked on:** Aaron's choice, before more `se50_34-ftf` visits are fitted
+
+The `optatmo_fits` fit starts from v-mode amplitudes solved from the corner wavefront sensor
+(CWFS) wavefront minus the measured intrinsic wavefront (MIW) at the four corners. With the
+`DM-55048 intrinsicZernikes.v3` MIW, corners outside its interpolation hull have no MIW, and the
+old and current code treat them differently. Decide which rule the `se50_34-ftf` variant uses,
+so visits fitted now match the ones already in it.
+
+**Goals:** One CWFS-start rule per `optatmo_fits` variant, and a refactor check
+(`validate_refactor.py`) that passes again or is replaced.
+
+<details>
+
+### What was seen (2026-12-27)
+
+- `psf_vs_cwfs/code/validate_refactor.py` on 20260315 seq 200 (rotator -60.1 deg) passed on
+  2026-12-02: start amplitudes equal to the old `famcwfs_prod` fit's (max |dA| 0.0, unit-norm
+  amplitude), final cost 1137.02. Rerun 2026-12-27: max |dA| 0.853 at the start, final cost
+  1041.08 (lower), atmosphere FWHM 0.510 against 0.533 arcsec.
+- Cause: at that visit the MIW is NaN at the R00 and R04 corners (outside the hull) for every
+  CWFS Noll term (4-19, 22-26). Before `88a1acb4` (2026-12-06) `cwfs_vmode_amps` replaced NaN
+  MIW terms by 0, so those two corners entered with no MIW subtracted; since then they are
+  skipped and the start comes from R40 and R44 alone.
+- The `famcwfs_prod` campaign and the `se50_34-ftf` visits built before 2026-12-06 used the
+  zero fill; visits built since use the skip. Which variants' builds straddle the date is not
+  yet checked.
+- Item 2 (extending the MIW grid hull) removes the case for a grid MIW; this calibration is
+  the Butler one, not the grid.
+
+### Choices
+
+- Keep the skip (the start ignores corners with no MIW) and make it a new variant, or rebuild
+  the pre-2026-12-06 visits.
+- Restore the zero fill for `se50_34-ftf` only, as a variant setting, so the variant stays
+  consistent with `famcwfs_prod`.
+- Use an MIW fallback at those corners (`miw_fallback` exists for missing Noll terms).
 
 </details>

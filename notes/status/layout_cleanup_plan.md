@@ -1,6 +1,6 @@
 # Layout cleanup: what is left of the old topic layout
 
-> **Status:** steps 1–6 done 2026-12-26 (`optatmo/data` not moved); step 7 next · **Last updated:** 2026-12-26 · **Kind:** plan
+> **Status:** steps 1–6 done 2026-12-27; step 7 next · **Last updated:** 2026-12-27 · **Kind:** plan
 
 Phase 5 (`organization_plan.md` section 8) moved every study into `<topic>/<study>/`, but
 the old layout (`<topic>/code/`, `<topic>/notebooks/`, `<topic>/output/`) survives for
@@ -149,8 +149,14 @@ behind the `<topic>/output` symlinks; what is listed here is newer.
    `common` was already gone. Byte-identical or superseded copies were left for Aaron to
    delete: `wfs/output/giant_donuts` (same as `aos/intra_extra/output/giant_donuts`) and
    `blocks/output/test_block_names.txt` (every line is in the `block_names` product).
-   **Not moved:** `optatmo/data`, 2.0 GB in home, the famcwfs_prod inputs that both
-   scripts read; ask before moving it.
+   `optatmo/data` (2026-12-27, Aaron): the 927 old corner tables and the 2 SVD-basis files
+   (40 MB) moved to `optatmo/psf_vs_cwfs/20260815_famcwfs_inputs/{cwfs,svd}`; the 928
+   `psfmoments_<visit>.parquet` (2.07 GB) are the `psf_star_moments` `nv-s80-c45`
+   partitions, identical in all 30 star columns once `thx/thy_ccs_deg` is read as
+   `thx/thy_dvcs_deg` (their per-star `rot_deg` was NaN), so they are left for Aaron to
+   delete. `compare_rerun.py`, `refit_diag.py`, `validate_refactor.py` and
+   `plot_whiskers_frames.py` read the inputs run and the product; the old campaign scripts
+   are recorded in `study.md` as not runnable.
 7. **Deletions, run by Aaron:** the tracked `.gitkeep` files in old `code/` and `output/`
    directories (22 before step 2); the 14 topic `__init__.py` package markers, which no
    tracked `.py` imports (`olr`'s can shadow `olr/olr_pipeline/code/olr.py` if the repo
