@@ -7,7 +7,7 @@ fits, and the Measured Intrinsic Wavefront (MIW), plus the analyses that hang of
 Moved out of `../README.md` in the Phase 4 reorganization so the README can be an
 index; the content is unchanged.
 
-For which *study* each step belongs to, see [`studies.md`](studies.md). Launch with
+For which *study* each step belongs to, see the Studies table in [`../README.md`](../README.md). Launch with
 `./run_snake.sh` from `aos/` — see [Running](#running).
 
 ## Pipeline overview
