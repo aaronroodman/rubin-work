@@ -10,7 +10,9 @@ started: 2026-07-09
 
 # `psf_vs_cwfs`: the PSF-moment wavefront fit against the corner sensors
 
-> **Code:** `code/` (old campaign scripts, run from `optatmo/`; `compare_rerun.py`, `validate_refactor.py`), library `rubinwork/optatmo/`, products `psf_star_moments`, `optatmo_fits` · **Output:** `output/`; the 2026-08 campaign is `output/20260910_famcwfs_prod/`
+> **Code:** `code/`, library `rubinwork/optatmo/`, products `psf_star_moments`, `optatmo_fits` · **Output:** `output/`; the 2026-08 campaign is `output/20260910_famcwfs_prod/`, its inputs (old corner tables and SVD basis) `output/20260815_famcwfs_inputs/`
+>
+> New visits go through the products: `psf_star_moments`, then `optatmo_fits` (`optatmo/README.md`). The old campaign scripts (`campaign.py`, `fit_optatmo.py`, `ensemble_corners.py`, `extract_cwfs.py`, `consdb_cwfs.py`, `build_svd_local.py`, `dump_ofc_raw.py`, `plot_data_model.py`, `pipelines/`) read and write `optatmo/data` and `optatmo/output`, which no longer exist; they record the 2026-08 campaign and do not run as they stand. `compare_rerun.py`, `refit_diag.py`, `validate_refactor.py` and `plot_whiskers_frames.py` read the moved runs and the products.
 
 ## Question
 

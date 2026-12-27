@@ -35,8 +35,8 @@ Generated from each `<study>/study.md`; edit those, not this table.
 | studies | `momfit_accuracy/`, `psf_vs_cwfs/`, `miw_radial_correlations/`, `science_fit/` | see the table above |
 
 The `psf_vs_cwfs` campaign `famcwfs_prod` (2026-08, the old SVD basis) is the study run
-`psf_vs_cwfs/output/20260910_famcwfs_prod/`, with its inputs in `optatmo/data/`; its
-scripts are in `psf_vs_cwfs/code/` and run from `optatmo/`.
+`psf_vs_cwfs/output/20260910_famcwfs_prod/`. Its star moments are in `psf_star_moments`, and
+its corner tables and SVD basis in the run `psf_vs_cwfs/output/20260815_famcwfs_inputs/`.
 
 ## Conventions
 
@@ -58,11 +58,16 @@ atm = jnp.array([0.8, 0.0, 0.0])          # [fwhm_arcsec, g1, g2]
 mom = m.moments_adaptive(z, atm)          # 12 HSM moments (arcsec**n)
 ```
 
-Fit one visit into the product (about 48 min):
+Fit one visit into the product (about 48 min). A visit needs its `psf_star_moments`
+partition first (Butler and ConsDB):
 
 ```bash
+python -m rubinwork.products.psf_star_moments.builders.build --visits 2026051300025
 python -m rubinwork.products.optatmo_fits.builders.build --visits 2026051300025
 ```
+
+Many visits: `rubinwork/products/optatmo_fits/run_build.sbatch`, one array task per slice of
+a visit file.
 
 ## Docs
 

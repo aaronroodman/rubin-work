@@ -10,11 +10,11 @@ Measure visits::
     python -m rubinwork.products.psf_star_moments.builders.build \\
         --visits 2026051300025 2026051300028
 
-Import per-visit parquets written by the old ``optatmo/code/extract_psf_moments.py``
-(same selection, same estimator) instead of re-measuring::
+Import a directory of ``psfmoments_<visit>.parquet`` files written by the old
+``optatmo/code/extract_psf_moments.py`` (same selection, same estimator) instead of
+re-measuring; the 928 famcwfs_prod visits came in this way::
 
-    python -m rubinwork.products.psf_star_moments.builders.build \\
-        --import-dir optatmo/data
+    python -m rubinwork.products.psf_star_moments.builders.build --import-dir DIR
 """
 import argparse
 import glob

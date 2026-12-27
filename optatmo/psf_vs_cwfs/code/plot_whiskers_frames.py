@@ -32,12 +32,13 @@ orientation = 0.5*atan2(e2, e1).
 import argparse
 
 import numpy as np
-import pandas as pd
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 
+from rubinwork.common import study_run
 from rubinwork.optatmo import frames
+from rubinwork.products import psf_star_moments
 
 SEQS = {28: -0.865880, 25: 59.157623}   # seq -> rotator angle (deg), 20260513
 DAY = 20260513
@@ -97,7 +98,8 @@ def main():
     ap.add_argument('--sign', type=int, default=1,
                     help='CCS->OCS rotation sign (fit convention)')
     ap.add_argument('--cell', type=float, default=0.15)
-    ap.add_argument('--out', default='output/whiskers_frames.png')
+    ap.add_argument('--out', default=None,
+                    help='PNG to write; default whiskers_frames.png in a new study run')
     args = ap.parse_args()
 
     seqs = list(SEQS)
@@ -108,7 +110,7 @@ def main():
     scale = None
     for row, seq in enumerate(seqs):
         rot = SEQS[seq]
-        df = pd.read_parquet(f'data/psfmoments_{visit_of(seq)}.parquet')
+        df = psf_star_moments.load_stars(visit_of(seq))
         # robust clip on e0/e1/e2
         keep = np.ones(len(df), bool)
         for k in ('e0', 'e1', 'e2'):
@@ -117,8 +119,8 @@ def main():
             mad = 1.4826 * np.nanmedian(np.abs(v - med)) + 1e-30
             keep &= np.abs(v - med) < 5 * mad
         df = df[keep]
-        thx = df['thx_ccs_deg'].to_numpy()      # DVCS field_x
-        thy = df['thy_ccs_deg'].to_numpy()      # DVCS field_y
+        thx = df['thx_dvcs_deg'].to_numpy()     # DVCS field_x
+        thy = df['thy_dvcs_deg'].to_numpy()     # DVCS field_y
         e1 = df['e1'].to_numpy()
         e2 = df['e2'].to_numpy()
 
@@ -172,8 +174,10 @@ def main():
                  'frame) | Az/El (RubinTV: El-y, Az-x)   '
                  f'scale: |e| x {scale:.1f} deg/unit', fontsize=11)
     fig.tight_layout(rect=[0, 0, 1, 0.98])
-    fig.savefig(args.out, dpi=130)
-    print(f'wrote {args.out}')
+    out = args.out or (study_run('optatmo/psf_vs_cwfs', 'whiskers_frames').path
+                       / 'whiskers_frames.png')
+    fig.savefig(out, dpi=130)
+    print(f'wrote {out}')
 
 
 if __name__ == '__main__':

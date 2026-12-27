@@ -38,7 +38,8 @@ jax.config.update('jax_enable_x64', True)
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
-from compare_rerun import CORNERS, JMAX, OLD, corner_positions, huber, old_fits  # noqa: E402
+from compare_rerun import (CORNERS, JMAX, corner_positions, huber, old_cwfs_path,  # noqa: E402
+                           old_fits, old_svd_path)
 from rubinwork.common import study_run  # noqa: E402
 from rubinwork.common.utils import nmad  # noqa: E402
 from rubinwork.optatmo import fit as fitmod, staged_fit  # noqa: E402
@@ -50,11 +51,10 @@ from rubinwork.optatmo.vmode_fit import NOLL_CWFS, cwfs_vmode_amps, wavefront_at
 from rubinwork.products import catalog, optatmo_fits, psf_star_moments  # noqa: E402
 
 VARIANT = 'se50_34-ftf'
-OLD_SVD = OLD / 'data' / 'svd' / 'ofc_svd_50_34_k6.npz'
 
 
 def old_basis():
-    d = dict(np.load(OLD_SVD))
+    d = dict(np.load(old_svd_path('ofc_svd_50_34_k6.npz')))
     return unit_basis(dict(U_eff=d['U_eff'], kj_grid=d['kj_grid'], iZs=d['iZs']))
 
 
@@ -82,7 +82,7 @@ def main():
     ap.add_argument('--dry-run', action='store_true', help='list the fits to run and stop')
     ap.add_argument('--start', choices=['consdb', 'old_table'], default='consdb',
                     help='corner Zernikes for the start: ConsDB quicklook, or the old '
-                         'Danish 1.2 corner table optatmo/data/cwfs_<visit>.parquet')
+                         'Danish 1.2 corner table, in the famcwfs_inputs run')
     ap.add_argument('--rot', choices=['consdb', 'old'], default='consdb',
                     help='rotator angle: psf_star_moments (ConsDB) or the old fit\'s '
                          '(fam_tables rotTelPos)')
@@ -140,7 +140,7 @@ def main():
             d = []
             for v in visits:
                 old = np.load(olds[v])
-                A0 = cwfs_vmode_amps(pd.read_parquet(OLD / 'data' / f'cwfs_{v}.parquet'),
+                A0 = cwfs_vmode_amps(pd.read_parquet(old_cwfs_path(v)),
                                      miw, bases['old'], np.deg2rad(float(old['rot'])),
                                      cfg['geometry']['jmax'], fp_radius=1.75,
                                      offsets=cfg.get('cwfs', {}).get('offsets', {}))
@@ -157,12 +157,12 @@ def main():
         old = np.load(olds[v])
         rot = float(old['rot']) if args.rot == 'old' else float(meta['rot_deg'])
         start = (corner_table(zk.loc[v], rot) if args.start == 'consdb'
-                 else pd.read_parquet(OLD / 'data' / f'cwfs_{v}.parquet'))
+                 else pd.read_parquet(old_cwfs_path(v)))
         prod = optatmo_fits.load_fit(v, VARIANT)
         bases['new'] = unit_basis(optatmo_fits.load_basis(v, VARIANT))
         if (v, 'old_prod') not in done:
             corners += corner_rows(v, 'old_prod', old['A'][-1],
-                                   str(OLD / old['svd_file'].item()), pos, miw, name2id,
+                                   str(old_svd_path(old['svd_file'].item())), pos, miw, name2id,
                                    np.deg2rad(rot))
             corners += corner_rows(v, 'new_prod', prod['A_unit'][-1], bases['new'], pos,
                                    miw, name2id, np.deg2rad(rot))

@@ -1,10 +1,11 @@
 """Compare the famcwfs_prod fits (2026-08, old SVD basis) with their optatmo_fits rerun.
 
-The famcwfs_prod fits are this study's ``famcwfs_prod`` run.
+The famcwfs_prod fits are this study's ``famcwfs_prod`` run, and their inputs (the old
+corner tables and SVD basis) its ``famcwfs_inputs`` run.
 
 Per visit, both fits' deviation wavefront (fit minus MIW) is evaluated at the four
 corner sensors, at the corner positions of the old corner table
-(``optatmo/data/cwfs_<visit>.parquet``), and compared with that table's CWFS
+(``cwfs/cwfs_<visit>.parquet`` in ``famcwfs_inputs``), and compared with that table's CWFS
 wavefront minus the MIW: the same reference for both. Per Noll term, a Huber fit
 (free intercept) of PSF fit against CWFS, with Pearson r and Spearman rho, for old and
 new; and old against new directly. Also cost, atmosphere FWHM and v1. Writes
@@ -20,6 +21,7 @@ Compare, once the rerun exists::
 """
 import argparse
 import glob
+import pathlib
 
 import matplotlib
 matplotlib.use('Agg')
@@ -31,20 +33,34 @@ from matplotlib.backends.backend_pdf import PdfPages  # noqa: E402
 from scipy import stats  # noqa: E402
 
 from rubinwork.common import latest_run, study_run  # noqa: E402
-from rubinwork.common.utils import nmad, repo_root  # noqa: E402
+from rubinwork.common.utils import nmad  # noqa: E402
 from rubinwork.optatmo.vmode_fit import NOLL_CWFS, wavefront_at  # noqa: E402
 from rubinwork.products import optatmo_fits, psf_star_moments  # noqa: E402
 
-OLD = repo_root() / 'optatmo'
+STUDY = 'optatmo/psf_vs_cwfs'
 CORNERS = ['R00', 'R04', 'R40', 'R44']
 MIW_COLL = 'u/gmegias/calib/DM-55048/intrinsicZernikes.v3'
 JMAX = 26
 
 
+def old_cwfs_path(visit):
+    """The old Danish 1.2 corner table of one visit, from the ``famcwfs_inputs`` run."""
+    return latest_run(STUDY, 'famcwfs_inputs') / 'cwfs' / f'cwfs_{visit}.parquet'
+
+
+def old_svd_path(svd_file):
+    """The old SVD basis a famcwfs_prod fit names.
+
+    The fits store it as ``data/svd/<name>``, relative to ``optatmo/``; the file is now in
+    the ``famcwfs_inputs`` run's ``svd/``.
+    """
+    return latest_run(STUDY, 'famcwfs_inputs') / 'svd' / pathlib.PurePosixPath(svd_file).name
+
+
 def old_fits():
     """{visit: npz path} of the famcwfs_prod fits."""
     out = {}
-    runs = latest_run('optatmo/psf_vs_cwfs', 'famcwfs_prod')
+    runs = latest_run(STUDY, 'famcwfs_prod')
     for f in glob.glob(str(runs / '*' / 'fits' / 'vmodefit_*.npz')):
         day = int(f.split('/')[-3])
         seq = int(f.split('_')[-1][:-4])
@@ -54,7 +70,7 @@ def old_fits():
 
 def corner_positions(visit):
     """{corner: (thx_deg, thy_deg, detector name)} from the old corner table, OCS."""
-    cw = pd.read_parquet(OLD / 'data' / f'cwfs_{visit}.parquet')
+    cw = pd.read_parquet(old_cwfs_path(visit))
     cw['corner'] = cw.detector.str[:3]
     pos = {}
     for c in CORNERS:
@@ -72,7 +88,7 @@ def visit_rows(visit, old_path, miw, name2id):
     old = np.load(old_path)
     new = optatmo_fits.load_fit(visit)
     basis = optatmo_fits.load_basis(visit)
-    svd = str(OLD / old['svd_file'].item())
+    svd = str(old_svd_path(old['svd_file'].item()))
     pos = corner_positions(visit)
     rot = np.deg2rad(float(old['rot']))
     rows = []
