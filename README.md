@@ -45,8 +45,7 @@ Astrometry:
 |---|---|
 | `astrometry/` | Per-visit World Coordinate System (WCS) astrometric residual fields as a probe of the atmospheric contribution, compared against the PSF ellipticity pattern across the focal plane |
 
-Reserved, holding no work yet — `camera/`, `des/`, `starcolor/`, `survey/`, `wcs/` and
-`alerts/` are scaffolding only.
+Smaller topics, a few studies each: `starcolor/`, `survey/`, `wcs/`.
 
 Support:
 

@@ -45,7 +45,7 @@ Environment:
   anemometers and other air-flow telemetry
 
 Survey / astrometry / other:
-- `survey/`, `wcs/`, `astrometry/`, `starcolor/`, `des/`, `alerts/`
+- `survey/`, `wcs/`, `astrometry/`, `starcolor/`
 
 Support:
 - `value_added/` — the value-added DuckDB database of per-exposure engineering telemetry,
@@ -61,9 +61,6 @@ Support:
   `notes/claude-memory/` is an **archive** of old Claude notes-to-self. The rules in
   the `CLAUDE.md` files are complete; do not read the archive unless Aaron asks
 - `scratch/` — work-in-progress, not yet organized
-
-Note: `alerts/` currently has no git-tracked content
-(local/gitignored output only).
 
 ### Topic independence and shared code
 
@@ -332,10 +329,10 @@ git commit, the command and the product builds read.
 What each product is: `rubinwork/products/README.md`. `/review` also rebuilds the HTML site,
 `site/index.html` at the repo root (`python -m rubinwork.studies site`), gitignored.
 
-Every topic is in this layout (phase 5, 2026-10-24). A topic-level `code/`,
-`notebooks/` or `output/` directory is a leftover of the old layout: code shared by more
-than one study goes in `rubinwork/`, and output goes in the study's `output`. What is
-left to move: `notes/status/layout_cleanup_plan.md`.
+Every topic is in this layout. A topic-level `code/`, `notebooks/` or `output/` directory
+is not allowed: code shared by more than one study goes in `rubinwork/`, and output goes in
+the study's `output`. `/review` flags such a directory, and a `sys.path` insert that
+reaches topic-level or another study's code.
 
 ### Skills
 Project skills in `.claude/skills/`:

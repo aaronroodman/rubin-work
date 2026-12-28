@@ -10,7 +10,10 @@ Rewrites ``STUDIES.md``, ``PRODUCTS.md`` and ``PRODUCT_MAP.md`` and the HTML sit
 - studies pinned to a build that is no longer ``current``;
 - tracked code under a topic that no study covers, counted per topic;
 - violations of the dependency rules in ``notes/status/organization_plan.md``
-  section 2, split into new ones and the known cases in `ALLOWED`.
+  section 2, split into new ones and the known cases in `ALLOWED`;
+- what is left of the old topic layout: a topic-level ``code/``, ``notebooks/`` or
+  ``output/`` directory, and a ``sys.path`` insert that reaches topic-level code or
+  another study's ``code/``.
 
 Report only: nothing here fails a test. A rule check reads source with `ast`, so a
 path in a docstring or comment is not a violation.
@@ -46,7 +49,12 @@ RULES = {
     "no-foreign-output": "rule 3: code reads another topic's or study's output",
     "hand-built-product-path": "rule 4: a product path built by hand, not through the "
                                "catalog",
+    "old-layout-dir": "layout: a topic-level code/, notebooks/ or output/ directory",
+    "topic-code-on-path": "layout: sys.path reaches topic-level or another study's code",
 }
+
+#: Topic-level directories of the old layout; a study holds each of these now.
+OLD_LAYOUT_DIRS = ("code", "notebooks", "output")
 
 _OUTPUT_RE = re.compile(r"(?:^|[/.])([a-z][a-z0-9_]*)/output(?:/|$)")
 _STUDIES_RE = re.compile(r"(?:^|/)studies/([a-z][a-z0-9_]*)/([a-z][a-z0-9_]*)")
@@ -145,6 +153,94 @@ def _imports(tree):
             yield node.lineno, node.module
 
 
+def _path_parts(node, assigns, seen=frozenset()):
+    """String pieces a path expression is built from, in source order.
+
+    Follows module-level names one assignment at a time, so ``CODE = ROOT / 'aos' /
+    'code'`` then ``sys.path.insert(0, str(CODE))`` gives ``['aos', 'code']``.
+    """
+    if isinstance(node, ast.Constant):
+        return [node.value] if isinstance(node.value, str) else []
+    if isinstance(node, ast.Name):
+        if node.id in assigns and node.id not in seen:
+            return _path_parts(assigns[node.id], assigns, seen | {node.id})
+        return []
+    if isinstance(node, ast.BinOp):
+        return _path_parts(node.left, assigns, seen) + _path_parts(node.right, assigns, seen)
+    if isinstance(node, ast.Call):
+        out = _path_parts(node.func, assigns, seen)
+        for arg in node.args:
+            out += _path_parts(arg, assigns, seen)
+        return out
+    if isinstance(node, (ast.Attribute, ast.Subscript)):
+        return _path_parts(node.value, assigns, seen)
+    if isinstance(node, ast.JoinedStr):
+        out = []
+        for value in node.values:
+            inner = value.value if isinstance(value, ast.FormattedValue) else value
+            out += _path_parts(inner, assigns, seen)
+        return out
+    return []
+
+
+def _sys_path_targets(tree):
+    """``sys.path.insert`` and ``sys.path.append`` calls, with their path's components."""
+    assigns = {}
+    for node in getattr(tree, "body", []):
+        if isinstance(node, ast.Assign):
+            for target in node.targets:
+                if isinstance(target, ast.Name):
+                    assigns[target.id] = node.value
+    for node in ast.walk(tree):
+        func = getattr(node, "func", None) if isinstance(node, ast.Call) else None
+        owner = getattr(func, "value", None)
+        if not (isinstance(func, ast.Attribute) and func.attr in ("insert", "append")
+                and isinstance(owner, ast.Attribute) and owner.attr == "path"
+                and isinstance(owner.value, ast.Name) and owner.value.id == "sys"
+                and node.args):
+            continue
+        parts = [c for piece in _path_parts(node.args[-1], assigns)
+                 for c in piece.split("/") if c not in ("", ".", "..")]
+        yield node.lineno, parts
+
+
+def _foreign_code(parts, topic, unit, topic_names, studies):
+    """The topic-level or other study's ``code`` directory `parts` reaches, or `None`.
+
+    `topic` and `unit` are the importing file's topic and study (either may be `None`);
+    a study reaching its own ``code/`` is the sanctioned case.
+    """
+    for i, part in enumerate(parts[:-1]):
+        if part in topic_names and parts[i + 1] == "code":
+            return f"{part}/code"
+        if (i + 2 < len(parts) and part in topic_names and parts[i + 2] == "code"
+                and f"{part}/{parts[i + 1]}" in studies
+                and f"{part}/{parts[i + 1]}" != unit):
+            return f"{part}/{parts[i + 1]}/code"
+        if (topic and parts[i + 1] == "code" and f"{topic}/{part}" in studies
+                and f"{topic}/{part}" != unit):
+            return f"{topic}/{part}/code"
+    return None
+
+
+def _old_layout_dirs(root, topic_names):
+    """Topic-level directories of the old layout: (path, tracked file count).
+
+    On disk (a symlink counts) or in git: a directory a script recreates is reported as
+    much as a tracked one.
+    """
+    tracked = _tracked(root)
+    found = []
+    for topic in sorted(topic_names):
+        for sub in OLD_LAYOUT_DIRS:
+            rel = f"{topic}/{sub}"
+            n = sum(1 for p in tracked if p.startswith(rel + "/"))
+            path = root / rel
+            if n or path.exists() or path.is_symlink():
+                found.append((rel, n))
+    return found
+
+
 def _module_homes(root, files, study_dirs=()):
     """Map a bare module name to the ``<topic>/code/<sub>`` or ``<topic>/<study>``
     directories defining it."""
@@ -209,7 +305,7 @@ def rule_violations(root=None):
         is_library = (rel.startswith("rubinwork/") and not in_products
                       and not rel.startswith("rubinwork/studies/"))
         topic = parts[0] if parts[0] in topic_names else None
-        if not (topic or is_library):
+        if not (topic or is_library or in_products):
             continue
         source = _source(root, rel)
         try:
@@ -235,6 +331,11 @@ def rule_violations(root=None):
                     add(rel, line, "no-study-import",
                         f"imports {name} from {', '.join(sorted(where))}")
 
+        for line, path_parts in _sys_path_targets(tree):
+            reach = _foreign_code(path_parts, topic, unit, topic_names, set(study_dirs))
+            if reach:
+                add(rel, line, "topic-code-on-path", f"puts {reach} on sys.path")
+
         if in_products:
             continue
         for line, text in _strings(tree):
@@ -254,6 +355,9 @@ def rule_violations(root=None):
                         and getattr(node.func, "attr", None) == "products_root"):
                     add(rel, node.lineno, "hand-built-product-path",
                         "calls catalog.products_root()")
+    for rel, n in _old_layout_dirs(root, topic_names):
+        add(rel, 0, "old-layout-dir",
+            f"{n} tracked file{'s' if n != 1 else ''}" if n else "on disk, nothing tracked")
     return sorted(found, key=lambda v: (v.path, v.line)), sorted(unparsed)
 
 
@@ -398,7 +502,8 @@ def report_markdown(result, topic=None):
     new = [v for v in result["violations"] if not v.allowed]
     known = [v for v in result["violations"] if v.allowed]
     section("Rule violations, new", [
-        f"- `{v.path}:{v.line}` {RULES[v.rule]}: {v.detail}" for v in new])
+        f"- `{v.path}{f':{v.line}' if v.line else ''}` {RULES[v.rule]}: {v.detail}"
+        for v in new])
     by_rule = {}
     for v in known:
         by_rule.setdefault(v.rule, set()).add(v.path)

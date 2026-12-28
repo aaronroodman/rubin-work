@@ -69,6 +69,33 @@ def test_rule_violations(repo, monkeypatch):
     assert unparsed == []
 
 
+def test_old_layout_flagged(repo):
+    files = {
+        "aos/pinned/code/own.py": ("import sys\nfrom pathlib import Path\n"
+                                   "sys.path.insert(0, str(Path(__file__).parent))\n"),
+        "aos/pinned/code/reach.py": ("import sys\nROOT = '/x'\n"
+                                     "CODE = ROOT + '/aos/code'\nsys.path.insert(0, CODE)\n"),
+        "rubinwork/common/reach.py": "import sys\nsys.path.append('aos/pinned/code')\n",
+    }
+    for rel, text in files.items():
+        (repo / rel).write_text(text)
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "paths")
+    (repo / "aos/output").mkdir()
+    found, _ = review.rule_violations(repo)
+    got = {(v.path, v.rule): v.detail for v in found}
+    assert got[("aos/code", "old-layout-dir")] == "4 tracked files"
+    assert got[("optatmo/code", "old-layout-dir")] == "1 tracked file"
+    assert got[("aos/output", "old-layout-dir")] == "on disk, nothing tracked"
+    assert got[("aos/pinned/code/reach.py", "topic-code-on-path")] == "puts aos/code on sys.path"
+    assert got[("rubinwork/common/reach.py", "topic-code-on-path")] == (
+        "puts aos/pinned/code on sys.path")
+    # A study putting its own code/ on sys.path is the sanctioned case.
+    assert ("aos/pinned/code/own.py", "topic-code-on-path") not in got
+    text = review.report_markdown({**review.review(root=repo), "violations": found})
+    assert "- `aos/output` layout:" in text
+
+
 def test_review(repo, monkeypatch):
     commit_date = datetime.date.fromisoformat(
         git(repo, "log", "-1", "--format=%ad", "--date=short"))

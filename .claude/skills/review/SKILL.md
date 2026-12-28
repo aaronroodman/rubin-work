@@ -25,7 +25,9 @@ then prints a Markdown report:
 - **Rule violations** of `notes/status/organization_plan.md` section 2, found by parsing
   the code (docstrings and comments do not count): a library importing a product, a
   study's module imported from outside it, a read of another topic's or study's output,
-  and a product path built by hand. **New** ones are listed in full; **known** ones,
+  and a product path built by hand. Also the old topic layout: a topic-level `code/`,
+  `notebooks/` or `output/` directory (on disk or in git), and a `sys.path` insert that
+  reaches topic-level code or another study's `code/`. **New** ones are listed in full; **known** ones,
   allow-listed in `rubinwork/studies/review.py` (`ALLOWED`) until phase 5 fixes them,
   are summarized.
 
