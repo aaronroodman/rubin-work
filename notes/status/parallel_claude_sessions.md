@@ -1,6 +1,6 @@
 # Running multiple Claude Code sessions on one repository
 
-> **Status:** current · **Last updated:** 2026-09-18 · **Kind:** reference (working practice)
+> **Status:** current · **Last updated:** 2026-12-28 · **Kind:** reference (working practice)
 
 How to get more work done in parallel on `rubin-work` without sessions colliding.
 Verified against Claude Code **2.1.273** on S3DF, which is what is installed here.
@@ -92,11 +92,10 @@ Two caveats for this repository:
 
 - **`.claude/worktrees/` is not in `.gitignore`.** Add it before using `--worktree`, or
   the worktree shows up as untracked and `gitpull` may complain.
-- **`output/` is a symlink in `aos/` and `blocks/`.** A new worktree gets a *real* empty
-  directory there instead, so an analysis run inside a worktree writes to the wrong place
-  or fails. Either work on code only in worktrees, or re-link with
-  `common/scripts/relink_output_dirs.sh`. This is the main reason worktrees suit
-  refactoring and documentation work better than analysis runs here.
+- **A study's `output` link is gitignored**, so a new worktree has none. Code that writes
+  through `rubinwork.common.study_run` reaches the data root and is unaffected; a script
+  that writes to `output/...` relative to the study fails there. This is the main reason
+  worktrees suit refactoring and documentation work better than analysis runs here.
 
 ## Pattern 3 — subagents inside one session
 
