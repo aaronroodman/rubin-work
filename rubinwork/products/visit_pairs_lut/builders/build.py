@@ -231,6 +231,59 @@ def joint_recovery(scheme, cfg, fsm_name, fsm_build, zk_noll, source=None):
                             sigma_b=float(cfg["sigma_b_arcsec"]), **src)
 
 
+def corner_ccs_correction(sci, ccd, vc, cfg, jr, pointing, args):
+    """Per-visit OCS correction R(θ) c for a camera-fixed corner term (plan 3e, Plan 1).
+
+    ``cfg["mode"]``: ``fit`` fits c over the variant's elevation and rotator pairs with
+    `rubinwork.joint_state.fit_corner_ccs`, the state eliminated per pair by the rotator
+    scheme's joint recovery ``jr`` (with the pointing rows when ``cfg["pointing"]``);
+    ``median`` takes c as the per-corner median CCS deviation over the sample visits.
+
+    Returns
+    -------
+    corr : `pandas.DataFrame`
+        R(θ) c per visit, indexed by ``visit_id``, the `corner_deviation` columns [µm].
+    info : `dict`
+        c per corner and Noll term [µm, CCS], the amplitude per spin pair [µm], and the fit
+        diagnostics.
+    """
+    zk = list(vc["zk_noll"])
+    max_dt, el_cuts, rot_cuts = args[0], args[1], args[2]
+    z = VP.corner_deviation(ccd, sci.visit_id.to_numpy(), zk_noll=zk)
+    theta = ccd[ccd.visit.isin(z.index)].groupby("visit").rot_tel_pos.median()
+    z = z[z.index.isin(theta.index) & z.index.isin(pointing.index)]
+    th = theta.reindex(z.index).to_numpy(float)
+    info = {"mode": cfg["mode"], "n_visits": int(len(z))}
+    if cfg["mode"] == "median":
+        c = JS.corner_ccs_median(z.to_numpy(float), th, zk)
+    else:
+        pr = pd.concat([VP.find_pairs(sci, max_dt, max_daz=None, **el_cuts),
+                        VP.find_pairs(sci, max_dt, max_daz=None, **rot_cuts)])
+        pr = pr.drop_duplicates(["visit_id_1", "visit_id_2"])
+        pos = pd.Series(np.arange(len(z)), index=z.index)
+        pr = pr[pr.visit_id_1.isin(pos.index) & pr.visit_id_2.isin(pos.index)]
+        ids = np.column_stack([pos[pr.visit_id_1].to_numpy(), pos[pr.visit_id_2].to_numpy()])
+        dp = pointing.reindex(z.index)[["dp_xel", "dp_el"]].to_numpy(float)
+        fit = JS.fit_corner_ccs(jr, z.to_numpy(float), dp, th, ids, zk,
+                                use_pointing=bool(cfg.get("pointing", True)))
+        c = fit["c"]
+        err = np.sqrt(np.diag(fit["cov"]))
+        info.update({k: fit[k] for k in ("cond", "n_pairs", "rms_before", "rms_after",
+                                         "frac_down")}, pointing=bool(cfg.get("pointing", True)))
+    pairs = JS.spin_pairs(zk)
+    info["c_um"], info["amplitude_um"] = {}, {}
+    for k, r in enumerate(VP.RAFTS):
+        info["c_um"][r], info["amplitude_um"][r] = {}, {}
+        for p, (ia, ib, _m) in enumerate(pairs):
+            i = (k * len(pairs) + p) * 2
+            for d, j in enumerate((zk[ia], zk[ib])):
+                val = [float(c[i + d])] + ([float(err[i + d])] if cfg["mode"] == "fit" else [])
+                info["c_um"][r][f"z{j}"] = val
+            info["amplitude_um"][r][f"Z{zk[ia]}/Z{zk[ib]}"] = float(np.hypot(c[i], c[i + 1]))
+    corr = pd.DataFrame(JS.corner_ccs_rotate(c, th, zk), index=z.index, columns=z.columns)
+    return corr, info
+
+
 def compute(variant):
     vc = reader.variant_config(variant)
     fsm_name, _, fsm_build = vc["fitted_smatrix"].partition("@")
@@ -260,12 +313,18 @@ def compute(variant):
             jr = joint_recovery(scheme, pt_cfg, fsm_name, fsm_build, list(vc["zk_noll"]),
                                 source=src)
             return VP.need_pairs(sci, ccd, None, int(scheme["n_modes"]), scheme["dof_set"],
-                                 *args, dofs, joint=jr, pointing=pointing)
+                                 *args, dofs, joint=jr, pointing=pointing, z_correction=z_corr)
         same = scheme["dof_set"] == src["dof_set"]
         return VP.need_pairs(sci, ccd, se_src if same else estimator(scheme),
                              int(scheme["n_modes"]), scheme["dof_set"], *args, dofs,
                              source_estimator=None if same else se_src,
-                             source_dof_set=src["dof_set"])
+                             source_dof_set=src["dof_set"], z_correction=z_corr)
+
+    ccs_cfg = vc.get("corner_ccs")
+    z_corr = ccs_info = None
+    if ccs_cfg:
+        jr_rot = joint_recovery(rot_s, pt_cfg, fsm_name, fsm_build, list(vc["zk_noll"]), source=src)
+        z_corr, ccs_info = corner_ccs_correction(sci, ccd, vc, ccs_cfg, jr_rot, pointing, args)
 
     p_el = pairs_for(el_s, list(range(10)))
     p_rot = p_el if rot_s == el_s else pairs_for(rot_s, list(range(5, 10)))
@@ -423,7 +482,7 @@ def compute(variant):
         se_m2 = estimator(m2_s)
         p_m2 = VP.need_pairs(sci, ccd, se_m2, int(m2_s["n_modes"]), m2_s["dof_set"], *args,
                              list(range(5)), source_estimator=se_src,
-                             source_dof_set=src["dof_set"])
+                             source_dof_set=src["dof_set"], z_correction=z_corr)
         keys = ["visit_id_1", "visit_id_2"]
         proj = VP.project_dofs(cam_change, se_m2, int(m2_s["n_modes"]),
                                source_estimator=se_src)
@@ -508,6 +567,8 @@ def compute(variant):
         config["n_pointing_visits"] = int(len(pointing))
         if az_coeffs is not None:
             config["pointing_azimuth_coeffs_arcsec"] = az_coeffs
+    if ccs_info is not None:
+        config["corner_ccs_result"] = ccs_info
     return tables, candidate, config, inputs
 
 

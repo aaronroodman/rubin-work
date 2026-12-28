@@ -19,7 +19,8 @@ from rubinwork.smatrix.field_fit import field_basis
 
 __all__ = ["Z2_IMAGE_UM_PER_UM", "UM_PER_ARCSEC", "astro_matrix", "pointing_matrix",
            "corner_model", "estimator", "pointing_datum", "epoch_cut", "azimuth_terms",
-           "JointRecovery"]
+           "JointRecovery", "spin_pairs", "corner_ccs_matrix", "corner_ccs_rotate",
+           "fit_corner_ccs", "corner_ccs_median"]
 
 Z2_IMAGE_UM_PER_UM = -4.20761918   # image µm per µm of Noll 2 (3), batoid sign
 UM_PER_ARCSEC = 50.0               # focal-plane µm per arcsec
@@ -243,6 +244,12 @@ class JointRecovery:
         self.Q_src = Q if Q_src is None else Q_src
         self.src_idx = src_idx
         _, self.M = estimator(A, Q, w, V, C, n_modes, True, True, sigma_b=sigma_b)
+        # The whitened design of the estimator, kept for `fit_corner_ccs`.
+        self.Wz = np.linalg.cholesky(np.linalg.inv(C)).T
+        self.sigma_b = sigma_b
+        B = w[:, None] * V[:, :n_modes]
+        self.G_wf = self.Wz @ A @ B
+        self.G_pt = np.vstack([self.G_wf, -Q @ B / sigma_b])
 
     def recover(self, z, dp):
         """dev (n, n_dof) [µm, deg] and the wavefront residual rms [µm] per visit."""
@@ -257,3 +264,203 @@ class JointRecovery:
         """
         x = np.atleast_2d(x)
         return np.hstack([x @ self.A_src.T, -(x @ self.Q_src.T)]) @ self.M.T
+
+
+# ---------------------------------------------------------------------------
+# A camera-fixed corner term (aos/astro_state/plan_3e.md, Plan 1)
+# ---------------------------------------------------------------------------
+def spin_pairs(zk_noll):
+    """Noll pairs (a, b) of equal radial order and azimuthal order m > 0, with m.
+
+    Parameters
+    ----------
+    zk_noll : sequence of `int`
+        Noll indices of the corner basis, in its row order.
+
+    Returns
+    -------
+    pairs : `list` of `tuple`
+        ``(i_a, i_b, m)``: positions in `zk_noll` of the lower and higher Noll index, and m.
+    """
+    import galsim
+
+    nm = {j: galsim.zernike.noll_to_zern(j) for j in zk_noll}
+    out = []
+    for i, a in enumerate(zk_noll):
+        for k, b in enumerate(zk_noll):
+            if b > a and nm[a][1] != 0 and nm[a][0] == nm[b][0] and abs(nm[a][1]) == abs(nm[b][1]):
+                out.append((i, k, abs(nm[a][1])))
+    return out
+
+
+def _rotation_blocks(zk_noll, theta_deg):
+    """Per spin pair, the 2x2 CCS-to-OCS blocks at each rotator angle.
+
+    The same rotation as `rubinwork.common.frames.ccs_to_ocs_zk` (``zk @
+    zernikeRotMatrix(jmax, -theta)``). Shape (n, n_pairs, 2, 2): rows are the OCS (a, b)
+    coefficients, columns the CCS (a, b).
+    """
+    import galsim
+
+    th = np.radians(np.atleast_1d(np.asarray(theta_deg, float)))
+    t0 = 0.3
+    R0 = galsim.zernike.zernikeRotMatrix(max(zk_noll), -t0)
+    pairs = spin_pairs(zk_noll)
+    out = np.empty((len(th), len(pairs), 2, 2))
+    for p, (ia, ib, m) in enumerate(pairs):
+        a, b = zk_noll[ia], zk_noll[ib]
+        sgn = np.sign(R0[a, b] / np.sin(m * t0))       # R[a, b] = sgn sin(m theta)
+        c, sn = np.cos(m * th), np.sin(m * th)
+        out[:, p, 0, 0], out[:, p, 0, 1] = c, -sgn * sn
+        out[:, p, 1, 0], out[:, p, 1, 1] = sgn * sn, c
+    return out
+
+
+def corner_ccs_matrix(theta_deg, zk_noll, n_corner=4):
+    """Map from the camera-fixed corner parameters to the OCS corner deviation.
+
+    Parameters
+    ----------
+    theta_deg : array_like
+        Camera rotator angle rotTelPos per visit [deg], shape (n,).
+    zk_noll : sequence of `int`
+        Noll indices of the corner basis, in its row order.
+    n_corner : `int`, optional
+        Corners, rows corner-major.
+
+    Returns
+    -------
+    R : `numpy.ndarray`
+        Shape (n, n_corner * len(zk_noll), n_par) with n_par = n_corner × n_pairs × 2,
+        parameters ordered corner, spin pair (`spin_pairs`), then (a, b). Rows of Noll
+        terms with m = 0 are zero: a camera-fixed m = 0 term does not rotate.
+    """
+    blk = _rotation_blocks(zk_noll, theta_deg)
+    pairs = spin_pairs(zk_noll)
+    nz, npair = len(zk_noll), len(pairs)
+    R = np.zeros((blk.shape[0], n_corner * nz, n_corner * npair * 2))
+    for k in range(n_corner):
+        for p, (ia, ib, _m) in enumerate(pairs):
+            col = (k * npair + p) * 2
+            for r, row in enumerate((ia, ib)):
+                R[:, k * nz + row, col:col + 2] = blk[:, p, r, :]
+    return R
+
+
+def corner_ccs_rotate(c, theta_deg, zk_noll, n_corner=4):
+    """The OCS corner deviation of camera-fixed parameters c at each rotator angle, (n, 60)."""
+    return np.einsum("nij,j->ni", corner_ccs_matrix(theta_deg, zk_noll, n_corner), np.asarray(c, float))
+
+
+def fit_corner_ccs(jr, z, dp, theta_deg, pair_ids, zk_noll, use_pointing=True, huber_k=2.0,
+                   n_iter=8, chunk=4000):
+    """Fit camera-fixed corner parameters c from visit pairs, the state eliminated per pair.
+
+    Model per visit: [Z; Δp] = H dev + [R(θ) c; 0], with R from `corner_ccs_matrix`. For each
+    pair the whitened difference is projected onto the complement of the estimator's state
+    space, P = I − G (GᵀG)⁻¹ Gᵀ (G = ``jr.G_pt``, or ``jr.G_wf`` without the pointing rows),
+    and c is the weighted least-squares solution over all pairs. Huber weights per pair, on
+    the norm of its projected residual over the median norm (IRLS).
+
+    Parameters
+    ----------
+    jr : `JointRecovery`
+        The joint recovery; its whitening and design are used.
+    z : `numpy.ndarray`
+        Corner deviation per visit (n_visit, 60) [µm, OCS], rows as `theta_deg`.
+    dp : `numpy.ndarray`
+        Pointing datum per visit (n_visit, 2) [arcsec].
+    theta_deg : `numpy.ndarray`
+        Camera rotator angle rotTelPos per visit (n_visit,) [deg].
+    pair_ids : `numpy.ndarray`
+        (n_pair, 2) row indices into the visit arrays, (first, second).
+    zk_noll : sequence of `int`
+        Noll indices of the corner basis.
+    use_pointing : `bool`, optional
+        Eliminate the state with the pointing rows (`True`) or the wavefront alone.
+    huber_k : `float`, optional
+        Huber threshold in units of the median projected-residual norm.
+    n_iter : `int`, optional
+        IRLS iterations.
+    chunk : `int`, optional
+        Pairs per block.
+
+    Returns
+    -------
+    fit : `dict`
+        ``c`` (n_par,) [µm, CCS], ``cov`` (n_par, n_par) [µm²], ``cond`` (condition number of
+        the normal matrix, dimensionless), ``n_pairs``, ``rms_before`` and ``rms_after`` (rms
+        of the projected, whitened pair residual, dimensionless), ``frac_down`` (fraction of
+        pairs with Huber weight below 1).
+    """
+    G = jr.G_pt if use_pointing else jr.G_wf
+    P = np.eye(G.shape[0]) - G @ np.linalg.solve(G.T @ G, G.T)
+    Wz = jr.Wz
+    yw = z @ Wz.T
+    if use_pointing:
+        yw = np.hstack([yw, dp / jr.sigma_b])
+    i1, i2 = pair_ids[:, 0], pair_ids[:, 1]
+    n_par = corner_ccs_matrix([0.0], zk_noll).shape[2]
+
+    def blocks():
+        for s in range(0, len(i1), chunk):
+            a, b = i1[s:s + chunk], i2[s:s + chunk]
+            dR = corner_ccs_matrix(theta_deg[b], zk_noll) - corner_ccs_matrix(theta_deg[a], zk_noll)
+            D = np.einsum("ij,njk->nik", Wz, dR)
+            if use_pointing:
+                D = np.concatenate([D, np.zeros((len(a), 2, n_par))], axis=1)
+            yield s, np.einsum("ij,njk->nik", P, D), (yw[b] - yw[a]) @ P.T
+
+    w = np.ones(len(i1))
+    c = np.zeros(n_par)
+    rank = G.shape[0] - G.shape[1]
+    for it in range(n_iter + 1):
+        N = np.zeros((n_par, n_par))
+        rhs = np.zeros(n_par)
+        r = np.empty(len(i1))
+        for s, PD, Py in blocks():
+            ws = w[s:s + len(Py)]
+            N += np.einsum("n,nik,nil->kl", ws, PD, PD)
+            rhs += np.einsum("n,nik,ni->k", ws, PD, Py)
+            r[s:s + len(Py)] = np.linalg.norm(Py - PD @ c, axis=1)
+        if it == 0:
+            r0 = r.copy()
+        if it == n_iter:
+            break
+        c = np.linalg.solve(N, rhs)
+        med = np.median(r)
+        w = np.minimum(1.0, huber_k * med / np.maximum(r, 1e-12))
+    s2 = np.sum(w * r ** 2) / max(len(r) * rank - n_par, 1)
+    return dict(c=c, cov=np.linalg.inv(N) * s2, cond=float(np.linalg.cond(N)),
+                n_pairs=int(len(r)), rms_before=float(np.sqrt(np.mean(r0 ** 2) / rank)),
+                rms_after=float(np.sqrt(np.mean(r ** 2) / rank)),
+                frac_down=float(np.mean(w < 1.0)))
+
+
+def corner_ccs_median(z, theta_deg, zk_noll, n_corner=4):
+    """Camera-fixed parameters c as the per-corner median CCS deviation over visits.
+
+    Parameters
+    ----------
+    z : `numpy.ndarray`
+        Corner deviation per visit (n, 60) [µm, OCS].
+    theta_deg : `numpy.ndarray`
+        Camera rotator angle rotTelPos per visit (n,) [deg].
+    zk_noll : sequence of `int`
+        Noll indices of the corner basis.
+
+    Returns
+    -------
+    c : `numpy.ndarray`
+        (n_par,) [µm, CCS], ordered as `corner_ccs_matrix`.
+    """
+    blk = _rotation_blocks(zk_noll, theta_deg)        # OCS = blk @ CCS; blocks are rotations
+    pairs = spin_pairs(zk_noll)
+    nz = len(zk_noll)
+    c = []
+    for k in range(n_corner):
+        for p, (ia, ib, _m) in enumerate(pairs):
+            o = z[:, [k * nz + ia, k * nz + ib]]
+            ccs = np.einsum("nji,nj->ni", blk[:, p], o)   # inverse = transpose
+            c.extend(np.median(ccs, axis=0))
+    return np.asarray(c)

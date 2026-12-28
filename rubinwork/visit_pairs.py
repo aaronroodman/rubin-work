@@ -458,7 +458,8 @@ def huber_cluster_cov(X, y, clusters, params, scale, t=1.345):
 
 
 def need_visits(sci, ccd, state_estimator, n_modes, dof_set, zk_noll, dofs, visit_ids=None,
-                source_estimator=None, source_dof_set='standard_22', joint=None, pointing=None):
+                source_estimator=None, source_dof_set='standard_22', joint=None, pointing=None,
+                z_correction=None):
     """Per science visit, the DOF needed beyond the LUT: need = R(Dev) + Π(Trim + ΔLUT).
 
     Parameters
@@ -487,6 +488,9 @@ def need_visits(sci, ccd, state_estimator, n_modes, dof_set, zk_noll, dofs, visi
     pointing : `pandas.DataFrame`, optional
         With ``joint``: indexed by ``visit_id``, ``dp_xel``, ``dp_el``, the pointing datum
         [arcsec]. Visits not in it are dropped.
+    z_correction : `pandas.DataFrame`, optional
+        Subtracted from the corner deviation before the recovery: indexed by ``visit_id``,
+        the `corner_deviation` columns [µm of wavefront, OCS]. Visits not in it are dropped.
 
     Returns
     -------
@@ -499,6 +503,8 @@ def need_visits(sci, ccd, state_estimator, n_modes, dof_set, zk_noll, dofs, visi
     if visit_ids is None:
         visit_ids = sci['visit_id'].to_numpy()
     z_dev = corner_deviation(ccd, np.unique(visit_ids), zk_noll=zk_noll)
+    if z_correction is not None:
+        z_dev = (z_dev - z_correction.reindex(index=z_dev.index, columns=z_dev.columns)).dropna()
     sci_i = sci.set_index('visit_id')
     if joint is not None:
         return _need_visits_joint(z_dev, sci_i, joint, pointing, dof_idx, dofs)
@@ -539,7 +545,7 @@ def _need_visits_joint(z_dev, sci_i, joint, pointing, dof_idx, dofs):
 
 def need_pairs(sci, ccd, state_estimator, n_modes, dof_set, max_dt_min, el_cuts, rot_cuts,
                zk_noll, dofs, source_estimator=None, source_dof_set='standard_22', joint=None,
-               pointing=None):
+               pointing=None, z_correction=None):
     """Elevation and rotator pairs with the DOF needed beyond the LUT at both ends.
 
     need = R(Dev) + Π(Trim + ΔLUT): the corner-sensor deviation recovered into DOF plus the
@@ -573,6 +579,8 @@ def need_pairs(sci, ccd, state_estimator, n_modes, dof_set, max_dt_min, el_cuts,
         DOF set of the Trim when ``source_estimator`` is given.
     joint, pointing : optional
         As in `need_visits`: the joint wavefront and pointing recovery.
+    z_correction : `pandas.DataFrame`, optional
+        As in `need_visits`.
 
     Returns
     -------
@@ -588,7 +596,7 @@ def need_pairs(sci, ccd, state_estimator, n_modes, dof_set, max_dt_min, el_cuts,
     per = need_visits(sci, ccd, state_estimator, n_modes, dof_set, zk_noll, dofs,
                       visit_ids=pv, source_estimator=source_estimator,
                       source_dof_set=source_dof_set, joint=joint,
-                      pointing=pointing)[[f'need_dof{k}' for k in dofs]]
+                      pointing=pointing, z_correction=z_correction)[[f'need_dof{k}' for k in dofs]]
     both = pd.concat([pe, pr], ignore_index=True)
     both['in_both'] = both.duplicated(['visit_id_1', 'visit_id_2'], keep=False)
     both = both.drop_duplicates(['visit_id_1', 'visit_id_2'], keep='first').reset_index(

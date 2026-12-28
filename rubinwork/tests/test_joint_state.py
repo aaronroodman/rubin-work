@@ -52,3 +52,38 @@ def test_azimuth_terms_take_azimuth_not_el_rot():
     np.testing.assert_allclose(part[:, 0], az_true, atol=0.1)
     assert np.abs(part[:, 1]).max() < 0.1
     assert abs(coeffs["xel"]["cosA"][0] - 5.0) < 0.1
+
+
+ZK = [4, 5, 6, 7, 8, 9, 10, 11, 14, 15, 20, 21, 22, 27, 28]
+
+
+def test_corner_ccs_rotation_matches_frames():
+    from rubinwork.common import frames
+
+    c = np.random.default_rng(2).normal(size=48)
+    pairs = JS.spin_pairs(ZK)
+    for t in (-63.0, 0.0, 47.0):
+        got = JS.corner_ccs_rotate(c, [t], ZK)[0]
+        for k in range(4):
+            v = np.zeros(29)
+            for p, (ia, ib, _m) in enumerate(pairs):
+                v[ZK[ia]], v[ZK[ib]] = c[(k * 6 + p) * 2], c[(k * 6 + p) * 2 + 1]
+            o = frames.ccs_to_ocs_zk(v, t)
+            spin = {ZK[i] for ia, ib, _m in pairs for i in (ia, ib)}
+            want = [o[j] if j in spin else 0.0 for j in ZK]
+            np.testing.assert_allclose(got[k * 15:(k + 1) * 15], want, atol=1e-12)
+
+
+def test_fit_corner_ccs_recovers_a_planted_term():
+    rng = np.random.default_rng(4)
+    A, Q, w, V, C = _model(n_dof=10)
+    jr = JS.JointRecovery(A, Q, w, V, C, n_modes=10)
+    n = 3000
+    theta = rng.uniform(-80, 80, n)
+    c_true = rng.normal(0, 0.3, 48)
+    dev = rng.normal(0, 50, (n, 10))
+    z = dev @ A.T + JS.corner_ccs_rotate(c_true, theta, ZK) + rng.normal(0, 0.01, (n, 60))
+    dp = -dev @ Q.T + rng.normal(0, 0.1, (n, 2))
+    pair_ids = np.column_stack([np.arange(0, n - 1, 2), np.arange(1, n, 2)])
+    fit = JS.fit_corner_ccs(jr, z, dp, theta, pair_ids, ZK)
+    np.testing.assert_allclose(fit["c"], c_true, atol=0.02)

@@ -15,7 +15,8 @@ terms only in both. The figures come from the code that drew the deck's slides, 
 
 ``--variant`` picks another joint variant: ``v23post-cells-22_14pt-az`` (azimuth-dependent
 pointing removed) or ``v23post-cells-10_10pt-az`` (10 hexapod DOF / 10 modes + pointing,
-azimuth removed). Run names: ``lut_22_14``, ``lut_22_14_az``, ``lut_10_10_az``.
+azimuth removed), or one of its ``-ccs`` variants (plan 3e). Run names: ``lut_22_14``,
+``lut_22_14_az``, ``lut_10_10_az``, ``lut_10_10_az_ccs`` ...
 
 Run from the repository root::
 
@@ -41,6 +42,11 @@ V24 = "v23post-cells-extrap140"
 LABEL = {NEW: "22/14 + pointing",
          NEW + "-az": "22/14 + pointing, azimuth terms removed",
          "v23post-cells-10_10pt-az": "10/10 + pointing, azimuth terms removed",
+         "v23post-cells-10_10pt-az-ccs": "10/10 + pointing, azimuth removed, camera-fixed corner term fitted",
+         "v23post-cells-10_10pt-az-ccs-nopt": "10/10 + pointing, azimuth removed, camera-fixed corner term "
+                                              "fitted without pointing",
+         "v23post-cells-10_10pt-az-ccs-med": "10/10 + pointing, azimuth removed, camera-fixed corner term "
+                                             "= median CCS offset",
          V24: "LUT v24: 22/12 elevation pairs, Camera 5/5 rotator pairs"}
 CAM_MAPS = ["fig_lut_map_cam_dz", "fig_lut_map_cam_dx", "fig_lut_map_cam_dy",
             "fig_lut_map_cam_rx", "fig_lut_map_cam_ry"]
