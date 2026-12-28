@@ -348,7 +348,7 @@ Declared by studies (`uses:`): [aos/astro_state](aos/astro_state/study.md) d14-s
 
 | reader | kind | files (scanned) | literal variants |
 |---|---|---|---|
-| [aos/astro_state](aos/astro_state/study.md) | study | 5: `aos/astro_state/code/dz_trade.py`, `aos/astro_state/code/joint_state.py`, `aos/astro_state/code/miw_corner_rot.py`, `aos/astro_state/code/pattern_epochs.py`, `aos/astro_state/code/pattern_frame.py` |  |
+| [aos/astro_state](aos/astro_state/study.md) | study | 6: `aos/astro_state/code/dz_trade.py`, `aos/astro_state/code/joint_state.py`, `aos/astro_state/code/miw_corner_rot.py`, `aos/astro_state/code/pattern_elevation.py`, `aos/astro_state/code/pattern_epochs.py`, `aos/astro_state/code/pattern_frame.py` |  |
 | [aos/cwfs](aos/cwfs/study.md) | study | 1: `aos/cwfs/code/run_cwfs_science_compare.py` |  |
 | [aos/cwfs_blur_intra_extra](aos/cwfs_blur_intra_extra/study.md) | study | 4: `aos/cwfs_blur_intra_extra/code/blur_gbt.py`, `aos/cwfs_blur_intra_extra/code/fetch_history.py`, `aos/cwfs_blur_intra_extra/code/fetch_thermal.py`, `aos/cwfs_blur_intra_extra/code/fetch_wind.py` |  |
 | [aos/elevation_pairs](aos/elevation_pairs/study.md) | study | 4: `aos/elevation_pairs/code/elevation_pairs_bins.py`, `aos/elevation_pairs/notebooks/elevation_pairs_bins_v1.ipynb`, `aos/elevation_pairs/notebooks/elevation_pairs_bins_v2.ipynb`, `aos/elevation_pairs/notebooks/elevation_pairs_state_v2.ipynb` |  |
@@ -739,7 +739,7 @@ Declared by studies (`uses:`): [aos/astro_state](aos/astro_state/study.md) v23po
 
 | reader | kind | files (scanned) | literal variants |
 |---|---|---|---|
-| [aos/astro_state](aos/astro_state/study.md) | study | 5: `aos/astro_state/code/dz_trade.py`, `aos/astro_state/code/lut_22_14.py`, `aos/astro_state/code/miw_corner_rot.py`, `aos/astro_state/code/pattern_epochs.py`, `aos/astro_state/code/pattern_frame.py` |  |
+| [aos/astro_state](aos/astro_state/study.md) | study | 6: `aos/astro_state/code/dz_trade.py`, `aos/astro_state/code/lut_22_14.py`, `aos/astro_state/code/miw_corner_rot.py`, `aos/astro_state/code/pattern_elevation.py`, `aos/astro_state/code/pattern_epochs.py`, `aos/astro_state/code/pattern_frame.py` |  |
 | [aos/dlut_direct](aos/dlut_direct/study.md) | study | 1: `aos/dlut_direct/code/compare.py` |  |
 | [aos/dlut_fit_method](aos/dlut_fit_method/study.md) | study | 6: `aos/dlut_fit_method/code/cell_fit.py`, `aos/dlut_fit_method/code/evaluate.py`, `aos/dlut_fit_method/code/m2_terms.py`, `aos/dlut_fit_method/code/m2_to_camera.py`, `aos/dlut_fit_method/code/mode_iq.py`, `aos/dlut_fit_method/code/score.py` |  |
 | [aos/slew_iq](aos/slew_iq/study.md) | study | 3: `aos/slew_iq/code/extra_component.py`, `aos/slew_iq/code/quadrature_check.py`, `aos/slew_iq/code/slew_iq.py` |  |
