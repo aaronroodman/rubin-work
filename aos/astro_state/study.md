@@ -29,6 +29,16 @@ None yet.
 
 ## Log
 
+### 2026-12-27 — plan 3e 2a: the corner pattern does not scale with elevation
+
+Plan 3e, 2a (`plan_3e.md`): does the rotator-dependent corner pattern scale with elevation? `aos/astro_state/code/pattern_elevation.py`, run `20261227_pattern_elevation`. The `pattern_frame` rotator curves were fitted in six elevation bins of 8,073–8,074 rotator pairs each. Each bin's curves were then fitted as s × (all-pairs curves).
+
+- s ranges from 0.969 to 1.023 (errors 0.008–0.012, dimensionless) while sin z (z the zenith angle) runs from 0.268 to 0.701. The curves' shape agrees with the all-pairs curves in every bin (cosine 0.915–0.967).
+- Huber fit s = a + b sin z: a = +0.998 ± 0.020, b = −0.008 ± 0.043. Pearson r −0.22, Spearman rho −0.26 (n 6 bins).
+- s = 1, a camera-fixed term: chi2/dof 3.9 (dof 6). s ∝ sin z, lateral camera gravity alone: chi2/dof 1169 (dof 5).
+
+The pattern does not depend on elevation, so it is camera-fixed. A lateral-gravity part is at most about 6% of it at 2σ. By the plan's decision rule, Plan 1's camera-fixed corner term c is the right model. 2b (the batoid camera-gravity model at the corners) and its library move were skipped: 2a removes their premise.
+
 ### 2026-12-26 — step 3d: miw_corner fixed; corner pattern by epoch
 
 Two follow-ups to the MIW-at-the-corners check.
