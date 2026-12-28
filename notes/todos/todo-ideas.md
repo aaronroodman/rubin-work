@@ -1,6 +1,6 @@
 # Rubin AOS — TODO / Ideas
 
-> **Status:** current · **Last updated:** 2026-12-27 · **Kind:** working state (queue)
+> **Status:** current · **Last updated:** 2026-12-28 · **Kind:** working state (queue)
 
 Open ideas and todo items for future Claude Code sessions to work on in
 `~/notebooks/rubin-work` (mostly `aos/`). New and in-process items only — items that are
@@ -2158,5 +2158,30 @@ were made in a different corner frame; a refactor check that passes or is replac
   `validate_refactor.py` no longer reproduces the old fit (20260315 seq 200: start max |dA|
   0.853 unit-norm, final cost 1041.08 against 1137.02), and 505 of the 926 visits would have
   no usable corner.
+
+</details>
+
+## 22. Test tube seeing as the source of the elevation-dependent PSF ellipticity
+
+**Status:** not started · **Blocked on:** nothing
+
+The PSF is stretched along the elevation direction at low elevation, in every band. In u
+and g the size fits differential chromatic refraction (DCR), but the r to y trend is
+larger than DCR gives. Test whether tube seeing accounts for the rest: turbulence in the
+beam between M2 and L1, or convection cells above M3. Compare the ellipticity left after
+a per-band DCR model with the dome, mirror and air temperatures and the dome airflow.
+
+**Goals:** Know whether the excess elevation ellipticity is atmospheric (DCR), internal
+to the telescope (tube seeing) or something else.
+
+<details>
+
+### Measured so far (2026-12-20, `nightlyiq/psf_field_drivers`)
+
+- Median psf_shape e1 Az/El (dimensionless) at elevation 20–35 deg and 75–90 deg: u
+  −0.102 and +0.008, g −0.163 and +0.012, r −0.060 and +0.015, i −0.063 and +0.009, z
+  −0.058 and 0.000, y −0.034 and +0.028; 143,067 exposures.
+- Az/El e2 shows no trend (Spearman ρ 0.05 against elevation).
+- Azimuth and angle into the wind each remove at most 7% of the robust power.
 
 </details>

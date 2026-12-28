@@ -48,9 +48,28 @@ Run `output/20261220_drivers/` (`psf_field_drivers.pdf`, CSVs), 143,067 exposure
   only 4,406 exposures).
 - **ConsDB and d14s corner astigmatism and coma disagree.** Spearman ρ 0.18 to 0.67 per
   corner for Z5 to Z10, with median offsets up to 0.5 µm (Z6 at R04 and R44); Z4 and Z11
-  agree (ρ 0.80 to 0.96).
+  agree (ρ 0.80 to 0.96). ConsDB uses the dense Zernike fit, whose first and second
+  aberration terms are anticorrelated and biased; the cause is unknown. The sparse fit
+  gives an MIW closer to the Batoid expectation, so the d14s values are taken as the
+  better ones.
+- **Ellipticity follows elevation** (Az/El e1, stretched along elevation at low
+  elevation; ρ 0.22 for ε a00 e1). It is strongest in u and g, as differential chromatic
+  refraction (DCR) would give, but the r to y trend is larger than DCR alone. Aaron
+  suspects tube seeing between M2 and L1, or convection cells above M3; that needs its
+  own study (todo item 22).
 
 ## Log
+
+### 2026-12-28 — the two open questions
+
+From Aaron:
+
+- The ConsDB and d14s corner astigmatism and coma differ because ConsDB uses the dense
+  Zernike fit. Its first and second aberration terms are anticorrelated, with a bias in
+  each; the cause is unknown. The sparse fit yields an MIW closer to the Batoid
+  expectation, a sign that the dense fit is biased.
+- The r to y elevation trend in ellipticity is unexplained. Candidates: tube seeing
+  between M2 and L1, or convection cells above M3. Recorded as todo item 22.
 
 ### 2026-12-20 — PSF shape against elevation, rotator, azimuth and wind
 
