@@ -1,6 +1,6 @@
 # Layout cleanup: what is left of the old topic layout
 
-> **Status:** steps 1–6 done 2026-12-27; step 7 next · **Last updated:** 2026-12-27 · **Kind:** plan
+> **Status:** done 2026-12-28 · **Last updated:** 2026-12-28 · **Kind:** plan
 
 Phase 5 (`organization_plan.md` section 8) moved every study into `<topic>/<study>/`, but
 the old layout (`<topic>/code/`, `<topic>/notebooks/`, `<topic>/output/`) survives for
@@ -157,12 +157,18 @@ behind the `<topic>/output` symlinks; what is listed here is newer.
    delete. `compare_rerun.py`, `refit_diag.py`, `validate_refactor.py` and
    `plot_whiskers_frames.py` read the inputs run and the product; the old campaign scripts
    are recorded in `study.md` as not runnable.
-7. **Deletions, run by Aaron:** the tracked `.gitkeep` files in old `code/` and `output/`
-   directories (22 before step 2); the 14 topic `__init__.py` package markers, which no
-   tracked `.py` imports (`olr`'s can shadow `olr/olr_pipeline/code/olr.py` if the repo
-   root comes first on `sys.path`); the empty old directories; the superseded pointer
-   `aos/docs/studies.md`. Then teach the `/review` scan to flag `<topic>/code`,
-   `<topic>/notebooks`, `<topic>/output` and `sys.path` inserts of topic code (backlog R1).
+7. **Deletions and the /review rule.** Done 2026-12-28. Aaron's commit `e4a95ee3` removed the
+   20 old `.gitkeep` files, the 14 topic `__init__.py` markers and `aos/docs/studies.md`
+   (its one link repointed first, `f63f7631`), then the 32 old `code/`, `notebooks/` and
+   `output/` folders (caches and checkpoints only), `optatmo/data` and two topic
+   `__pycache__`; `des/` and `alerts/`, which held only markers, are gone. The old campaign's
+   `optatmo/pipelines` logs (1,293 files, 23 MB) moved to
+   `optatmo/psf_vs_cwfs/20260910_famcwfs_prod/pipeline_logs/`. `/review` now flags a
+   topic-level `code/`, `notebooks/` or `output/` directory and a `sys.path` insert reaching
+   topic-level or another study's code (backlog R1); on the repo it finds none, and it does
+   find the three reaches in the `bounce_tables` test when run on that file (tests are not
+   scanned). Checks: pytest 657 passed, 1 skipped, before the rule; `rubinwork/studies`
+   tests 58 passed with it.
 
 ## Decisions
 
