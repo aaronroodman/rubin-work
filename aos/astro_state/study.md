@@ -29,6 +29,22 @@ None yet.
 
 ## Log
 
+### 2026-12-28 — plan 3e: explainer of the median CCS corner term
+
+Explainer of the `-ccs-med` correction, written for Aaron: `aos/astro_state/code/ccs_explainer.py`, run `20261228_ccs_explainer/ccs_explainer.pdf`, 15 pages, a text page before each plot. On the 35,865 sample visits it:
+- rebuilds c and checks it against the build (difference 0.0 µm);
+- shows the corner (Z5, Z6) and (Z7, Z8) clouds in OCS and CCS;
+- compares the median OCS deviation per 10 deg rotator bin with R(θ)c + d;
+- lists c;
+- overlays R(θ)c − R(0)c on the rotator-pair curves (0.36 of their chi2 left, dimensionless);
+- plots the need change with rotator angle before and after;
+- shows the deck camera page before and after.
+
+Corrections to earlier statements, from these plots:
+- The per-visit clouds are about equally wide in both frames. Astigmatism nMAD is 0.205–0.220 µm in OCS and 0.210–0.286 µm in CCS; coma 0.111–0.147 and 0.107–0.125 µm. The visit-to-visit scatter is as large as the offsets, so the clouds are no frame test.
+- R(θ)c + d follows the per-bin medians closely for R00 Z6, R40 Z6 and R04 Z7, Z8, and poorly for R04 Z5, Z6 and R00 Z8.
+- In rotator pairs the decenters keep most of their rotator dependence. Change at rotator −80 / +80 deg, before → after: M2 dx −1264 / +1428 → −864 / +1069 µm; M2 dy +1973 / +963 → +380 / +340 µm; Cam dx +552 / −909 → +699 / −996 µm. M2 dz and Cam dz drop to within about ±60 µm.
+
 ### 2026-12-28 — plan 3e plan 1: the camera-fixed corner term removes the dz trade
 
 Plan 3e, Plan 1 (`plan_3e.md`): a camera-fixed corner term in the 10/10 + pointing LUT. Code `b8f845b5`:
