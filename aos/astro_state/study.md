@@ -29,6 +29,38 @@ None yet.
 
 ## Log
 
+### 2026-12-28 — plan 3e plan 1: the camera-fixed corner term removes the dz trade
+
+Plan 3e, Plan 1 (`plan_3e.md`): a camera-fixed corner term in the 10/10 + pointing LUT. Code `b8f845b5`:
+- `rubinwork.joint_state`: `fit_corner_ccs` and `corner_ccs_median`. The rotation matches `frames.ccs_to_ocs_zk` exactly, and the `cwfs_science` OCS/CCS columns to 0.001–0.003 µm.
+- `visit_pairs`: an optional `z_correction`.
+- `visit_pairs_lut`: a `corner_ccs` block and builds @20261228 of `v23post-cells-10_10pt-az-ccs`, `-ccs-nopt` and `-ccs-med`, plus the diagnostic `v23post-cells-10_10-wfonly` (same visits, wavefront only).
+
+Comparison `20261228_lut_ccs/lut_ccs.pdf`; deck figures `20261228_lut_10_10_az_ccs{,_med,_no}`.
+
+**dz trade**, even rotator term RotAng 0 → ±70 deg of the pair change (M2 dz / Cam dz, µm):
+
+| variant | rotator pairs | elevation pairs |
+|---|---|---|
+| 10/10pt-az | −194 / +185 | −227 / +206 |
+| ccs fit | −24 / +24 | −58 / +46 |
+| ccs fit, no pointing | −16 / +14 | −50 / +35 |
+| ccs median | −8 / +9 | −43 / +32 |
+| 10/10 wavefront only | −255 / +245 | −266 / +247 |
+
+**Cam dz rotator cell floor**: 3.15 µm/deg (10/10pt-az) → 1.02–1.20 µm/deg; Cam dx 2.83 → 1.96–2.44 µm/deg.
+
+**c**:
+- *Median:* the steady offsets, with Z5/Z6 amplitude 0.29–0.39 µm and Z7/Z8 0.12–0.38 µm. The `pattern_frame` curves keep 0.36 of their chi2 (dimensionless).
+- *Fitted:* degenerate. Coma reaches 1.0–1.3 µm with pointing, astigmatism 0.84–1.01 µm without. The cosine (dimensionless) between the with- and without-pointing c is +0.12, and between the fit and the median +0.41. The normal-matrix condition number is 9.0e4 with pointing and 1.1e6 without. The fitted c leaves 3.4–4.0 of the curves' chi2: its rotation is mostly taken back by the state.
+- Use the median c.
+
+**M2 split** (deck slide 36, M2 dx change El 70 → 40 deg across rotator bands): unchanged, a spread of 889–919 µm against v24's 167 µm. That is expected, since R(θ)c cancels in elevation pairs. The wavefront-only 10/10 has a spread of 717 µm, so the pointing is not the only driver. In elevation pairs the pointing's elevation slope depends on rotator band: el +0.09 to +0.33 arcsec/deg, xel +0.01 to +0.17 arcsec/deg.
+
+![cam](figures/lut_ccs_med_cam_el_abs.png)
+
+Next: the M2 split. Candidates are a rotator-dependent pointing elevation term (like the azimuth terms), and the loss of the bending modes (v24, 22/12, has a small split).
+
 ### 2026-12-27 — plan 3e 2a: the corner pattern does not scale with elevation
 
 Plan 3e, 2a (`plan_3e.md`): does the rotator-dependent corner pattern scale with elevation? `aos/astro_state/code/pattern_elevation.py`, run `20261227_pattern_elevation`. The `pattern_frame` rotator curves were fitted in six elevation bins of 8,073–8,074 rotator pairs each. Each bin's curves were then fitted as s × (all-pairs curves).
