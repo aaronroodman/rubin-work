@@ -1,6 +1,6 @@
 # Handoff: joint optical-state and pointing fit (astro_state step 3c)
 
-> **Status:** current · **Last updated:** 2026-12-26 · **Kind:** working state (handoff)
+> **Status:** current · **Last updated:** 2026-12-28 · **Kind:** working state (handoff)
 
 Paused 2026-12-25 by Aaron to review the sag-check and rotator-term outputs before deciding
 how to proceed. The study is `aos/astro_state` (`study.md` Log has the numbers). The model
@@ -144,6 +144,22 @@ database.
    `wfs_dof_compare`, the `cwfs` comparisons, the MIW `fits.parquet` and `bounce_aba` miw;
    optatmo's `MIWCombined` (it is given the donut OCS position); `miw_hull/azimuth_probe`
    (it samples OCS points directly).
+
+## Plan 3e (2026-12-27/28; `aos/astro_state/plan_3e.md`, approved)
+
+- 2a (`28d98ce2`, Log `295c5ad0`): the rotator corner pattern does not scale with
+  elevation (scale 0.97–1.02 while sin z runs 0.27–0.70; b = −0.008 ± 0.043), so it is
+  camera-fixed. 2b (the batoid gravity model) and the `camera_gravity` library move were
+  skipped, because 2a removed their premise.
+- Plan 1 (`b8f845b5`, Log `ae5124ab`): `-ccs-med` (c = median CCS corner offset) cuts the
+  dz trade to −8 / +9 µm in rotator pairs (from −194 / +185 µm) and −43 / +32 µm in
+  elevation pairs. The fitted c is degenerate (coma 1.0–1.3 µm); do not use it. The M2
+  split is unchanged (spread about 910 µm against v24's 167 µm); the 10/10 wavefront-only
+  diagnostic has 717 µm.
+- **Next concrete action:** the M2 split. Test (a) a rotator-dependent pointing elevation
+  term, removed like the azimuth terms (the pointing's El slope runs +0.09 to +0.33
+  arcsec/deg with rotator band); (b) 22/12 and 22/14 with `corner_ccs: median`, to see
+  whether the bending modes are what keep v24's split small.
 
 ## Next concrete action (pending Aaron's review of lut_22_14.pdf)
 
