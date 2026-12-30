@@ -39,8 +39,9 @@ echo "== $(date) $(hostname)  optatmo_fits variant=$V task $I of $N  file=$VISIT
 if ! python -c "import jax; print(jax.devices())"; then
     echo "== JAX CUDA init failed on $(hostname) GPU ${SLURM_JOB_GPUS:-?} (restart ${SLURM_RESTART_COUNT:-0})"
     nvidia-smi || true
-    if python -m rubinwork.products.optatmo_fits.gpu_check; then
-        echo "== the driver can use the GPU: an environment fault, not the GPU"; exit 1
+    set +e; python -m rubinwork.products.optatmo_fits.gpu_check; CHECK=$?; set -e
+    if [ "$CHECK" -ne 1 ]; then
+        echo "== the driver did not refuse the GPU (check status $CHECK): not holding it"; exit 1
     fi
     if [ "${SLURM_RESTART_COUNT:-0}" -ge "${BAD_GPU_REQUEUES:-3}" ]; then exit 1; fi
     sleep "${BAD_GPU_HOLD:-1200}"
