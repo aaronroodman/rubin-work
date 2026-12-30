@@ -1,6 +1,6 @@
 # Phase 8 plan: code review in the new layout
 
-> **Status:** C1 done 2026-10-25; Tier 1.1 and 1.2 done 2026-11-15; Tier 1 done 2026-12-19; Tier 2 items 7 to 10 done 2026-12-20; item 6 waits on value_added work · **Last updated:** 2026-12-20 · **Kind:** plan
+> **Status:** C1 done 2026-10-25; Tier 1.1 and 1.2 done 2026-11-15; Tier 1 done 2026-12-19; Tier 2 items 7 to 10 done 2026-12-20; item 6 fixes done 2026-12-30, the LUT fill (backlog V1) in progress · **Last updated:** 2026-12-30 · **Kind:** plan
 
 Part C of the old plan (`notes/status/reorg_review_plan_2026-09.md` at tag
 `pre-products-reorg-2026-10-09`, sections C1–C4) applied to the products, libraries and
@@ -125,6 +125,14 @@ are the safest to refactor.
 
 6. `products/value_added` (`reader.py` 1,858 lines; `build_optical_state.py`,
    `build_efd_db.py`). Check: the `value_added` reference.
+   **Fixes done 2026-12-30** (`a63f7f51` to `f634a4c6`): `--miw-build` registers a pinned
+   `intrinsic_ref`; `--resume` refetches the inputs of a pending derived group; a failed
+   turbulence query raises; thermal shards read exposures from `--telemetry-db`; the shard
+   merge upgrades the main schema first and lists only main's columns; the backfill fills
+   rows missing only the Trim; `wrap180` maps onto (-180, 180]; `catalog_db_path` returns
+   `None` only for a missing build. A scratch build of 20251116 and 20251117, before against
+   after, is identical apart from `into_wind_deg` (at most 2.8e-14 deg) and `git_commit`.
+   Open: backlog V1 (the hexapod LUT fill) and V2 to V4.
 7. `products/fam_tables` (`blitz_reader.py`, `run_blitz_mktable.py`, Snakemake builders)
    and `products/cwfs_tables`. Check: both `fam_tables` references and `cwfs_tables`.
    **Done 2026-12-19.** `run_wfs_mktable` raises when a visit's Noll list differs from
