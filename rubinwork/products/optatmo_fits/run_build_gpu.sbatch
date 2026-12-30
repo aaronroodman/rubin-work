@@ -6,6 +6,7 @@
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=64G
 #SBATCH --time=12:00:00
+#SBATCH --requeue
 #SBATCH --output=optatmo/logs/optatmo_fits_gpu_%A_%a.log
 #
 # GPU version of run_build.sbatch: the same builder and fits, on one hopper GPU. The
@@ -31,7 +32,18 @@ V=${FITS_VARIANT:-se50_34-ftf}
 N=${SLURM_ARRAY_TASK_COUNT:-1}
 I=${SLURM_ARRAY_TASK_ID:-0}
 echo "== $(date) $(hostname)  optatmo_fits variant=$V task $I of $N  file=$VISIT_FILE"
-python -c "import jax; print(jax.devices())"
+# A GPU that fails CUDA initialization ends its task in seconds and is handed to the
+# next queued task, so one bad GPU empties the array. Hold it instead, then requeue
+# this task so it lands on another GPU.
+if ! python -c "import jax; print(jax.devices())"; then
+    echo "== CUDA init failed on $(hostname) GPU ${SLURM_JOB_GPUS:-?} (restart ${SLURM_RESTART_COUNT:-0})"
+    nvidia-smi || true
+    if [ "${SLURM_RESTART_COUNT:-0}" -ge 5 ]; then exit 1; fi
+    sleep "${BAD_GPU_HOLD:-1200}"
+    scontrol requeue "${SLURM_ARRAY_JOB_ID:-$SLURM_JOB_ID}${SLURM_ARRAY_TASK_ID:+_$SLURM_ARRAY_TASK_ID}"
+    sleep 60
+    exit 1
+fi
 python -m rubinwork.products.optatmo_fits.builders.build --variant "$V" \
     --visit-file "${VISIT_FILE:?set VISIT_FILE via --export}" \
     --task "$I" --n-tasks "$N" --min-detectors "${MIN_DETECTORS:-0}" \
