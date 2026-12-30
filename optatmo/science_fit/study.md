@@ -21,6 +21,43 @@ None yet.
 
 ## Log
 
+### 2026-12-30 — good-seeing sample: 1,968 science visits fitted with 22/12
+
+`select_good_seeing.py` (`b352db89`), run `output/20261229_good_seeing_sample`: i-band
+science, 30 s, donut blur FWHM under 0.8 arcsec, `preliminary_visit_image` on at least
+150 detectors (`count_visit_images.py`: 8.7 % of 32,276 i-band visits have fewer, though
+ConsDB `n_inputs` says 180 or more), up to 28 visits per night as adjacent pairs. 1,985
+visits on 98 nights, 1,478 in pairs.
+
+Star moments: Slurm 51558833 (100 tasks; the array limit is 100). Fits
+`d14s-se22_12-ftf`: Slurm 51567457, 51574917, 51575923, about 12 s per fit. 1,968 fitted;
+17 skipped with stars on fewer than 150 detectors.
+
+- The GPU job now runs the stack python with the CUDA plugin on `PYTHONPATH`
+  (`15256946`): the venv interpreter is tied to `w_2026_47` and fails on `w_2026_51`.
+- GPU index 1 on `sdfhopper002` and on `sdfhopper003` fails `cuCtxCreate` with CUDA
+  error 999, without JAX. The job holds such a GPU 20 min and requeues (`9a30904c`).
+
+`fit_vs_cwfs.py`, run `output/20261230_fit_vs_cwfs_d14s_22_12`; science is now 2,095
+visits (the new sample pooled with the 200 earlier random-seeing visits). Corners, fit
+against CWFS (Theil-Sen slope, dimensionless; Pearson r; Spearman rho; n 8,378 corner
+values):
+
+| term | science |
+|---|---|
+| Z4 | 0.78, 0.64, 0.56 |
+| Z5 | 0.33, 0.41, 0.35 |
+| Z6 | 0.34, 0.36, 0.30 |
+| Z7 | 0.22, 0.22, 0.19 |
+| Z8 | 0.55, 0.41, 0.43 |
+| Z11 | 0.37, 0.32, 0.27 |
+
+v-modes, science (slope, r, rho; n 2,095 visits): v1 0.59, 0.44, 0.40; v6 0.86, 0.63,
+0.53; v7 1.15, 0.58, 0.52; the others have r under 0.30.
+
+Not yet done: the adjacent-pair scatter, and the good-seeing visits separated from the
+earlier 200.
+
 ### 2026-12-13 — 22/12 fits: d14s done, d13 science resubmitted
 
 Variants `d14s-se22_12-ftf` and `d13-se22_12-ftf`: standard_22 DOF, 12 v-modes, else as
