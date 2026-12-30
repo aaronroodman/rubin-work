@@ -506,7 +506,7 @@ def catalog_db_path(variant=PRODUCT_VARIANT, build=None):
 
     try:
         build_dir = catalog.path(PRODUCT, variant, build=build or catalog.CURRENT)
-    except Exception:
+    except catalog.ProductNotFound:
         return None
     path = build_dir / DB_FILE
     return path if path.exists() else None
@@ -1960,7 +1960,7 @@ def wrap180(angle_deg):
     wrapped : `numpy.ndarray`
         Angle in degrees on (-180, 180].
     """
-    return (np.asarray(angle_deg, float) + 180.0) % 360.0 - 180.0
+    return 180.0 - (180.0 - np.asarray(angle_deg, float)) % 360.0
 
 
 # ---------------------------------------------------------------------------
