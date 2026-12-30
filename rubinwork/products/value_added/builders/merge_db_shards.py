@@ -64,9 +64,11 @@ def table_columns(con, table):
     cols : `list` [`str`]
         Empty if the table does not exist.
     """
+    # Not `information_schema`, which also lists an attached shard's columns.
     rows = con.execute(
-        'SELECT column_name FROM information_schema.columns '
-        'WHERE table_name = ? ORDER BY ordinal_position', [table]).fetchall()
+        'SELECT column_name FROM duckdb_columns() '
+        'WHERE database_name = current_database() AND table_name = ? '
+        'ORDER BY column_index', [table]).fetchall()
     return [r[0] for r in rows]
 
 
@@ -107,6 +109,11 @@ def merge_table(con, table, keys, shard_alias, coalesce=False, dry_run=False):
     # Only columns present on both sides can move; a shard built by an older schema is
     # merged for what it has rather than refused.
     cols = [c for c in shard_cols if c in main_cols]
+    extra = [c for c in shard_cols if c not in main_cols]
+    if extra:
+        print(f'    WARNING {table}: shard has {len(extra)} column(s) the main database '
+              f'lacks ({", ".join(extra[:4])}{" ..." if len(extra) > 4 else ""}); '
+              f'they are not merged')
     missing = [c for c in main_cols if c not in shard_cols]
     if missing:
         print(f'    {table}: shard lacks {len(missing)} column(s) present in the main '
@@ -191,6 +198,10 @@ def main(argv=None):
     con = efd_db.open_db(main_db, create=True)
     totals = {}
     try:
+        if not a.dry_run:
+            # Bring the main database up to the current schema first, so a column the
+            # shards gained since it was built is merged instead of dropped.
+            efd_db.create_schema(con)
         for path in paths:
             print(f'  {path.name}')
             counts = merge_shard(con, path, dry_run=a.dry_run)
