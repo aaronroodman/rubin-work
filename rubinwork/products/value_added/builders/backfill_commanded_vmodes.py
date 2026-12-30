@@ -35,6 +35,11 @@ from rubinwork.products.value_added.builders.build_optical_state import (
     build_state_estimator, make_commanded_projector, DEFAULT_OFC_VERSION)
 
 
+MISSING = ('(o.v_modes_lut IS NULL OR isnan(o.v_modes_lut[1]) '
+           'OR o.v_modes_trim IS NULL OR isnan(o.v_modes_trim[1]))')
+"""SQL predicate on ``optical_state o``: a row lacking either commanded term."""
+
+
 def missing_counts(con, variant=None, force=False):
     """Rows per variant whose commanded v-modes are absent, and how many could be filled.
 
@@ -45,7 +50,7 @@ def missing_counts(con, variant=None, force=False):
     variant : `str`, optional
         Restrict to this variant id.
     force : `bool`, optional
-        Count every row rather than only those missing the commanded terms, for
+        Count every row rather than only those missing a commanded term, for
         re-projecting rows whose stored values were built by superseded code.
 
     Returns
@@ -57,7 +62,7 @@ def missing_counts(con, variant=None, force=False):
     """
     where = 'AND o.variant_id = ?' if variant else ''
     args = [variant] if variant else []
-    have = 'TRUE' if force else '(o.v_modes_lut IS NULL OR isnan(o.v_modes_lut[1]))'
+    have = 'TRUE' if force else MISSING
     return con.execute(
         'SELECT o.variant_id, s.scheme, s.ofc_config_version, COUNT(*) AS n_missing, '
         '       SUM(CASE WHEN t.visit_id IS NOT NULL AND t.lut_dof0 IS NOT NULL '
@@ -98,7 +103,7 @@ def backfill_variant(con, variant, scheme, ofc_version, chunk=5000, dry_run=Fals
         'SELECT o.visit_id FROM optical_state o '
         'JOIN visit_telemetry t USING (visit_id) '
         f'WHERE o.variant_id = ? AND '
-        f'{"TRUE" if force else "(o.v_modes_lut IS NULL OR isnan(o.v_modes_lut[1]))"} '
+        f'{"TRUE" if force else MISSING} '
         '  AND t.lut_dof0 IS NOT NULL '
         'ORDER BY o.visit_id', [variant]).fetchall()]
     if not vids:
