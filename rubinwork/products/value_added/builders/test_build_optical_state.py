@@ -231,3 +231,28 @@ def test_cwfs_science_deviation_layout(monkeypatch):
     dev = bos.CwfsScienceDeviation('x@y', noll, miw_lookup=miw)
     z, _, opd = dev(np.array([1]), np.zeros(1))
     np.testing.assert_allclose(z[0], opd[0] - 2.0)
+
+
+def test_miw_build_is_recorded_as_pinned_intrinsic_ref(monkeypatch):
+    import argparse
+    import pathlib
+    from rubinwork.products import catalog
+
+    seen = []
+
+    def fake_path(product, variant, build):
+        seen.append((product, variant, build))
+        real = '20261025' if build == catalog.CURRENT else build
+        return pathlib.Path('/x/miw') / variant / real
+
+    monkeypatch.setattr(catalog, 'path', fake_path)
+    a = argparse.Namespace(miw_build='d12-A_50_34_i_5rot', intrinsic_ref=None)
+    assert (bos.registration_intrinsic_ref(a, 'miw')
+            == 'miw:d12-A_50_34_i_5rot@20261025')
+    assert seen == [('miw', 'd12-A_50_34_i_5rot', catalog.CURRENT)]
+    a = argparse.Namespace(miw_build='d12-A_50_34_i_5rot@20261014', intrinsic_ref='old')
+    assert (bos.registration_intrinsic_ref(a, 'miw')
+            == 'miw:d12-A_50_34_i_5rot@20261014')
+    a = argparse.Namespace(miw_build=None, intrinsic_ref=None)
+    assert bos.registration_intrinsic_ref(a, 'batoid', 'ofc_v13') == 'ofc_v13'
+    assert bos.registration_intrinsic_ref(a, 'miw') is None

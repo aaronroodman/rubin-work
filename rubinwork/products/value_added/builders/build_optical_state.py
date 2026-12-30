@@ -808,6 +808,36 @@ def resolve_miw_decomp(a, intrinsic_ref=None):
     return decomp
 
 
+def registration_intrinsic_ref(a, route, default_ref=None):
+    """The ``state_variant.intrinsic_ref`` to register a new variant with.
+
+    For the MIW route, ``--miw-build`` wins over ``--intrinsic-ref`` and is recorded in
+    catalog form with its build resolved, so the variant keeps its intrinsic when the
+    MIW variant's ``current`` build moves on.
+
+    Parameters
+    ----------
+    a : `argparse.Namespace`
+        Parsed arguments, read for ``miw_build`` and ``intrinsic_ref``.
+    route : `str`
+        Intrinsic route, ``'miw'`` or ``'batoid'``.
+    default_ref : `str`, optional
+        Value used when neither argument names one.
+
+    Returns
+    -------
+    intrinsic_ref : `str` or `None`
+        E.g. ``'miw:d12-A_50_34_i_5rot@20261014'``.
+    """
+    if route == 'miw' and a.miw_build:
+        from rubinwork.products import catalog
+
+        variant, _, build = a.miw_build.partition('@')
+        build = catalog.path('miw', variant, build or catalog.CURRENT).name
+        return f'{CATALOG_MIW_PREFIX}{variant}@{build}'
+    return a.intrinsic_ref or default_ref
+
+
 def main(argv=None):
     """Command-line entry point."""
     p = argparse.ArgumentParser(
@@ -899,7 +929,7 @@ def main(argv=None):
             default_ref = opd_source
         else:
             default_ref = f'ofc_{ofc_version}' if route == 'batoid' else None
-        intrinsic_ref = a.intrinsic_ref or default_ref
+        intrinsic_ref = registration_intrinsic_ref(a, route, default_ref)
         if route == 'miw' and not intrinsic_ref:
             con.close()
             p.error('--intrinsic miw needs --intrinsic-ref naming the MIW build')
