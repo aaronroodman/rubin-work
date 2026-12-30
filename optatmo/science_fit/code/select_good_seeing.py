@@ -1,7 +1,9 @@
 """Choose a good-seeing science-visit sample, as adjacent pairs, from the survey table.
 
 i-band science visits (``i_39``), 30 s exposures, with ``cwfs_science`` Zernikes, a
-ConsDB camera rotator angle and donut blur FWHM below ``--blur-max``. A night with at
+ConsDB camera rotator angle, donut blur FWHM below ``--blur-max`` and a
+``preliminary_visit_image`` on at least ``--min-images`` detectors (the star stamps are
+cut from those images; ``count_visit_images.py`` counts them). A night with at
 most ``--per-night`` such visits is taken whole. A larger night gives ``per_night / 2``
 pairs of consecutive visits (sequence numbers differing by one), spread evenly through
 the night; visits that already have a fit come first and count toward the night. Two
@@ -11,7 +13,7 @@ measures the fit scatter. Writes ``sample_visits.txt`` and ``sample.parquet`` to
 
     python optatmo/science_fit/code/select_good_seeing.py \\
         --survey optatmo/science_fit/output/20261202_survey/visits.parquet \\
-        --fits-variant d14s-se22_12-ftf
+        --image-counts optatmo/science_fit/output/20261229_image_counts/image_counts.parquet
 """
 import argparse
 
@@ -59,12 +61,16 @@ def main():
     ap.add_argument('--survey', required=True, help='survey run visits.parquet')
     ap.add_argument('--blur-max', type=float, default=0.8, help='donut blur FWHM (arcsec)')
     ap.add_argument('--per-night', type=int, default=28)
+    ap.add_argument('--image-counts', required=True, help='image_counts.parquet')
+    ap.add_argument('--min-images', type=int, default=150, help='detectors (count)')
     ap.add_argument('--fits-variant', default='d14s-se22_12-ftf')
     args = ap.parse_args()
-    df = pd.read_parquet(args.survey)
+    df = pd.read_parquet(args.survey).merge(pd.read_parquet(args.image_counts),
+                                            on='visit', how='left')
     sci = df[(df.img_type.str.lower() == 'science') & (df.physical_filter == 'i_39')
              & (df.exp_time == 30.0) & df.has_cwfs & df.physical_rotator_angle.notna()
-             & (df.donut_blur_fwhm < args.blur_max)].copy()
+             & (df.donut_blur_fwhm < args.blur_max)
+             & (df.n_images >= args.min_images)].copy()
     fitted = {int(v) for v in reader.visits(args.fits_variant)}
     s = pd.concat([pick_night(g, args.per_night, fitted)
                    for _, g in sci.groupby('day_obs')], ignore_index=True)
