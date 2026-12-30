@@ -33,12 +33,16 @@ N=${SLURM_ARRAY_TASK_COUNT:-1}
 I=${SLURM_ARRAY_TASK_ID:-0}
 echo "== $(date) $(hostname)  optatmo_fits variant=$V task $I of $N  file=$VISIT_FILE"
 # A GPU that fails CUDA initialization ends its task in seconds and is handed to the
-# next queued task, so one bad GPU empties the array. Hold it instead, then requeue
-# this task so it lands on another GPU.
+# next queued task, so one bad GPU empties the array. gpu_check calls the CUDA driver
+# without JAX: if it fails too, the GPU is at fault, so hold it and requeue this task
+# onto another. If it passes, the fault is in the Python environment: fail at once.
 if ! python -c "import jax; print(jax.devices())"; then
-    echo "== CUDA init failed on $(hostname) GPU ${SLURM_JOB_GPUS:-?} (restart ${SLURM_RESTART_COUNT:-0})"
+    echo "== JAX CUDA init failed on $(hostname) GPU ${SLURM_JOB_GPUS:-?} (restart ${SLURM_RESTART_COUNT:-0})"
     nvidia-smi || true
-    if [ "${SLURM_RESTART_COUNT:-0}" -ge 5 ]; then exit 1; fi
+    if python -m rubinwork.products.optatmo_fits.gpu_check; then
+        echo "== the driver can use the GPU: an environment fault, not the GPU"; exit 1
+    fi
+    if [ "${SLURM_RESTART_COUNT:-0}" -ge "${BAD_GPU_REQUEUES:-3}" ]; then exit 1; fi
     sleep "${BAD_GPU_HOLD:-1200}"
     scontrol requeue "${SLURM_ARRAY_JOB_ID:-$SLURM_JOB_ID}${SLURM_ARRAY_TASK_ID:+_$SLURM_ARRAY_TASK_ID}"
     sleep 60
