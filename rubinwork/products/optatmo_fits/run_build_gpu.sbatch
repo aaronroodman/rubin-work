@@ -8,9 +8,11 @@
 #SBATCH --time=12:00:00
 #SBATCH --output=optatmo/logs/optatmo_fits_gpu_%A_%a.log
 #
-# GPU version of run_build.sbatch: the same builder and fits, on one hopper GPU with the
-# CUDA JAX venv /sdf/group/rubin/u/roodman/venvs/jax_cuda (stack site-packages plus
-# jax[cuda12]). Array task i of n fits visits i, i + n, ... of VISIT_FILE. Resumable:
+# GPU version of run_build.sbatch: the same builder and fits, on one hopper GPU. The
+# stack python runs with the CUDA JAX plugin of /sdf/group/rubin/u/roodman/venvs/jax_cuda
+# on PYTHONPATH. The venv is not activated: its interpreter belongs to the weekly it was
+# made from and cannot load a later weekly's libraries. The plugin (0.10.2) must match
+# the stack's jax version. Array task i of n fits visits i, i + n, ... of VISIT_FILE. Resumable:
 # visits with a complete partition are skipped. MIN_DETECTORS (default 0) skips visits
 # whose stars cover fewer detectors. SKIP_EXISTING=0 refits (overwrites) visits that
 # already have a partition.
@@ -23,7 +25,7 @@ set -eo pipefail                 # NOT -u: the lsst/conda activate scripts use u
 cd "${SLURM_SUBMIT_DIR:-$(dirname "$0")/../../..}"
 set +e
 source "$HOME/u/LSST/setup.sh"
-source /sdf/group/rubin/u/roodman/venvs/jax_cuda/bin/activate
+export PYTHONPATH="/sdf/group/rubin/u/roodman/venvs/jax_cuda/lib/python3.13/site-packages${PYTHONPATH:+:$PYTHONPATH}"
 set -e
 V=${FITS_VARIANT:-se50_34-ftf}
 N=${SLURM_ARRAY_TASK_COUNT:-1}
