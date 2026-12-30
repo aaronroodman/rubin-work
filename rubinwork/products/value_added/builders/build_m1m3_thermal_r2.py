@@ -23,6 +23,10 @@ Key arguments:
     Thermocouple binning [s], default 30, matching the existing bulk-gradient build.
 ``--db``
     Database path; defaults to `efd_db.default_db_path`.
+``--telemetry-db``
+    Database to read the exposure list (`visit_telemetry`) from, when it is not ``--db``.
+    Required for a sharded build: a shard writes its own database, whose `visit_telemetry`
+    is empty.
 
 Notes
 -----
@@ -47,6 +51,7 @@ from astropy.time import Time, TimeDelta
 from rubinwork.products.value_added import reader as efd_db
 from rubinwork.products.value_added import write_manifest
 from rubinwork.products.value_added.builders import m1m3_thermal_r2 as r2lib
+from rubinwork.products.value_added.builders.build_optical_state import _same_db
 from rubinwork.common.telemetry_clients import make_efd_client
 
 
@@ -152,7 +157,7 @@ def interpolate_onto_visits(terms, spine):
     return out
 
 
-async def build_night(con, client, day_obs, time_bin=30, verbose=True):
+async def build_night(con, client, day_obs, time_bin=30, verbose=True, spine_con=None):
     """Compute and store the quadratic terms for one night.
 
     Parameters
@@ -167,13 +172,15 @@ async def build_night(con, client, day_obs, time_bin=30, verbose=True):
         Thermocouple binning [s].
     verbose : `bool`, optional
         Print a per-night line.
+    spine_con : `duckdb.DuckDBPyConnection`, optional
+        Connection to read `visit_telemetry` from; `con` if omitted.
 
     Returns
     -------
     n : `int`
         Rows written; 0 where the night has no exposures or no thermocouple telemetry.
     """
-    spine = night_spine(con, day_obs)
+    spine = night_spine(spine_con if spine_con is not None else con, day_obs)
     if not len(spine):
         if verbose:
             print(f'  {day_obs}: no exposures in visit_telemetry, skipped')
@@ -221,6 +228,9 @@ def main(argv=None):
     p.add_argument('--time-bin', type=int, default=30,
                    help='thermocouple binning in seconds (default 30)')
     p.add_argument('--db', default=None, help='database path')
+    p.add_argument('--telemetry-db', default=None,
+                   help='database to read visit_telemetry from, when it is not --db; '
+                        'required for a sharded build')
     p.add_argument('--quiet', action='store_true')
     a = p.parse_args(argv)
 
@@ -231,8 +241,19 @@ def main(argv=None):
     nights = parse_day_obs(a.day_obs)
     verbose = not a.quiet
     con = efd_db.open_db(a.db, readonly=False, create=True)
+    tel_con = con
     try:
         efd_db.create_schema(con)
+        # DuckDB refuses a second connection to one file under a different read-only
+        # setting, so the write connection is reused when both name the same database.
+        if a.telemetry_db and not _same_db(a.telemetry_db, a.db):
+            tel_con = efd_db.open_db(a.telemetry_db, readonly=True)
+        n_tel = tel_con.execute('SELECT COUNT(*) FROM visit_telemetry').fetchone()[0]
+        if not n_tel:
+            # Every night would be skipped as having no exposures, with no error.
+            p.error('visit_telemetry is empty in the database the exposure list is read '
+                    'from; pass --telemetry-db pointing at the main database (required for '
+                    'a sharded build)')
         have = nights_present(con)
         if a.resume and not a.refetch:
             skipped = [d for d in nights if d in have]
@@ -254,7 +275,8 @@ def main(argv=None):
             for day_obs in nights:
                 try:
                     total += await build_night(con, client, day_obs,
-                                              time_bin=a.time_bin, verbose=verbose)
+                                              time_bin=a.time_bin, verbose=verbose,
+                                              spine_con=tel_con)
                 except Exception as exc:                       # one bad night must not stop
                     # A TaskGroup failure says nothing; the cause is in its sub-exceptions.
                     subs = getattr(exc, 'exceptions', ())
@@ -270,6 +292,8 @@ def main(argv=None):
             print(f'wrote {total} rows; table now holds {n_tot} exposures, '
                   f'{n_fit} with a fit')
     finally:
+        if tel_con is not con:
+            tel_con.close()
         con.close()
     # Last step of a build: the manifest is what puts it in the catalog.  A SCRATCH
     # database -- --db or AOS_EFD_DB pointing outside the catalog build directory -- gets

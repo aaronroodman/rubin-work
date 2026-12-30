@@ -199,6 +199,9 @@ for ((s = 0; s < n_shards; s++)); do
         # whole open-loop arm come back NaN. The builder refuses an empty telemetry source.
         cmd+=(--telemetry-db "$main_db")
         [ -n "$img_type" ] && cmd+=(--img-type "$img_type")
+    elif [ "$what" = thermal ]; then
+        # The thermal builder reads its exposure list from visit_telemetry, empty in a shard.
+        cmd+=(--telemetry-db "$main_db")
     fi
     [ "$resume" = 1 ] && cmd+=(--resume)
 
