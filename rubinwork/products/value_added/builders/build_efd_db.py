@@ -392,21 +392,20 @@ def fetch_turbulence(spine, ctx):
         client = make_efd_client()
         t0 = Time(np.nanmin(mjd) - pad, format='mjd', scale='utc')
         t1 = Time(np.nanmax(mjd) + pad, format='mjd', scale='utc')
+        # A failed query raises, so build_night logs the group as an error and --resume
+        # retries it, rather than storing NaN as a successful fetch.
         try:
             df = await client.select_time_series(
                 'lsst.sal.ESS.airTurbulence', ['salIndex'] + fields, t0, t1,
                 convert_influx_index=False)
-        except Exception as e:
-            print(f'    turbulence: EFD query failed ({type(e).__name__}: {e}); '
-                  f'NaN for {len(spine)} visits')
-            df = pd.DataFrame()
+        finally:
+            for holder in list(vars(client).values()):
+                sess = getattr(holder, '_session', None)
+                if sess is not None and not getattr(sess, 'closed', True):
+                    await sess.close()
         if len(df):
             df = df.copy()
             df['mjd'] = Time(df.index).utc.mjd
-        for holder in list(vars(client).values()):
-            sess = getattr(holder, '_session', None)
-            if sess is not None and not getattr(sess, 'closed', True):
-                await sess.close()
         return df
 
     df = asyncio.run(_go())
@@ -1184,6 +1183,9 @@ def fetch_colloffset(spine, ctx):
 
 #: Group name -> (callable, needs_efd). Order matters: `derive_tweak_group` and
 #: `derive_hexhist` consume what `fetch_trim` / `fetch_lut` leave on the context.
+DERIVED_INPUTS = {'tweak': ('trim',), 'hexhist': ('trim', 'lut')}
+"""Base groups each derived group reads from the per-night context, by group name."""
+
 FETCHERS = {
     'trim': (fetch_trim, True),
     'lut': (fetch_lut, True),
@@ -1252,8 +1254,10 @@ def build_night(con, cdb, efd, day_obs, groups, refetch=False, done=(), verbose=
     Notes
     -----
     A group that raises is logged with status ``error`` and leaves its columns NULL; the
-    remaining groups for the night still run. Derived groups whose input group was skipped
-    raise, which is deliberate — a silently wrong Tweak is worse than a missing one.
+    remaining groups for the night still run. A base group in `DERIVED_INPUTS` is fetched
+    again, even when `done` lists it, if a derived group that needs it runs. A derived group
+    whose input group was not requested raises, which is deliberate — a silently wrong Tweak
+    is worse than a missing one.
     """
     spine = _retry_5xx(visit_spine, cdb, day_obs)
     if spine.empty:
@@ -1268,8 +1272,15 @@ def build_night(con, cdb, efd, day_obs, groups, refetch=False, done=(), verbose=
     # fails -- and, being identity-only, without nulling any group's columns.
     efd_db.upsert_visits(con, spine)
     ctx = {'cdb': cdb, 'efd': efd}
+    groups = list(groups)
+    skip = set() if refetch else {g for g in groups if (int(day_obs), g) in done}
+    # A derived group reads its inputs from ctx, not the database, so a base group a
+    # running derived group needs is fetched again even if it is already done.
     for g in groups:
-        if not refetch and (int(day_obs), g) in done:
+        if g not in skip:
+            skip -= set(DERIVED_INPUTS.get(g, ()))
+    for g in groups:
+        if g in skip:
             if verbose:
                 print(f'    {g:13s} skipped (already ok)', flush=True)
             continue
