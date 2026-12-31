@@ -29,6 +29,25 @@ None yet.
 
 ## Log
 
+### 2026-12-31 — plan 3f stage A: pointing does not pin the coma
+
+Plan 3f Stage A: pointing in the per-visit state fit of the FAM visits. `fam_pointing.py`, commits `20d7cb02` (the FAM Trim now comes from the in-focus triplet member; the extra-focal one carries the +1500 µm Cam dz defocus offset; `fam_frame` results unchanged) and `2fc97d2c`, run `20261231_fam_pointing`. 298 FAM visits with a RubinTV pointing offset on the in-focus member (seq_num + 1; block 17 has none), 24 blocks, 5 nights. Model: D + S Trim = O + R(θ)C − S B a_v and p − Q Trim = d_night [+ P(θ)] + Q B a_v, with a_v eliminated per visit, Q from `fitted_smatrix sparse_with22_astro`. Pointing noise 0.16, 0.25 arcsec (cross-el, el; within-block nMAD). Q sign check: block pointing against Q·Trim gives slopes +1.18 (cross-el), +0.57 (el) (dimensionless; +1 expected).
+
+Camera-fixed field-constant coma C(k1, Z7/Z8) [µm, CCS]:
+
+| configuration | C(k1, Z7/Z8) | error |
+|---|---|---|
+| no state | (+0.236, +0.035) | 0.006 (per-visit fit; block-level 0.03) |
+| 50/34 | (+0.134, −0.665) | 0.685 |
+| 50/34 + pointing, with camera-fixed pointing term | (+0.029, −1.360) | 0.683 |
+| 50/34 + pointing, no camera-fixed pointing term | (−0.290, +0.034) | 0.509 |
+| 22/12 (chi2/dof 2.51) | (−0.954, +1.837) | 0.543 |
+| 22/12 + pointing, no camera-fixed pointing term | (−0.947, +1.807) | 0.543 |
+
+The errors do not change with the pointing weight (σ_p × 1, 3, 10). **Stage A fails its pass test**: pointing does not pin the coma. Two reasons. (1) A camera-fixed coma with a camera-fixed image shift is exactly a decenter that turns with the rotator, which the per-visit state makes. (2) Without that term, the hexapods still make field-constant coma with no image shift (decenter plus tilt); the state fits the pointing to 0.01–0.02 arcsec nMAD at no cost to the coma. A free per-visit state, with or without pointing, cannot separate a field-constant camera-fixed coma. The same holds for the AOS loop: it nulls the coma with a rotator-dependent decenter, which is the decenters following the rotator in the 10/10 pairs. 22/12 does not fit the FAM DZ (chi2/dof 2.51 against 1.16 for 50/34) and its C absorbs the misfit. The simulation (planted C = (0.24, 0.04) µm) recovers within the same 0.55–0.59 µm errors.
+
+Stage B not started. Options for Aaron: use the no-state block estimate of C as a fixed CCS term in the MIW; or constrain the state to drift smoothly in time within a night (the rotator angles alternate block to block); and put the coma part of c into the LUT as a rotator-dependent decenter.
+
 ### 2026-12-31 — full-field FAM frame test: coma camera-fixed, astigmatism not
 
 Is the corner offset c a camera-fixed aberration over the whole field? `fam_frame.py`, commit `95919eff`, run `20261231_fam_frame`. The 301 FAM visits of `miw d14s-A_50_34_i_fsm_sparse_with22@20261203` fall in 25 blocks at elevation 69.7–70.3 deg, one rotator angle (−60 to +60 deg) and one fixed Trim per block. Per visit the build's full-focal-plane DZ fit (field k1–k6, OCS, µm) is taken before any state is removed, the commanded Trim's wavefront is subtracted (fitted_smatrix `sparse_with22@20261114`), and the block medians are fitted as telescope-fixed O, camera-fixed C (rotated by Mf(θ), Mp(θ) = galsim `zernikeRotMatrix(·, −θ)`), or both. Noise per component = scatter of blocks repeated at one angle (state drift).
