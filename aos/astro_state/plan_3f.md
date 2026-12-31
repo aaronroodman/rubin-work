@@ -1,6 +1,6 @@
 # Plan 3f: pointing in the MIW state fit
 
-> Status: proposed 2026-12-31, awaiting Aaron's approval.
+> Status: approved 2026-12-31. Stage A done 2026-12-31 and failed its pass test (see the study Log); Stage B not started.
 
 ## Why
 
