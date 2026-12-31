@@ -69,7 +69,7 @@ from the same per-night fetch, and none has variants.
 | group | columns | kind | source |
 |---|---|---|---|
 | `trim` | 50 | EFD | `MTAOS.logevent_degreeOfFreedom`, as of `obs_start` [µm, deg] |
-| `lut` | 10 | EFD | `MTHexapod.logevent_compensationOffset` [µm, deg] |
+| `lut` | 10 | EFD | compensation offset in each hexapod's demand, 0 while compensation is off [µm, deg] |
 | `camera` | 25 | EFD | camera body, housing and lens temperatures [°C] |
 | `turbulence` | 44 | EFD | sonic anemometers 123–126, ±15 s mean about `obs_start` [m/s, °C]; superseded by `sonic` |
 | `sonic` | 45 | EFD | sonic anemometers 110 and 123–126 over the exposure: per-axis mean and RMS wind velocity [m/s], speed, temperature |
@@ -133,14 +133,26 @@ Balance moments sit in discrete states that hold through a raise session and oft
 for runs of nights (`scratch/m1m3_cell/README.md`). At elevations below about 20 deg the
 balance is far from its on-sky values (fy about -3800 N at the horizon) for every session.
 
+### `lut`: the hexapod LUT applied
+
+`lut_dof0..9` is the compensation offset in each hexapod's demand at `obs_start`:
+`MTHexapod.logevent_compensatedPosition` minus `logevent_uncompensatedPosition`. The
+hexapod drops compensation whenever it leaves ENABLED (a fault or a restart), often with
+no `compensationMode` event, and publishes nothing when the offset stops, so the last
+`compensationOffset` event is not always the LUT in force. Where the position events are
+missing from the EFD, compensation counts as off from a `compensationMode` False or any
+exit from ENABLED until the next `compensationMode` True, and the LUT is then 0;
+otherwise it is the last `compensationOffset` event.
+
 ### `dlut`: hexapod LUT against the nominal LUT
 
 `dlut_dof0..9` = `lut_dof0..9` − the nominal LUT, same DOF order (M2 then camera hexapod;
 z, x, y, u, v; µm and deg). The nominal LUT is `MTHexapod/v7/_init.yaml` of
 ts_config_mttcs at tag `v0.24.2`: elevation–rotation LUT v23 and the filter z offsets
 in use since 2026-01-28. `rubinwork.common.hexapod_lut` evaluates it with the hexapod
-CSC formula at the inputs of each hexapod's own `compensationOffset` event (the same
-event as `lut_dof0..9`), and with `lut_physical_filter` from ConsDB. One input set is
+CSC formula at the inputs of each hexapod's own `compensationOffset` event (the event
+whose offset is `lut_dof0..9`), and with `lut_physical_filter` from ConsDB. Where a
+hexapod applied no LUT (compensation off), its `dlut_dof` and inputs are NaN. One input set is
 stored, `lut_elevation_deg`, `lut_azimuth_deg` and `lut_rotation_deg`, from the camera
 hexapod event (the M2 event where the camera has none). The M2 event's inputs differ
 from it only by the compensation update step; the temperature input is not stored,

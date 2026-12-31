@@ -254,7 +254,9 @@ def fetch_lut(spine, ctx):
     """Hexapod LUT baseline per visit, ``lut_dof0..9`` [µm, deg].
 
     ``lut_dof0..4`` are the M2 hexapod (z, x, y, u, v) at salIndex 2 and ``lut_dof5..9``
-    the camera hexapod at salIndex 1; z/x/y are µm and u/v are deg.
+    the camera hexapod at salIndex 1; z/x/y are µm and u/v are deg. The value is the
+    compensation offset in each hexapod's demand, 0 while compensation is off
+    (`rubinwork.common.dof_telemetry._lut_from_events`).
     """
     from rubinwork.common.dof_telemetry import fetch_hexapod_lut_for_visits
     lut, _info = fetch_hexapod_lut_for_visits(
@@ -273,7 +275,9 @@ def fetch_dlut(spine, ctx):
     Re-reads the same ``compensationOffset`` events as `fetch_lut` with their inputs
     (elevation, azimuth, rotation, temperature) and evaluates the nominal LUT of
     `rubinwork.common.hexapod_lut` there, with the visit's ConsDB ``physical_filter`` for
-    the filter z offset. ΔLUT is zero wherever the nominal configuration was running.
+    the filter z offset. ΔLUT is zero wherever the nominal configuration was running, and
+    NaN, with its inputs, for a hexapod whose applied LUT is not that event's value:
+    compensation was off, so no LUT was applied to compare.
     """
     from rubinwork.common import hexapod_lut
     from rubinwork.common.dof_telemetry import fetch_hexapod_lut_for_visits
@@ -282,10 +286,16 @@ def fetch_dlut(spine, ctx):
         with_inputs=True)
     lut = np.asarray(lut, float)
     if 'lut' in ctx and not np.allclose(lut, ctx['lut'], equal_nan=True):
-        raise RuntimeError('dlut: compensationOffset rows differ from the lut group')
-    inp = info['inputs']
+        raise RuntimeError('dlut: hexapod LUT differs from the lut group')
+    applied = np.array(info['event_lut'], float)
+    inp = dict(info['inputs'])
+    for name, cols in (('m2', slice(0, 5)), ('camera', slice(5, 10))):
+        not_applied = ~info['from_event'][name]
+        applied[not_applied, cols] = np.nan
+        for k in [k for k in inp if k.startswith(name + '_')]:
+            inp[k] = np.where(not_applied, np.nan, inp[k])
     filt = spine['physical_filter'].fillna('').astype(str).to_numpy()
-    dlut = hexapod_lut.delta_lut_dof(lut, inp, filt)
+    dlut = hexapod_lut.delta_lut_dof(applied, inp, filt)
     out = spine[['visit_id', 'day_obs', 'seq_num', 'obs_start']].copy()
     # One input set: the two events read the same mount and rotator and differ only by
     # the compensation update granularity. Temperature is not stored: the term is off.

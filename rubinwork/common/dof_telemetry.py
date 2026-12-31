@@ -192,6 +192,16 @@ def fetch_aggregated_dof_for_visits(fit_table, efd_client=None,
 
 
 HEX_LUT_TOPIC = 'lsst.sal.MTHexapod.logevent_compensationOffset'
+HEX_COMP_POS_TOPIC = 'lsst.sal.MTHexapod.logevent_compensatedPosition'
+HEX_UNCOMP_POS_TOPIC = 'lsst.sal.MTHexapod.logevent_uncompensatedPosition'
+HEX_COMP_MODE_TOPIC = 'lsst.sal.MTHexapod.logevent_compensationMode'
+HEX_STATE_TOPIC = 'lsst.sal.MTHexapod.logevent_summaryState'
+HEX_STATE_ENABLED = 2
+HEX_LUT_FIELDS = ('z', 'x', 'y', 'u', 'v')
+#: A ``compensatedPosition`` event comes about 1 ms before its ``compensationOffset``
+#: event. An offset event more than this much newer than the last position event means
+#: the position events are missing from the EFD [s].
+HEX_POS_STALE_S = 1.0
 # M1M3 elevation LUT: use the telemetry topic (high-rate); the logevent_ variant
 # has no data in the EFD.
 M1M3_ELEV_TOPIC = 'lsst.sal.MTM1M3.appliedElevationForces'
@@ -363,16 +373,148 @@ def _asof_rows_by_night(efd_client, topic, columns, times, day_obs,
     return out
 
 
+def _events_by_night(efd_client, topic, columns, times, day_obs, index):
+    """Events of `topic` per night: the last one before the night's visits, then the rest.
+
+    The window is the night's first visit minus 60 s to its last visit plus 60 s, seeded
+    with the newest event before the window (``select_top_n``), so a sparse event is
+    found however long ago it was published. ``times`` are UTC; the EFD index is read raw,
+    which is UTC (``aos/docs/telemetry.md`` section 7). A failed query raises.
+
+    Returns
+    -------
+    events : `dict` [`int`, `pandas.DataFrame`]
+        Per ``day_obs``, events sorted by their UTC time index; empty if there are none.
+    """
+    import pandas as pd
+    from astropy.time import TimeDelta
+    pad = TimeDelta(60.0, format='sec')
+    nights = {}
+    for i, (d, t) in enumerate(zip(day_obs, times)):
+        if t is not None:
+            nights.setdefault(int(d), []).append(t)
+    out = {}
+    for d, tvis in nights.items():
+        t0, t1 = (min(tvis) - pad).utc, (max(tvis) + pad).utc
+        seed = _run_coro(efd_client.select_top_n(topic, list(columns), 1, time_cut=t0,
+                                                 index=index))
+        win = _run_coro(efd_client.select_time_series(topic, list(columns), t0, t1,
+                                                      index=index,
+                                                      convert_influx_index=False))
+        parts = [f for f in (seed, win) if f is not None and len(f)]
+        if not parts:
+            out[d] = pd.DataFrame(columns=list(columns),
+                                  index=pd.DatetimeIndex([], tz='UTC'))
+            continue
+        df = pd.concat(parts)
+        df.index = pd.to_datetime(df.index, utc=True)
+        out[d] = df[~df.index.duplicated()].sort_index()
+    return out
+
+
+def _lut_from_events(t_vis, comp, uncomp, offset, mode, state, fields=HEX_LUT_FIELDS):
+    """The LUT offset in one hexapod's demand at each visit, from its events.
+
+    The demand is the uncompensated position (the Trim) plus the compensation offset
+    (the LUT), the latter only while compensation is on. The hexapod drops compensation
+    whenever it leaves ENABLED (a fault or a restart), often without a
+    ``compensationMode`` event, and publishes nothing when the offset stops. So the last
+    ``compensationOffset`` event is not the LUT in force: the demand's own offset,
+    ``compensatedPosition - uncompensatedPosition``, is. Where the position events are
+    missing, compensation counts as off from a ``compensationMode`` False or any exit
+    from ENABLED until the next ``compensationMode`` True, and the LUT is then 0.
+
+    Parameters
+    ----------
+    t_vis : `pandas.DatetimeIndex`
+        Visit start times, UTC.
+    comp, uncomp, offset : `pandas.DataFrame`
+        ``compensatedPosition``, ``uncompensatedPosition`` and ``compensationOffset``
+        events, indexed by UTC time, with `fields` [µm for z/x/y, deg for u/v].
+    mode : `pandas.Series`
+        ``compensationMode.enabled`` by UTC time.
+    state : `pandas.Series`
+        ``summaryState.summaryState`` by UTC time.
+    fields : `tuple` [`str`], optional
+        Axes, in output order.
+
+    Returns
+    -------
+    lut : `numpy.ndarray`
+        LUT offset in the demand, shape (n_visits, len(fields)) [µm, deg]; NaN where
+        nothing is known.
+    source : `numpy.ndarray` [`str`]
+        Per visit: ``'demand'`` (from the position events), ``'off'`` (compensation off,
+        0), ``'event'`` (the last ``compensationOffset``) or ``'none'``.
+    event_row : `numpy.ndarray` [`int`]
+        Row of `offset` at or before each visit, -1 if none.
+    from_event : `numpy.ndarray` [`bool`]
+        Whether `lut` is the value of that ``compensationOffset`` event, so the event's
+        compensation inputs are the ones the applied LUT was computed at.
+    """
+    import pandas as pd
+    tv = pd.DatetimeIndex(t_vis).tz_convert('UTC').as_unit('ns').asi8
+
+    def asof(index):
+        if index is None or not len(index):
+            return np.full(len(tv), -1)
+        return np.searchsorted(pd.DatetimeIndex(index).as_unit('ns').asi8, tv,
+                               side='right') - 1
+
+    def values(df, rows):
+        out = np.full((len(tv), len(fields)), np.nan)
+        ok = rows >= 0
+        if ok.any():
+            out[ok] = df[list(fields)].to_numpy(float)[rows[ok]]
+        return out
+
+    ic, iu, io = asof(comp.index), asof(uncomp.index), asof(offset.index)
+    ev = values(offset, io)
+    demand = values(comp, ic) - values(uncomp, iu)
+
+    # Compensation on (1), off (0) or unknown (-1) at each visit.
+    flips = pd.concat([mode.astype(bool).astype(int),
+                       (state[state != HEX_STATE_ENABLED] * 0).astype(int)]).sort_index()
+    def at(arr, rows, missing):
+        out = np.full(len(tv), missing, dtype=np.int64)
+        ok = rows >= 0
+        out[ok] = np.asarray(arr)[rows[ok]]
+        return out
+
+    on = at(flips.to_numpy(), asof(flips.index), -1)
+    t_comp = at(pd.DatetimeIndex(comp.index).as_unit('ns').asi8, ic, 0)
+    t_off = at(pd.DatetimeIndex(offset.index).as_unit('ns').asi8, io, 0)
+    pos_ok = ((ic >= 0) & (iu >= 0)
+              & ((io < 0) | (t_comp >= t_off - int(HEX_POS_STALE_S * 1e9))))
+
+    lut = np.full_like(ev, np.nan)
+    source = np.full(len(tv), 'none', dtype=object)
+    lut[pos_ok] = demand[pos_ok]
+    source[pos_ok] = 'demand'
+    off = ~pos_ok & (on == 0)
+    lut[off] = 0.0
+    source[off] = 'off'
+    use_ev = ~pos_ok & (on != 0) & (io >= 0)
+    lut[use_ev] = ev[use_ev]
+    source[use_ev] = 'event'
+    # Equal to within float rounding: 1e-3 µm on z/x/y, 1e-6 deg on u/v.
+    atol = np.array([1e-6 if f in ('u', 'v') else 1e-3 for f in fields])
+    from_event = use_ev | (pos_ok & (io >= 0)
+                           & (np.abs(lut - ev) <= atol).all(axis=1))
+    return lut, source, io, from_event
+
+
 def fetch_hexapod_lut_for_visits(fit_table, efd_client=None, consdb_client=None,
                                  consdb_url=DEFAULT_CONSDB_URL,
                                  exposure_table=DEFAULT_EXPOSURE_TABLE,
                                  mjd_fallback_col='mjd', mjd_scale='tai',
                                  with_inputs=False):
-    """Per-visit hexapod LUT (``MTHexapod.logevent_compensationOffset``).
+    """Per-visit hexapod LUT: the compensation offset in each hexapod's demand.
 
-    The compensation the hexapod applied from its LUT model (elevation / rotator
-    / filter lookup) -- the 'total LUT' the ``aggregatedDoF`` Trim is measured
-    *against*.  Queried once per night (bulk + as-of), anchored on obs_start.
+    The 'total LUT' the ``aggregatedDoF`` Trim is measured *against*, from the events of
+    ``MTHexapod``; see `_lut_from_events` for how compensation that has stopped is
+    handled. Queried once per night per topic, seeded with the last event before the
+    night, and matched as of obs_start.
 
     Returns ``(lut, info)`` with ``lut`` (n_visits, 10):
         dof0-4 = M2 hexapod (z, x, y, u, v)   [salIndex 2]
@@ -381,35 +523,67 @@ def fetch_hexapod_lut_for_visits(fit_table, efd_client=None, consdb_client=None,
     z/x/y in micron; u/v in deg, the same units as the Trim, so every axis
     compares directly with the Trim.
 
+    ``info`` holds ``n_lut`` (visits with all 10 axes finite); ``source``, per hexapod
+    (``'m2'``, ``'camera'``) the `_lut_from_events` source of each visit; ``event_lut``,
+    shape (n_visits, 10), the last ``compensationOffset`` event at each visit; and
+    ``from_event``, per hexapod, whether the LUT is that event's value.
+
     With ``with_inputs=True``, ``info['inputs']`` holds the compensation inputs of the
     same event rows, keys ``{m2,camera}_{elevation,azimuth,rotation,temperature}``
     (deg, deg C), each shape (n_visits,), NaN where no event was found.
     """
+    import pandas as pd
     if efd_client is None:
         efd_client = make_efd_client()
     day_obs, times = _resolve_obs_times(fit_table, consdb_client, consdb_url,
                                         exposure_table, mjd_fallback_col, mjd_scale)
-    fields = ['z', 'x', 'y', 'u', 'v']
+    fields = list(HEX_LUT_FIELDS)
     in_fields = ['elevation', 'azimuth', 'rotation', 'temperature']
     query = fields + in_fields if with_inputs else fields
-    # One bulk select_time_series per night per hexapod (salIndex) + as-of match,
-    # i.e. ~2 EFD queries per night instead of 2 per visit.  compensationOffset
-    # is a sparse logevent, so keep a generous lookback buffer.
-    m2_rows = _asof_rows_by_night(efd_client, HEX_LUT_TOPIC, query, times,
-                                  day_obs, index=2, buffer_hours=6.0)
-    cam_rows = _asof_rows_by_night(efd_client, HEX_LUT_TOPIC, query, times,
-                                   day_obs, index=1, buffer_hours=6.0)
-    lut = np.full((len(times), 10), np.nan)
-    for i in range(len(times)):
-        if m2_rows[i] is not None:
-            lut[i, 0:5] = [m2_rows[i][k] for k in fields]
-        if cam_rows[i] is not None:
-            lut[i, 5:10] = [cam_rows[i][k] for k in fields]
-    info = {'n_lut': int(np.isfinite(lut).all(axis=1).sum())}
+    n = len(times)
+    by_night = {}
+    for i in range(n):
+        if times[i] is not None:
+            by_night.setdefault(int(day_obs[i]), []).append(i)
+    lut = np.full((n, 10), np.nan)
+    event_lut = np.full((n, 10), np.nan)
+    info = {'source': {}, 'from_event': {}}
+    inputs = {}
+    for name, index, cols in (('m2', 2, slice(0, 5)), ('camera', 1, slice(5, 10))):
+        ev = {k: _events_by_night(efd_client, topic, c, times, day_obs, index)
+              for k, topic, c in (('comp', HEX_COMP_POS_TOPIC, fields),
+                                  ('uncomp', HEX_UNCOMP_POS_TOPIC, fields),
+                                  ('offset', HEX_LUT_TOPIC, query),
+                                  ('mode', HEX_COMP_MODE_TOPIC, ['enabled']),
+                                  ('state', HEX_STATE_TOPIC, ['summaryState']))}
+        source = np.full(n, 'none', dtype=object)
+        from_event = np.zeros(n, bool)
+        inp = {k: np.full(n, np.nan) for k in in_fields}
+        for d, idx in by_night.items():
+            t_vis = pd.DatetimeIndex([pd.Timestamp(times[i].utc.datetime, tz='UTC')
+                                      for i in idx])
+            off_df = ev['offset'][d]
+            vals, src, rows, fe = _lut_from_events(
+                t_vis, ev['comp'][d], ev['uncomp'][d], off_df,
+                ev['mode'][d]['enabled'], ev['state'][d]['summaryState'])
+            lut[idx, cols] = vals
+            source[idx] = src
+            from_event[idx] = fe
+            ok = rows >= 0
+            if ok.any():
+                sel = np.asarray(idx)[ok]
+                event_lut[sel, cols] = off_df[fields].to_numpy(float)[rows[ok]]
+                if with_inputs:
+                    for k in in_fields:
+                        inp[k][sel] = off_df[k].to_numpy(float)[rows[ok]]
+        info['source'][name] = source
+        info['from_event'][name] = from_event
+        for k in in_fields:
+            inputs[f'{name}_{k}'] = inp[k]
+    info['event_lut'] = event_lut
+    info['n_lut'] = int(np.isfinite(lut).all(axis=1).sum())
     if with_inputs:
-        info['inputs'] = {
-            f'{name}_{k}': np.array([np.nan if r is None else float(r[k]) for r in rows])
-            for name, rows in (('m2', m2_rows), ('camera', cam_rows)) for k in in_fields}
+        info['inputs'] = inputs
     return lut, info
 
 

@@ -321,11 +321,11 @@ GROUPS = {
         [(f'dof{i}', 'DOUBLE',
           'um (z/x/y, bending) or deg (u/v)', 'efd_MTAOS_degreeOfFreedom')
          for i in range(N_DOF)]),
-    # No event-id column: dof_telemetry.fetch_hexapod_lut_for_visits returns only a count, so
-    # unlike Trim there is no per-visit source event to record.
+    # No event-id column: unlike the Trim, the LUT is a difference of two position events,
+    # or 0, rather than one source event.
     'lut': (
         [(f'lut_dof{i}', 'DOUBLE',
-          'um (z/x/y) or deg (u/v)', 'efd_MTHexapod_compensationOffset')
+          'um (z/x/y) or deg (u/v)', 'efd_MTHexapod_compensation_demand')
          for i in range(N_HEX_LUT)]),
     'camera': (
         [(f'cam_{f}', 'DOUBLE', 'deg C', 'efd_MTCamera_utiltrunk_body')
