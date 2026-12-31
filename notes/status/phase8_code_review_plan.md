@@ -133,6 +133,22 @@ are the safest to refactor.
    `None` only for a missing build. A scratch build of 20251116 and 20251117, before against
    after, is identical apart from `into_wind_deg` (at most 2.8e-14 deg) and `git_commit`.
    Open: backlog V1 (the hexapod LUT fill) and V2 to V4.
+   **V1 rebuild, 2026-12-31.** Fix `9939fa15`, merge option `f99975da`, `--inputs-db`
+   `eca1ff00`. Slurm jobs 51783647 to 51783670 refetched `trim,lut,dlut,hexhist` into
+   `v1/_work/shards/telemetry_20261231_094825_*.duckdb`; 15 of 18 hit the 1 h limit, all
+   on the Trim refetch (median 88 s per night, up to 1,914 s), with 211 of 416 nights done.
+   The other 205 nights ran locally without the Trim (`--groups lut,dlut,hexhist
+   --inputs-db` snapshot `20261226b`) into `telemetry_20261231_rest.duckdb`. Next: compare
+   the shards with `v1/live` on science, acq and cwfs visits only (Aaron), show Aaron, then
+   merge all 19 shards with `--replace-groups lut,dlut,hexhist` (the rest shard sorts last
+   and wins), run `backfill_commanded_vmodes --force`, and let the nightly run snapshot.
+   All 416 nights done (one transient `dlut` mismatch on 20250903, redone). Against
+   snapshot `20261226b`, science/acq/cwfs only: camera z LUT changes on 1,411 visits (98
+   nights), M2 z on 4,973 (104 nights, 3,354 of them NaN to 0 µm in 2025-04/05); Trim
+   unchanged (45 visits gain a value); `cum_hex_dz_um` changes on 111,790 visits, median
+   +1,177 µm, because the compensation-on move after a night's calibrations is now counted.
+   Waiting on Aaron: the hexhist definition, then the merge. Unexplained: ΔLUT of 62 M2
+   visits on 20250903 moves by up to 345 µm with the LUT unchanged.
 7. `products/fam_tables` (`blitz_reader.py`, `run_blitz_mktable.py`, Snakemake builders)
    and `products/cwfs_tables`. Check: both `fam_tables` references and `cwfs_tables`.
    **Done 2026-12-19.** `run_wfs_mktable` raises when a visit's Noll list differs from
