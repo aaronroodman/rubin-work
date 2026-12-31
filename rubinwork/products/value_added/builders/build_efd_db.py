@@ -179,8 +179,9 @@ def visit_spine(cdb, day_obs):
         One row per exposure: ``visit_id``, ``day_obs``, ``seq_num``, ``obs_start`` (TAI
         ISO-8601), ``mjd`` and ``mjd_end`` [days, TAI, exposure start and end],
         ``azimuth_deg`` and ``wind_dir_deg`` /
-        ``wind_speed_ms`` [deg, m/s] from the ConsDB weather station. Ordered by
-        ``seq_num``, which the Tweak and hexapod-history derivations rely on.
+        ``wind_speed_ms`` [deg, m/s] from the ConsDB weather station, ``physical_filter``
+        and ``img_type``. Ordered by ``seq_num``, which the Tweak and hexapod-history
+        derivations rely on.
 
     Notes
     -----
@@ -188,7 +189,7 @@ def visit_spine(cdb, day_obs):
     lookups regardless, so the spine is re-read per night rather than stored.
     """
     q = (f'SELECT exposure_id AS visit_id, day_obs, seq_num, obs_start, obs_start_mjd, '
-         f'obs_end_mjd, azimuth, wind_dir, wind_speed, physical_filter '
+         f'obs_end_mjd, azimuth, wind_dir, wind_speed, physical_filter, img_type '
          f'FROM cdb_{INSTRUMENT}.exposure WHERE day_obs = {int(day_obs)} '
          f'ORDER BY seq_num')
     df = cdb.query(q).to_pandas()
@@ -964,35 +965,46 @@ def derive_wind(spine, ctx):
     return out
 
 
+ON_SKY_IMG_TYPES = ('science', 'acq', 'cwfs')
+"""ConsDB ``img_type`` values `derive_hexhist` counts motion over."""
+
+
 def derive_hexhist(spine, ctx):
     """Hexapod motion history within the night — a heating/hysteresis proxy.
 
     Returns
     -------
     df : `pandas.DataFrame`
-        ``cum_hex_dz_um`` — cumulative ``|delta dz|`` [µm] since the start of the night;
-        ``recent_hex_dz_um`` — the same over a trailing 30 minute window [µm];
-        ``n_moves_night`` — count of commanded moves so far in the night.
+        ``cum_hex_dz_um`` — cumulative ``|delta dz|`` [µm] since the night's first on-sky
+        exposure; ``recent_hex_dz_um`` — the same over a trailing 30 minute window [µm];
+        ``n_moves_night`` — count of moves so far in the night. NULL on calibration frames.
 
     Notes
     -----
     The physical camera-hexapod dz is LUT + Trim, neither alone, so this uses
-    ``lut_dof5 + dof5`` [µm] and requires both groups in the same pass. A move is counted
-    where that sum changes by more than ``1e-6`` µm between consecutive exposures.
+    ``lut_dof5 + dof5`` [µm] and requires both groups in the same pass, or from
+    ``--inputs-db``. Only on-sky exposures (`ON_SKY_IMG_TYPES`) are counted, and a step is
+    the change between consecutive ones: a night's calibration frames, often taken with
+    compensation off, would otherwise add the move to the compensated position (about
+    1.9 mm) on some nights and not on others. A move is counted where that sum changes by
+    more than ``1e-6`` µm.
     """
     if 'lut' not in ctx or 'trim' not in ctx:
         raise RuntimeError("group 'hexhist' requires 'lut' and 'trim' in the same pass; "
                            "use --groups trim,lut,hexhist")
-    dz = ctx['lut'][:, 5] + ctx['trim'][:, 5]           # camera hexapod dz, µm
-    mjd = spine['mjd'].to_numpy(float)
-    if not len(dz):
-        return spine[['visit_id', 'day_obs', 'seq_num', 'obs_start']].copy()
-    d = np.abs(np.diff(dz, prepend=dz[0]))      # first exposure of the night: 0.0 by
-    d = np.where(np.isfinite(d), d, 0.0)        # construction, not unknown
-    moved = d > 1e-6
     out = spine[['visit_id', 'day_obs', 'seq_num', 'obs_start']].copy()
-    out['cum_hex_dz_um'] = np.cumsum(d)
-    out['n_moves_night'] = np.cumsum(moved).astype('int64')
+    out['cum_hex_dz_um'] = np.nan
+    out['recent_hex_dz_um'] = np.nan
+    out['n_moves_night'] = pd.array([pd.NA] * len(spine), dtype='Int64')
+    sky = spine['img_type'].isin(ON_SKY_IMG_TYPES).to_numpy()
+    if not sky.any():
+        return out
+    dz = (ctx['lut'][:, 5] + ctx['trim'][:, 5])[sky]     # camera hexapod dz, µm
+    mjd = spine['mjd'].to_numpy(float)[sky]
+    d = np.abs(np.diff(dz, prepend=dz[0]))      # first on-sky exposure: 0.0 by
+    d = np.where(np.isfinite(d), d, 0.0)        # construction, not unknown
+    out.loc[sky, 'cum_hex_dz_um'] = np.cumsum(d)
+    out.loc[sky, 'n_moves_night'] = np.cumsum(d > 1e-6).astype('int64')
     win = 30.0 / (24.0 * 60.0)                          # 30 minutes, in days
     recent = np.full(len(dz), np.nan)
     for i, m in enumerate(mjd):
@@ -1000,7 +1012,7 @@ def derive_hexhist(spine, ctx):
             continue
         sel = np.isfinite(mjd) & (mjd <= m) & (mjd >= m - win)
         recent[i] = float(np.sum(d[sel]))
-    out['recent_hex_dz_um'] = recent
+    out.loc[sky, 'recent_hex_dz_um'] = recent
     return out
 
 

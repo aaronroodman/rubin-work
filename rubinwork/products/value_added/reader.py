@@ -352,7 +352,7 @@ GROUPS = {
           'um (z/x/y, bending) or deg (u/v)', 'derived_from_trim')
          for i in range(N_DOF)]),
     'hexhist': [
-        ('cum_hex_dz_um', 'DOUBLE', 'um (cumulative |delta dz| since night start)',
+        ('cum_hex_dz_um', 'DOUBLE', 'um (cumulative |delta dz| since the first on-sky exposure)',
          'derived_from_lut_trim'),
         ('recent_hex_dz_um', 'DOUBLE', 'um (|delta dz| over trailing 30 min)',
          'derived_from_lut_trim'),

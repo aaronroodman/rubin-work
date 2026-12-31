@@ -76,7 +76,7 @@ from the same per-night fetch, and none has variants.
 | `gradients` | 4 | value-added | M1M3 spatial thermal gradients [°C/m] |
 | `tweak` | 50 | value-added | per-iteration DOF correction, differenced from `trim` |
 | `wind_derived` | 4 | value-added | `into_wind_deg` [deg] and its inputs, kept for provenance |
-| `hexhist` | 3 | value-added | hexapod motion history [µm, count] |
+| `hexhist` | 3 | value-added | camera-hexapod motion history over on-sky (science, acq, cwfs) exposures, NULL on calibrations [µm, count] |
 | `twilight` | 3 | value-added | time after evening twilight [min] and solar altitude [deg] |
 | `psf_shape` | 28 | value-added | PSF ellipticity over CCDs from ConsDB, Az/El frame: \|e\|, e1, e2 mean and percentiles, raw two-point functions [dimensionless] |
 | `psf_field` | 119 | value-added | low-order field fits in Az/El over 181 CCDs of PSF ellipticity, anisotropy, size, coma, trefoil, e4 and kurtosis; FWHM percentiles; the Times Square nightly report's Z1–Z6 fits of \|e\| and FWHM [dimensionless, arcsec²] |
