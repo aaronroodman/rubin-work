@@ -1,6 +1,6 @@
 # Handoff: joint optical-state and pointing fit (astro_state step 3c)
 
-> **Status:** current · **Last updated:** 2026-12-28 · **Kind:** working state (handoff)
+> **Status:** current · **Last updated:** 2026-12-31 · **Kind:** working state (handoff)
 
 Paused 2026-12-25 by Aaron to review the sag-check and rotator-term outputs before deciding
 how to proceed. The study is `aos/astro_state` (`study.md` Log has the numbers). The model
@@ -161,7 +161,35 @@ database.
   arcsec/deg with rotator band); (b) 22/12 and 22/14 with `corner_ccs: median`, to see
   whether the bending modes are what keep v24's split small.
 
-## Next concrete action (pending Aaron's review of lut_22_14.pdf)
+## Corner offset c: what it is (2026-12-31)
+
+Study Log entries of 2026-12-31 have the numbers. Commits `f16e8780`, `95919eff`,
+`20d7cb02`, `0c6a1f8b` (plan 3f), `2fc97d2c`; runs `20261231_chip_donuts`, `_chip_maps`,
+`_fam_frame`, `_fam_pointing`.
+
+- **Inside the wavefront chips** (per-donut, 439,651 donuts): each half-chip carries a
+  constant offset (change across the chip 0.005–0.15 µm); astigmatism equal in SW0 (extra)
+  and SW1 (intra). Butler `donutBlitzCornerResults` positions are radians.
+- **Full field, 25 FAM rotator blocks, no state fitted** (`fam_frame.py`): field-constant
+  astigmatism is telescope-fixed (camera-fixed part (−0.011, −0.034) ± 0.034 µm against the
+  corners' 0.236 µm), so the astigmatism part of c is local to the corners. Field-constant
+  coma is camera-fixed, C = (0.24, 0.04) ± 0.03 µm, matching the corners' (0.156, −0.025)
+  µm; plus a small camera-fixed linear astigmatism (0.04–0.07 µm per component).
+- **Plan 3f Stage A failed**: a free per-visit state absorbs the camera-fixed coma with or
+  without pointing (errors 0.5–0.7 µm). Stage B (pointing in `ts_intrinsic_wavefront`) not
+  started.
+
+## Next concrete action (Aaron to choose, 2026-12-31)
+
+1. How to carry the camera-fixed coma: (a) the no-state block estimate of C as a fixed CCS
+   term subtracted in the MIW before the per-visit state fit; (b) a state that drifts
+   smoothly in time within a night instead of a free state per visit; (c) in the LUT, as a
+   rotator-dependent decenter, with the astigmatism part of c kept as a per-corner offset.
+2. 22/12 sparse MIW (batch; needs the ask) — note Stage A found 22/12 does not fit the FAM
+   DZ (chi2/dof 2.51 against 1.16 for 50/34).
+3. Then the earlier queue: M2 split, variant B, revised pointing model.
+
+## Next concrete action, earlier (pending Aaron's review of lut_22_14.pdf)
 
 1. Variant B: M2 with rotator terms (Aaron agreed to try it second).
 2. Decide whether the wavefront or the pointing reading of the camera rotator term is right
@@ -192,6 +220,14 @@ database.
 - **A wrong collOffset sign in the datum:** ruled out. (CA, −CE) equals Q·Trim, with slope
   1.002 and Pearson r = 1.000. The S-matrix test blocks predate the collOffset, so they did
   not test this.
+- **Pointing in the per-visit MIW state fit (plan 3f, 2026-12-31):** does not pin the
+  camera-fixed coma. The hexapods make field-constant coma with no image shift (decenter
+  plus tilt), and a camera-fixed coma plus image shift is a rotating decenter. This
+  confirms the 22/14 + pointing item above with numbers (`fam_pointing.py`).
+- **One state shared across rotator angles in the MIW:** not available; each angle is a
+  separate block at a separate time and the state drifts (Aaron, 2026-12-31).
+- **Tying the MIW bending modes to the Trim:** not needed; no full-field camera-fixed
+  astigmatism.
 - **Not a TPOINT refit before the state fit** (Aaron): the LUT and the pointing model are
   adjusted together at the end.
 
