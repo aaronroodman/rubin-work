@@ -181,10 +181,13 @@ Study Log entries of 2026-12-31 have the numbers. Commits `f16e8780`, `95919eff`
 
 ## Next concrete action (Aaron to choose, 2026-12-31)
 
-1. How to carry the camera-fixed coma: (a) the no-state block estimate of C as a fixed CCS
-   term subtracted in the MIW before the per-visit state fit; (b) a state that drifts
-   smoothly in time within a night instead of a free state per visit; (c) in the LUT, as a
-   rotator-dependent decenter, with the astigmatism part of c kept as a per-corner offset.
+1. **Corrected 2026-12-31 (Aaron):** there is no missing camera-fixed intrinsic term. The
+   FAM 50/34 states carry the rotating coma as decenters that turn with the rotator (sin
+   terms Cam dx +693 ± 270, Cam dy −691 ± 311, M2 dy +823 ± 266 µm over 24 blocks), and the
+   MIW is right without it. Option (a) (a CCS coma term in the MIW) is withdrawn. Next: test
+   whether the corner astigmatism offset is the bending state that the 10/10 recovery cannot
+   represent (FAM 50/34 state's astigmatism at the corners against the corner offset, same
+   triplets); then rotator terms for the decenters in the LUT.
 2. 22/12 sparse MIW (batch; needs the ask) — note Stage A found 22/12 does not fit the FAM
    DZ (chi2/dof 2.51 against 1.16 for 50/34).
 3. Then the earlier queue: M2 split, variant B, revised pointing model.
