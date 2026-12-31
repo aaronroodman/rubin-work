@@ -29,6 +29,19 @@ None yet.
 
 ## Log
 
+### 2026-12-31 — corner offset inside the wavefront CCDs
+
+Is the corner offset c a per-corner offset that varies inside the wavefront CCDs? `chip_donuts.py` and `chip_maps.py`, commit `f16e8780`, runs `20261231_chip_donuts` (439,651 donuts from 8,149 visits, one in six of 20260420-20261219, cwfs_science `d14-sparse_ext20261219` collections and quality mask) and `20261231_chip_maps`. Deviations are measured minus the Batoid design intrinsic, in CCS.
+
+- **Offset per half-chip** (median, µm of wavefront) matches c: R00 Z5 −0.38 (SW0) / −0.37 (SW1), R04 Z7 +0.26 / +0.42, R40 Z5 +0.26 / +0.24, R44 Z6 −0.31 / −0.33. Astigmatism agrees between extra-focal SW0 and intra-focal SW1 to ≤ 0.16 µm (mostly ≤ 0.06 µm); Z7 is 0.11–0.17 µm larger on SW1 at R04 and R44.
+- **Within-chip structure is small.** The donut minus its visit's half-chip median (state and offset cancel) has a Huber plane change across the half-chip of 0.005–0.15 µm (mostly 0.03–0.08 µm), gradient ≤ 0.005 µm/mm; per-donut scatter (nMAD) 0.02–0.06 µm. So the offset is a constant over each half-chip to ≤ 0.15 µm.
+- **Coma varies faster than the design.** The Huber slope of the coma residual on the design intrinsic's own within-visit change is +1.4 to +2.5 (dimensionless) for Z7/Z8 on 7 of 8 half-chips (R44 SW1: +0.9, +0.3); the design coma change across a chip is only about 0.04 µm, so this is a ≤ 0.1 µm effect.
+- **Z11:** SW1 − SW0 ≈ +0.15 µm at every corner, the known unexplained intra/extra split; it does not rotate and is not part of c.
+
+Reading: no chip-scale artifact (tilt or height structure inside a chip) explains c. The astigmatism offset is common to the intra and extra halves, as a real wavefront would be. A smooth camera-fixed field pattern would change only about 0.03 µm across a 0.2 deg chip too, so these maps cannot separate a per-corner offset from a camera-fixed field term; the full-field FAM DZ test across the 9 rotator blocks is next for that.
+
+The Butler `donutBlitzCornerResults` positions `thx_ccs`, `thy_ccs` are radians; the scripts convert to degrees.
+
 ### 2026-12-28 — plan 3e: explainer of the median CCS corner term
 
 Explainer of the `-ccs-med` correction, written for Aaron: `aos/astro_state/code/ccs_explainer.py`, run `20261228_ccs_explainer/ccs_explainer.pdf`, 15 pages, a text page before each plot. On the 35,865 sample visits it:
