@@ -29,6 +29,14 @@ None yet.
 
 ## Log
 
+### 2026-12-31 — correction: the rotating coma is in the FAM state, not missing from the MIW
+
+Correction to the two entries below (raised by Aaron). The in-focus corners agree with the FAM prediction (CWFS − FAM corner means within ±0.037 µm in Z5–Z10, `aos/cwfs` 2026-12-06) and the 50/34 MIW is close to the Batoid design (m = MIW − Batoid ≤ 0.14 µm at the corners). So there is **no missing camera-fixed intrinsic term**; "a camera-fixed coma the MIW cannot keep" was the wrong reading.
+
+What the FAM 50/34 per-visit states do carry: decenters that turn with the rotator. A fit of the block-median state (24 blocks) as a + b cos θ + c sin θ gives sin terms Cam dx +693 ± 270 µm, Cam dy −691 ± 311 µm, M2 dy +823 ± 266 µm, Cam rx −0.0023 ± 0.0008 deg (block scatter about the fit 400–820 µm in the decenters). The field-constant coma of that rotating state is DZ(k1, Z8) ≈ 0.17 µm per unit sin θ, the size of the C = (0.24, 0.04) µm found with no state fitted. A camera-fixed coma and a decenter that turns with the rotator are the same wavefront; the state carries it as a decenter, the MIW is right without it, and FAM and corners agree because both see the same total wavefront. Physically it is a rotator-dependent rigid-body state (for example the camera's optical axis off the rotator axis). The corner pattern's elevation independence (plan 2a) favors a fixed geometric offset over gravity flexure.
+
+Withdrawn: option (a), a fixed CCS coma term in the MIW. The rotating decenter belongs in the LUT as rotator terms. Open: whether the corner astigmatism offset (0.24 µm field-constant part, vs Batoid) is the bending state the 50/34 FAM state carries and the 10/10 hexapod-only recovery cannot represent; if so, the 10/10 median-c correction stands in for bending, not for a camera term.
+
 ### 2026-12-31 — plan 3f stage A: pointing does not pin the coma
 
 Plan 3f Stage A: pointing in the per-visit state fit of the FAM visits. `fam_pointing.py`, commits `20d7cb02` (the FAM Trim now comes from the in-focus triplet member; the extra-focal one carries the +1500 µm Cam dz defocus offset; `fam_frame` results unchanged) and `2fc97d2c`, run `20261231_fam_pointing`. 298 FAM visits with a RubinTV pointing offset on the in-focus member (seq_num + 1; block 17 has none), 24 blocks, 5 nights. Model: D + S Trim = O + R(θ)C − S B a_v and p − Q Trim = d_night [+ P(θ)] + Q B a_v, with a_v eliminated per visit, Q from `fitted_smatrix sparse_with22_astro`. Pointing noise 0.16, 0.25 arcsec (cross-el, el; within-block nMAD). Q sign check: block pointing against Q·Trim gives slopes +1.18 (cross-el), +0.57 (el) (dimensionless; +1 expected).
