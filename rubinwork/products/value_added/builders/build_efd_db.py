@@ -1196,6 +1196,43 @@ def fetch_colloffset(spine, ctx):
 DERIVED_INPUTS = {'tweak': ('trim',), 'hexhist': ('trim', 'lut')}
 """Base groups each derived group reads from the per-night context, by group name."""
 
+INPUT_COLUMNS = {'trim': [f'dof{i}' for i in range(efd_db.N_DOF)],
+                 'lut': [f'lut_dof{i}' for i in range(efd_db.N_HEX_LUT)]}
+"""Stored columns of the base groups that ``--inputs-db`` can supply, by context key."""
+
+INPUTS_FROM_DB = ('hexhist',)
+"""Derived groups that can take their base groups from ``--inputs-db``. Not ``tweak``: it
+also needs the Trim's event ids, which are not stored."""
+
+
+def load_inputs(inputs_con, spine, groups):
+    """Context entries for base groups a requested derived group needs but `groups` lacks.
+
+    Parameters
+    ----------
+    inputs_con : `duckdb.DuckDBPyConnection`
+        Database holding those base groups, e.g. the main database.
+    spine : `pandas.DataFrame`
+        The night's exposures, in the order the context arrays follow.
+    groups : `list` [`str`]
+        Groups requested for the night.
+
+    Returns
+    -------
+    ctx : `dict` [`str`, `numpy.ndarray`]
+        Per base group, shape (n_exposures, n_columns), NaN where the database has no row.
+    """
+    need = {b for g in groups if g in INPUTS_FROM_DB for b in DERIVED_INPUTS[g]
+            if b not in groups}
+    out = {}
+    for b in sorted(need):
+        cols = INPUT_COLUMNS[b]
+        df = inputs_con.execute(
+            f'SELECT visit_id, {", ".join(cols)} FROM visit_telemetry WHERE day_obs = ?',
+            [int(spine['day_obs'].iloc[0])]).df()
+        out[b] = df.set_index('visit_id').reindex(spine['visit_id'])[cols].to_numpy(float)
+    return out
+
 FETCHERS = {
     'trim': (fetch_trim, True),
     'lut': (fetch_lut, True),
@@ -1238,7 +1275,8 @@ def _retry_5xx(fn, *args, tries=3, wait_s=30.0):
             time.sleep(wait_s)
 
 
-def build_night(con, cdb, efd, day_obs, groups, refetch=False, done=(), verbose=True):
+def build_night(con, cdb, efd, day_obs, groups, refetch=False, done=(), verbose=True,
+                inputs_con=None):
     """Fetch and store the requested groups for one night.
 
     Parameters
@@ -1255,6 +1293,9 @@ def build_night(con, cdb, efd, day_obs, groups, refetch=False, done=(), verbose=
     done : `set` [`tuple`], optional
         ``(day_obs, group)`` pairs to skip, from `efd_db.done_pairs`.
     verbose : `bool`, optional
+    inputs_con : `duckdb.DuckDBPyConnection`, optional
+        Database to read the base groups of `INPUTS_FROM_DB` groups from when they are not
+        requested, so a derived group can be redone without refetching them.
 
     Returns
     -------
@@ -1283,6 +1324,8 @@ def build_night(con, cdb, efd, day_obs, groups, refetch=False, done=(), verbose=
     efd_db.upsert_visits(con, spine)
     ctx = {'cdb': cdb, 'efd': efd}
     groups = list(groups)
+    if inputs_con is not None:
+        ctx.update(load_inputs(inputs_con, spine, groups))
     skip = set() if refetch else {g for g in groups if (int(day_obs), g) in done}
     # A derived group reads its inputs from ctx, not the database, so a base group a
     # running derived group needs is fetched again even if it is already done.
@@ -1327,6 +1370,10 @@ def main(argv=None):
     p.add_argument('--db', default=None,
                    help='database file; default AOS_EFD_DB, else the current catalog '
                         'build, which is read-only, so a build passes v1/live')
+    p.add_argument('--inputs-db', default=None,
+                   help='database to read hexhist\'s Trim and LUT from when those groups '
+                        'are not requested, e.g. the main database for a shard that '
+                        'refetches lut and redoes hexhist without refetching the Trim')
     p.add_argument('--consdb-url', default='auto')
     p.add_argument('--quiet', action='store_true')
     a = p.parse_args(argv)
@@ -1350,13 +1397,16 @@ def main(argv=None):
     efd = make_efd_client() if any(FETCHERS[g][1] for g in groups) else None
 
     con = efd_db.open_db(a.db, create=True)
+    inputs_con = efd_db.open_db(a.inputs_db, readonly=True) if a.inputs_db else None
     done = efd_db.done_pairs(con) if a.resume else set()
     print(f'building {len(days)} night(s) {days[0]}..{days[-1]}, '
           f'groups {",".join(groups)}, db {a.db or efd_db.default_db_path()}')
     total = 0
     for day in days:
         total += build_night(con, cdb, efd, day, groups, refetch=a.refetch,
-                             done=done, verbose=not a.quiet)
+                             done=done, verbose=not a.quiet, inputs_con=inputs_con)
+    if inputs_con is not None:
+        inputs_con.close()
     n_cov = efd_db.refresh_coverage(con)
     n_rows = con.execute('SELECT COUNT(*) FROM visit_telemetry').fetchone()[0]
     con.close()
