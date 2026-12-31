@@ -40,3 +40,30 @@ def test_shard_only_column_is_reported(tmp_path, capsys):
     con.close()
     M.main(['--shards', str(shard), '--db', str(main)])
     assert 'WARNING visit_telemetry: shard has 1 column(s)' in capsys.readouterr().out
+
+
+def _lut_db(path, lut, dlut):
+    con = _db(path)
+    row = {k: v for k, v in ROW.items() if k != 'cum_hex_dz_um'}
+    efd_db.upsert_visits(con, pd.DataFrame({**row, 'lut_dof5': [lut]}), 'lut')
+    efd_db.upsert_visits(con, pd.DataFrame({**row, 'dlut_dof5': [dlut]}), 'dlut')
+    con.close()
+
+
+def _merged_dlut(tmp_path, extra):
+    main, shard = tmp_path / 'main.duckdb', tmp_path / 'shard.duckdb'
+    _lut_db(main, 5.0, 1.0)
+    _lut_db(shard, 0.0, None)
+    M.main(['--shards', str(shard), '--db', str(main)] + extra)
+    con = efd_db.open_db(str(main), readonly=True)
+    out = con.execute('SELECT lut_dof5, dlut_dof5 FROM visit_telemetry').fetchone()
+    con.close()
+    return out
+
+
+def test_replace_groups_lets_a_shard_clear_values(tmp_path):
+    assert _merged_dlut(tmp_path, ['--replace-groups', 'lut,dlut']) == (0.0, None)
+
+
+def test_default_merge_keeps_values_a_shard_leaves_null(tmp_path):
+    assert _merged_dlut(tmp_path, []) == (0.0, 1.0)

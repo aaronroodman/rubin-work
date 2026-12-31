@@ -72,7 +72,7 @@ def table_columns(con, table):
     return [r[0] for r in rows]
 
 
-def merge_table(con, table, keys, shard_alias, coalesce=False, dry_run=False):
+def merge_table(con, table, keys, shard_alias, coalesce=False, dry_run=False, replace=()):
     """Merge one table from an attached shard into the main database.
 
     Parameters
@@ -90,6 +90,9 @@ def merge_table(con, table, keys, shard_alias, coalesce=False, dry_run=False):
         for the wide `visit_telemetry`, where each group owns a disjoint column subset.
     dry_run : `bool`, optional
         Count the shard's rows and return without writing.
+    replace : `iterable` [`str`], optional
+        Columns the shard overwrites even with NULL, for a group refetched to clear values
+        it no longer produces; the rest follow `coalesce`.
 
     Returns
     -------
@@ -126,7 +129,9 @@ def merge_table(con, table, keys, shard_alias, coalesce=False, dry_run=False):
     upd = [c for c in cols if c not in keys]
     if upd:
         if coalesce:
-            sets = ', '.join(f'{c} = COALESCE(excluded.{c}, {table}.{c})' for c in upd)
+            replace = set(replace)
+            sets = ', '.join(f'{c} = excluded.{c}' if c in replace
+                             else f'{c} = COALESCE(excluded.{c}, {table}.{c})' for c in upd)
         else:
             sets = ', '.join(f'{c} = excluded.{c}' for c in upd)
         action = f'DO UPDATE SET {sets}'
@@ -137,7 +142,7 @@ def merge_table(con, table, keys, shard_alias, coalesce=False, dry_run=False):
     return int(n)
 
 
-def merge_shard(con, path, dry_run=False):
+def merge_shard(con, path, dry_run=False, replace=()):
     """Merge every mergeable table of one shard file.
 
     Parameters
@@ -146,6 +151,8 @@ def merge_shard(con, path, dry_run=False):
         Writable main-database connection.
     path : `pathlib.Path`
     dry_run : `bool`, optional
+    replace : `iterable` [`str`], optional
+        `visit_telemetry` columns the shard overwrites even with NULL.
 
     Returns
     -------
@@ -159,7 +166,8 @@ def merge_shard(con, path, dry_run=False):
         for table, keys in MERGE_ORDER:
             counts[table] = merge_table(con, table, keys, alias,
                                         coalesce=(table == 'visit_telemetry'),
-                                        dry_run=dry_run)
+                                        dry_run=dry_run,
+                                        replace=replace if table == 'visit_telemetry' else ())
         return counts
     finally:
         con.execute(f'DETACH {alias}')
@@ -175,7 +183,13 @@ def main(argv=None):
     p.add_argument('--db', default=None, help='main database; default from efd_db')
     p.add_argument('--dry-run', action='store_true',
                    help='report the rows each shard offers without writing')
+    p.add_argument('--replace-groups', default='',
+                   help='comma list of visit_telemetry groups whose columns the shards '
+                        'overwrite even with NULL, e.g. after refetching them with a fix '
+                        'that leaves some values NULL')
     a = p.parse_args(argv)
+    replace = [c for g in a.replace_groups.split(',') if g
+               for c, *_ in efd_db.group_columns(g)]
 
     paths = []
     for spec in a.shards:
@@ -204,7 +218,7 @@ def main(argv=None):
             efd_db.create_schema(con)
         for path in paths:
             print(f'  {path.name}')
-            counts = merge_shard(con, path, dry_run=a.dry_run)
+            counts = merge_shard(con, path, dry_run=a.dry_run, replace=replace)
             for table, n in counts.items():
                 if n:
                     print(f'    {table}: {n} rows offered')
