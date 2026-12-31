@@ -49,8 +49,12 @@ def load():
     v = value_added.visits(day_obs_range=(int(d.day_obs.min()), int(d.day_obs.max())),
                            columns=["visit_id", "day_obs", "seq_num"] + [f"dof{k}" for k in range(50)])
     v = value_added.join_consdb(v, groups=("meta",))
-    d = d.merge(v[["day_obs", "seq_num", "rotator_angle_deg", "altitude_deg"]
-                  + [f"dof{k}" for k in range(50)]], on=["day_obs", "seq_num"])
+    d = d.merge(v[["day_obs", "seq_num", "rotator_angle_deg", "altitude_deg"]],
+                on=["day_obs", "seq_num"])
+    # Trim from the in-focus member (FAM seq + 1): the extra-focal exposure's Trim carries the
+    # +1500 µm Cam dz defocus offset.
+    trim = v[["day_obs", "seq_num"] + [f"dof{k}" for k in range(50)]].assign(seq_num=v.seq_num - 1)
+    d = d.merge(trim, on=["day_obs", "seq_num"])
     d["rotator_angle_deg"] = pd.to_numeric(d.rotator_angle_deg).astype(float)
     d = d.sort_values(["day_obs", "seq_num"])
     d["block"] = (d.groupby("day_obs").seq_num.diff().fillna(99) > 6).cumsum()
