@@ -147,8 +147,11 @@ are the safest to refactor.
    nights), M2 z on 4,973 (104 nights, 3,354 of them NaN to 0 µm in 2025-04/05); Trim
    unchanged (45 visits gain a value); `cum_hex_dz_um` changes on 111,790 visits, median
    +1,177 µm, because the compensation-on move after a night's calibrations is now counted.
-   Waiting on Aaron: the hexhist definition, then the merge. Unexplained: ΔLUT of 62 M2
-   visits on 20250903 moves by up to 345 µm with the LUT unchanged.
+   Aaron chose on-sky-only `hexhist` (`0f9297bd`). Merged into `v1/live` (`lut,dlut` from
+   the 19 shards, then `hexhist` rederived from live with no EFD), and the commanded
+   v-modes re-projected (715,760 rows). V1 closed. Left: the snapshot (next nightly run),
+   the `fam_tables` `hexlut` rebuild, deleting the shards (Aaron). Unexplained: ΔLUT of 62
+   M2 visits on 20250903 moves by up to 345 µm with the LUT unchanged.
 7. `products/fam_tables` (`blitz_reader.py`, `run_blitz_mktable.py`, Snakemake builders)
    and `products/cwfs_tables`. Check: both `fam_tables` references and `cwfs_tables`.
    **Done 2026-12-19.** `run_wfs_mktable` raises when a visit's Noll list differs from
