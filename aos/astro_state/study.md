@@ -29,6 +29,17 @@ None yet.
 
 ## Log
 
+### 2026-12-31 — full-field FAM frame test: coma camera-fixed, astigmatism not
+
+Is the corner offset c a camera-fixed aberration over the whole field? `fam_frame.py`, commit `95919eff`, run `20261231_fam_frame`. The 301 FAM visits of `miw d14s-A_50_34_i_fsm_sparse_with22@20261203` fall in 25 blocks at elevation 69.7–70.3 deg, one rotator angle (−60 to +60 deg) and one fixed Trim per block. Per visit the build's full-focal-plane DZ fit (field k1–k6, OCS, µm) is taken before any state is removed, the commanded Trim's wavefront is subtracted (fitted_smatrix `sparse_with22@20261114`), and the block medians are fitted as telescope-fixed O, camera-fixed C (rotated by Mf(θ), Mp(θ) = galsim `zernikeRotMatrix(·, −θ)`), or both. Noise per component = scatter of blocks repeated at one angle (state drift).
+
+- **Field-constant astigmatism is telescope-fixed.** DZ(k1, Z5/Z6): chi2/dof 1.83 (dof 48) for O alone, 176 (dof 48) for C alone; the camera-fixed part of the O+C fit is C = (−0.011, −0.034) ± 0.034 µm. Without the Trim removal (−0.069, −0.095) ± 0.049 µm. The corners' field-constant part of c is (−0.093, −0.217) µm, amplitude 0.236 µm. So the corner astigmatism offset is not a full-field camera-fixed term.
+- **Field-constant coma is partly camera-fixed.** DZ(k1, Z7/Z8): chi2/dof 3.89 (dof 48) for O alone, 1.12 (dof 46) for O+C; C = (0.24, 0.04) ± 0.03 µm (raw: (0.18, 0.07) ± 0.03 µm), O amplitude 0.59 µm. The corners' field-constant coma is (0.156, −0.025) µm: same sign and size. The coma part of c is a real camera-fixed wavefront.
+- **Linear-in-field astigmatism** DZ(k2,k3, Z5/Z6) has a small camera-fixed part, components 0.04–0.07 ± 0.009 µm (chi2/dof 2.67 → 1.38, dof 96 → 92). A camera optic decentered from the rotator axis gives constant coma and linear astigmatism together.
+- Higher Zernikes (Z9/Z10, Z14/Z15) are telescope-fixed within noise.
+
+Reading: coma — camera-fixed over the full field, about 0.2 µm, which the MIW cannot keep because each visit's state absorbs constant coma into decenters; pointing in the MIW state fit would pin the decenters. Astigmatism — the 0.24 µm corner offset has no full-field counterpart, so it is local to the corners (a sensor or edge effect, or field structure beyond k6 and the science-CCD radius); with the chip maps (constant per half-chip, equal intra and extra), it behaves as a per-corner offset.
+
 ### 2026-12-31 — corner offset inside the wavefront CCDs
 
 Is the corner offset c a per-corner offset that varies inside the wavefront CCDs? `chip_donuts.py` and `chip_maps.py`, commit `f16e8780`, runs `20261231_chip_donuts` (439,651 donuts from 8,149 visits, one in six of 20260420-20261219, cwfs_science `d14-sparse_ext20261219` collections and quality mask) and `20261231_chip_maps`. Deviations are measured minus the Batoid design intrinsic, in CCS.
