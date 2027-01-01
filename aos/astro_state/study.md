@@ -29,6 +29,12 @@ None yet.
 
 ## Log
 
+### 2026-12-31 — the dz fight is a weak mode; 22/14 does not remove it
+
+Would 22/14 + pointing stop the M2 dz / Cam dz fight? No. The built LUT `v23post-cells-22_14pt-az@20261225` has an even rotator term of −179 / +173 µm (M2 dz / Cam dz, rotator pairs) and −213 / +197 µm (elevation pairs), against −194 / +185 and −227 / +206 µm for 10/10 + pointing; M2 dx El 70 → 40 spread 926 against 917 µm. Known-answer test on the 301 FAM triplets (in-focus corner deviation recovered from the corners alone, against the full-field 50/34 FAM state): M2 dz gain 0.63 (10/10), 0.59 (22/12), 0.59 (22/14), 0.80 (50/34), Pearson r 0.83, 0.84, 0.84, 0.73 (dimensionless); adding bending changes nothing in dz.
+
+Why: in the hexapod corner recovery, mode 8 is M2 dz −1.00 with Cam dz +0.96, singular value 0.365 µm per normalized unit against 34.9 for mode 1 (focus) (modes 9, 10: M2 and Cam lateral counter-decenters, 0.108, which pointing constrains). Mode 8 barely changes the corner wavefront, has no image shift and no bending counterpart, so any small corner signal the hexapods cannot otherwise fit is amplified along it into hundreds of µm. The full-field 50/34 FAM state shows the same pair: M2 dz median +474, Cam dz −431 µm, nMAD 201, 204 µm, Pearson r −1.00 (n 301). The fix is to remove or constrain that mode, not to add DOF.
+
 ### 2026-12-31 — corner astigmatism offset is the bending state
 
 Does the FAM 50/34 state explain the corner offset relative to Batoid? `fam_corner_astig.py`, commit `e2fa32d1`, run `20261231_fam_corner_astig`. For the 301 FAM visits of the d14s build (25 rotator blocks) the build's per-visit 50-DOF state is evaluated at the four corner points (rotated to OCS by each visit's rotator angle) through `fitted_smatrix sparse_with22`, and set against the in-focus triplet member's corner deviation (`cwfs_tables d14s-fam_infocus`, median per half-chip of zk_OCS − Batoid intrinsic, mean of SW0 and SW1). OCS, µm of wavefront.
