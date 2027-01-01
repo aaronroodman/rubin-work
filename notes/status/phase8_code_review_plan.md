@@ -149,9 +149,13 @@ are the safest to refactor.
    +1,177 µm, because the compensation-on move after a night's calibrations is now counted.
    Aaron chose on-sky-only `hexhist` (`0f9297bd`). Merged into `v1/live` (`lut,dlut` from
    the 19 shards, then `hexhist` rederived from live with no EFD), and the commanded
-   v-modes re-projected (715,760 rows). V1 closed. Left: the snapshot (next nightly run),
-   the `fam_tables` `hexlut` rebuild, deleting the shards (Aaron). Unexplained: ΔLUT of 62
-   M2 visits on 20250903 moves by up to 345 µm with the LUT unchanged.
+   v-modes re-projected (715,760 rows). V1 closed. Snapshot `20270101` of live is current.
+   `fam_tables` `danish_1_2@20270101` (`refresh_hexlut.py`, `c6653337`) is current; it
+   agrees with value_added to 0.001 µm on 3,383 of 3,385 FAM visits. thermal_focus rerun
+   on the same 69,348 visits: one ablation line moves, 58.2 to 58.1 µm nMAD. The 20250903
+   anomaly is the USDF EFD, which intermittently returns a subset of that night's events
+   (1,474 instead of 4,052 `compensatedPosition` rows, 2025-09-04 03:00–10:30 UTC). Left:
+   refetch 20250903 keeping the fuller answer; deleting the shards (Aaron).
 7. `products/fam_tables` (`blitz_reader.py`, `run_blitz_mktable.py`, Snakemake builders)
    and `products/cwfs_tables`. Check: both `fam_tables` references and `cwfs_tables`.
    **Done 2026-12-19.** `run_wfs_mktable` raises when a visit's Noll list differs from
