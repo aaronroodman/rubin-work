@@ -29,6 +29,16 @@ None yet.
 
 ## Log
 
+### 2027-01-01 — plan 3g Q1-Q2: mode 8 carries little image quality
+
+Plan 3g Q1–Q2 (`plan_3g.md`, approved 2027-01-01 with Aaron's note: with mode 8 zeroed the LUT just carries the dz split the kept modes give). `mode8_iq.py`, commit `6b45997a`, run `20270101_mode8_iq`.
+
+- **Mode 8** per 1 µm of M2 dz: Cam dz −0.964 µm, M2 dx +0.019, Cam dx −0.029 µm. Full-field wavefront per 100 µm: field-constant Z11 +0.0241 µm, field-linear coma (k2, Z8) +0.0111, (k3, Z7) +0.0110 µm. PSF FWHM contribution 0.0423 arcsec per 100 µm (focal-plane median; 95th pct 0.0442; corners 0.0445), nearly uniform over the field; mode 1 (focus) at the same dz norm gives 2.28 arcsec.
+- **As it occurs** (A8 as M2 dz, µm): FAM 50/34 state median +465, nMAD 206; 10/10 + pointing need +550, nMAD 257; science corner deviation +528, nMAD 228, within-night nMAD 143; Trim nMAD 328, within night 134; LUT nMAD 354, within night 186 (Trim and LUT have an arbitrary zero). At 1 nMAD the FWHM contribution is 0.087–0.150 arcsec, adding 0.004–0.011 arcsec in quadrature to the 0.98 arcsec median delivered FWHM. The LUT dz trade (about 200 µm) is 0.085 arcsec, adding 0.0036 arcsec.
+- **Is it real?** The in-focus corners and the full-field FAM state agree on A8 (Huber slope +0.63 ± 0.03, intercept +373 ± 12 µm, Pearson r +0.83, Spearman rho +0.75, n 301), and the corner A8 follows the corner Z11 deviation (Pearson r +0.59, n 48,382): A8 is largely a field-constant Z11 readout. In science visits the delivered FWHM does not pay for it: within night, the median FWHM falls by 0.0101 ± 0.0005 arcsec per 100 µm (Pearson r −0.089), where a real wavefront of this size would raise it by about 0.009 arcsec per 100 µm near A8 = 500 µm. The radial FWHM change (centre to 300 mm) falls by 0.0039 ± 0.0001 arcsec per 100 µm within night (Pearson r −0.148), though mode 8's own FWHM is field-uniform; A8 tracks something else that moves the radial term.
+
+Reading: dropping mode 8 costs at most a few thousandths of an arcsec of expected image quality, and the data give no sign that mode 8 at these amplitudes is a real optical error. Q3 (the LUT without mode 8) next.
+
 ### 2026-12-31 — the dz fight is a weak mode; 22/14 does not remove it
 
 Would 22/14 + pointing stop the M2 dz / Cam dz fight? No. The built LUT `v23post-cells-22_14pt-az@20261225` has an even rotator term of −179 / +173 µm (M2 dz / Cam dz, rotator pairs) and −213 / +197 µm (elevation pairs), against −194 / +185 and −227 / +206 µm for 10/10 + pointing; M2 dx El 70 → 40 spread 926 against 917 µm. Known-answer test on the 301 FAM triplets (in-focus corner deviation recovered from the corners alone, against the full-field 50/34 FAM state): M2 dz gain 0.63 (10/10), 0.59 (22/12), 0.59 (22/14), 0.80 (50/34), Pearson r 0.83, 0.84, 0.84, 0.73 (dimensionless); adding bending changes nothing in dz.
