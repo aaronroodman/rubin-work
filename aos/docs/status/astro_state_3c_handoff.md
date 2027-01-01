@@ -184,10 +184,13 @@ Study Log entries of 2026-12-31 have the numbers. Commits `f16e8780`, `95919eff`
 1. **Corrected 2026-12-31 (Aaron):** there is no missing camera-fixed intrinsic term. The
    FAM 50/34 states carry the rotating coma as decenters that turn with the rotator (sin
    terms Cam dx +693 ± 270, Cam dy −691 ± 311, M2 dy +823 ± 266 µm over 24 blocks), and the
-   MIW is right without it. Option (a) (a CCS coma term in the MIW) is withdrawn. Next: test
-   whether the corner astigmatism offset is the bending state that the 10/10 recovery cannot
-   represent (FAM 50/34 state's astigmatism at the corners against the corner offset, same
-   triplets); then rotator terms for the decenters in the LUT.
+   MIW is right without it. Option (a) (a CCS coma term in the MIW) is withdrawn.
+   **Checked** (`fam_corner_astig.py`): the full 50/34 FAM state reproduces the corner
+   deviation (gain 0.90–1.01 in Z5/Z6, median residual ≤ 0.066 µm); its hexapod part alone
+   leaves −0.24 to −0.72 µm of astigmatism. The corner astigmatism offset is bending, not a
+   camera term. Next: a 10/10 LUT variant that subtracts the commanded bending Trim's corner
+   wavefront before the hexapod recovery, in place of the median c; then rotator terms for
+   the decenters.
 2. 22/12 sparse MIW (batch; needs the ask) — note Stage A found 22/12 does not fit the FAM
    DZ (chi2/dof 2.51 against 1.16 for 50/34).
 3. Then the earlier queue: M2 split, variant B, revised pointing model.
