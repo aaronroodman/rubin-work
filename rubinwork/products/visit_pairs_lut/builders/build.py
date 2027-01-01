@@ -228,7 +228,7 @@ def joint_recovery(scheme, cfg, fsm_name, fsm_build, zk_noll, source=None):
     labels, C = ogk_covariance.matrix(*cfg["covariance"])
     o = [labels.index((r, j)) for r in VP.RAFTS for j in zk_noll]
     return JS.JointRecovery(A, Q, w, V, C[np.ix_(o, o)], int(scheme["n_modes"]),
-                            sigma_b=float(cfg["sigma_b_arcsec"]), **src)
+                            sigma_b=float(cfg["sigma_b_arcsec"]), modes=scheme.get("modes"), **src)
 
 
 def corner_ccs_correction(sci, ccd, vc, cfg, jr, pointing, args):

@@ -87,3 +87,28 @@ def test_fit_corner_ccs_recovers_a_planted_term():
     pair_ids = np.column_stack([np.arange(0, n - 1, 2), np.arange(1, n, 2)])
     fit = JS.fit_corner_ccs(jr, z, dp, theta, pair_ids, ZK)
     np.testing.assert_allclose(fit["c"], c_true, atol=0.02)
+
+
+def test_mode_columns_default_is_leading_modes():
+    assert JS.mode_columns(4) == [0, 1, 2, 3]
+    assert JS.mode_columns(10, [1, 2, 3, 4, 5, 6, 7, 9, 10]) == [0, 1, 2, 3, 4, 5, 6, 8, 9]
+
+
+def test_modes_list_equal_to_leading_modes_changes_nothing():
+    A, Q, w, V, C = _model(n_dof=10)
+    a = JS.JointRecovery(A, Q, w, V, C, n_modes=7)
+    b = JS.JointRecovery(A, Q, w, V, C, n_modes=10, modes=range(1, 8))
+    np.testing.assert_allclose(a.M, b.M, atol=1e-12)
+
+
+def test_dropped_mode_is_absent_and_kept_span_recovered():
+    A, Q, w, V, C = _model(n_dof=10)
+    keep = [1, 2, 3, 4, 5, 6, 7, 9, 10]
+    jr = JS.JointRecovery(A, Q, w, V, C, n_modes=10, modes=keep)
+    x8 = (w * V[:, 7])[None, :]
+    dev, _ = jr.recover(-x8 @ A.T, x8 @ Q.T)
+    np.testing.assert_allclose(((dev / w) @ V)[:, 7], 0.0, atol=1e-10)
+    cols = JS.mode_columns(10, keep)
+    x = (w[:, None] * V[:, cols] @ np.random.default_rng(2).normal(size=(len(cols), 3))).T
+    dev, resid = jr.recover(-x @ A.T, x @ Q.T)
+    np.testing.assert_allclose(dev, -x, atol=1e-10)

@@ -17,7 +17,7 @@ import numpy as np
 from rubinwork.common.utils import nmad
 from rubinwork.smatrix.field_fit import field_basis
 
-__all__ = ["Z2_IMAGE_UM_PER_UM", "UM_PER_ARCSEC", "astro_matrix", "pointing_matrix",
+__all__ = ["Z2_IMAGE_UM_PER_UM", "UM_PER_ARCSEC", "astro_matrix", "pointing_matrix", "mode_columns",
            "corner_model", "estimator", "pointing_datum", "epoch_cut", "azimuth_terms",
            "JointRecovery", "spin_pairs", "corner_ccs_matrix", "corner_ccs_rotate",
            "fit_corner_ccs", "corner_ccs_median"]
@@ -80,7 +80,30 @@ def corner_model(basis):
     return A, w, V
 
 
-def estimator(A, Q, w, V, C, n, pointing, weighted, sigma_z=0.050, sigma_b=0.1):
+def mode_columns(n, modes=None):
+    """Columns of the recovery basis kept: the first `n`, or the 1-based `modes` if given.
+
+    Parameters
+    ----------
+    n : `int`
+        Number of leading modes kept when `modes` is None.
+    modes : sequence of `int`, optional
+        1-based mode numbers to keep, e.g. ``[1, 2, 3, 4, 5, 6, 7, 9, 10]`` to drop mode 8.
+
+    Returns
+    -------
+    cols : `list` [`int`]
+        0-based column indices into V.
+    """
+    if modes is None:
+        return list(range(int(n)))
+    cols = sorted({int(m) - 1 for m in modes})
+    if cols[0] < 0:
+        raise ValueError(f"modes are 1-based, got {list(modes)}")
+    return cols
+
+
+def estimator(A, Q, w, V, C, n, pointing, weighted, sigma_z=0.050, sigma_b=0.1, modes=None):
     """Linear maps from Z (wavefront only) and from [Z; Δp] (with pointing) to dev.
 
     Parameters
@@ -99,6 +122,8 @@ def estimator(A, Q, w, V, C, n, pointing, weighted, sigma_z=0.050, sigma_b=0.1):
         Per-row wavefront error of the unweighted fit [µm].
     sigma_b : `float`, optional
         Pointing error per axis [arcsec].
+    modes : sequence of `int`, optional
+        1-based modes kept, overriding `n` (see `mode_columns`).
 
     Returns
     -------
@@ -108,7 +133,7 @@ def estimator(A, Q, w, V, C, n, pointing, weighted, sigma_z=0.050, sigma_b=0.1):
         Shape (n_dof, 62): dev = M_pt [Z; Δp]; `None` without pointing.
     """
     Wz = np.linalg.cholesky(np.linalg.inv(C)).T if weighted else np.eye(len(A)) / sigma_z
-    B = w[:, None] * V[:, :n]
+    B = w[:, None] * V[:, mode_columns(n, modes)]
     Gw = Wz @ A @ B
     M_wf = B @ np.linalg.solve(Gw.T @ Gw, Gw.T @ Wz)
     if not pointing:
@@ -235,19 +260,22 @@ class JointRecovery:
         Default: the recovery's own.
     src_idx : sequence of `int`, optional
         50-DOF indices of the source DOF set, kept for the caller.
+    modes : sequence of `int`, optional
+        1-based modes kept, overriding `n_modes` (see `mode_columns`).
     """
 
     def __init__(self, A, Q, w, V, C, n_modes, sigma_b=0.1, A_src=None, Q_src=None,
-                 src_idx=None):
+                 src_idx=None, modes=None):
         self.A, self.Q = A, Q
         self.A_src = A if A_src is None else A_src
         self.Q_src = Q if Q_src is None else Q_src
         self.src_idx = src_idx
-        _, self.M = estimator(A, Q, w, V, C, n_modes, True, True, sigma_b=sigma_b)
+        _, self.M = estimator(A, Q, w, V, C, n_modes, True, True, sigma_b=sigma_b, modes=modes)
+        self.modes = mode_columns(n_modes, modes)
         # The whitened design of the estimator, kept for `fit_corner_ccs`.
         self.Wz = np.linalg.cholesky(np.linalg.inv(C)).T
         self.sigma_b = sigma_b
-        B = w[:, None] * V[:, :n_modes]
+        B = w[:, None] * V[:, self.modes]
         self.G_wf = self.Wz @ A @ B
         self.G_pt = np.vstack([self.G_wf, -Q @ B / sigma_b])
 
