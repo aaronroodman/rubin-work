@@ -188,9 +188,12 @@ Study Log entries of 2026-12-31 have the numbers. Commits `f16e8780`, `95919eff`
    **Checked** (`fam_corner_astig.py`): the full 50/34 FAM state reproduces the corner
    deviation (gain 0.90–1.01 in Z5/Z6, median residual ≤ 0.066 µm); its hexapod part alone
    leaves −0.24 to −0.72 µm of astigmatism. The corner astigmatism offset is bending, not a
-   camera term. Next: a 10/10 LUT variant that subtracts the commanded bending Trim's corner
-   wavefront before the hexapod recovery, in place of the median c; then rotator terms for
-   the decenters.
+   camera term. It is the *net* bending (FAM state B1_1..4, B2_1..2 medians −0.112 to
+   +0.102, small against the commanded Trim +0.234, −0.418, +0.235, +0.558, −0.442: the Trim
+   cancels a larger static bending error), not the commanded Trim. Next step being explained
+   to Aaron 2026-12-31: how the 10/10 LUT should carry the net bending (a telescope-fixed
+   corner offset, or a recovery with bending DOF whose hexapod part feeds the LUT), then
+   rotator terms for the decenters.
 2. 22/12 sparse MIW (batch; needs the ask) — note Stage A found 22/12 does not fit the FAM
    DZ (chi2/dof 2.51 against 1.16 for 50/34).
 3. Then the earlier queue: M2 split, variant B, revised pointing model.
@@ -232,6 +235,9 @@ Study Log entries of 2026-12-31 have the numbers. Commits `f16e8780`, `95919eff`
   confirms the 22/14 + pointing item above with numbers (`fam_pointing.py`).
 - **One state shared across rotator angles in the MIW:** not available; each angle is a
   separate block at a separate time and the state drifts (Aaron, 2026-12-31).
+- **Subtracting the commanded bending Trim's corner wavefront before the 10/10 recovery:**
+  a no-op. need = Π(Trim) + dev already does the same thing, because Π is linear; and the
+  corner offset comes from the net bending, which no telemetry gives (2026-12-31).
 - **Tying the MIW bending modes to the Trim:** not needed; no full-field camera-fixed
   astigmatism.
 - **Not a TPOINT refit before the state fit** (Aaron): the LUT and the pointing model are
