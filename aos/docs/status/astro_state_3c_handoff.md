@@ -1,6 +1,6 @@
 # Handoff: joint optical-state and pointing fit (astro_state step 3c)
 
-> **Status:** current · **Last updated:** 2026-12-31 · **Kind:** working state (handoff)
+> **Status:** current · **Last updated:** 2027-01-01 · **Kind:** working state (handoff)
 
 Paused 2026-12-25 by Aaron to review the sag-check and rotator-term outputs before deciding
 how to proceed. The study is `aos/astro_state` (`study.md` Log has the numbers). The model
@@ -160,6 +160,21 @@ database.
   term, removed like the azimuth terms (the pointing's El slope runs +0.09 to +0.33
   arcsec/deg with rotator band); (b) 22/12 and 22/14 with `corner_ccs: median`, to see
   whether the bending modes are what keep v24's split small.
+
+## Plan 3g: the dz-pair mode (2027-01-01; `aos/astro_state/plan_3g.md`, approved)
+
+Done and pushed; numbers in the study Log of 2027-01-01. The M2 dz / Cam dz fight is one weak
+corner mode (10-DOF mode 8, 22-DOF mode 12; singular value about 0.37 against 34.9 for
+focus). It carries 0.042 arcsec of FWHM per 100 µm, nearly uniform over the field, and the
+delivered FWHM shows no cost from it. Dropping it (`joint_state` `modes=`, variants
+`v23post-cells-10_10pt-az-no8` and `v23post-cells-22_14pt-az-no12`, current @20270101)
+removes the fight (even rotator term −194/+185 → +1/+1 µm) and cuts the dz pair scatter
+from about 46 to 4 µm nMAD, leaving everything else unchanged. Aaron: with the mode zeroed
+the LUT simply carries the dz split the kept modes give.
+
+Next (Aaron to choose): which DOF set to take forward (10/10 or 22/14 + pointing, no dz-pair
+mode), then the M2 dx elevation split (906 µm across rotator bands, unchanged by this) and
+the revised pointing model.
 
 ## Corner offset c: what it is (2026-12-31)
 
