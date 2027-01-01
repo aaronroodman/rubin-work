@@ -29,6 +29,17 @@ None yet.
 
 ## Log
 
+### 2027-01-01 — Z11 against elevation: corners flat, FAM falls
+
+Does the spherical (Z11) deviation vary with elevation, and is any left after the MIW (Aaron)? `z11_elevation.py`, commit `f2967d96`, run `20270101_z11_elevation`. Science visits 20260420–20261219 (cwfs_science `d14-sparse_ext20261219`, 46,579 visits), Z11 relative to Batoid, OCS, µm.
+
+- **Corners: flat with elevation.** 4-corner mean of SW0 and SW1: median +0.068, nMAD 0.063; binned medians +0.059 to +0.073 from El 28 to 82 deg; Huber slope +0.0024 ± 0.0003 per 10 deg (Pearson r +0.029), within night +0.0001 ± 0.0002; elevation pairs (94,330, median |Δel| 4.8 deg) −0.0019 ± 0.0001 per 10 deg.
+- **The corner Z11 is the intra/extra split.** SW0 (extra) median −0.005, SW1 (intra) +0.143. Per band (corner mean): g +0.052, r +0.083, i +0.090, z +0.068, y −0.023, u +0.071.
+- **After the MIW** (i band; m = MIW − Batoid, 9-bin d14s split, at the true OCS position): m is −0.002 to +0.012 per half-chip, so dev − m stays SW0 −0.001 to +0.025 and SW1 +0.147 to +0.175; per-visit mean +0.085 (nMAD 0.046). The MIW holds almost no Z11 at the corners, and what is left is the unexplained SW1 offset.
+- **FAM full field does vary.** `fam_tables d14-sparse` DZ(k1, Z11) relative to Batoid, 3,457 visits, El 23–81 deg: median +0.039, nMAD 0.120; slope −0.0193 ± 0.0016 per 10 deg (Pearson r −0.186), within night −0.0085 ± 0.0007. Not from blur: with median blur as a control the slope is −0.0261 ± 0.0015 per 10 deg; Z11 itself falls −0.184 ± 0.008 µm per arcsec of blur, almost all from the intra-focal blur (−0.206 ± 0.008).
+
+Reading: the corners see no spherical change with elevation (≤ 0.003 µm per 10 deg), and their Z11 level is the intra-focal offset, which the corner mode 8 reads as about +280 µm of M2 dz (another reason to drop the mode). The FAM field-constant Z11 falls about 0.06–0.08 µm from El 70 to 40 deg; the corners should see a field-constant change too, so either it is a field pattern that cancels at the corner radius, or a FAM fitting effect. Open.
+
 ### 2027-01-01 — plan 3g Q3: dropping the dz-pair mode removes the fight
 
 Plan 3g Q3: the LUT without the dz-pair mode. Library: `rubinwork.joint_state` takes an explicit list of kept modes (`mode_columns`, `modes=`; tests in `rubinwork/tests/test_joint_state.py`, 9 pass), commit `c6396c74`. New `visit_pairs_lut` variants, built and current @20270101: `v23post-cells-10_10pt-az-no8` (modes 1–7, 9–10) and `v23post-cells-22_14pt-az-no12` (`7b992d51`; in the 22-DOF corner basis the same pair is mode 12, M2 dz −1.00 / Cam dz +0.98, singular value 0.378). Comparison `lut_no8.py`, commit `6da84cab`, run `20270101_lut_no8`.
