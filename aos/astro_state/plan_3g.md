@@ -68,4 +68,4 @@ commits per step.
 ## Cost
 
 Q1 and Q2 under an hour each on existing data. Q3: the library change with tests, one or two
-local LUT rebuilds (about 30 min each, as before). No batch submission, no deletions.
+local LUT rebuilds, run like the `-ccs` variants. No batch submission, no deletions.
