@@ -29,6 +29,16 @@ None yet.
 
 ## Log
 
+### 2026-12-31 — corner astigmatism offset is the bending state
+
+Does the FAM 50/34 state explain the corner offset relative to Batoid? `fam_corner_astig.py`, commit `e2fa32d1`, run `20261231_fam_corner_astig`. For the 301 FAM visits of the d14s build (25 rotator blocks) the build's per-visit 50-DOF state is evaluated at the four corner points (rotated to OCS by each visit's rotator angle) through `fitted_smatrix sparse_with22`, and set against the in-focus triplet member's corner deviation (`cwfs_tables d14s-fam_infocus`, median per half-chip of zk_OCS − Batoid intrinsic, mean of SW0 and SW1). OCS, µm of wavefront.
+
+- **The full state explains the corners.** Huber gain of deviation on the state wavefront 0.90–1.01 in Z5/Z6 on all four corners (dimensionless), 0.60–1.12 in Z7/Z8. After subtracting the state, the median residual in Z5–Z8 is −0.066 to +0.048 µm, against median deviations up to −0.920 µm (R44 Z6); residual nMAD 0.13–0.21 µm in astigmatism against 0.30–0.72 µm before.
+- **The hexapod DOF alone do not.** With only the 10 hexapod DOF of the same states, the median astigmatism residual is −0.724 (R00 Z6), −0.448 (R04 Z6), −0.555 (R40 Z6), −0.428 (R44 Z6), −0.243 µm (R44 Z5); coma −0.21 (R00 Z7), −0.26 µm (R40 Z7). The bending part of the state carries the corner astigmatism offset.
+- Z4 is the exception: the full state leaves −0.13 to −0.25 µm, the hexapod part alone +0.01 to +0.12 µm (open).
+
+So, as Aaron argued: the corner astigmatism offset relative to Batoid is the real (telescope-frame) bending state, which a hexapod-only recovery cannot represent; it is not a camera term. In the 10/10 LUT the median-c correction was standing in for that bending. Next: a 10/10 variant that subtracts the commanded bending Trim's corner wavefront before the hexapod recovery, in place of c, and compare the M2 dz / Cam dz trade.
+
 ### 2026-12-31 — correction: the rotating coma is in the FAM state, not missing from the MIW
 
 Correction to the two entries below (raised by Aaron). The in-focus corners agree with the FAM prediction (CWFS − FAM corner means within ±0.037 µm in Z5–Z10, `aos/cwfs` 2026-12-06) and the 50/34 MIW is close to the Batoid design (m = MIW − Batoid ≤ 0.14 µm at the corners). So there is **no missing camera-fixed intrinsic term**; "a camera-fixed coma the MIW cannot keep" was the wrong reading.
