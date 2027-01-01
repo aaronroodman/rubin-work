@@ -21,6 +21,44 @@ None yet.
 
 ## Log
 
+### 2027-01-01 — adjacent pairs and the donut-blur split
+
+`pairs_and_seeing.py`, run `output/20270101_pairs_seeing_d14s_22_12`, `d14s-se22_12-ftf`
+science visits. 728 adjacent pairs (count) with both visits fitted. Per-visit scatter is
+nmad(a - b) / sqrt(2); r_pair is Pearson r between the two visits of a pair; r_max =
+sqrt(r_pair fit x r_pair CWFS) is the largest fit-CWFS r that noise allows if both
+measure the same quantity. Corner deviations from the MIW (µm; n 2,912 corner pairs):
+
+| term | fit scatter | CWFS scatter | fit r_pair | CWFS r_pair | r_max | fit-CWFS r |
+|---|---|---|---|---|---|---|
+| Z4 | 0.10 | 0.06 | 0.66 | 0.90 | 0.77 | 0.59 |
+| Z5 | 0.20 | 0.08 | 0.59 | 0.96 | 0.75 | 0.36 |
+| Z6 | 0.22 | 0.09 | 0.59 | 0.95 | 0.75 | 0.35 |
+| Z7 | 0.08 | 0.04 | 0.82 | 0.97 | 0.89 | 0.25 |
+| Z8 | 0.08 | 0.04 | 0.62 | 0.93 | 0.76 | 0.42 |
+| Z11 | 0.04 | 0.02 | 0.51 | 0.71 | 0.60 | 0.22 |
+
+- Both measurements repeat from visit to visit, yet the fit-CWFS r is well below r_max:
+  noise does not explain the weak agreement. Z7 is the clearest case: the fit repeats
+  (r_pair 0.82) and does not follow the CWFS (r 0.25).
+- Fit r_pair is not independent of the CWFS: each fit starts from its visit's CWFS.
+- Atmosphere (728 pairs): FWHM scatter 0.034 arcsec, r_pair 0.80; g1 r_pair 0.45, g2
+  r_pair 0.56 (dimensionless).
+
+Donut blur split (fit against CWFS; Pearson r; corner values per bin in brackets):
+
+| term | < 0.65 (1,132) | 0.65-0.72 (2,188) | 0.72-0.80 (4,550) | 0.80-1.00 (244) | >= 1.00 (264) |
+|---|---|---|---|---|---|
+| Z4 | 0.50 | 0.64 | 0.68 | 0.78 | 0.56 |
+| Z5 | 0.38 | 0.43 | 0.40 | 0.56 | 0.42 |
+| Z7 | 0.39 | 0.30 | 0.16 | 0.16 | 0.03 |
+| Z8 | 0.38 | 0.46 | 0.40 | 0.36 | 0.42 |
+
+- Good seeing does not improve agreement in general; Z4 is worst in the best bin. Only Z7
+  improves as blur falls (r 0.03 to 0.39).
+- The two poor-seeing bins are small and come from the 200 random visits, whose nights
+  differ from the good-seeing set; r also depends on each bin's CWFS spread.
+
 ### 2026-12-30 — good-seeing sample: 1,968 science visits fitted with 22/12
 
 `select_good_seeing.py` (`b352db89`), run `output/20261229_good_seeing_sample`: i-band
