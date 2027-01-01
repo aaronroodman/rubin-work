@@ -29,6 +29,25 @@ None yet.
 
 ## Log
 
+### 2027-01-01 — plan 3g Q3: dropping the dz-pair mode removes the fight
+
+Plan 3g Q3: the LUT without the dz-pair mode. Library: `rubinwork.joint_state` takes an explicit list of kept modes (`mode_columns`, `modes=`; tests in `rubinwork/tests/test_joint_state.py`, 9 pass), commit `c6396c74`. New `visit_pairs_lut` variants, built and current @20270101: `v23post-cells-10_10pt-az-no8` (modes 1–7, 9–10) and `v23post-cells-22_14pt-az-no12` (`7b992d51`; in the 22-DOF corner basis the same pair is mode 12, M2 dz −1.00 / Cam dz +0.98, singular value 0.378). Comparison `lut_no8.py`, commit `6da84cab`, run `20270101_lut_no8`.
+
+| variant | dz trade, rotator pairs M2 dz / Cam dz [µm] | elevation pairs [µm] | elevation-pair scatter M2 dz / Cam dz (nMAD) [µm] | Cam dz floor elevation / rotator [µm per deg] |
+|---|---|---|---|---|
+| 10/10+pt | −194 ± 3 / +185 ± 3 | −227 ± 6 / +206 ± 5 | 48.2 / 44.6 | 0.624 / 3.15 |
+| 10/10+pt, no mode 8 | +1 ± 0 / +1 ± 0 | −3 ± 0 / −3 ± 1 | 3.3 / 4.9 | 0.100 / 0.221 |
+| 10/10+pt, median c | −8 ± 3 / +9 ± 3 | −43 ± 6 / +32 ± 5 | 47.4 / 44.0 | 0.634 / 1.02 |
+| 22/14+pt | −179 ± 3 / +173 ± 2 | −213 ± 5 / +197 ± 5 | 44.4 / 41.7 | 0.580 / 2.93 |
+| 22/14+pt, no mode 12 | +0 ± 0 / +2 ± 0 | −3 ± 0 / −3 ± 1 | 3.3 / 4.9 | 0.099 / 0.217 |
+
+- The fight is gone in both, and the dz scatter falls about tenfold; the M2 dz floor goes from 0.672 to 0.044 µm per deg. The decenter and tilt scatter, floors and the El 70 → 40 changes are unchanged to 1–2 % (M2 dx 235.6 against 235.9 µm nMAD; Cam dx change −220 against −214 µm).
+- El 70 → 40 dz change beyond the current LUT, median over rotator bands: M2 dz +0 (spread 4), Cam dz −0 (spread 7) µm without the mode, against +11 (43) and −13 (32) µm with it: what the LUT was being asked to add in dz was mode 8. (The printed Cam dz / M2 dz ratio of +1.83 is a ratio of near-zero numbers.)
+- The M2 dx elevation split across rotator bands is untouched (906 µm spread against 917): that is a decenter question, not mode 8.
+- Not done: pointing residuals per variant (not stored in the product tables).
+
+With Q1–Q2 (dropping the mode costs at most a few thousandths of an arcsec of expected FWHM), dropping the dz-pair mode is the sensible default for the revised LUT, in 10/10 or 22/14 + pointing alike.
+
 ### 2027-01-01 — plan 3g Q1-Q2: mode 8 carries little image quality
 
 Plan 3g Q1–Q2 (`plan_3g.md`, approved 2027-01-01 with Aaron's note: with mode 8 zeroed the LUT just carries the dz split the kept modes give). `mode8_iq.py`, commit `6b45997a`, run `20270101_mode8_iq`.
