@@ -284,6 +284,65 @@ def corner_ccs_correction(sci, ccd, vc, cfg, jr, pointing, args):
     return corr, info
 
 
+def corner_z11_correction(ccd, visit_ids, zk, cfg):
+    """Per-visit correction that turns the corner Z11 deviation into its extra-focal form.
+
+    The corner deviation (`visit_pairs.corner_deviation`) is, per raft, the mean over SW0
+    (extra-focal) and SW1 (intra-focal) of total minus Batoid. With ``cfg["side"] ==
+    "extra"`` the Z11 deviation becomes SW0's total minus (its Batoid intrinsic + m), where
+    m = MIW - Batoid(i band) at that corner for the visit's rotator angle: the MIW
+    (``cfg["miw"]``, ``<variant>@<build>``) is an i-band build, so its difference from the
+    i-band Batoid is added to the visit's own-band Batoid. The i-band Batoid per corner is
+    the median SW0 intrinsic over the i-band visits. Every other term is left unchanged.
+
+    Returns
+    -------
+    corr : `pandas.DataFrame`
+        Indexed by ``visit_id``, the `corner_deviation` columns [µm, OCS], zero except
+        ``z11_<raft>``; subtracted from the deviation before the recovery.
+    info : `dict`
+        m per corner at rotator 0 deg, the i-band Batoid per corner, the median change of
+        the corner Z11 deviation [µm] and the visit count.
+    """
+    from rubinwork import aos_state, miw_corner
+
+    if cfg.get("side") != "extra":
+        raise ValueError(f"corner_z11 side {cfg.get('side')!r}: only 'extra' is implemented")
+    name, _, bld = cfg["miw"].partition("@")
+    look = miw_corner.MiwCornerLookup(
+        path=catalog.path("miw", name, bld or catalog.CURRENT) / "intrinsic_split_decomp.parquet", round_deg=1)
+    sub = ccd[ccd.visit.isin(np.asarray(visit_ids))].copy()
+    sub["side"] = sub.detector.str[-3:]
+    tot = sub.zk_OCS_median_z11
+    bat = sub.zk_intrinsic_OCS_median_z11
+    sw0 = sub[sub.side == "SW0"]
+    b_i = sw0[sw0.band == "i"].groupby("raft").zk_intrinsic_OCS_median_z11.median()
+    theta = sub.groupby("visit").rot_tel_pos.median()
+    sens = list(aos_state.SENSOR_NAMES)
+    j11 = look.noll.index(11)
+    m_of = {}
+    for t in np.unique(np.round(theta.to_numpy(float), 1)):
+        f = look.field_at(float(t))
+        m_of[t] = {r: f[[i for i, n in enumerate(sens) if n.startswith(r)][0], j11] - b_i[r] for r in VP.RAFTS}
+    cur = (tot - bat).groupby([sub.visit, sub.raft]).mean()
+    th_row = np.round(theta.reindex(sw0.visit).to_numpy(float), 1)
+    m_row = np.array([m_of[t][r] for t, r in zip(th_row, sw0.raft)])
+    new = pd.Series((sw0.zk_OCS_median_z11 - sw0.zk_intrinsic_OCS_median_z11).to_numpy() - m_row,
+                    index=pd.MultiIndex.from_arrays([sw0.visit, sw0.raft]))
+    delta = (cur - new.reindex(cur.index)).unstack("raft")
+    cols = [f"z{j}_{r}" for r in VP.RAFTS for j in zk]
+    corr = pd.DataFrame(0.0, index=delta.index, columns=cols)
+    for r in VP.RAFTS:
+        corr[f"z11_{r}"] = delta[r]
+    corr.index.name = "visit_id"
+    corr = corr.dropna()
+    info = {"side": "extra", "miw": cfg["miw"], "n_visits": int(len(corr)),
+            "m_rot0_um": {r: float(m_of[min(m_of, key=abs)][r]) for r in VP.RAFTS},
+            "batoid_i_sw0_um": {r: float(b_i[r]) for r in VP.RAFTS},
+            "median_change_um": {r: float(-delta[r].median()) for r in VP.RAFTS}}
+    return corr, info
+
+
 def compute(variant):
     vc = reader.variant_config(variant)
     fsm_name, _, fsm_build = vc["fitted_smatrix"].partition("@")
@@ -325,6 +384,11 @@ def compute(variant):
     if ccs_cfg:
         jr_rot = joint_recovery(rot_s, pt_cfg, fsm_name, fsm_build, list(vc["zk_noll"]), source=src)
         z_corr, ccs_info = corner_ccs_correction(sci, ccd, vc, ccs_cfg, jr_rot, pointing, args)
+    z11_cfg = vc.get("corner_z11")
+    z11_info = None
+    if z11_cfg:
+        z11_corr, z11_info = corner_z11_correction(ccd, sci.visit_id.to_numpy(), list(vc["zk_noll"]), z11_cfg)
+        z_corr = z11_corr if z_corr is None else (z_corr + z11_corr.reindex_like(z_corr)).dropna()
 
     p_el = pairs_for(el_s, list(range(10)))
     p_rot = p_el if rot_s == el_s else pairs_for(rot_s, list(range(5, 10)))
@@ -569,6 +633,9 @@ def compute(variant):
             config["pointing_azimuth_coeffs_arcsec"] = az_coeffs
     if ccs_info is not None:
         config["corner_ccs_result"] = ccs_info
+    if z11_info is not None:
+        config["corner_z11_result"] = z11_info
+        inputs["miw"] = z11_cfg["miw"]
     return tables, candidate, config, inputs
 
 
