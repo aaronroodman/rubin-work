@@ -67,7 +67,7 @@ def make_fam_build(data_root, variant="danish_1_2", build="20261009", n_rows=4,
 
 def test_variants_are_the_in_use_ones():
     """The registered variants are the in-use ones, and not the obsolete names."""
-    assert fam_tables.variants() == ["d13-sparse", "d14-sparse", "d14-sparse_rotstab",
+    assert fam_tables.variants() == ["d13-sparse", "d14-sparse", "d14-sparse-z11x", "d14-sparse_rotstab",
                                      "danish_1_2", "danish_1_3", "danish_1_3_test",
                                      "danish_1_3_v1000"]
 
@@ -92,7 +92,9 @@ def test_every_variant_has_the_required_fields():
         for field in ("param_set", "builder", "butler_repo", "fam_collections",
                       "collection_phrase", "coord_sys"):
             assert cfg.get(field), f"{name} is missing {field}"
-        assert cfg["builder"] in ("snakemake", "blitz")
+        assert cfg["builder"] in ("snakemake", "blitz", "refit")
+        if cfg["builder"] == "refit":
+            assert cfg.get("source"), f"{name} is a refit variant without a source build"
 
 
 def test_unknown_variant_raises():
@@ -147,8 +149,9 @@ def test_chunks_match_snake_config():
         entry = configured.get(cfg["param_set"])
         if entry is None:
             # Built outside the Snakemake pipeline: the blitz recast writes the
-            # combined tables directly, so it declares no chunks.
-            assert cfg["builder"] == "blitz"
+            # combined tables directly, and a refit rewrites another variant's build, so
+            # neither declares chunks.
+            assert cfg["builder"] in ("blitz", "refit")
             assert not cfg.get("chunks")
             continue
         mine = [norm(c) for c in cfg.get("chunks", [])]

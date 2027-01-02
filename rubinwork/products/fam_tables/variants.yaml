@@ -298,6 +298,30 @@ variants:
     day_obs_min: 20250415
     day_obs_max: 20260713
 
+  # Z11 from the extra-focal donut alone (aos/astro_state plan_3h.md): the d14-sparse donut
+  # table with the paired Z11 of zk_*, zk_intrinsic_* and zk_deviation_* (OCS and CCS)
+  # replaced by the _extra value, then refit. Built by refit_build --source-variant
+  # d14-sparse --extra-only-noll 11; no Butler read.
+  d14-sparse-z11x:
+    param_set: danish_1_4_sparse_z11x
+    short_code: d14sx
+    builder: refit
+    source: d14-sparse@20261203
+    extra_only_noll: [11]
+    description: >-
+      As d14-sparse, but Z11 taken from the extra-focal donut alone (every other term the
+      mean of the two sides), so the intra-focal Z11 offset that depends on seeing does not
+      enter; T614, sensitivity and bounce blocks
+    butler_repo: /repo/main
+    coord_sys: OCS
+    fam_programs: [T614, sensitivity, T720, T724]
+    fam_collections:
+      - LSSTCam/runs/aos/fam/danish_1_4_0_31efff2/wep_blitz_866b49cd/dv_blitz_9793073c/bin_x2/unpaired/sparse/donutBlitz
+    collection_phrase: aos_fam_danish_1_4_blitz_unpaired_sparse_z11x
+    noll_indices: [4, 5, 6, 7, 8, 9, 10, 11, 14, 15, 20, 21, 22, 27, 28]
+    day_obs_min: 20250415
+    day_obs_max: 20260713
+
   # ---------------------------------------------------------------------------
   # The d14-sparse processing (Danish 1.4.0 31efff2, wep_blitz 866b49cd, dv_blitz 9793073c,
   # same fit, mask and Noll set) of the multi-angle camera rotator bounce, run with stack

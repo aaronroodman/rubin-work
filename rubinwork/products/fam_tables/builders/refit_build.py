@@ -139,6 +139,63 @@ def write_pair_cut(src_donuts, out_donuts, n_nmad):
     return pd.DataFrame(rows)
 
 
+EXTRA_ONLY_COLUMNS = ("zk_OCS", "zk_intrinsic_OCS", "zk_deviation_OCS",
+                      "zk_CCS", "zk_intrinsic_CCS", "zk_deviation_CCS")
+"""Paired Zernike columns whose listed Noll terms `write_extra_only` takes from the extra side."""
+
+
+def write_extra_only(src_donuts, out_donuts, noll, extra_noll):
+    """Copy a donut table with some Noll terms taken from the extra-focal side alone.
+
+    For each column of `EXTRA_ONLY_COLUMNS` the paired value (the mean of the two sides)
+    of each Noll term in `extra_noll` is replaced by that column's ``_extra`` value; every
+    other term, and every other column, is copied unchanged. Total, intrinsic and deviation
+    are all replaced, so total = intrinsic + deviation still holds. One row group per visit
+    is kept.
+
+    Parameters
+    ----------
+    src_donuts, out_donuts : `pathlib.Path` or `str`
+        Source and output ``donuts.parquet``; the source carries the ``_extra`` columns.
+    noll : sequence of `int`
+        The Noll index of each entry of the Zernike list columns.
+    extra_noll : sequence of `int`
+        Noll terms to take from the extra side, e.g. ``[11]``.
+
+    Raises
+    ------
+    ValueError
+        If a Noll term is not in `noll`, or a row has a null paired or extra entry.
+    """
+    import numpy as np
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    noll = [int(j) for j in noll]
+    missing = [j for j in extra_noll if int(j) not in noll]
+    if missing:
+        raise ValueError(f"Noll terms {missing} are not in the table's Noll list {noll}")
+    idx = [noll.index(int(j)) for j in extra_noll]
+    pf = pq.ParquetFile(str(src_donuts))
+    writer = pq.ParquetWriter(str(out_donuts), pf.schema_arrow)
+    try:
+        for i in range(pf.num_row_groups):
+            t = pf.read_row_group(i)
+            for col in EXTRA_ONLY_COLUMNS:
+                paired, extra = stack_lists(t[col]), stack_lists(t[f"{col}_extra"])
+                if paired is None or extra is None:
+                    raise ValueError(f"row group {i}: null entry in {col} or {col}_extra")
+                paired[:, idx] = extra[:, idx]
+                field = t.schema.field(col)
+                arr = pa.array(list(paired), type=field.type)
+                t = t.set_column(t.schema.get_field_index(col), field, arr)
+            writer.write_table(t, row_group_size=max(t.num_rows, 1))
+            if i % 200 == 0:
+                print(f"row group {i}/{pf.num_row_groups}", flush=True)
+    finally:
+        writer.close()
+
+
 def pa_mask(mask):
     import pyarrow as pa
     return pa.array(mask, pa.bool_())
@@ -166,6 +223,11 @@ def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     p.add_argument("--variant", required=True)
     p.add_argument("--source", required=True, help="build to reuse the donut table of")
+    p.add_argument("--source-variant", default=None,
+                   help="variant of the source build (default: --variant)")
+    p.add_argument("--extra-only-noll", type=int, nargs="+", default=None,
+                   help="Noll terms to take from the extra-focal side alone "
+                        "(write_extra_only), e.g. 11")
     p.add_argument("--build", required=True, help="name of the new build")
     p.add_argument("--coord-sys", default="OCS")
     p.add_argument("--overwrite", action="store_true")
@@ -176,7 +238,8 @@ def main(argv=None):
                         "many nMAD in any Noll, per visit (dimensionless)")
     args = p.parse_args(argv)
 
-    src = reader.build_dir(args.variant, args.source)
+    src_variant = args.source_variant or args.variant
+    src = reader.build_dir(src_variant, args.source)
     out = reader.build_dir(args.variant, args.build)
     if not catalog.is_complete(src):
         raise SystemExit(f"{src} is not a complete build")
@@ -190,7 +253,13 @@ def main(argv=None):
     for name in ("visits.parquet", "provenance.yaml"):
         if (src / name).exists():
             shutil.copy2(src / name, out / name)
-    if args.pair_cut_nmad is None:
+    if args.extra_only_noll:
+        if args.reflag or args.pair_cut_nmad is not None:
+            raise SystemExit("--extra-only-noll needs a refit and does not combine with "
+                             "--pair-cut-nmad")
+        noll = reader.variant_config(src_variant)["noll_indices"]
+        write_extra_only(src / "donuts.parquet", donuts, noll, args.extra_only_noll)
+    elif args.pair_cut_nmad is None:
         os.link(src / "donuts.parquet", donuts)
     else:
         if args.reflag:
@@ -211,7 +280,7 @@ def main(argv=None):
         print("running: " + " ".join(cmd), flush=True)
         subprocess.run(cmd, check=True)
 
-    src_manifest = catalog.manifest(reader.PRODUCT, args.variant, args.source)
+    src_manifest = catalog.manifest(reader.PRODUCT, src_variant, args.source)
     options = dict((src_manifest.get("config") or {}).get("build_options") or {})
     options.update({"builder": "refit_build", "refit_from": args.source,
                     "reflag_only": args.reflag,
@@ -219,12 +288,13 @@ def main(argv=None):
                                        f"drop donuts with |(intra - extra) - median| > "
                                        f"{args.pair_cut_nmad:g} nMAD in any Noll, per "
                                        f"visit, zk_{PAIR_CUT_FRAME}"),
+                    "extra_only_noll": args.extra_only_noll,
                     "coord_sys": args.coord_sys,
                     "visit_quality_cut": quality.CUT_DESCRIPTION,
                     "bad_fit": "more than 5 coefficients with |DZ| > 2.0 um, "
                                "or n_donuts < 200"})
     path = write_manifest(args.variant, build=args.build, build_options=options,
-                          inputs={"fam_tables": f"{args.variant}@{args.source}"})
+                          inputs={"fam_tables": f"{src_variant}@{args.source}"})
     print(f"manifest: {path}")
     return 0
 

@@ -51,6 +51,23 @@ danish_1_4_sparse:
   day_obs_min: 20250415
   day_obs_max: 20260713
 
+danish_1_4_sparse_z11x:
+  dir_name: d14-sparse-z11x
+  description: As d14-sparse, but Z11 taken from the extra-focal donut alone (every other term the mean
+    of the two sides), so the intra-focal Z11 offset that depends on seeing does not enter; T614, sensitivity
+    and bounce blocks
+  butler_repo: /repo/main
+  fam_programs:
+  - T614
+  - sensitivity
+  - T720
+  - T724
+  fam_collections:
+  - LSSTCam/runs/aos/fam/danish_1_4_0_31efff2/wep_blitz_866b49cd/dv_blitz_9793073c/bin_x2/unpaired/sparse/donutBlitz
+  collection_phrase: aos_fam_danish_1_4_blitz_unpaired_sparse_z11x
+  day_obs_min: 20250415
+  day_obs_max: 20260713
+
 danish_1_4_sparse_rotstab:
   dir_name: d14-sparse_rotstab
   description: Dec 2026, /repo/embargo, Danish 1.4.0 blitz bin x2 UNPAIRED, sparse Zernike fit with Z22
