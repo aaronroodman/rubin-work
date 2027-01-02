@@ -60,6 +60,25 @@ corner sensors is recorded in [`../cwfs/cwfs.md`](../cwfs/cwfs.md).
 
 ## Log
 
+### 2027-01-01 — corner Z11 against thermal telemetry
+
+Corner Z11 against thermal telemetry (Aaron, 2027-01-01). `code/z11_thermal.py`, commit `a8b09dc8`, run `20270101_z11_thermal`. 42,663 science visits, 72 nights, 20260420–20261212; corner means, relative to Batoid; thermal quantities as `cwfs_blur_intra_extra` (value_added camera body and M1M3 quadratic-in-radius; ConsDB air and truss via `join_consdb`, M1M3 air = TS1-A). Three-quantity Huber model (camera body − M1M3 air, M1M3 quadratic, camera air − M1M3 air), 5 folds by whole night.
+
+| target | held-out nMAD, thermal model / constant | fraction removed | nightly medians vs model, Spearman rho (72 nights) |
+|---|---|---|---|
+| blur difference intra − extra | 0.0869 / 0.1580 arcsec | 0.45 | +0.873 |
+| Z11 split intra − extra | 0.0270 / 0.0301 µm | 0.11 | +0.432 |
+| Z11 intra (SW1) | 0.0656 / 0.0642 µm | −0.02 | +0.019 |
+| Z11 extra (SW0) | 0.0584 / 0.0584 µm | 0.00 | +0.124 |
+| mean blur | 0.2811 / 0.2772 arcsec | −0.01 | −0.096 |
+
+- The blur-difference result of `cwfs_blur_intra_extra` reproduces on these visits (0.0869 arcsec there and here).
+- **No thermal dependence of the intra-focal Z11 on its own.** Out of fold the thermal model does worse than a constant; the largest single-quantity correlations are with outside air (Spearman rho −0.34), which vanish within night (rho −0.01): seasonal.
+- **The split follows blur, and thermal only through the blur difference.** Held-out nMAD of the split: constant 0.0301, thermal 0.0270, blur (mean and difference) 0.0190, both 0.0184 µm. With blur in the fit the thermal coefficients shrink (camera body − M1M3 air −0.0164 → +0.0014 µm per deg C); the blur terms stay −0.0485 ± 0.0002 (mean) and +0.0538 ± 0.0006 µm per arcsec (difference).
+- **A common seasonal Z11 on both sides.** Against outside air both sides fall alike (intra −0.0072, extra −0.0079 µm per deg C; rho −0.34, −0.43), and not within night; it cancels in the split.
+
+Reading: the thermal dependence of the split is only the thermal dependence of the blur difference; the intra-focal Z11 offset itself depends on seeing (mean blur, −0.061 µm per arcsec), not on the telescope's thermal state. The extra-focal Z11 is nearly blur-independent (−0.0075 µm per arcsec) and sits at Batoid (median −0.005 µm); that, not a thermal law, is the case for using extra-focal Z11 only. The FAM tables fit intra and extra as pairs, so the MIW would need an extra-only FAM fit for that.
+
 ### 2027-01-01 — corner Z11 split against blur, elevation and rotator
 
 Corner Z11 intra/extra split against blur, elevation and rotator angle (plan approved by Aaron 2027-01-01). `code/z11_split_blur.py`, commit `94c332cf`, run `20270101_z11_split_blur`. cwfs_science `d14-sparse_ext20261219`, 46,329 science visits 20260420–20261219; split = Z11(SW1, intra) − Z11(SW0, extra), each relative to its Batoid intrinsic, OCS.
