@@ -1,7 +1,8 @@
 """Plan 3g Q3: the 10/10 + pointing LUT with corner mode 8 dropped.
 
 Compares ``visit_pairs_lut`` builds: ``v23post-cells-10_10pt-az`` (all 10 modes),
-``-no8`` (modes 1-7, 9-10), ``-ccs-med`` (median CCS corner term), ``22_14pt-az``, its
+``-no8`` (modes 1-7, 9-10), ``-z11x`` and ``-z11x-no8`` (corner Z11 from the extra-focal
+half-chip against the d14sx MIW, plan 3h), ``-ccs-med`` (median CCS corner term), ``22_14pt-az``, its
 ``-no12`` (22-DOF dz-pair mode 12 dropped) and v24
 (``v23post-cells-extrap140``):
 
@@ -34,7 +35,9 @@ import lut_ccs as LC  # noqa: E402
 import mode8_iq as M8  # noqa: E402
 
 BASE = "v23post-cells-10_10pt-az"
-VARIANTS = {BASE: "10/10+pt", BASE + "-no8": "10/10+pt, no mode 8", BASE + "-ccs-med": "10/10+pt, median c",
+VARIANTS = {BASE: "10/10+pt", BASE + "-no8": "10/10+pt, no mode 8",
+            BASE + "-z11x": "10/10+pt, extra Z11", BASE + "-z11x-no8": "10/10+pt, extra Z11, no mode 8",
+            BASE + "-ccs-med": "10/10+pt, median c",
             "v23post-cells-22_14pt-az": "22/14+pt", "v23post-cells-22_14pt-az-no12": "22/14+pt, no mode 12",
             "v23post-cells-extrap140": "v24 (22/12)"}
 HEX = ["M2 dz", "M2 dx", "M2 dy", "M2 rx", "M2 ry", "Cam dz", "Cam dx", "Cam dy", "Cam rx", "Cam ry"]
