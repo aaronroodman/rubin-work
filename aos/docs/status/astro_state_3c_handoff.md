@@ -1,6 +1,6 @@
 # Handoff: joint optical-state and pointing fit (astro_state step 3c)
 
-> **Status:** current · **Last updated:** 2027-01-01 · **Kind:** working state (handoff)
+> **Status:** current · **Last updated:** 2027-01-02 · **Kind:** working state (handoff)
 
 Paused 2026-12-25 by Aaron to review the sag-check and rotator-term outputs before deciding
 how to proceed. The study is `aos/astro_state` (`study.md` Log has the numbers). The model
@@ -160,6 +160,18 @@ database.
   term, removed like the azimuth terms (the pointing's El slope runs +0.09 to +0.33
   arcsec/deg with rotator band); (b) 22/12 and 22/14 with `corner_ccs: median`, to see
   whether the bending modes are what keep v24's split small.
+
+## Plan 3h: extra-focal Z11 (2027-01-02; `aos/astro_state/plan_3h.md`, approved)
+
+Done and pushed; numbers in the study Log of 2027-01-02. The intra-focal Z11 offset depends on
+seeing (`aos/intra_extra`, not on thermal telemetry); taking Z11 from the extra-focal donut
+(`fam_tables d14-sparse-z11x`, `miw d14sx-*`, `visit_pairs_lut` `corner_z11`) brings the
+corner Z11 deviation to +0.005 µm and cuts the FAM states' mode 8 from +465 to +185 µm, but
+leaves the LUT's dz fight as it was; mode 8 in the pairs follows no Z11 change. Decision:
+drop mode 8; `v23post-cells-10_10pt-az-z11x-no8` is the current best 10/10 LUT variant.
+
+Next: which DOF set (10/10 or 22/14 + pointing, no dz-pair mode, extra-focal Z11), then the
+M2 dx elevation split (918 µm across rotator bands, unchanged) and the pointing model.
 
 ## Plan 3g: the dz-pair mode (2027-01-01; `aos/astro_state/plan_3g.md`, approved)
 
