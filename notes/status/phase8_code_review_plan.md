@@ -1,6 +1,6 @@
 # Phase 8 plan: code review in the new layout
 
-> **Status:** C1 done 2026-10-25; Tier 1.1 and 1.2 done 2026-11-15; Tier 1 done 2026-12-19; Tier 2 items 7 to 10 done 2026-12-20; item 6 fixes done 2026-12-30, the LUT fill (backlog V1) in progress · **Last updated:** 2026-12-30 · **Kind:** plan
+> **Status:** C1, Tier 1 and Tier 2 done (Tier 2 on 2026-12-31); Tier 3 is reviewed with each study's next work; open defects in `aos/docs/status/code_review_backlog.md` · **Last updated:** 2027-01-01 · **Kind:** plan
 
 Part C of the old plan (`notes/status/reorg_review_plan_2026-09.md` at tag
 `pre-products-reorg-2026-10-09`, sections C1–C4) applied to the products, libraries and

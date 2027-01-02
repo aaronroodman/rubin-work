@@ -1,6 +1,6 @@
 # rubin-work organization plan: products, libraries and studies
 
-> **Status:** current; phases 0-7 done, phase 8 C1 done · **Last updated:** 2026-11-14 · **Kind:** working state (plan)
+> **Status:** current; phases 0-7 done; phase 8 Tiers 1 and 2 done, Tier 3 goes with study work · **Last updated:** 2027-01-01 · **Kind:** working state (plan)
 
 The plan for reorganizing `rubin-work` around **products** (data that other work reads),
 **libraries** (code that other work imports) and **studies** (work that asks a question,
@@ -836,7 +836,7 @@ builds are deleted from the `miw` product. `aos/output-archive-2026-06-11`, `blo
 
 **Phase 8 — code review.** Part C of the old plan (C1–C4, at the tag), applied to the new
 layout. The reference runs from phases 2–3 are its first regression tests. Planned 2026-10-24 (scope, references, order):
-`notes/status/phase8_code_review_plan.md`. C1 done 2026-10-25 (`7790da2`); 3 backlog items open on 2026-10-28 (A2, B1, D19). Tier 1 not started.
+`notes/status/phase8_code_review_plan.md`. C1 done 2026-10-25 (`7790da2`), Tier 1 2026-12-19, Tier 2 2026-12-31. Open defects: `aos/docs/status/code_review_backlog.md`.
 
 ## 9. Output mapping, first draft
 
