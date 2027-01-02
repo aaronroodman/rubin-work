@@ -60,6 +60,19 @@ corner sensors is recorded in [`../cwfs/cwfs.md`](../cwfs/cwfs.md).
 
 ## Log
 
+### 2027-01-01 — corner Z11 split against blur, elevation and rotator
+
+Corner Z11 intra/extra split against blur, elevation and rotator angle (plan approved by Aaron 2027-01-01). `code/z11_split_blur.py`, commit `94c332cf`, run `20270101_z11_split_blur`. cwfs_science `d14-sparse_ext20261219`, 46,329 science visits 20260420–20261219; split = Z11(SW1, intra) − Z11(SW0, extra), each relative to its Batoid intrinsic, OCS.
+
+- **The split is the same at every corner and in every band**: R00 +0.157, R04 +0.153, R40 +0.154, R44 +0.148 µm (nMAD 0.028–0.031 µm); bands +0.122 (u) to +0.170 µm (z).
+- **It lives on the intra-focal side and shrinks as blur grows.** Binned corner-mean medians: from +0.18 µm at a mean blur of 0.65 arcsec to +0.11 µm at 1.95 arcsec; the extra-focal Z11 stays within ±0.015 µm throughout. Huber on mean blur: split −0.0528 ± 0.0003 µm per arcsec (Pearson r −0.411, Spearman rho −0.662), intra side −0.0614 ± 0.0009, extra side −0.0075 ± 0.0008. Within night: split −0.0443 ± 0.0002 (rho −0.618).
+- **It grows with the intra − extra blur difference** (median +0.187 arcsec): +0.0776 ± 0.0006 µm per arcsec alone (rho +0.434); with both terms, mean blur −0.0472 ± 0.0002 and blur difference +0.0611 ± 0.0004 µm per arcsec (within night −0.0431, +0.0356). The same at all four corners (blur difference +0.047 to +0.066).
+- **Not elevation, not rotator.** With both blur terms as controls: elevation −0.0016 ± 0.0001 µm per 10 deg (within night −0.0007), rotator angle −0.0000 ± 0.0000 µm per 10 deg (within night −0.0002); |r| ≤ 0.07.
+- **Z14 split** −0.041 µm (corner mean), tied to the blur difference (−0.0785 ± 0.0009 µm per arcsec), not the mean blur.
+- **FAM** paired DZ(k1, Z11): −0.155 ± 0.008 µm per arcsec of mean blur, −0.107 ± 0.008 per arcsec of blur difference (FAM blur difference median +0.332 arcsec).
+
+Reading: an intra-focal Z11 offset that is largest for sharp donuts and washes out with seeing is what a fine pupil-plane feature that the Danish model lacks would give, one whose sign follows the side of focus; it fits the open candidate here (a phase that flips sign with focus, a thermal strip or a turned-down M1 edge) better than a real wavefront term, which would not depend on seeing. The added dependence on the blur difference ties it to the same thermal driver as the blur split (camera body − M1M3 air, `cwfs_blur_intra_extra`); that test is next if Aaron wants it.
+
 ### 2026-10-23 — backfilled from docs and history
 
 Built in the phase 5 conversion (decision 6) from four lines of work:
