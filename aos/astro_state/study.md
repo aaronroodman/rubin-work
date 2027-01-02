@@ -29,6 +29,18 @@ None yet.
 
 ## Log
 
+### 2027-01-02 — plan 3h: extra-focal Z11 throughout; drop mode 8
+
+Plan 3h (approved 2027-01-01, with batch pre-approval): Z11 from the extra-focal donut in the FAM tables, the MIW and the corners, then the mode-8 decision. Code: `refit_build --extra-only-noll` (`b28e9c7f`; the d14-sparse donut table already carries the per-side Zernikes, so no Butler read), `visit_pairs_lut` `corner_z11` (`2251eca4`), `z11x_check.py` (`a5fe21e1`), `lut_no8.py` (`a66a61ba`). Batch chain `aos/run_z11x_miw.sbatch`, jobs 51921373–75, all completed (40, 42, 33 min). New builds, current @20270102: `fam_tables d14-sparse-z11x`, `miw d14sx-A_50_34_i_fsm_sparse_with22` and `_5rot`, `visit_pairs_lut v23post-cells-10_10pt-az-z11x` and `-z11x-no8`. Runs `20270102_z11x_check`, `20270102_lut_no8`.
+
+- **FAM per side** (3,537 visits, before the rebuild): Z11 intra +0.122, extra −0.050, split +0.169 µm (nMAD 0.035); within night the intra side falls 0.044 and the extra 0.012 µm per arcsec of mean blur, as at the corners.
+- **FAM tables:** DZ(k1, Z11) moves from +0.039 to −0.050 µm (3,457 visits). Within night it depends little on common blur (−0.013 µm per arcsec) and more on the intra − extra blur difference (−0.081 µm per arcsec).
+- **MIW:** the Z11 map barely changes (new − old median −0.0027 µm, nMAD 0.0018). The per-visit 50/34 FAM states lose mode 8: median +465 → +185 µm of M2 dz (nMAD 206 → 185). The paired intra-side Z11 had been absorbed as mode 8 in the state, not in the MIW.
+- **Corners, science visits (46,056):** the corner-mean Z11 deviation goes from +0.070 µm (side mean − Batoid) to +0.005 µm (SW0 − Batoid − m; m = d14sx MIW − i-band Batoid, −0.020 to +0.001 µm); per corner −0.014 to +0.025 µm. Its blur slope falls from −0.0331 to −0.0065 µm per arcsec; elevation (+0.0017 per 10 deg) and rotator (+0.0013 per 10 deg) stay negligible.
+- **LUT:** with extra-focal Z11 and all 10 modes the dz fight stays (rotator pairs −201/+192, elevation pairs −228/+208 µm; mode-8 pair nMAD 51 µm). In the same pairs the corner Z11 itself hardly changes: even rotator term +0.0023 ± 0.0012 µm (about 10 µm of mode 8), elevation −0.0028 ± 0.0001 µm per 10 deg. With mode 8 dropped the extra-Z11 LUT equals the no-8 one (fight +1/+1 and −3/−3 µm; dz scatter 3.3/4.8 µm).
+
+Decision (plan 3h rule): mode 8 in the pairs does not follow any Z11 change, so drop it. Extra-focal Z11 fixes the Z11 level and its seeing dependence in the state and the MIW, and the LUT without mode 8 is unchanged by it.
+
 ### 2027-01-01 — Z11 against elevation: corners flat, FAM falls
 
 Does the spherical (Z11) deviation vary with elevation, and is any left after the MIW (Aaron)? `z11_elevation.py`, commit `f2967d96`, run `20270101_z11_elevation`. Science visits 20260420–20261219 (cwfs_science `d14-sparse_ext20261219`, 46,579 visits), Z11 relative to Batoid, OCS, µm.
